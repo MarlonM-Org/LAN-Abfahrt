@@ -1426,6 +1426,8 @@ export interface SmashFighter {
   charge?: number;
   /** Rüstung aktiv (Finsterfaust beim Ausholen) */
   armor?: boolean;
+  /** Vom Finsterfürsten gepackt (Schattengriff/-sprung) */
+  held?: boolean;
   hold: import('./smash').ItemKind | null;
   /** Kurz unverwundbar nach dem Wiedereinstieg */
   inv: boolean;

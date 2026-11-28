@@ -405,15 +405,20 @@ export class SmashScene extends Phaser.Scene {
       case 'dark':
         // Schattenflammen: Zupacken, Sprung, Aufschlag – volle Stärke = Finsterfaust trifft
         this.juice.burst(fx.x, fx.y, 'shadow', 6 + Math.round(fx.p * 16));
-        if (fx.p >= 0.95) {
-          sfx('boom', { x: fx.x, pitch: 0.7, vol: 0.9 });
-          this.cameras.main.shake(260, 0.014);
-          this.juice.hitStop(90);
-          this.juice.zoomPunch(0.06, 300);
+        if (fx.p >= 0.8) {
+          // ≥ 0,95 Finsterfaust trifft · ≥ 0,8 Schattenexplosion, Hinschmettern, Aufschlag
+          const big = fx.p >= 0.95;
+          sfx('boom', { x: fx.x, pitch: big ? 0.7 : 0.95, vol: big ? 0.9 : 0.65 });
+          this.cameras.main.shake(big ? 260 : 160, big ? 0.014 : 0.008);
+          if (big) {
+            this.juice.hitStop(90);
+            this.juice.zoomPunch(0.06, 300);
+          }
           const ring = this.add.circle(fx.x, fx.y, 8, 0x9b5fc0, 0.6).setStrokeStyle(3, 0xf2dcff, 1);
           this.fxL.add(ring);
-          this.tweens.add({ targets: ring, scale: 4, alpha: 0, duration: 380, onComplete: () => ring.destroy() });
-        } else sfx('whoosh', { x: fx.x, pitch: 0.6, vol: 0.6 });
+          this.tweens.add({ targets: ring, scale: big ? 4 : 3, alpha: 0, duration: 380, onComplete: () => ring.destroy() });
+        } else if (fx.p < 0.4) sfx('crack', { x: fx.x, pitch: 1.8, vol: 0.4 }); // Schattenstoß beim Festhalten
+        else sfx('whoosh', { x: fx.x, pitch: 0.6, vol: 0.6 });
         break;
       case 'morph': {
         const f = fx.id ? st.fighters[fx.id] : undefined;
@@ -616,6 +621,13 @@ export class SmashScene extends Phaser.Scene {
       }
       case 'stun':
       case 'dizzy':
+        if (f.held) {
+          // Vom Finsterfürsten gepackt: zappelt in Schattenflammen
+          img.setAngle(Math.sin(time / 40) * 8);
+          if (Math.floor(time / 90) % 2) img.setTint(0xc8a0ff);
+          this.darkTrail(g, time, H);
+          break;
+        }
         img.setAngle(Math.sin(time / 90) * 10);
         this.drawStars(g, time, H);
         break;

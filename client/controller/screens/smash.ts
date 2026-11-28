@@ -128,7 +128,8 @@ export function pickSmash(s: SmashState): Screen {
       const shieldBtn = q(root, '.sm-btn.shield');
       shieldBtn.style.setProperty('--shield', `${me2.shield}%`);
       let hint = fu ? `SPEZIAL + Richtung: ${moves}` : sp.text;
-      if (st.sub === 'countdown') hint = fu ? `${FUERST.text} SPEZIAL + Richtung: ${moves}` : `${sp.text} Joystick-Richtung + SCHLAG = andere Schläge.`;
+      if (st.sub === 'countdown' && !fu) hint = `${sp.text} Joystick-Richtung + SCHLAG = andere Schläge.`;
+      else if (me2.held) hint = 'Gepackt! Gleich fliegst du …';
       else if (fu && me2.move) hint = FUERST_MOVES[me2.move].text;
       else if (me2.state === 'respawn') hint = 'Autsch! Gleich bist du wieder da ...';
       else if (me2.hold) hint = `${me2.hold === 'kokos' ? 'Kokosnuss' : 'Wasserbombe'} in der Hand – SCHLAG zum Werfen!`;

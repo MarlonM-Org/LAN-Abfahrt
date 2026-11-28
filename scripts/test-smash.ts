@@ -8,7 +8,7 @@
  */
 import { SmashGame } from '../server/smash';
 import type { MiniCtx, MiniResult } from '../server/minigame';
-import { FUERST_HITS, SMASH, SMASH_BODY, type SmashCharId, mainPlatform, SMASH_STAGES } from '../shared/smash';
+import { FUERST_HITS, FUERST_HOLD, SMASH, SMASH_BODY, type SmashCharId, mainPlatform, SMASH_STAGES } from '../shared/smash';
 import type { SmashState } from '../shared/types';
 
 let failed = 0;
@@ -170,20 +170,89 @@ console.log('Finsterfaust:');
 
 console.log('Schattengriff:');
 {
+  // Am Boden: stürmt vor, packt durchs Schild, hält kurz fest, schmettert hin → Gegner liegt benommen
   const t = newGame(['a', 'b'], new Map([['a', 'fuerst']]));
   t.start();
   const a = t.F('a');
   const b = t.F('b');
+  a.face = 1;
   b.x = a.x + 60;
   t.game.input('b', 'btn', { b: 'shield', down: true, x: 0, y: 0 });
   t.step(2);
   check(b.shieldOn, 'b blockt');
   const x0 = a.x;
   t.btn('a', 'b', 1, 0);
-  for (let k = 0; k < 15 && !b.pct; k++) t.step(1);
+  for (let k = 0; k < 15 && !b.held; k++) t.step(1);
   check(a.x - x0 > 25, `Fürst stürmt vor (${(a.x - x0).toFixed(0)} px)`);
-  check(b.pct === FUERST_HITS.griff.dmg && b.vy < 0 && b.ground < 0, `packt durchs Schild: ${b.pct} %, Gegner fliegt hoch`);
-  check(a.dash === null, 'Ansturm endet beim Zupacken');
+  check(!!b.held && a.holding?.id === 'b' && b.pct === 0, 'packt durchs Schild und hält fest (noch kein Schaden)');
+  check(t.snap().fighters.b.held === true && t.snap().fighters.b.anim === 'stun', 'Snapshot: Gegner gepackt');
+  check(Math.abs(b.x - a.x) < 22 && b.y === a.y, 'Gegner klebt vor dem Fürsten');
+  t.game.input('b', 'btn', { b: 'jump', down: true, x: 0, y: 0 });
+  t.step(1);
+  check(!!b.held && b.vy === 0, 'Gepackter kann nicht wegspringen');
+  for (let k = 0; k < 15 && b.held; k++) t.step(1);
+  check(!b.held && !a.holding, 'nach ≈ 0,26 s losgelassen');
+  check(b.pct === FUERST_HITS.griffSlam.dmg && now < b.stunUntil && b.ground >= 0, `hingeschmettert: ${b.pct} %, liegt benommen am Boden`);
+  t.game.dispose();
+}
+{
+  // In der Luft: packt und reißt den Gegner mit nach unten bis zum Aufschlag
+  const t = newGame(['a', 'b'], new Map([['a', 'fuerst']]));
+  t.start();
+  const a = t.F('a');
+  const b = t.F('b');
+  a.x = t.main.x + 120;
+  a.face = 1;
+  b.x = a.x + 30;
+  a.y = b.y = t.main.y - 70;
+  a.ground = b.ground = -1;
+  a.vy = b.vy = 0;
+  b.floatUntil = now + 5000;
+  t.btn('a', 'b', 1, 0);
+  for (let k = 0; k < 15 && !b.held; k++) t.step(1);
+  check(!!b.held && a.holding?.air === true, 'in der Luft gepackt');
+  const y0 = a.y;
+  t.step(2);
+  check(a.y > y0 + 20 && b.held && Math.abs(b.y - a.y) < 1, 'beide stürzen zusammen nach unten');
+  for (let k = 0; k < 30 && b.held; k++) t.step(1);
+  check(!b.held && a.ground >= 0, 'Aufschlag auf der Bühne');
+  check(b.pct === FUERST_HITS.griffSlamAir.dmg && b.vy < 0, `Aufschlag: ${b.pct} %, Gegner prallt hoch`);
+  t.game.dispose();
+}
+{
+  // Packt er überm Abgrund, stürzen beide raus – das Opfer zuerst
+  const t = newGame(['a', 'b'], new Map([['a', 'fuerst']]));
+  t.start();
+  const a = t.F('a');
+  const b = t.F('b');
+  a.x = t.main.x - 60;
+  a.face = -1;
+  b.x = a.x - 30;
+  a.y = b.y = t.main.y + 20;
+  a.ground = b.ground = -1;
+  b.floatUntil = now + 5000;
+  t.btn('a', 'b', -1, 0);
+  for (let k = 0; k < 15 && !b.held; k++) t.step(1);
+  const sa = a.stocks;
+  const sb = b.stocks;
+  for (let k = 0; k < 40 && (a.state === 'fight' || b.state === 'fight'); k++) t.step(1);
+  check(a.stocks === sa - 1 && b.stocks === sb - 1, 'überm Abgrund: beide verlieren ein Leben');
+  check(a.kos === 1, 'K.O. zählt für den Fürsten');
+  t.game.dispose();
+}
+{
+  // Wird der Fürst beim Festhalten getroffen, kommt das Opfer frei
+  const t = newGame(['a', 'b', 'c'], new Map([['a', 'fuerst']]));
+  t.start();
+  const a = t.F('a');
+  const b = t.F('b');
+  a.face = 1;
+  b.x = a.x + 20;
+  t.F('c').x = a.x - 40;
+  t.btn('a', 'b', 1, 0);
+  for (let k = 0; k < 10 && !b.held; k++) t.step(1);
+  t.g.hit(a, t.F('c'), { dmg: 8, angle: 40, base: 160, scale: 2 }, 1, now);
+  check(!a.holding && !b.held, 'Fürst getroffen → lässt los');
   t.game.dispose();
 }
 
@@ -211,6 +280,27 @@ console.log('Schattensprung:');
   t.game.dispose();
 }
 
+{
+  // Erwischt er beim Hochschießen jemanden: packen, zwei Schattenstöße, Explosion
+  const t = newGame(['a', 'b'], new Map([['a', 'fuerst']]));
+  t.start();
+  const a = t.F('a');
+  const b = t.F('b');
+  a.face = 1;
+  b.x = a.x + 6;
+  b.y = a.y - 50;
+  b.ground = -1;
+  b.floatUntil = now + 5000;
+  t.btn('a', 'b', 0, -1);
+  for (let k = 0; k < 10 && !b.held; k++) t.step(1);
+  check(!!b.held && a.holding?.kind === 'sprung', 'Schattensprung packt den Gegner über sich');
+  for (let k = 0; k < 15 && b.held; k++) t.step(1);
+  const want = FUERST_HOLD.SPRUNG_TICKS.length * FUERST_HOLD.SPRUNG_TICK + FUERST_HITS.sprungBoom.dmg;
+  check(!b.held && b.pct === want, `zwei Schattenstöße + Explosion: ${b.pct} % (Soll ${want})`);
+  check(b.vy < -100, 'Gegner fliegt nach oben weg');
+  t.game.dispose();
+}
+
 console.log('Sturztritt:');
 {
   const t = newGame(['a', 'b'], new Map([['a', 'fuerst']]));
@@ -234,6 +324,58 @@ console.log('Sturztritt:');
   t.btn('a', 'b', 0, 1);
   t.step(8);
   check(Math.abs(a.x - x0) > 40 && a.ground >= 0, `am Boden: Rutschtritt (${Math.abs(a.x - x0).toFixed(0)} px)`);
+  t.game.dispose();
+}
+
+console.log('Finsterfaust umgedreht:');
+{
+  const t = newGame(['a', 'b'], new Map([['a', 'fuerst']]));
+  t.start();
+  const a = t.F('a');
+  const b = t.F('b');
+  a.face = 1;
+  b.x = a.x - 22;
+  t.btn('a', 'b', 0, 0);
+  t.step(2);
+  t.game.input('a', 'stick', { x: -1, y: 0 });
+  t.step(1);
+  t.game.input('a', 'stick', { x: 0, y: 0 });
+  check(a.face === -1 && a.attack?.rev === true, 'Stick gleich nach hinten → dreht sich um');
+  t.step(20);
+  check(b.pct === FUERST_HITS.faustRev.dmg, `umgedrehte Faust trifft hinter ihm: ${b.pct} % (Soll ${FUERST_HITS.faustRev.dmg})`);
+  t.game.dispose();
+
+  const t2 = newGame(['a', 'b'], new Map([['a', 'fuerst']]));
+  t2.start();
+  t2.F('a').face = 1;
+  t2.btn('a', 'b', 0, 0);
+  t2.step(9);
+  t2.game.input('a', 'stick', { x: -1, y: 0 });
+  t2.step(1);
+  check(t2.F('a').face === 1, 'zu spät nach hinten: kein Umdrehen');
+  t2.game.dispose();
+}
+
+console.log('Sturztritt trifft in der Luft:');
+{
+  const t = newGame(['a', 'b'], new Map([['a', 'fuerst']]));
+  t.start();
+  const a = t.F('a');
+  const b = t.F('b');
+  a.x = t.main.x + 120;
+  a.face = 1;
+  // x 220 liegt neben den Planken; Gegner schwebt schräg unter ihm
+  a.y = t.main.y - 90;
+  a.ground = -1;
+  b.x = a.x + 24;
+  b.y = a.y + 50;
+  b.ground = -1;
+  b.floatUntil = now + 5000;
+  t.btn('a', 'b', 0, 1);
+  for (let k = 0; k < 15 && !b.pct; k++) t.step(1);
+  t.step(1);
+  check(b.pct === FUERST_HITS.trittLuft.dmg, `trifft: ${b.pct} %`);
+  check(a.vy < 0 && a.vx < 0 && a.dash === null, 'prallt nach hinten oben ab');
   t.game.dispose();
 }
 

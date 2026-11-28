@@ -6,6 +6,7 @@ import {
   FUERST_ARMOR_MAX_KB,
   FUERST_ATTACKS,
   FUERST_HITS,
+  FUERST_HOLD,
   FUERST_MOVES,
   type FuerstMove,
   type HitData,
@@ -50,6 +51,8 @@ interface Attack {
   def: MoveDef;
   t0: number;
   hit: Set<string>;
+  /** Finsterfaust umgedreht (stärker) */
+  rev?: boolean;
 }
 
 interface Fighter {
@@ -94,6 +97,10 @@ interface Fighter {
   griffUsed: boolean;
   /** Erzwungene Bewegung (Schattengriff, Sturztritt): vx fest, vy fest falls gesetzt */
   dash: { vx: number; vy?: number; until: number } | null;
+  /** Gepackt vom Finsterfürsten (Schattengriff/-sprung): wehrlos, klebt an ihm */
+  held: { by: string } | null;
+  /** Finsterfürst hält gerade jemanden fest */
+  holding: { id: string; kind: 'griff' | 'sprung'; t0: number; air: boolean; ticks: number } | null;
   hold: ItemKind | null;
   invUntil: number;
   state: 'fight' | 'respawn' | 'out';
@@ -143,7 +150,7 @@ const FUERST_SPECIAL = {
   griff: { startup: 60, active: 260, end: 260, box: { x: 4, y: -38, w: 22, h: 32 }, hit: FUERST_HITS.griff },
   sprung: { startup: 50, active: 380, end: 0, box: { x: -14, y: -56, w: 28, h: 44 }, hit: FUERST_HITS.sprung },
   tritt: { startup: 80, active: 280, end: 220, box: { x: 4, y: -14, w: 26, h: 14 }, hit: FUERST_HITS.tritt },
-  trittLuft: { startup: 90, active: 700, end: 0, box: { x: 2, y: -14, w: 24, h: 18 }, hit: FUERST_HITS.trittLuft },
+  trittLuft: { startup: 50, active: 700, end: 0, box: { x: 2, y: -14, w: 24, h: 18 }, hit: FUERST_HITS.trittLuft },
 } satisfies Record<string, MoveDef>;
 
 const SPECIAL_MOVES = {
@@ -233,6 +240,8 @@ export class SmashGame implements MiniGame {
         sprungUsed: false,
         griffUsed: false,
         dash: null,
+        held: null,
+        holding: null,
         hold: null,
         invUntil: 0,
         state: 'fight',
@@ -311,6 +320,7 @@ export class SmashGame implements MiniGame {
   }
 
   private setChar(f: Fighter, c: SmashCharId) {
+    if (f.holding) this.release(f, Date.now());
     f.char = c;
     f.body = SMASH_BODY[c];
     f.jumps = Math.min(f.jumps, f.body.airJumps);
@@ -322,6 +332,113 @@ export class SmashGame implements MiniGame {
     f.matratze = null;
     f.floatUntil = 0;
     if (f.state === 'fight') this.pushFx('morph', f.x, f.y - f.body.h / 2, 1, f.id);
+  }
+
+  // ---------------------------------------------------------------- Finsterfürst: Packen und Festhalten
+
+  /** Schattengriff/-sprung erwischt jemanden: festhalten (geht durchs Schild und durch Rüstung) */
+  private grab(f: Fighter, o: Fighter, kind: 'griff' | 'sprung', now: number) {
+    if (now < o.invUntil || !this.ctx.isConnected(o.id) || o.held || o.holding) return false;
+    Object.assign(o, {
+      held: { by: f.id },
+      attack: null,
+      dash: null,
+      matratze: null,
+      buf: [],
+      shieldOn: false,
+      armorUntil: 0,
+      floatUntil: 0,
+      busyUntil: 0,
+      hitstunUntil: 0,
+      stunUntil: 0,
+      dizzy: false,
+      vx: 0,
+      vy: 0,
+      lastHitBy: f.id,
+      lastHitAt: now,
+    });
+    const air = f.ground < 0;
+    f.holding = { id: o.id, kind, t0: now, air, ticks: 0 };
+    if (kind === 'griff') {
+      f.vx = 0;
+      // Am Boden: kurz festhalten, dann hinschmettern. In der Luft: zusammen in die Tiefe bis zum Aufschlag
+      f.dash = air ? { vx: f.face * 40, vy: 560, until: now + 10_000 } : null;
+      f.busyUntil = air ? now + 10_000 : now + FUERST_HOLD.GRIFF_MS + 400;
+    }
+    this.pushFx('dark', o.x, o.y - o.body.h / 2, 0.6, o.id);
+    this.pinHeld(o, now);
+    return true;
+  }
+
+  /** Läuft jeden Tick für den Fürsten: Bodengriff hinschmettern, Schattensprung zapfen + Explosion */
+  private updateHold(f: Fighter, now: number) {
+    const h = f.holding;
+    if (!h) return;
+    const v = this.fighters.get(h.id);
+    if (!v || v.state !== 'fight' || v.held?.by !== f.id) {
+      f.holding = null;
+      return;
+    }
+    const since = now - h.t0;
+    if (h.kind === 'griff') {
+      if (!h.air && since >= FUERST_HOLD.GRIFF_MS) {
+        f.attack = null;
+        f.busyUntil = now + 320;
+        this.slam(f, v, FUERST_HITS.griffSlam, now, 0.8);
+      }
+      return;
+    }
+    while (h.ticks < FUERST_HOLD.SPRUNG_TICKS.length && since >= FUERST_HOLD.SPRUNG_TICKS[h.ticks]) {
+      h.ticks += 1;
+      v.pct = Math.min(999, v.pct + FUERST_HOLD.SPRUNG_TICK);
+      this.pushFx('dark', v.x, v.y - v.body.h / 2, 0.3, v.id);
+    }
+    if (since >= FUERST_HOLD.SPRUNG_MS) this.slam(f, v, FUERST_HITS.sprungBoom, now, 0.9);
+  }
+
+  /** Gepackten loslassen und den Treffer verpassen (Hinschmettern, Aufschlag, Explosion) */
+  private slam(f: Fighter, v: Fighter, h: HitData, now: number, fx: number) {
+    f.holding = null;
+    v.held = null;
+    v.vx = 0;
+    v.vy = 0;
+    this.pushFx('dark', v.x, v.y - v.body.h / 2, fx, v.id);
+    this.hit(v, f, h, f.face, now);
+  }
+
+  /** Gepackter klebt am Fürsten: am Boden vor ihm, beim Schattensprung vor seinem Kopf */
+  private pinHeld(v: Fighter, now: number) {
+    const f = v.held ? this.fighters.get(v.held.by) : undefined;
+    if (!f || f.state !== 'fight' || f.holding?.id !== v.id) return this.letGo(v, now);
+    if (f.holding.kind === 'griff') {
+      v.x = f.x + f.face * (f.body.w / 2 + v.body.w / 2 - 4);
+      v.y = f.y;
+      v.ground = f.ground;
+    } else {
+      v.x = f.x + f.face * 10;
+      v.y = f.y - f.body.h + 10;
+      v.ground = -1;
+    }
+    v.vx = f.vx;
+    v.vy = f.vy;
+    v.face = f.face > 0 ? -1 : 1;
+  }
+
+  /** Fürst lässt los (getroffen, raus) */
+  private release(f: Fighter, now: number) {
+    const v = f.holding ? this.fighters.get(f.holding.id) : undefined;
+    f.holding = null;
+    if (v?.held?.by === f.id) this.letGo(v, now);
+  }
+
+  /** Gepackter kommt frei (Fürst getroffen/raus, selbst getroffen) */
+  private letGo(v: Fighter, now: number) {
+    const f = v.held ? this.fighters.get(v.held.by) : undefined;
+    v.held = null;
+    if (f?.holding?.id !== v.id) return;
+    f.holding = null;
+    if (f.dash?.vy !== undefined) f.dash = null;
+    f.busyUntil = Math.min(f.busyUntil, now + 200);
   }
 
   private setStick(f: Fighter, x: number, y: number) {
@@ -348,6 +465,7 @@ export class SmashGame implements MiniGame {
       if (f.state === 'respawn' && now >= f.respawnAt) this.respawn(f, now);
     }
     for (const f of live) this.control(f, now, dt);
+    for (const f of live) if (f.state === 'fight') this.updateHold(f, now);
 
     // Physik in Teilschritten, damit niemand durch dünne Plattformen fällt
     const steps = SMASH.SUBSTEPS;
@@ -356,11 +474,14 @@ export class SmashGame implements MiniGame {
       const ts = t - dt * 1000 + ((i + 1) * dt * 1000) / steps;
       for (const f of live) if (f.state === 'fight') this.physics(f, sdt, now, ts);
     }
+    for (const f of live) if (f.held && f.state === 'fight') this.pinHeld(f, now);
     this.separate(live, dt);
 
     for (const f of live) if (f.state === 'fight') this.checkAttack(f, now);
     this.updateProjectiles(now, dt, t);
     this.updateItems(now, dt, t);
+    // Gepackte zuerst: reißt der Fürst jemanden mit in die Tiefe, fliegt das Opfer zuerst raus
+    for (const f of live) if (f.held && f.state === 'fight') this.checkBlast(f, now);
     for (const f of live) if (f.state === 'fight') this.checkBlast(f, now);
 
     const alive = [...this.fighters.values()].filter((f) => f.state !== 'out');
@@ -371,11 +492,17 @@ export class SmashGame implements MiniGame {
   /** Eingaben in Bewegung, Angriffe und Spezialmoves übersetzen */
   private control(f: Fighter, now: number, dt: number) {
     f.buf = f.buf.filter((b) => b.until >= now);
-    const helpless = now < f.hitstunUntil || now < f.stunUntil;
+    const helpless = now < f.hitstunUntil || now < f.stunUntil || !!f.held;
     if (f.dizzy && now >= f.stunUntil) f.dizzy = false;
     const busy = now < f.busyUntil;
     if (f.attack && now >= f.busyUntil && f.attack.kind !== 'slam') f.attack = null;
     if (f.dash && now >= f.dash.until) f.dash = null;
+    // Finsterfaust umdrehen: gleich nach dem Drücken Stick nach hinten → dreht sich um und haut stärker zu
+    const fa = f.attack;
+    if (fa?.kind === 'faust' && !fa.rev && now - fa.t0 < FUERST_HOLD.FAUST_TURN_MS && Math.abs(f.sx) > 0.5 && Math.sign(f.sx) !== f.face) {
+      fa.rev = true;
+      f.face = f.face > 0 ? -1 : 1;
+    }
 
     // Luftmatratze: erst hoch, dann runter klatschen
     if (f.matratze) {
@@ -399,7 +526,8 @@ export class SmashGame implements MiniGame {
       if (f.shield <= 0) this.breakShield(f, now);
     } else f.shield = Math.min(SMASH.SHIELD_MAX, f.shield + SMASH.SHIELD_REGEN * dt);
 
-    if (helpless) return;
+    // Wer jemanden festhält, kann nichts anderes tun (auch nicht wegspringen)
+    if (helpless || f.holding) return;
 
     // Durch weiche Plattformen fallen: "runter" kurz gedrückt halten
     if (grounded && !busy && !f.shieldOn && f.sy > 0.6 && Math.abs(f.sx) < 0.6 && now - f.downSince > 170 && !this.stage.platforms[f.ground].solid) {
@@ -582,6 +710,8 @@ export class SmashGame implements MiniGame {
   // ---------------------------------------------------------------- Physik
 
   private physics(f: Fighter, dt: number, now: number, t: number) {
+    // Gepackt: klebt am Fürsten (pinHeld nach der Physik)
+    if (f.held) return;
     const B = f.body;
     const dash = f.dash && now < f.dash.until ? f.dash : null;
     const stunned = now < f.hitstunUntil;
@@ -692,6 +822,19 @@ export class SmashGame implements MiniGame {
     f.sprungUsed = false;
     f.griffUsed = false;
     f.floatUntil = 0;
+    const h = f.holding;
+    if (h?.kind === 'griff' && h.air) {
+      // In der Luft gepackt und mit runtergerissen: Aufschlag
+      const v = this.fighters.get(h.id);
+      f.dash = null;
+      f.attack = null;
+      f.vx = 0;
+      f.busyUntil = now + 320;
+      if (v) {
+        this.pinHeld(v, now);
+        this.slam(f, v, FUERST_HITS.griffSlamAir, now, 0.9);
+      } else f.holding = null;
+    }
     if (f.attack?.kind === 'tritt' && f.dash?.vy !== undefined) {
       // Sturztritt schlägt auf: kurze Landeverzögerung, Staub
       f.attack = null;
@@ -748,8 +891,9 @@ export class SmashGame implements MiniGame {
     if (!a) return;
     const { def } = a;
     if (now < a.t0 + def.startup || now > a.t0 + def.startup + def.active) return;
-    // Schattengriff packt nur einen
-    if (a.kind === 'griff' && a.hit.size) return;
+    // Schattengriff und -sprung packen nur einen
+    const grabbing = a.kind === 'griff' || a.kind === 'sprung';
+    if (grabbing && (a.hit.size || f.holding)) return;
     const bx = f.face > 0 ? f.x + def.box.x : f.x - def.box.x - def.box.w;
     const by = f.y + def.box.y;
     const centered = def.box.x < 0;
@@ -757,16 +901,24 @@ export class SmashGame implements MiniGame {
       if (o === f || o.state !== 'fight' || a.hit.has(o.id)) continue;
       const hb = this.hurtbox(o);
       if (bx < hb.x + hb.w && bx + def.box.w > hb.x && by < hb.y + hb.h && by + def.box.h > hb.y) {
+        if (grabbing) {
+          if (!this.grab(f, o, a.kind as 'griff' | 'sprung', now)) continue;
+          a.hit.add(o.id);
+          break;
+        }
         a.hit.add(o.id);
         const dir = centered ? Math.sign(o.x - f.x) || f.face : f.face;
-        if (a.kind === 'griff') {
-          // Zugepackt: Ansturm endet, Schattenflammen am Opfer
+        if (a.kind === 'faust') this.pushFx('dark', bx + def.box.w / 2, by + def.box.h / 2, 1, f.id);
+        this.hit(o, f, a.kind === 'faust' && a.rev ? FUERST_HITS.faustRev : def.hit, dir, now);
+        if (a.kind === 'tritt' && f.dash?.vy !== undefined) {
+          // Sturztritt aus der Luft trifft: prallt ab (statt weiter in die Tiefe zu stürzen)
           f.dash = null;
-          f.vx = 0;
-          this.pushFx('dark', o.x, o.y - o.body.h / 2, 0.8, o.id);
-        } else if (a.kind === 'faust') this.pushFx('dark', bx + def.box.w / 2, by + def.box.h / 2, 1, f.id);
-        this.hit(o, f, def.hit, dir, now);
-        if (a.kind === 'griff') break;
+          f.attack = null;
+          f.vy = -240;
+          f.vx = -f.face * 90;
+          f.busyUntil = now + 200;
+          break;
+        }
       }
     }
   }
@@ -795,6 +947,9 @@ export class SmashGame implements MiniGame {
     }
     o.armorUntil = 0;
     o.dash = null;
+    // Getroffen: Fürst lässt los bzw. Gepackter kommt frei
+    if (o.holding) this.release(o, now);
+    if (o.held) this.letGo(o, now);
     o.attack = null;
     o.matratze = null;
     o.floatUntil = 0;
@@ -853,6 +1008,8 @@ export class SmashGame implements MiniGame {
       }
     } else this.ctx.log?.('selfout', { p: f.id });
     f.lastHitBy = null;
+    if (f.holding) this.release(f, now);
+    if (f.held) this.letGo(f, now);
     f.attack = null;
     f.matratze = null;
     f.dash = null;
@@ -894,6 +1051,8 @@ export class SmashGame implements MiniGame {
       sprungUsed: false,
       griffUsed: false,
       dash: null,
+      held: null,
+      holding: null,
       armorUntil: 0,
       buf: [],
     });
@@ -1059,6 +1218,7 @@ export class SmashGame implements MiniGame {
   }
 
   private anim(f: Fighter, now: number): SmashAnim {
+    if (f.held) return 'stun';
     if (f.dizzy && now < f.stunUntil) return 'dizzy';
     if (now < f.stunUntil) return 'stun';
     if (now < f.hitstunUntil) return 'hurt';
@@ -1114,6 +1274,7 @@ export class SmashGame implements MiniGame {
               ...this.charSnap(f, now),
               hold: f.hold,
               inv: now < f.invUntil,
+              ...(f.held ? { held: true } : {}),
               ...(f.state === 'fight' && !this.ctx.isConnected(f.id) ? { away: true } : {}),
               state: f.state,
               kos: f.kos,
