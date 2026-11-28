@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-25T01:30+00:00",
+  "updated": "2026-11-28T19:30+00:00",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
@@ -138,6 +138,11 @@
     }
   ],
   "done": [
+    {
+      "title": "Smash-Arena: Finsterfürst als spielbare Figur (Wunsch von Anton) – eigener Dunkelritter, schwer und langsam, Spezialmoves nach dem Vorbild: Finsterfaust (Rüstung, umdrehbar), Schattengriff (packt durchs Schild, hinschmettern bzw. gemeinsam abstürzen), Schattensprung (packt + Explosion), Sturztritt; Wahl in der Aufwärmrunde, test:smash",
+      "pr": 126,
+      "date": "2026-11-28"
+    },
     {
       "title": "Igel-Krieg wird Waschbär-Bande: Waschbären, Campinginsel am See, Waffen passend zum Thema, eigene 16×16-Pixel-Icons statt Emojis",
       "pr": 125,
@@ -687,7 +692,7 @@
     },
     "smash": {
       "status": "umgesetzt",
-      "notes": "Max. 8 Spieler, SnapBuffer-Glättung, Parallax (#79, #83, #84)"
+      "notes": "Wunsch von Anton: einen schweren Bösewicht spielen → Finsterfürst als wählbare Figur mit vier Spezialmoves nach dem Vorbild (packen, hinschmettern, Schattenexplosion, umdrehbare Faust; #126) · vorher: Max. 8 Spieler, SnapBuffer-Glättung, Parallax (#79, #83, #84)"
     },
     "autoball": {
       "status": "umgesetzt",

@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
 import type { GameState, SmashFighter, SmashFx, SmashState } from '../../shared/types';
 import { WORLD } from '../../shared/flunky';
-import { SMASH, SMASH_STAGES, type SmashPlatform, pctColor, platformPos } from '../../shared/smash';
+import { FUERST, SMASH, SMASH_BODY, SMASH_STAGES, type SmashPlatform, pctColor, platformPos } from '../../shared/smash';
 import * as A from '../art/smash';
 import { bus, getState, playerById } from './store';
-import { avatarSprite, ensurePortrait, playAvatar } from './textures';
+import { avatarSprite, ensureAvatarSheet, ensureFuerstPortrait, ensureFuerstSheet, ensurePortrait, playAvatar, swapSheet } from './textures';
 import { pcol } from './playerColor';
 import { ensureTex, txt } from './ui';
 import { Juice } from './juice';
@@ -19,6 +19,8 @@ type C = Phaser.GameObjects.Container;
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 const ATTACK_ANIMS = new Set(['jab', 'side', 'up', 'down', 'nair', 'dair']);
 const HUD_Y = 236;
+/** Hurtbox-Höhe der Figur (Finsterfürst ist größer) – Schild, Namensschild, Effekte richten sich danach */
+const bodyH = (f: SmashFighter) => (f.char === 'fuerst' ? SMASH_BODY.fuerst.h : SMASH.H);
 
 interface Fig {
   root: C;
@@ -37,6 +39,11 @@ interface Fig {
   trailAt: number;
   color: number;
   visible: boolean;
+  /** Figur, die das Sprite gerade zeigt */
+  char: 'self' | 'fuerst';
+  /** Finsterfaust: holt gerade aus / wann zugeschlagen wurde */
+  charging: boolean;
+  releaseAt: number;
 }
 
 interface Card {
@@ -45,6 +52,7 @@ interface Card {
   pctSign: Phaser.GameObjects.Text;
   stocks: Phaser.GameObjects.Graphics;
   out: Phaser.GameObjects.Text;
+  portrait: Phaser.GameObjects.Image | null;
   key: string;
 }
 
@@ -186,9 +194,25 @@ export class SmashScene extends Phaser.Scene {
     const tag = txt(this, 0, -SMASH.H - 18, (pl?.name ?? '?').replace(/^Bot\s+/, '').slice(0, 5), { color: hex(color) });
     root.add([img, held, prop, swoosh, shield, tag]);
     this.actL.add(root);
-    f = { root, img, shield, prop, held, tag, swoosh, x: 0, y: 0, atkSeq: -1, atkAt: 0, atkAnim: '', spin: 0, trailAt: 0, color, visible: false };
+    f = { root, img, shield, prop, held, tag, swoosh, x: 0, y: 0, atkSeq: -1, atkAt: 0, atkAnim: '', spin: 0, trailAt: 0, color, visible: false, char: 'self', charging: false, releaseAt: 0 };
     this.figs.set(id, f);
     return f;
+  }
+
+  /** Sprite auf die gewählte Figur umstellen (Finsterfürst mit Umhang in der Spielerfarbe bzw. eigener Avatar) */
+  private applyChar(id: string, g: Fig, char: 'self' | 'fuerst') {
+    if (g.char === char) return;
+    g.char = char;
+    const pl = playerById(id);
+    const key = char === 'fuerst' ? ensureFuerstSheet(this, hex(g.color)) : pl ? ensureAvatarSheet(this, pl.look) : null;
+    if (key) swapSheet(g.img, key);
+  }
+
+  /** Porträt für HUD-Karte und Randmarker */
+  private portraitKey(id: string, char: 'self' | 'fuerst' | undefined, color: number): string | null {
+    if (char === 'fuerst') return ensureFuerstPortrait(this, hex(color));
+    const pl = playerById(id);
+    return pl ? ensurePortrait(this, pl.look) : null;
   }
 
   private buildCards(st: SmashState) {
@@ -208,7 +232,9 @@ export class SmashScene extends Phaser.Scene {
       bg.fillStyle(color, 1).fillRect(1, 0, cw - 2, 2);
       bg.lineStyle(1, 0x5e3518, 1).strokeRect(1.5, 0.5, cw - 3, 33);
       root.add(bg);
-      if (pl) root.add(this.add.image(4, 4, ensurePortrait(this, pl.look)).setOrigin(0, 0));
+      const ptKey = this.portraitKey(id, st.fighters[id]?.char, color);
+      const portrait = ptKey ? this.add.image(4, 4, ptKey).setOrigin(0, 0) : null;
+      if (portrait) root.add(portrait);
       // Schmale Karten (viele Spieler): kein Name, die Leben stehen neben dem Porträt
       const narrow = cw < 84;
       if (!narrow) {
@@ -223,7 +249,7 @@ export class SmashScene extends Phaser.Scene {
       const out = txt(this, tiny ? cw / 2 : narrow ? cw / 2 + 8 : cw / 2, narrow ? 21 : 19, 'RAUS', { color: '#a7a39a', origin: [0.5, 0] }).setVisible(false);
       root.add([stocks, pct, pctSign, out]);
       this.hud.add(root);
-      this.cards.set(id, { root, pct, pctSign, stocks, out, key: '' });
+      this.cards.set(id, { root, pct, pctSign, stocks, out, portrait, key: '' });
     });
   }
 
@@ -293,10 +319,12 @@ export class SmashScene extends Phaser.Scene {
     for (const [id, f] of Object.entries(st.fighters)) {
       const c = this.cards.get(id);
       if (!c) continue;
-      const key = `${f.pct}-${f.stocks}-${f.state}`;
+      const key = `${f.pct}-${f.stocks}-${f.state}-${f.char ?? ''}`;
       if (key === c.key) continue;
       const prevPct = Number(c.key.split('-')[0] || 0);
       c.key = key;
+      const ptKey = this.portraitKey(id, f.char, this.figs.get(id)?.color ?? 0xffffff);
+      if (ptKey && c.portrait && c.portrait.texture.key !== ptKey) c.portrait.setTexture(ptKey);
       const out = f.state === 'out';
       c.pct.setText(String(f.pct)).setColor(pctColor(f.pct)).setVisible(!out);
       c.pctSign.setColor(pctColor(f.pct)).setVisible(!out);
@@ -365,6 +393,41 @@ export class SmashScene extends Phaser.Scene {
         this.floatText(fx.x, fx.y - 16, '!?', '#ffd25e');
         sfx('bonk', { x: fx.x });
         break;
+      case 'armor': {
+        // Rüstung der Finsterfaust steckt den Treffer weg
+        const r = this.add.circle(fx.x, fx.y, 10, 0xb77cff, 0).setStrokeStyle(2, 0xb77cff, 1);
+        this.fxL.add(r);
+        this.tweens.add({ targets: r, scale: 1.8, alpha: 0, duration: 260, onComplete: () => r.destroy() });
+        this.star(fx.x, fx.y, 0.5 + fx.p * 0.6, 0xb77cff);
+        sfx('crack', { x: fx.x, pitch: 1.5, vol: 0.5 });
+        break;
+      }
+      case 'dark':
+        // Schattenflammen: Zupacken, Sprung, Aufschlag – volle Stärke = Finsterfaust trifft
+        this.juice.burst(fx.x, fx.y, 'shadow', 6 + Math.round(fx.p * 16));
+        if (fx.p >= 0.8) {
+          // ≥ 0,95 Finsterfaust trifft · ≥ 0,8 Schattenexplosion, Hinschmettern, Aufschlag
+          const big = fx.p >= 0.95;
+          sfx('boom', { x: fx.x, pitch: big ? 0.7 : 0.95, vol: big ? 0.9 : 0.65 });
+          this.cameras.main.shake(big ? 260 : 160, big ? 0.014 : 0.008);
+          if (big) {
+            this.juice.hitStop(90);
+            this.juice.zoomPunch(0.06, 300);
+          }
+          const ring = this.add.circle(fx.x, fx.y, 8, 0x9b5fc0, 0.6).setStrokeStyle(3, 0xf2dcff, 1);
+          this.fxL.add(ring);
+          this.tweens.add({ targets: ring, scale: big ? 4 : 3, alpha: 0, duration: 380, onComplete: () => ring.destroy() });
+        } else if (fx.p < 0.4) sfx('crack', { x: fx.x, pitch: 1.8, vol: 0.4 }); // Schattenstoß beim Festhalten
+        else sfx('whoosh', { x: fx.x, pitch: 0.6, vol: 0.6 });
+        break;
+      case 'morph': {
+        const f = fx.id ? st.fighters[fx.id] : undefined;
+        this.juice.burst(fx.x, fx.y, 'shadow', 26);
+        this.juice.burst(fx.x, fx.y, 'smoke', 8);
+        sfx('powerup', { x: fx.x, pitch: f?.char === 'fuerst' ? 0.6 : 1.1 });
+        if (f?.char === 'fuerst') this.floatText(fx.x, fx.y - 30, FUERST.name, '#c495e0');
+        break;
+      }
       case 'heal':
         this.floatText(fx.x, fx.y - 6, `-${SMASH.ANANAS_HEAL}%`, '#9ad65a');
         sfx('powerup', { x: fx.x, vol: 0.7 });
@@ -498,12 +561,16 @@ export class SmashScene extends Phaser.Scene {
     g.y = y;
     g.visible = true;
     g.root.setVisible(true).setPosition(g.x, g.y);
+    this.applyChar(id, g, f.char ?? 'self');
+    const H = bodyH(f);
+    const fu = f.char === 'fuerst';
 
     const S = SMASH.SCALE;
     const img = g.img;
     img.setFlipX(f.face < 0).setOrigin(0.5, 1).setPosition(0, 0).setScale(S).setAngle(0).clearTint();
     g.root.setAlpha(f.away ? 0.4 : f.inv ? (Math.floor(time / 80) % 2 ? 0.45 : 0.9) : 1); // away = Verbindung weg
-    g.shield.setVisible(f.anim === 'shield');
+    g.shield.setVisible(f.anim === 'shield').setY(-H / 2);
+    g.tag.setY(-H - 18);
     g.prop.setVisible(false);
     g.swoosh.clear();
 
@@ -511,9 +578,18 @@ export class SmashScene extends Phaser.Scene {
       if (g.atkSeq >= 0) {
         g.atkAt = time;
         g.atkAnim = f.anim;
+        if (fu && f.anim === 'spec') this.fuerstSound(f, g.x);
       }
       g.atkSeq = f.atkSeq;
     }
+    // Finsterfaust: Moment des Zuschlags merken (Ausholen vorbei)
+    const charging = f.move === 'faust' && f.charge !== undefined;
+    if (g.charging && !charging && f.move === 'faust') {
+      g.releaseAt = time;
+      sfx('whoosh', { x: g.x, pitch: 0.55 });
+      this.juice.burst(g.x + f.face * 16, g.y - H * 0.6, 'shadow', 8);
+    }
+    g.charging = charging;
     if (f.anim !== 'hurt') g.spin = 0;
 
     switch (f.anim) {
@@ -528,16 +604,16 @@ export class SmashScene extends Phaser.Scene {
         img.setScale(S * 1.1, S * 0.72);
         break;
       case 'shield':
-        g.shield.setRadius(7 + (15 * f.shield) / 100).setFillStyle(g.color, 0.35);
+        g.shield.setRadius((7 + (15 * f.shield) / 100) * (fu ? 1.2 : 1)).setFillStyle(g.color, 0.35);
         break;
       case 'hurt': {
         g.spin += delta * this.buf.rate * 0.7 * (f.vx >= 0 ? 1 : -1);
-        img.setAngle(g.spin).setPosition(0, -SMASH.H / 2).setOrigin(0.5, 0.5);
+        img.setAngle(g.spin).setPosition(0, -H / 2).setOrigin(0.5, 0.5);
         if (Math.floor(time / 60) % 2) img.setTintFill(0xffffff);
         const speed = Math.hypot(f.vx, f.vy);
         if (speed > 200 && time - g.trailAt > 35) {
           g.trailAt = time;
-          const puff = this.add.circle(g.x, g.y - SMASH.H / 2, 3 + Math.min(5, speed / 120), speed > 420 ? 0xffd25e : 0xf4efe2, 0.8);
+          const puff = this.add.circle(g.x, g.y - H / 2, 3 + Math.min(5, speed / 120), speed > 420 ? 0xffd25e : 0xf4efe2, 0.8);
           this.fxL.add(puff);
           this.tweens.add({ targets: puff, scale: 0.2, alpha: 0, duration: 380, onComplete: () => puff.destroy() });
         }
@@ -545,14 +621,22 @@ export class SmashScene extends Phaser.Scene {
       }
       case 'stun':
       case 'dizzy':
+        if (f.held) {
+          // Vom Finsterfürsten gepackt: zappelt in Schattenflammen
+          img.setAngle(Math.sin(time / 40) * 8);
+          if (Math.floor(time / 90) % 2) img.setTint(0xc8a0ff);
+          this.darkTrail(g, time, H);
+          break;
+        }
         img.setAngle(Math.sin(time / 90) * 10);
-        this.drawStars(g, time);
+        this.drawStars(g, time, H);
         break;
       case 'throw':
         img.setX(f.face * 3).setAngle(f.face * 10);
         break;
       case 'spec':
-        this.drawSpecial(g, f, time);
+        if (fu) this.drawFuerstMove(g, f, time, H);
+        else this.drawSpecial(g, f, time);
         break;
       default:
         if (ATTACK_ANIMS.has(f.anim)) {
@@ -560,14 +644,107 @@ export class SmashScene extends Phaser.Scene {
           if (f.anim === 'down') img.setScale(S * 1.1, S * 0.8);
         }
     }
-    playAvatar(img, f.anim === 'run' ? 'walk' : f.anim === 'air' ? 'jump' : f.anim === 'hurt' || f.anim === 'stun' || f.anim === 'dizzy' ? 'hit' : 'idle');
+    // Rüstung (Finsterfaust beim Ausholen): violett flackern
+    if (f.armor && Math.floor(time / 70) % 2) img.setTint(0xd8b8ff);
+    const airMove = fu && f.anim === 'spec' && (f.move === 'sprung' || (f.move === 'tritt' && !f.ground));
+    playAvatar(img, f.anim === 'run' ? 'walk' : f.anim === 'air' || airMove ? 'jump' : f.anim === 'hurt' || f.anim === 'stun' || f.anim === 'dizzy' ? 'hit' : 'idle', fu && f.anim === 'run' ? 0.8 : 1);
     // Wisch-Effekt des Angriffs
     const since = time - g.atkAt;
-    if (since < 240 && ATTACK_ANIMS.has(g.atkAnim)) this.drawSwoosh(g, g.atkAnim, f.face, 1 - since / 240);
+    if (since < 240 && ATTACK_ANIMS.has(g.atkAnim)) this.drawSwoosh(g, g.atkAnim, f.face, 1 - since / 240, H);
 
     if (f.hold) {
-      g.held.setTexture(this.itemTex(f.hold)).setVisible(true).setPosition(f.face * 10, -SMASH.H * 0.62).setOrigin(0.5, 0.5);
+      g.held.setTexture(this.itemTex(f.hold)).setVisible(true).setPosition(f.face * 10, -H * 0.62).setOrigin(0.5, 0.5);
     } else g.held.setVisible(false);
+  }
+
+  /** Töne beim Start eines Fürsten-Moves */
+  private fuerstSound(f: SmashFighter, x: number) {
+    switch (f.move) {
+      case 'faust':
+        sfx('powerup', { x, pitch: 0.45, vol: 0.8 });
+        break;
+      case 'griff':
+        sfx('whoosh', { x, pitch: 0.7 });
+        break;
+      case 'sprung':
+        sfx('jump', { x, pitch: 0.6 });
+        sfx('whoosh', { x, pitch: 0.8, delay: 0.04 });
+        break;
+      case 'tritt':
+        sfx('whoosh', { x, pitch: 0.9 });
+        break;
+    }
+  }
+
+  /** Spezialmoves des Finsterfürsten: Haltung des Sprites + violette Schatten-Effekte (Koordinaten relativ zu den Füßen) */
+  private drawFuerstMove(g: Fig, f: SmashFighter, time: number, H: number) {
+    const img = g.img;
+    const s = g.swoosh;
+    const face = f.face;
+    switch (f.move) {
+      case 'faust': {
+        if (f.charge !== undefined) {
+          // Ausholen: zurücklehnen, die Faust glüht immer stärker, Funken werden angesogen
+          img.setX(-face * 2).setAngle(-face * 8);
+          const fx = -face * 9;
+          const fy = -H * 0.55;
+          const r = 2 + f.charge * 7 + Math.sin(time / 50) * 0.8;
+          s.fillStyle(0x3a1d5c, 0.5).fillCircle(fx, fy, r + 3);
+          s.fillStyle(0x9b5fc0, 0.85).fillCircle(fx, fy, r);
+          s.fillStyle(0xf2dcff, 0.95).fillCircle(fx, fy, r * 0.4);
+          if (time - g.trailAt > 50) {
+            g.trailAt = time;
+            const a = Math.random() * Math.PI * 2;
+            const d = this.add.rectangle(g.x + fx + Math.cos(a) * 20, g.y + fy + Math.sin(a) * 16, 2, 2, 0xb77cff, 1);
+            this.fxL.add(d);
+            this.tweens.add({ targets: d, x: g.x + fx, y: g.y + fy, alpha: 0.2, duration: 220, onComplete: () => d.destroy() });
+          }
+        } else {
+          // Zuschlag: nach vorn geworfen, violette Druckwelle vor der Faust
+          img.setX(face * 4).setAngle(face * 12);
+          const k = Math.max(0, 1 - (time - g.releaseAt) / 260);
+          if (k > 0) {
+            s.fillStyle(0x9b5fc0, 0.7 * k).fillCircle(face * 22, -H * 0.6, 7 + (1 - k) * 10);
+            s.lineStyle(2, 0xf2dcff, k).strokeCircle(face * 22, -H * 0.6, 5 + (1 - k) * 15);
+          }
+        }
+        break;
+      }
+      case 'griff':
+        // Vorstürmen mit ausgestreckter Hand voller Schattenflammen
+        img.setX(face * 3).setAngle(face * 16);
+        s.fillStyle(0x6c2fb0, 0.8).fillCircle(face * 15, -H * 0.62, 5 + Math.sin(time / 40) * 1.5);
+        s.fillStyle(0xb77cff, 0.95).fillCircle(face * 15, -H * 0.62, 2.5);
+        this.darkTrail(g, time, H);
+        break;
+      case 'sprung':
+        // Steil nach oben, Schattenwirbel über dem Kopf
+        img.setScale(SMASH.SCALE * 0.92, SMASH.SCALE * 1.1).setAngle(face * 6);
+        s.lineStyle(3, 0x9b5fc0, 0.85);
+        s.beginPath();
+        s.arc(0, -H - 2, 12, Phaser.Math.DegToRad(190 + (time / 3) % 40), Phaser.Math.DegToRad(350 + (time / 3) % 40), false);
+        s.strokePath();
+        this.darkTrail(g, time, H);
+        break;
+      case 'tritt':
+        // Am Boden Rutschtritt (nach hinten gelehnt), in der Luft schräg nach unten
+        img.setAngle(face * (f.ground ? -18 : 32));
+        s.fillStyle(0x9b5fc0, 0.8).fillCircle(face * 11, -5, 4.5);
+        s.fillStyle(0xf2dcff, 0.9).fillCircle(face * 11, -5, 2);
+        this.darkTrail(g, time, H);
+        break;
+      default:
+        img.setX(face * 3).setAngle(face * 10);
+    }
+  }
+
+  /** Spur aus Schattenflammen hinter dem Fürsten */
+  private darkTrail(g: Fig, time: number, H: number) {
+    if (time - g.trailAt < 30) return;
+    g.trailAt = time;
+    const puff = this.add.circle(g.x + (Math.random() - 0.5) * 6, g.y - H / 2 + (Math.random() - 0.5) * H * 0.6, 2.5 + Math.random() * 2.5, Math.random() < 0.5 ? 0x6c2fb0 : 0x9b5fc0, 0.75);
+    this.fxL.add(puff);
+    this.tweens.add({ targets: puff, y: puff.y - 6, scale: 0.2, alpha: 0, duration: 340, onComplete: () => puff.destroy() });
   }
 
   private drawSpecial(g: Fig, f: SmashFighter, time: number) {
@@ -591,10 +768,13 @@ export class SmashScene extends Phaser.Scene {
     }
   }
 
-  private drawSwoosh(g: Fig, anim: string, face: number, a: number) {
+  private drawSwoosh(g: Fig, anim: string, face: number, a: number, H = SMASH.H) {
     const s = g.swoosh;
-    const H = SMASH.H;
-    const arc = (cx: number, cy: number, r: number, from: number, to: number) => {
+    // Größere Figur (Finsterfürst): größere Bögen
+    const k = H / SMASH.H;
+    const arc = (cx: number, cy: number, r0: number, from: number, to: number) => {
+      const r = r0 * k;
+      cx *= k;
       s.lineStyle(5, 0xffffff, a * 0.9);
       s.beginPath();
       s.arc(cx, cy, r, Phaser.Math.DegToRad(from), Phaser.Math.DegToRad(to), false);
@@ -627,11 +807,11 @@ export class SmashScene extends Phaser.Scene {
     }
   }
 
-  private drawStars(g: Fig, time: number) {
+  private drawStars(g: Fig, time: number, H = SMASH.H) {
     const s = g.swoosh;
     for (let i = 0; i < 3; i++) {
       const a = time / 180 + (i * Math.PI * 2) / 3;
-      s.fillStyle(0xffd25e, 1).fillRect(Math.cos(a) * 10 - 1.5, -SMASH.H - 6 + Math.sin(a) * 3 - 1.5, 3, 3);
+      s.fillStyle(0xffd25e, 1).fillRect(Math.cos(a) * 10 - 1.5, -H - 6 + Math.sin(a) * 3 - 1.5, 3, 3);
     }
   }
 
@@ -701,14 +881,16 @@ export class SmashScene extends Phaser.Scene {
         m?.setVisible(false);
         continue;
       }
+      const ptKey = this.portraitKey(id, f.char, g.color);
       if (!m) {
-        const pl = playerById(id);
         m = this.add.container(0, 0);
         m.add(this.add.circle(0, 0, 12, g.color, 1).setStrokeStyle(2, 0x2d1b12));
-        if (pl) m.add(this.add.image(0, 1, ensurePortrait(this, pl.look)).setOrigin(0.5, 0.5));
+        if (ptKey) m.add(this.add.image(0, 1, ptKey).setOrigin(0.5, 0.5).setName('pt'));
         this.hud.add(m);
         this.markers.set(id, m);
       }
+      const pt = m.getByName('pt') as Phaser.GameObjects.Image | null;
+      if (pt && ptKey && pt.texture.key !== ptKey) pt.setTexture(ptKey);
       m.setVisible(true).setPosition(Phaser.Math.Clamp(sx, 14, WORLD.W - 14), Phaser.Math.Clamp(sy, 14, HUD_Y - 14));
     }
   }

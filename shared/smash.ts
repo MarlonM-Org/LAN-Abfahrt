@@ -123,6 +123,8 @@ export interface HitData {
   fixed?: boolean;
   /** Betäubt statt wegzuschleudern (ms) */
   stun?: number;
+  /** Zupacken (Schattengriff): geht durchs Schild und durch Rüstung */
+  grab?: boolean;
 }
 
 export interface AttackDef extends HitData {
@@ -181,6 +183,93 @@ export const ITEM_HITS = {
 };
 
 export const BOMB_RADIUS = 34;
+
+// ------------------------------------------------------------------ Figuren
+
+/**
+ * Wer man in der Arena ist: man selbst (eigener Avatar, zufälliges Urlaubs-Spezial) oder der Finsterfürst –
+ * ein schwerer, langsamer Brocken mit eigenen Schlägen und vier Spezialmoves (SPEZIAL + Stick-Richtung).
+ * Gewählt wird am Handy in der Aufwärmrunde (und im Countdown); die Wahl gilt für den ganzen Abend.
+ */
+export type SmashCharId = 'self' | 'fuerst';
+
+export interface SmashBody {
+  run: number;
+  air: number;
+  jumpV: number;
+  airJumpV: number;
+  airJumps: number;
+  maxFall: number;
+  fastFall: number;
+  /** Hurtbox (Ursprung = Füße, Mitte) */
+  w: number;
+  h: number;
+  /** Faktor auf den eingesteckten Rückstoß (kleiner = schwerer, fliegt später weg) */
+  weight: number;
+}
+
+export const SMASH_BODY: Record<SmashCharId, SmashBody> = {
+  self: { run: SMASH.RUN, air: SMASH.AIR_SPEED, jumpV: SMASH.JUMP_V, airJumpV: SMASH.AIR_JUMP_V, airJumps: SMASH.AIR_JUMPS, maxFall: SMASH.MAX_FALL, fastFall: SMASH.FAST_FALL, w: SMASH.W, h: SMASH.H, weight: 1 },
+  fuerst: { run: 104, air: 98, jumpV: 395, airJumpV: 350, airJumps: 1, maxFall: 440, fastFall: 610, w: 20, h: 42, weight: 0.8 },
+};
+
+export const FUERST = {
+  name: 'Finsterfürst',
+  short: 'Fürst',
+};
+
+/** Normale Schläge des Finsterfürsten: mehr Schaden und Wucht, dafür langsamer (Hitboxen passend zur größeren Figur) */
+export const FUERST_ATTACKS: Record<AttackId, AttackDef> = {
+  jab: { startup: 70, active: 100, end: 150, dmg: 6, angle: 34, base: 105, scale: 1.6, box: { x: 7, y: -31, w: 22, h: 14 } },
+  side: { startup: 180, active: 110, end: 300, dmg: 14, angle: 36, base: 180, scale: 3.6, box: { x: 6, y: -32, w: 30, h: 17 } },
+  up: { startup: 110, active: 140, end: 240, dmg: 12, angle: 84, base: 165, scale: 3.2, box: { x: -16, y: -60, w: 32, h: 22 } },
+  down: { startup: 120, active: 110, end: 260, dmg: 11, angle: 24, base: 140, scale: 2.5, box: { x: -28, y: -10, w: 56, h: 12 } },
+  nair: { startup: 80, active: 160, end: 160, dmg: 10, angle: 42, base: 130, scale: 2.2, box: { x: -17, y: -40, w: 34, h: 34 } },
+  dair: { startup: 140, active: 120, end: 260, dmg: 14, angle: -80, base: 120, scale: 2.1, box: { x: -12, y: -8, w: 24, h: 16 } },
+};
+
+/** Spezialmoves des Finsterfürsten – SPEZIAL ohne Richtung, zur Seite, nach oben, nach unten */
+export type FuerstMove = 'faust' | 'griff' | 'sprung' | 'tritt';
+
+export const FUERST_MOVES: Record<FuerstMove, { name: string; short: string; dir: string; text: string; cooldown: number }> = {
+  faust: { name: 'Finsterfaust', short: 'Faust', dir: '●', text: 'Holt aus und haut gewaltig zu, steckt dabei Treffer weg. Gleich Stick zurück = umdrehen.', cooldown: 2400 },
+  griff: { name: 'Schattengriff', short: 'Griff', dir: '◀▶', text: 'Stürmt vor und packt, auch durchs Schild: am Boden hinschmettern, in der Luft mitreißen.', cooldown: 1800 },
+  sprung: { name: 'Schattensprung', short: 'Sprung', dir: '▲', text: 'Schießt hoch, packt, wen er erwischt, und sprengt ihn weg. Einmal pro Sprung.', cooldown: 0 },
+  tritt: { name: 'Sturztritt', short: 'Tritt', dir: '▼', text: 'Flammentritt nach vorn, in der Luft schräg runter – trifft er, prallt er ab.', cooldown: 1500 },
+};
+
+export const FUERST_MOVE_IDS = Object.keys(FUERST_MOVES) as FuerstMove[];
+
+export const FUERST_HITS = {
+  faust: { dmg: 24, angle: 38, base: 200, scale: 3.9 } as HitData,
+  /** Umgedrehte Faust (gleich nach dem Drücken Stick nach hinten): noch etwas stärker */
+  faustRev: { dmg: 28, angle: 38, base: 215, scale: 4.3 } as HitData,
+  /** Griff-Hitbox packt nur – Schaden kommt beim Hinschmettern */
+  griff: { dmg: 0, angle: 0, base: 0, scale: 0, grab: true } as HitData,
+  /** Am Boden hingeschmettert: kaum Rückstoß, liegt kurz benommen (Zeit für einen Nachschlag) */
+  griffSlam: { dmg: 12, angle: 90, base: 0, scale: 0, fixed: true, stun: 700, grab: true } as HitData,
+  /** In der Luft gepackt, mit nach unten gerissen und aufgeschlagen */
+  griffSlamAir: { dmg: 14, angle: 80, base: 150, scale: 1.6, grab: true } as HitData,
+  /** Schattensprung packt nur – dann zwei Schattenstöße (je SPRUNG_TICK %) und die Explosion */
+  sprung: { dmg: 0, angle: 0, base: 0, scale: 0, grab: true } as HitData,
+  sprungBoom: { dmg: 7, angle: 78, base: 155, scale: 1.8, grab: true } as HitData,
+  tritt: { dmg: 12, angle: 32, base: 140, scale: 2.3 } as HitData,
+  trittLuft: { dmg: 12, angle: 42, base: 140, scale: 2.2 } as HitData,
+};
+
+/** Festhalten: Schattengriff am Boden bis zum Hinschmettern, Schattensprung bis zur Explosion (ms) */
+export const FUERST_HOLD = { GRIFF_MS: 260, SPRUNG_MS: 300, SPRUNG_TICKS: [100, 200], SPRUNG_TICK: 2, FAUST_TURN_MS: 220 };
+
+/** Ab diesem Rückstoß bricht die Rüstung der Finsterfaust doch (sonst steckt er alles weg) */
+export const FUERST_ARMOR_MAX_KB = 380;
+
+/** SPEZIAL + Stick → welcher Move (gleiche Schwellen wie bei den normalen Schlägen) */
+export function fuerstMoveFor(x: number, y: number): FuerstMove {
+  if (y < -0.5 && -y >= Math.abs(x)) return 'sprung';
+  if (y > 0.5 && y >= Math.abs(x)) return 'tritt';
+  if (Math.abs(x) > 0.35) return 'griff';
+  return 'faust';
+}
 
 /** Rückstoß-Stärke nach dem Treffer (Prozent nach Schaden) */
 export function knockback(h: HitData, pctAfter: number) {

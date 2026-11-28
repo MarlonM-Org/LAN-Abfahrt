@@ -40,6 +40,7 @@ import { KartGame } from './kart';
 import { TurmGame } from './turm';
 import { IgelGame } from './igel';
 import { SmashGame } from './smash';
+import type { SmashCharId } from '../shared/smash';
 import { Leaderboard } from './leaderboard';
 import { SessionBoard } from './session';
 import { ARCADE_COOP_POINTS, ARCADE_RANDOM, COCKTAIL_PRICE, TURNIER_CUSTOM, TURNIER_KINDS, TURNIER_PLAYLISTS, arcadePoints, fitsPlayers, seriesLabel } from '../shared/games';
@@ -768,6 +769,8 @@ export class Room {
   private introSeq = 0;
   /** Spiele, die heute (seit Serverstart) schon liefen → kürzere Ansage auf der Regelkarte */
   private introSeen = new Set<MiniKind>();
+  /** Smash-Arena: gewählte Figur pro Spieler (Aufwärmrunde → echtes Spiel → „Nochmal“, gilt den ganzen Abend) */
+  private smashPicks = new Map<string, SmashCharId>();
 
   /**
    * Minispiel starten – vorher die Regelkarte (Ziel, Steuerung, „Bereit!“) bzw. bei Echtzeit-Spielen
@@ -1037,7 +1040,7 @@ export class Room {
       case 'igel':
         return new IgelGame(ids, ctx);
       case 'smash':
-        return new SmashGame(ids, ctx);
+        return new SmashGame(ids, ctx, this.smashPicks);
       case 'stillepost':
         return new StillepostGame(ids, ctx, this.posts.all);
       case 'fangen':
