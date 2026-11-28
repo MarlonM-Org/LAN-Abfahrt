@@ -1237,6 +1237,14 @@ export class Bot {
 
     if (m.kind === 'igel') igelBot(this, m.state);
 
+    // Smash-Arena: manche Bots nehmen im Countdown den Finsterfürsten (SMASH_FUERST=1: alle), so wird er mitgetestet
+    if (m.kind === 'smash' && m.state.pick && m.state.fighters[this.id] && !m.state.fighters[this.id].char) {
+      this.once(`smash-char-${s.miniSeq ?? 0}`, async () => {
+        await sleep(rand(100, 600));
+        if (process.env.SMASH_FUERST === '1' || Math.random() < 0.4) this.send('char', { c: 'fuerst' });
+      });
+    }
+
     if (m.kind === 'smash' && m.state.sub === 'fight') {
       const me2 = m.state.fighters[this.id];
       if (me2?.state === 'fight') this.once('smash', async () => {
@@ -2178,6 +2186,10 @@ export function smashThink(bot: SmashBrainHost & { id: string }, mem: { shieldUn
       if (me.jumps > 0) {
         mem.lastJump = now;
         btn('jump', dir, 0);
+      } else if (me.char === 'fuerst') {
+        // Schattensprung (einmal pro Sprung – der Server ignoriert Wiederholungen)
+        mem.lastJump = now;
+        btn('b', dir * 0.3, -1);
       } else if (me.special === 'schirm' && me.cd === 0) {
         mem.lastJump = now;
         btn('b', dir, 0);
@@ -2245,6 +2257,24 @@ export function smashThink(bot: SmashBrainHost & { id: string }, mem: { shieldUn
       if (t.pct > 80 || r < 0.45) btn('a', sgn, 0);
       else if (r < 0.7) btn('a', 0, me.ground ? 1 : 0);
       else btn('a', 0, 0);
+    }
+    return;
+  }
+  if (me.char === 'fuerst') {
+    if (me.cd > 0 || now - mem.lastB < 700 || !me.ground || Math.abs(dy) > 20) return;
+    const r = Math.random();
+    const near = Math.abs(dx) < 36 && me.face === sgn;
+    const mid = Math.abs(dx) > 30 && Math.abs(dx) < 90;
+    // Faust auf wehrlose/nahe Gegner, Griff gegen Schilde und auf Distanz, ab und zu ein Rutschtritt
+    if (near && (t.anim === 'hurt' || t.anim === 'dizzy' || t.anim === 'stun' || r < 0.12)) {
+      mem.lastB = now;
+      btn('b', 0, 0);
+    } else if (mid && (t.anim === 'shield' || r < 0.25)) {
+      mem.lastB = now;
+      btn('b', sgn, 0);
+    } else if (Math.abs(dx) < 60 && r < 0.06) {
+      mem.lastB = now;
+      btn('b', 0, 1);
     }
     return;
   }

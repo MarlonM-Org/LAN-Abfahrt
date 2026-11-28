@@ -17,7 +17,7 @@ import Phaser from 'phaser';
 import { ensureTex, txt } from './ui';
 import { type SfxName, type SfxOpts, sfx } from './sfx';
 
-export type BurstPreset = 'puff' | 'sand' | 'splash' | 'confetti' | 'spark' | 'smoke' | 'wood' | 'fire' | 'foam';
+export type BurstPreset = 'puff' | 'sand' | 'splash' | 'confetti' | 'spark' | 'smoke' | 'wood' | 'fire' | 'foam' | 'shadow';
 export type FloatStyle = 'dmg' | 'heal' | 'gold' | 'info' | 'water';
 
 export interface JuiceOpts {
@@ -75,6 +75,11 @@ const PRESETS: Record<BurstPreset, { tex: string; n: number; cfg: Cfg }> = {
   foam: {
     tex: 'jx_dot', n: 16,
     cfg: { speed: { min: 45, max: 135 }, angle: { min: 245, max: 295 }, lifespan: { min: 500, max: 900 }, gravityY: 320, scale: { start: 1.15, end: 0.35 }, alpha: { start: 1, end: 0.25 }, tint: [0xffffff, 0xfff6d8, 0xf6e7a8, 0xfdf7ea, 0xf2d27a] },
+  },
+  /** Schattenflammen (Finsterfürst in der Smash-Arena): violett, steigen auf */
+  shadow: {
+    tex: 'jx_soft', n: 14,
+    cfg: { speed: { min: 20, max: 80 }, angle: { min: 195, max: 345 }, lifespan: { min: 320, max: 620 }, gravityY: -140, scale: { start: 0.9, end: 0.1 }, alpha: { start: 0.95, end: 0 }, tint: [0x6c2fb0, 0x9b5fc0, 0xb77cff, 0x3a1d5c] },
   },
   fire: {
     tex: 'jx_dot', n: 12,

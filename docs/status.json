@@ -1,11 +1,20 @@
 {
-  "updated": "2026-11-25T01:30+00:00",
+  "updated": "2026-11-28T18:55+00:00",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [],
+  "inProgress": [
+    {
+      "type": "in Arbeit · Claude",
+      "kind": "smash",
+      "title": "Smash-Arena: Finsterfürst als spielbare Figur (Wunsch von Anton)",
+      "detail": "Fertig gebaut und getestet (npm run test:smash, Bot-Spiel smash, Bot-Party, Browser-Lauf TV + Handy), wartet auf PR/Merge. In der Aufwärmrunde/im Countdown oben am Handy „😈 FÜRST“: großer, gehörnter Dunkelritter (eigene Pixelfigur, Umhang in der Spielerfarbe) – langsamer, 1 Luftsprung, schwer, härtere Schläge; SPEZIAL + Richtung: Finsterfaust (Ausholen mit Rüstung), Schattengriff (durchs Schild), Schattensprung (Zurückkommen), Sturztritt. Wahl gilt den Abend über. Bots nehmen ihn zu 40 %; Balance-Simulation 40 Partien 2 gegen 2: Fürst 17, normal 23 Siege.",
+      "branch": "claude/magical-faraday-f881v6",
+      "since": "2026-11-28"
+    }
+  ],
   "queue": [
     {
       "area": "Lobby / Framing",
@@ -686,8 +695,8 @@
       "notes": "Ab 7 Spielern zwei Geister, faire Rollenwertung (#67)"
     },
     "smash": {
-      "status": "umgesetzt",
-      "notes": "Max. 8 Spieler, SnapBuffer-Glättung, Parallax (#79, #83, #84)"
+      "status": "in Arbeit",
+      "notes": "Wunsch von Anton: einen schweren Bösewicht spielen → Finsterfürst als wählbare Figur mit vier Spezialmoves (28.11., wartet auf Merge) · vorher: Max. 8 Spieler, SnapBuffer-Glättung, Parallax (#79, #83, #84)"
     },
     "autoball": {
       "status": "umgesetzt",

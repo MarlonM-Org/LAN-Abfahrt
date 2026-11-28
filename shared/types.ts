@@ -1416,6 +1416,16 @@ export interface SmashFighter {
   special: import('./smash').SpecialId;
   /** Restliche Abklingzeit des Spezialmoves in ms */
   cd: number;
+  /** Volle Abklingzeit des zuletzt benutzten Spezialmoves (für den Balken am Handy) */
+  cdMax: number;
+  /** Gewählte Figur – fehlt = man selbst (eigener Avatar mit Urlaubs-Spezial) */
+  char?: 'fuerst';
+  /** Finsterfürst: laufender Spezialmove */
+  move?: import('./smash').FuerstMove;
+  /** Finsterfaust: Ausholen 0…1 (nur während des Ausholens) */
+  charge?: number;
+  /** Rüstung aktiv (Finsterfaust beim Ausholen) */
+  armor?: boolean;
   hold: import('./smash').ItemKind | null;
   /** Kurz unverwundbar nach dem Wiedereinstieg */
   inv: boolean;
@@ -1438,7 +1448,8 @@ export interface SmashProjectile {
 
 export interface SmashFx {
   seq: number;
-  type: 'hit' | 'shield' | 'ko' | 'boom' | 'heal' | 'spawn' | 'break' | 'wave' | 'stun';
+  /** armor = Treffer steckt die Rüstung weg · dark = Schattenflammen (Finsterfürst) · morph = Figur gewechselt */
+  type: 'hit' | 'shield' | 'ko' | 'boom' | 'heal' | 'spawn' | 'break' | 'wave' | 'stun' | 'armor' | 'dark' | 'morph';
   x: number;
   y: number;
   /** Stärke 0…1 */
@@ -1448,6 +1459,8 @@ export interface SmashFx {
 
 export interface SmashState {
   sub: 'countdown' | 'fight' | 'over';
+  /** Figurenwahl offen (Aufwärmrunde und Countdown): Handy zeigt den Figur-Knopf */
+  pick?: boolean;
   endsIn: number;
   stage: 'beach' | 'pool';
   /** ms seit Kampfbeginn (für bewegliche Plattformen) */
