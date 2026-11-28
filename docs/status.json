@@ -1,20 +1,11 @@
 {
-  "updated": "2026-11-28T19:20+00:00",
+  "updated": "2026-11-28T19:30+00:00",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [
-    {
-      "type": "in Arbeit · Claude",
-      "kind": "smash",
-      "title": "Smash-Arena: Finsterfürst als spielbare Figur (Wunsch von Anton)",
-      "detail": "Fertig gebaut und getestet (npm run test:smash, Bot-Spiele smash, Bot-Party, Browser-Lauf TV + Handy), wartet auf PR/Merge. In der Aufwärmrunde/im Countdown oben am Handy „😈 FÜRST“: großer, gehörnter Dunkelritter (eigene Pixelfigur, Umhang in der Spielerfarbe) – langsamer, 1 Luftsprung, schwer, härtere Schläge. Spezialmoves wie beim schweren Bösewicht im Vorbild (Wunsch: dessen Fähigkeiten, eigener Name/eigenes Aussehen): Finsterfaust (langes Ausholen mit Rüstung, umdrehbar), Schattengriff (packt durchs Schild, am Boden hinschmettern, in der Luft gemeinsam abstürzen), Schattensprung (packt beim Hochschießen + Schattenexplosion), Sturztritt (Flammentritt, prallt in der Luft ab). Wahl gilt den Abend über. Bots nehmen ihn zu 40 %; Balance-Simulation 40 Partien 2 gegen 2: Fürst 22, normal 18 Siege.",
-      "branch": "claude/magical-faraday-f881v6",
-      "since": "2026-11-28"
-    }
-  ],
+  "inProgress": [],
   "queue": [
     {
       "area": "Lobby / Framing",
@@ -147,6 +138,11 @@
     }
   ],
   "done": [
+    {
+      "title": "Smash-Arena: Finsterfürst als spielbare Figur (Wunsch von Anton) – eigener Dunkelritter, schwer und langsam, Spezialmoves nach dem Vorbild: Finsterfaust (Rüstung, umdrehbar), Schattengriff (packt durchs Schild, hinschmettern bzw. gemeinsam abstürzen), Schattensprung (packt + Explosion), Sturztritt; Wahl in der Aufwärmrunde, test:smash",
+      "pr": 126,
+      "date": "2026-11-28"
+    },
     {
       "title": "Igel-Krieg wird Waschbär-Bande: Waschbären, Campinginsel am See, Waffen passend zum Thema, eigene 16×16-Pixel-Icons statt Emojis",
       "pr": 125,
@@ -695,8 +691,8 @@
       "notes": "Ab 7 Spielern zwei Geister, faire Rollenwertung (#67)"
     },
     "smash": {
-      "status": "in Arbeit",
-      "notes": "Wunsch von Anton: einen schweren Bösewicht spielen → Finsterfürst als wählbare Figur mit vier Spezialmoves nach dem Vorbild (packen, hinschmettern, Schattenexplosion, umdrehbare Faust; 28.11., wartet auf Merge) · vorher: Max. 8 Spieler, SnapBuffer-Glättung, Parallax (#79, #83, #84)"
+      "status": "umgesetzt",
+      "notes": "Wunsch von Anton: einen schweren Bösewicht spielen → Finsterfürst als wählbare Figur mit vier Spezialmoves nach dem Vorbild (packen, hinschmettern, Schattenexplosion, umdrehbare Faust; #126) · vorher: Max. 8 Spieler, SnapBuffer-Glättung, Parallax (#79, #83, #84)"
     },
     "autoball": {
       "status": "umgesetzt",
