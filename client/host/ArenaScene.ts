@@ -3,9 +3,7 @@ import type { ArenaState, GameState } from '../../shared/types';
 import { WORLD } from '../../shared/flunky';
 import { ARENA } from '../../shared/arena';
 import { C } from '../art/palette';
-import { paintGrass, paintSand } from '../art/ground';
-import { arenaPalm, arenaRock, coconut, cooler, floodTile, hedge, itemIcon, lounger, sandcastle, splash, waterBalloon } from '../art/arena';
-import { flower, umbrella } from '../art/objects';
+import { cardboardBox, comicBomb, fireBlast, fuseSpark, itemIcon, oilBarrel, paintWerk, pressBlock, scorch, steelPillar, warnLamp, woodCrate } from '../art/arena';
 import { bus, getState, playerById } from './store';
 import { type Figure, ensurePortrait, figure } from './textures';
 import { pcol } from './playerColor';
@@ -13,6 +11,7 @@ import { Countdown, background, ensureTex, ink, panel, prop, txt } from './ui';
 import { Juice } from './juice';
 import { SnapBuffer, lerpJump } from './interp';
 import { sfx } from './sfx';
+import { say, spokenName } from './speech';
 
 const T = ARENA.TILE;
 /**
@@ -30,11 +29,21 @@ interface Fig {
   alive: boolean;
 }
 
-/** Bomben-Arena: Bomberman im Ferienhaus-Garten am Strand */
+/**
+ * Bomben-Arena: Bomberman im **Bomben-Werk** – alte Fabrikhalle mit Riffelblech, Stahlpfeilern, Kisten, Ölfässern und
+ * Kartons. Schwarze Comic-Bomben mit Funken an der Lunte, Feuer-Explosionen mit Rauch und Ruß; wer erwischt wird, kippt
+ * rußgeschwärzt um. Endspurt nach 60 s: Pressblöcke krachen von außen nach innen herunter, die Warnleuchten blinken.
+ */
 export class ArenaScene extends Phaser.Scene {
   private boxes = new Map<number, Phaser.GameObjects.Image>();
+  /** Pressblöcke des Endspurts (Zellen '~') */
   private flooded = new Map<number, Phaser.GameObjects.Image>();
   private bombs = new Map<number, Phaser.GameObjects.Image>();
+  /** Funke an der Lunte je Bombe */
+  private sparks = new Map<number, Phaser.GameObjects.Image>();
+  /** Warnleuchten am Hallenrand (blinken im Endspurt) */
+  private lamps: Phaser.GameObjects.Image[] = [];
+  private pressSeq = 0;
   private flames = new Map<string, Phaser.GameObjects.Image>();
   private items = new Map<string, Phaser.GameObjects.Image>();
   private figs = new Map<string, Fig>();
@@ -75,10 +84,13 @@ export class ArenaScene extends Phaser.Scene {
     this.boxes.clear();
     this.flooded.clear();
     this.bombs.clear();
+    this.sparks.clear();
     this.flames.clear();
     this.items.clear();
     this.figs.clear();
     this.board = [];
+    this.lamps = [];
+    this.pressSeq = 0;
     this.cols = 0;
     this.rows = 0;
     this.latest = null;
@@ -129,44 +141,27 @@ export class ArenaScene extends Phaser.Scene {
     // Welt-Punkt VIEW.cy soll auch auf dem Bildschirm bei VIEW.cy liegen (die Kamera zoomt um die Bildschirmmitte)
     this.cameras.main.setZoom(zoom).centerOn(VIEW.cx, VIEW.cy - (VIEW.cy - WORLD.H / 2) / zoom);
     const { ox, oy } = this;
-    const bg = background(this, `arena_${cols}x${rows}`, WORLD.W, WORLD.H, (p) => {
-      paintGrass(p, 0, 0, WORLD.W, WORLD.H, 711);
-      paintSand(p, ox, oy, aw, ah, 712);
-      // dezentes Kachelraster im Sand
-      for (let y = 1; y < rows - 1; y++) {
-        for (let x = 1; x < cols - 1; x++) {
-          if ((x + y) % 2 === 0) p.rect(ox + x * T, oy + y * T, T, T, 'rgba(223,184,120,0.25)');
-        }
-      }
-      // Hecke als Rand
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) {
-          if (x === 0 || y === 0 || x === cols - 1 || y === rows - 1) p.draw(hedge(x * 31 + y * 7), ox + x * T, oy + y * T);
-        }
-      }
-      // Schatten der Hecke auf dem Sand
-      p.rect(ox + T, oy + T, aw - 2 * T, 2, 'rgba(0,0,0,0.15)');
-      // Ferienhaus-Garten: ein paar Blumen links und rechts neben der Hecke
-      const n = Math.max(2, Math.floor(ah / 34));
-      for (let i = 0; i < n; i++) {
-        const fy = oy + 8 + Math.round(((ah - 26) * (i + 0.5)) / n);
-        p.draw(flower([C.pink, C.gold, C.white][i % 3]), i % 2 ? ox + aw + 3 : ox - 10, fy);
-      }
-    });
+    const bg = background(this, `werk_${cols}x${rows}`, WORLD.W, WORLD.H, (p) => paintWerk(p, ox, oy, cols, rows, T));
     this.board.push(bg);
-    // Feste Säulen: Palmen und Felsen
+    // Feste Säulen: genietete Stahlpfeiler in drei Bauarten
     for (let y = 2; y < rows - 1; y += 2) {
       for (let x = 2; x < cols - 1; x += 2) {
-        const palm = ((x + y) / 2) % 3 !== 0;
-        const img = palm
-          ? prop(this, `apalm${(x * y) % 3}`, () => arenaPalm((x * y) % 3), this.px(x), this.py(y) + 9)
-          : prop(this, `arock${x % 2}`, () => arenaRock(x % 4), this.px(x), this.py(y) + 9);
+        const kind = (x * 3 + y * 5) % 7 === 0 ? 2 : (x + y) % 4 === 0 ? 1 : 0;
+        const img = prop(this, `apillar${kind}`, () => steelPillar(kind), this.px(x), this.py(y) + 10);
         img.setDepth(this.py(y) + 9);
         this.board.push(img);
       }
     }
-    // Sonnenschirm rechts neben der Hecke (unter dem HUD, zwischen den Blumen)
-    this.board.push(prop(this, 'umbrellaR', () => umbrella(C.red), ox + aw + 7, oy + 40).setDepth(1).setScale(0.5));
+    // Warnleuchten links und rechts neben dem Feld (aus, im Endspurt blinkend)
+    this.lamps = [];
+    const lampY = [oy + Math.round(ah * 0.3), oy + Math.round(ah * 0.75)];
+    for (const lx of [ox - 9, ox + aw + 9]) {
+      for (const ly of lampY) {
+        const l = this.add.image(lx, ly, ensureTex(this, 'awlamp0', () => warnLamp(false))).setDepth(1);
+        this.lamps.push(l);
+        this.board.push(l);
+      }
+    }
   }
 
   update() {
@@ -190,17 +185,33 @@ export class ArenaScene extends Phaser.Scene {
       const img = this.bombs.get(b.id);
       if (!img) continue;
       const fast = (img.getData('born') as number) + b.fuse - now < 800;
-      img.setScale(1 + Math.sin(now / (fast ? 45 : 130)) * 0.1);
-      if (fast) img.setTint(Math.sin(now / 45) > 0 ? 0xffb0a0 : 0xffffff);
+      const k = 1 + Math.sin(now / (fast ? 45 : 130)) * 0.1;
+      img.setScale(k);
+      if (fast) img.setTint(Math.sin(now / 45) > 0 ? 0xff8a6a : 0xffffff);
+      // Funke flackert an der Lunten-Spitze (wandert mit dem Pulsieren mit)
+      const sp = this.sparks.get(b.id);
+      if (sp) {
+        const f = Math.floor(now / 70) % 2;
+        sp.setTexture(ensureTex(this, `afspark${f}`, () => fuseSpark(f as 0 | 1)));
+        sp.setPosition(img.x + 4 * k, img.y - 7.5 * k).setScale(0.8 + Math.random() * 0.5);
+      }
+    }
+    // Endspurt: Warnleuchten blinken
+    if (st.floodActive && this.lamps.length) {
+      const on = Math.floor(now / 260) % 2 === 0;
+      const key = ensureTex(this, `awlamp${on ? 1 : 0}`, () => warnLamp(on));
+      for (const l of this.lamps) l.setTexture(key);
     }
     if (st.sub === 'countdown') this.banner.setText(String(Math.max(1, this.clock.seconds)));
   }
 
   private resetRound(st: ArenaState) {
-    for (const m of [this.boxes, this.flooded, this.bombs]) {
+    for (const m of [this.boxes, this.flooded, this.bombs, this.sparks]) {
       for (const img of m.values()) img.destroy();
       m.clear();
     }
+    const off = ensureTex(this, 'awlamp0', () => warnLamp(false));
+    for (const l of this.lamps) l.setTexture(off);
     for (const m of [this.flames, this.items]) {
       for (const img of m.values()) img.destroy();
       m.clear();
@@ -221,6 +232,7 @@ export class ArenaScene extends Phaser.Scene {
       a.y = p.y;
       a.alive = p.alive;
       this.tweens.killTweensOf(a.f);
+      (a.f.getData('img') as Phaser.GameObjects.Image).clearTint();
       a.f.setVisible(p.alive).setAlpha(1).setAngle(0).setPosition(this.px(p.x), this.py(p.y) + 7);
       a.ring.setVisible(p.alive).setPosition(this.px(p.x), this.py(p.y) + 6);
     }
@@ -246,33 +258,54 @@ export class ArenaScene extends Phaser.Scene {
       this.onPhase(st);
     }
 
-    // Kisten & Flut
+    // Kisten/Fässer/Kartons & Pressblöcke (Endspurt)
     for (let i = 0; i < st.grid.length; i++) {
       const c = st.grid[i];
       const x = i % this.cols;
       const y = Math.floor(i / this.cols);
       const box = this.boxes.get(i);
+      const v = (x * 7 + y * 13) % 5;
       if (c === 'b' && !box) {
-        const v = (x * 7 + y * 13) % 5;
         const img =
           v < 2
-            ? prop(this, 'sandcastle', sandcastle, this.px(x), this.py(y) + 9)
+            ? prop(this, 'acrate', woodCrate, this.px(x), this.py(y) + 9)
             : v < 4
-              ? prop(this, `lounger${v}`, () => lounger(v === 2 ? C.blue : C.red), this.px(x), this.py(y) + 9)
-              : prop(this, 'cooler', () => cooler('#2fb5a5'), this.px(x), this.py(y) + 9);
+              ? prop(this, 'acard', cardboardBox, this.px(x), this.py(y) + 9)
+              : prop(this, 'abarrel', oilBarrel, this.px(x), this.py(y) + 9);
         this.boxes.set(i, img);
       } else if (c !== 'b' && box) {
         this.boxes.delete(i);
-        this.tweens.add({ targets: box, scaleX: 1.4, scaleY: 0.2, alpha: 0, duration: 260, onComplete: () => box.destroy() });
-        this.puff(this.px(x), this.py(y), 0xf1d49a);
-        this.juice.burst(this.px(x), this.py(y), (x * 7 + y * 13) % 5 < 2 ? 'sand' : 'wood', 8);
+        this.tweens.add({ targets: box, scaleX: 1.35, scaleY: 0.25, alpha: 0, duration: 240, onComplete: () => box.destroy() });
+        const bx = this.px(x);
+        const by = this.py(y);
+        if (v < 2) this.juice.burst(bx, by, 'wood', 9);
+        else if (v < 4) this.juice.burst(bx, by, 'sand', 8);
+        else {
+          // Ölfass: brennt kurz auf
+          this.juice.burst(bx, by, 'fire', 10);
+          this.juice.burst(bx, by, 'spark', 6);
+        }
+        this.juice.burst(bx, by - 4, 'smoke', 3);
       }
       if (c === '~' && !this.flooded.has(i)) {
-        const img = this.add.image(this.px(x), this.py(y), ensureTex(this, `flood${(x + y) % 3}`, () => floodTile((x + y) % 3))).setDepth(this.py(y) - 9).setAlpha(0);
-        this.tweens.add({ targets: img, alpha: 0.95, duration: 200 });
+        const img = this.add.image(this.px(x), this.py(y), ensureTex(this, `apress${(x + y) % 3}`, () => pressBlock((x + y) % 3))).setDepth(this.py(y) + 10);
         this.flooded.set(i, img);
-        // Flut: leises Plätschern je Zelle (gedrosselt in sfx)
-        if (st.floodActive) sfx('splash', { x: this.px(x), vol: 0.25, pitch: 1.3 });
+        if (st.floodActive) {
+          // Pressblock kracht von oben herunter
+          img.setY(this.py(y) - 34).setAlpha(0.5);
+          this.tweens.add({
+            targets: img,
+            y: this.py(y),
+            alpha: 1,
+            duration: 170,
+            ease: 'Quad.In',
+            onComplete: () => {
+              this.juice.burst(this.px(x), this.py(y) + 7, 'smoke', 2);
+              // gedrosselt: jeder dritte Block macht hörbar „Klonk“
+              if (++this.pressSeq % 3 === 0) sfx('bonk', { x: this.px(x), vol: 0.35, pitch: 0.55 });
+            },
+          });
+        }
       }
     }
 
@@ -282,20 +315,22 @@ export class ArenaScene extends Phaser.Scene {
       if (!bombIds.has(id)) {
         img.destroy();
         this.bombs.delete(id);
+        this.sparks.get(id)?.destroy();
+        this.sparks.delete(id);
       }
     }
     for (const b of st.bombs) {
       if (this.bombs.has(b.id)) continue;
-      const pl = playerById(b.owner);
-      const shirt = pcol(b.owner).hex;
-      const balloon = (pl?.look.shirt ?? 0) % 2 === 1;
-      const key = balloon ? ensureTex(this, `wb_${shirt}`, () => waterBalloon(shirt)) : ensureTex(this, 'coconut', coconut);
-      const img = this.add.image(this.px(b.x), this.py(b.y) + 1, key).setDepth(this.py(b.y) + 1);
+      // Schwarze Comic-Bombe, der Ring am Hals in der Farbe des Legers
+      const band = pcol(b.owner).hex;
+      const img = this.add.image(this.px(b.x), this.py(b.y) + 1, ensureTex(this, `abomb_${band}`, () => comicBomb(band))).setDepth(this.py(b.y) + 1);
       img.setData('born', this.time.now - (ARENA.FUSE_MS - b.fuse));
       this.bombs.set(b.id, img);
+      const spark = this.add.image(img.x + 4, img.y - 7, ensureTex(this, 'afspark0', () => fuseSpark(0))).setDepth(this.py(b.y) + 1.5).setBlendMode(Phaser.BlendModes.ADD);
+      this.sparks.set(b.id, spark);
       // Bombe legen: kurzes „Plopp“ (nur frisch gelegte, nicht beim Aufbau)
       if (b.fuse > ARENA.FUSE_MS - 400) {
-        sfx('pop', { x: this.px(b.x), pitch: balloon ? 0.9 : 0.6 });
+        sfx('pop', { x: this.px(b.x), pitch: 0.6 });
         img.setScale(0.4);
         this.tweens.add({ targets: img, scale: 1, duration: 160, ease: 'Back.Out' });
       }
@@ -317,11 +352,15 @@ export class ArenaScene extends Phaser.Scene {
       boom = true;
       if (f.k === 'c') {
         boomX = this.px(f.x);
-        this.juice.burst(this.px(f.x), this.py(f.y), 'splash', 16);
-        sfx('boom', { x: boomX, vol: 0.7 });
-        sfx('splash', { x: boomX, delay: 0.04 });
-      } else if ((f.x + f.y) % 2 === 0) this.juice.burst(this.px(f.x), this.py(f.y), 'splash', 3);
-      const img = this.add.image(this.px(f.x), this.py(f.y), ensureTex(this, `splash_${f.k}`, () => splash(f.k))).setDepth(1500).setAlpha(0.92);
+        this.juice.burst(this.px(f.x), this.py(f.y), 'fire', 14);
+        this.juice.burst(this.px(f.x), this.py(f.y) - 4, 'smoke', 4);
+        sfx('boom', { x: boomX, vol: 0.8 });
+        sfx('crack', { x: boomX, vol: 0.4, delay: 0.03 });
+        // Ruß bleibt kurz auf dem Boden
+        const sc = this.add.image(this.px(f.x), this.py(f.y), ensureTex(this, `ascorch${(f.x + f.y) % 3}`, () => scorch((f.x + f.y) % 3))).setDepth(this.py(f.y) - 9.5);
+        this.tweens.add({ targets: sc, alpha: 0, delay: 1200, duration: 1400, onComplete: () => sc.destroy() });
+      } else if ((f.x + f.y) % 2 === 0) this.juice.burst(this.px(f.x), this.py(f.y), 'fire', 3);
+      const img = this.add.image(this.px(f.x), this.py(f.y), ensureTex(this, `afire_${f.k}`, () => fireBlast(f.k))).setDepth(1500).setAlpha(0.95);
       img.setScale(0.6);
       this.tweens.add({ targets: img, scale: 1, duration: 90 });
       this.flames.set(k, img);
@@ -332,7 +371,7 @@ export class ArenaScene extends Phaser.Scene {
     const its = new Set(st.items.map((it) => `${this.idx(it.x, it.y)}-${it.t}`));
     for (const [k, img] of this.items) {
       if (!its.has(k)) {
-        // Eingesammelt (ein Spieler steht drauf) oder von der Explosion weggespült?
+        // Eingesammelt (ein Spieler steht drauf) oder von der Explosion verbrannt?
         const [ci] = k.split('-');
         const cx = Number(ci) % this.cols;
         const cy = Math.floor(Number(ci) / this.cols);
@@ -340,7 +379,7 @@ export class ArenaScene extends Phaser.Scene {
         if (taker) {
           sfx('powerup', { x: this.px(cx) });
           this.juice.burst(this.px(cx), this.py(cy), 'spark', 8);
-          const label = k.endsWith('bomb') ? '+1 BOMBE' : k.endsWith('range') ? '+REICHWEITE' : '+TEMPO';
+          const label = k.endsWith('bomb') ? '+1 BOMBE' : k.endsWith('range') ? '+1 FEUER' : 'TURBO!';
           this.juice.float(this.px(cx), this.py(cy) - 24, label, 'gold');
         }
         this.tweens.killTweensOf(img);
@@ -356,18 +395,19 @@ export class ArenaScene extends Phaser.Scene {
       this.items.set(k, img);
     }
 
-    // Spieler: Platsch! – bzw. in der Aufwärmrunde wieder da (Respawn mitten in der Runde)
+    // Spieler: erwischt (Ruß im Gesicht) – bzw. in der Aufwärmrunde wieder da (Respawn mitten in der Runde)
     for (const [id, p] of Object.entries(st.players)) {
       const a = this.figs.get(id);
       if (!a) continue;
       if (a.alive && !p.alive) {
         a.alive = false;
-        this.platsch(a, id);
+        this.knockOut(a, id);
       } else if (!a.alive && p.alive && st.sub === 'play') {
         a.alive = true;
         a.x = p.x;
         a.y = p.y;
         this.tweens.killTweensOf(a.f);
+        (a.f.getData('img') as Phaser.GameObjects.Image).clearTint();
         a.f.setVisible(true).setAlpha(1).setAngle(0).setPosition(this.px(p.x), this.py(p.y) + 7);
         a.f.play('idle');
         a.ring.setVisible(true).setPosition(this.px(p.x), this.py(p.y) + 6);
@@ -378,9 +418,10 @@ export class ArenaScene extends Phaser.Scene {
 
     if (st.floodActive && !this.floodShown) {
       this.floodShown = true;
-      this.flash('FLUT!', 'Das Meer holt sich die Arena …');
-      sfx('whoosh', { vol: 1.2, pitch: 0.6 });
-      sfx('splash', { vol: 0.9, pitch: 0.7, delay: 0.25 });
+      this.flash('ALARM!', 'Die Wände rücken zu – ab in die Mitte!');
+      sfx('whistle', { vol: 0.8, pitch: 0.7 });
+      sfx('boom', { vol: 0.9, pitch: 0.5, delay: 0.25 });
+      say('Alarm! Die Wände rücken zu!');
       this.juice.shake(2);
     }
     this.drawHud(st);
@@ -397,14 +438,15 @@ export class ArenaScene extends Phaser.Scene {
       this.flash('LOS!', '');
     } else if (st.sub === 'roundOver' || st.sub === 'over') {
       const w = st.roundWinner ? playerById(st.roundWinner)?.name ?? '?' : null;
-      this.banner.setText(w ? `${w} gewinnt!` : 'Alle nass!');
+      this.banner.setText(w ? `${w} gewinnt!` : 'Alle erwischt!');
       if (this.cheerRound !== st.round) {
         this.cheerRound = st.round;
         sfx(w ? 'win' : 'lose');
+        if (st.sub === 'roundOver') say(w ? `${spokenName(w)} gewinnt die Runde!` : 'Alle erwischt – unentschieden!');
         const wf = st.roundWinner ? this.figs.get(st.roundWinner) : undefined;
         if (wf) this.juice.burst(this.px(wf.x), this.py(wf.y) - 10, 'confetti', 30);
       }
-      this.sub.setText(st.sub === 'over' ? 'Arena vorbei!' : w ? 'Rundensieg – trocken geblieben!' : 'Unentschieden – diese Runde zählt nicht.');
+      this.sub.setText(st.sub === 'over' ? 'Arena vorbei!' : w ? 'Rundensieg – als Letzte(r) übrig!' : 'Unentschieden – diese Runde zählt nicht.');
     }
   }
 
@@ -423,30 +465,27 @@ export class ArenaScene extends Phaser.Scene {
     });
   }
 
-  private puff(x: number, y: number, color: number) {
-    for (let i = 0; i < 5; i++) {
-      const d = this.add.circle(x, y, 2, color).setDepth(1400);
-      const a = (i / 5) * Math.PI * 2;
-      this.tweens.add({ targets: d, x: x + Math.cos(a) * 9, y: y + Math.sin(a) * 7, alpha: 0, duration: 320, onComplete: () => d.destroy() });
-    }
-  }
-
-  private platsch(a: Fig, id: string) {
+  /** Erwischt: Funken + Rauch, Ruß im Gesicht (Figur dunkel getönt), kurzer Hüpfer, dann kippt sie um */
+  private knockOut(a: Fig, id: string) {
     const x = this.px(a.x);
     const y = this.py(a.y);
     a.ring.setVisible(false);
-    this.juice.burst(x, y, 'splash', 14);
-    sfx('splash', { x, pitch: 0.9 });
+    this.juice.burst(x, y - 6, 'smoke', 6);
+    this.juice.burst(x, y - 8, 'spark', 8);
+    sfx('ko', { x, vol: 0.8 });
     this.juice.shake(1);
+    (a.f.getData('img') as Phaser.GameObjects.Image).setTint(0x4a4440);
     a.f.play('hit');
-    this.tweens.add({ targets: a.f, angle: 90, alpha: 0, y: a.f.y + 4, duration: 600, onComplete: () => a.f.setVisible(false) });
-    for (let i = 0; i < 8; i++) {
-      const d = this.add.circle(x, y, 2, i % 2 ? 0xeaf8ff : 0x93d3f3).setDepth(1600);
-      const ang = (i / 8) * Math.PI * 2;
-      this.tweens.add({ targets: d, x: x + Math.cos(ang) * 14, y: y + Math.sin(ang) * 10 - 6, alpha: 0, duration: 500, onComplete: () => d.destroy() });
-    }
+    this.tweens.add({
+      targets: a.f,
+      y: a.f.y - 6,
+      duration: 140,
+      yoyo: true,
+      ease: 'Quad.Out',
+      onComplete: () => this.tweens.add({ targets: a.f, angle: 90, alpha: 0, y: a.f.y + 3, delay: 150, duration: 520, onComplete: () => a.f.setVisible(false) }),
+    });
     const name = playerById(id)?.name ?? '';
-    const t = txt(this, x, y - 30, 'Platsch!', { color: '#93d3f3' }).setDepth(1700);
+    const t = txt(this, x, y - 30, 'K.O.!', { color: '#ff9a4a' }).setDepth(1700);
     const n = txt(this, x, y - 20, name.slice(0, 8)).setDepth(1700);
     this.tweens.add({ targets: [t, n], y: '-=14', alpha: 0, delay: 500, duration: 900, onComplete: () => (t.destroy(), n.destroy()) });
   }
@@ -469,9 +508,9 @@ export class ArenaScene extends Phaser.Scene {
   private fillHud(st: ArenaState, ids: string[], secs: number) {
     this.hud.removeAll(true);
     this.hud.add(panel(this, 2, 1, 476, 32));
-    const clock = st.floodActive ? 'FLUT!' : secs >= 0 ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : '--';
+    const clock = st.floodActive ? 'ALARM!' : secs >= 0 ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : '--';
     this.hud.add(ink(this, 10, 6, `Runde ${st.round}`, { origin: [0, 0] }));
-    this.hud.add(ink(this, 10, 19, clock, { origin: [0, 0], color: st.floodActive ? '#2d64a8' : undefined }));
+    this.hud.add(ink(this, 10, 19, clock, { origin: [0, 0], color: st.floodActive ? '#c8301f' : undefined }));
     // Spielerliste: Porträt + Siege
     const n = ids.length;
     const slot = Math.min(36, Math.floor(390 / Math.max(1, n)));
@@ -484,7 +523,7 @@ export class ArenaScene extends Phaser.Scene {
       this.hud.add(this.add.rectangle(cx, 4, 18, 17, pcol(id).num).setOrigin(0.5, 0).setAlpha(p.alive ? 1 : 0.35));
       const img = this.add.image(cx, 5, ensurePortrait(this, pl.look)).setOrigin(0.5, 0).setAlpha(p.alive ? 1 : 0.35);
       this.hud.add(img);
-      if (!p.alive && st.sub !== 'countdown') this.hud.add(ink(this, cx, 8, 'x', { color: '#2d64a8' }));
+      if (!p.alive && st.sub !== 'countdown') this.hud.add(ink(this, cx, 8, 'x', { color: '#c8301f' }));
       for (let w = 0; w < st.winRounds; w++) {
         const dot = this.add.rectangle(cx - (st.winRounds - 1) * 3 + w * 6, 25, 4, 4, w < p.wins ? 0xffd25e : 0x000000, w < p.wins ? 1 : 0.2);
         this.hud.add(dot);

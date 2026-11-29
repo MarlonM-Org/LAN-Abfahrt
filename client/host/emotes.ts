@@ -1,7 +1,9 @@
 /**
  * Zuschauer-Overlay auf dem TV (DOM statt Phaser, damit keine Szene angefasst werden muss):
  *
- * - Emotes (😂 😱 👏 🍅) steigen mit Mini-Porträt des Spielers vom unteren Rand auf und verblassen
+ * - Emotes (😂 😱 👏 🍅 💩 🍆 🍑 und das deep-fried 😂 als eigenes Bild aus `shared/emoteArt.ts`) steigen mit
+ *   Mini-Porträt des Spielers vom unteren Rand auf und verblassen. Ohne Abklingzeit können Salven kommen:
+ *   höchstens `MAX_VISIBLE` gleichzeitig (die ältesten blenden schnell aus), „Plopp“ gedrosselt
  * - Wetten der Ausgeschiedenen: kleine Anzeige „🎲 3 Wetten auf Lena“ (aus `mini.state.spectator`)
  * - Richtig getippt: Konfetti + Zeile „🎲 Ben & Mia lagen richtig!“
  *
@@ -9,7 +11,8 @@
  */
 import type { GameState, PlayerPublic } from '../../shared/types';
 import { AV_W, drawAvatar } from '../../shared/avatar';
-import { EMOTES, type SpectatorInfo } from '../../shared/spectator';
+import { type EmoteDef, type SpectatorInfo, emoteDef } from '../../shared/spectator';
+import { drawDeepFried } from '../../shared/emoteArt';
 import { bus } from './store';
 import { sfx } from './sfx';
 
@@ -24,6 +27,13 @@ let primed = false;
 let lastBetFx = '';
 let betKey = '';
 const portraits = new Map<string, string>();
+/** Gleichzeitig aufsteigende Emotes (älteste zuerst) – mehr als MAX_VISIBLE drücken die ältesten raus */
+const live: HTMLElement[] = [];
+const MAX_VISIBLE = 28;
+/** Mindestabstand zwischen zwei „Plopp“ (ms), damit Salven nicht knattern */
+const POP_GAP_MS = 70;
+let lastPop = 0;
+let friedUrl = '';
 
 export function initSpectatorOverlay() {
   layer = document.getElementById('spec-layer') ?? document.body.appendChild(Object.assign(document.createElement('div'), { id: 'spec-layer' }));
@@ -50,7 +60,8 @@ function update(s: GameState) {
     for (const e of list) {
       if (e.seq <= lastEmoteSeq) continue;
       const p = s.players.find((x) => x.id === e.playerId);
-      if (p) floatEmote(p, EMOTES[e.i] ?? '❓', s.players);
+      const def = emoteDef(e.e);
+      if (p && def) floatEmote(p, def, s.players);
     }
     lastEmoteSeq = newest;
   }
@@ -89,25 +100,62 @@ function portrait(p: PlayerPublic): string {
   return url;
 }
 
+/** Deep-fried 😂 einmal groß zeichnen (danach aus dem Zwischenspeicher) */
+function fried(): string {
+  if (!friedUrl) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    drawDeepFried(c.getContext('2d')!, 128);
+    friedUrl = c.toDataURL();
+  }
+  return friedUrl;
+}
+
 /** Ein Emote steigt über der „Bank“ des Spielers auf (Position nach Reihenfolge in der Spielerliste) */
-function floatEmote(p: PlayerPublic, emoji: string, all: PlayerPublic[]) {
+function floatEmote(p: PlayerPublic, def: EmoteDef, all: PlayerPublic[]) {
   const idx = Math.max(0, all.indexOf(p));
   const n = Math.max(1, all.length);
   // rechts unten bleibt Platz für die Wett-Anzeige
   const x = n === 1 ? 45 : 6 + (idx / (n - 1)) * 76;
   const el = document.createElement('div');
   el.className = 'spec-emote';
-  el.style.left = `calc(${x}% + ${Math.round((Math.random() - 0.5) * 3)}vh)`;
-  el.style.setProperty('--drift', `${Math.round((Math.random() - 0.5) * 8)}vh`);
+  // Salven vom selben Spieler fächern etwas auf
+  el.style.left = `calc(${x}% + ${Math.round((Math.random() - 0.5) * 5)}vh)`;
+  el.style.setProperty('--drift', `${Math.round((Math.random() - 0.5) * 10)}vh`);
   const img = document.createElement('img');
   img.src = portrait(p);
   img.alt = '';
-  const em = document.createElement('span');
-  em.textContent = emoji;
-  el.append(em, img);
+  if (def.fried) {
+    const em = document.createElement('img');
+    em.className = 'fried';
+    em.src = fried();
+    em.alt = '';
+    el.append(em, img);
+  } else {
+    const em = document.createElement('span');
+    em.textContent = def.char;
+    el.append(em, img);
+  }
   layer.append(el);
-  el.addEventListener('animationend', () => el.remove());
-  sfx('pop', { pan: x / 50 - 1, vol: 0.35, pitch: 1.6 });
+  live.push(el);
+  el.addEventListener('animationend', () => drop(el, false));
+  // Zu viele gleichzeitig: die ältesten schnell ausblenden (Bildrate bleibt ruhig)
+  while (live.length > MAX_VISIBLE) drop(live[0], true);
+  const now = performance.now();
+  if (now - lastPop >= POP_GAP_MS) {
+    lastPop = now;
+    sfx('pop', { pan: x / 50 - 1, vol: 0.35, pitch: def.fried ? 0.8 : 1.6 });
+  }
+}
+
+/** Emote entfernen – `fade`: kurz ausblenden (verdrängt), sonst sofort (Animation fertig) */
+function drop(el: HTMLElement, fade: boolean) {
+  const i = live.indexOf(el);
+  if (i < 0) return;
+  live.splice(i, 1);
+  if (!fade || typeof el.animate !== 'function') return void el.remove();
+  const a = el.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
+  a.onfinish = () => el.remove();
 }
 
 /** „🎲 3 Wetten auf Lena“ – je Tipp eine Zeile, sortiert nach Anzahl */

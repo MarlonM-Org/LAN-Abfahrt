@@ -10,11 +10,11 @@ export const ARENA = {
   TILE: 18,
   TICK_MS: 33,
   COUNTDOWN_MS: 3000,
-  /** Danach kommt die Flut (Sudden Death) */
+  /** Danach rücken die Wände zu (Sudden Death: Pressblöcke von außen nach innen, intern `flood`) */
   ROUND_MS: 60000,
   FLOOD_STEP_MS: 70,
   ROUND_OVER_MS: 3800,
-  /** Kurz warten, bevor die Runde ausgewertet wird (Gleichzeitig-Platsch = Unentschieden) */
+  /** Kurz warten, bevor die Runde ausgewertet wird (gleichzeitig erwischt = Unentschieden) */
   END_DELAY_MS: 900,
   FUSE_MS: 2500,
   FLAME_MS: 550,
@@ -32,7 +32,7 @@ export const ARENA = {
 };
 
 /**
- * Feldgröße (Kacheln inkl. Heckenrand, beide ungerade) nach Spielerzahl: zu zweit klein und schnell in der
+ * Feldgröße (Kacheln inkl. Stahlwand-Rand, beide ungerade) nach Spielerzahl: zu zweit klein und schnell in der
  * Action, mit mehr Spielern wächst das Feld bis 25 × 13 (≈ 16–30 begehbare Kacheln pro Spieler, zu zweit 42).
  * Flach wie der Fernseher (≈ 2 : 1), damit das Feld nach dem Zoom den Bildschirm füllt.
  */
@@ -48,7 +48,7 @@ export function arenaSize(players: number) {
   return ARENA_SIZES.find((s) => players <= s.upTo) ?? ARENA_SIZES[ARENA_SIZES.length - 1];
 }
 
-/** '#' Rand, 'P' Palme/Felsen, 'b' Sandburg/Liegestuhl/Kühlbox, '.' frei, '~' Flut */
+/** '#' Stahlwand (Rand), 'P' Stahlpfeiler, 'b' Kiste/Karton/Ölfass (zerstörbar), '.' frei, '~' Pressblock (Endspurt) */
 export type ArenaCell = '#' | 'P' | 'b' | '.' | '~';
 export type ArenaItem = 'bomb' | 'range' | 'speed';
 
@@ -58,7 +58,7 @@ export const DIRS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 export class ArenaGeo {
   /** Startplätze: erst die Ecken, dann die Mitten der langen Ränder, der kurzen Ränder, dann Viertel – bis 12 Spieler */
   readonly spawns: [number, number][];
-  /** Reihenfolge, in der die Flut die Arena füllt: Spirale von außen nach innen (ohne Säulen) */
+  /** Reihenfolge, in der die Pressblöcke im Endspurt fallen: Spirale von außen nach innen (ohne Säulen) */
   readonly flood: number[];
 
   constructor(
@@ -110,11 +110,6 @@ export class ArenaGeo {
   solid(x: number, y: number) {
     if (x <= 0 || y <= 0 || x >= this.cols - 1 || y >= this.rows - 1) return true;
     return x % 2 === 0 && y % 2 === 0;
-  }
-
-  /** Geister-Kachelring: 0 = äußerster begehbarer Ring, steigt nach innen */
-  ring(x: number, y: number) {
-    return Math.min(x - 1, y - 1, this.cols - 2 - x, this.rows - 2 - y);
   }
 
   /** Zellen um einen Startplatz, die frei bleiben (Manhattan-Abstand ≤ 2, nicht durch Säulen) */
@@ -181,4 +176,4 @@ export function blastCells(
   return out;
 }
 
-export const ITEM_LABEL: Record<ArenaItem, string> = { bomb: '+1 Bombe', range: '+1 Reichweite', speed: 'Flip-Flops: schneller' };
+export const ITEM_LABEL: Record<ArenaItem, string> = { bomb: '+1 Bombe', range: '+1 Feuer (Reichweite)', speed: 'Turbo-Schuh: schneller' };

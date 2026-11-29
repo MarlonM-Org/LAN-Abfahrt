@@ -247,7 +247,7 @@ export class Room {
   private miniTeams: MiniTeams | null = null;
   /** Gekickte Spieler-IDs (Handy mit alter ID bekommt „Du wurdest entfernt“) */
   private kicks = new KickList();
-  /** Zuschauer-Emotes (😂 😱 👏 🍅) – für alle Spiele, unabhängig vom Minispiel */
+  /** Zuschauer-Emotes (😂 😱 👏 🍅 💩 🍆 🍑 + deep-fried 😂) – für alle Spiele, unabhängig vom Minispiel */
   private emotes = new EmoteFeed();
   /** Ereignisprotokoll des Abends → „Titel des Abends“ (server/fx.ts); leert sich mit dem Leaderboard des Abends */
   private fx = new FxLog();
@@ -574,9 +574,10 @@ export class Room {
       if (this.stage.pose(playerId, asRecord(msg).down === true)) this.changed();
     });
 
-    // Zuschauer-Emotes: generisch für alle Spiele (das Minispiel merkt davon nichts), 2 s Abklingzeit pro Spieler
-    socket.on('emote', (i: unknown) => {
-      if (playerId && this.players.has(playerId) && this.emotes.add(playerId, i)) this.changed();
+    // Zuschauer-Emotes: generisch für alle Spiele (das Minispiel merkt davon nichts). Keine Abklingzeit, nur ein stiller
+    // Spam-Schutz (höchstens 8 pro Sekunde und Spieler); der Server nimmt nur bekannte Kennungen an (`EMOTES`)
+    socket.on('emote', (e: unknown) => {
+      if (playerId && this.players.has(playerId) && this.emotes.add(playerId, e)) this.changed();
     });
 
     // Eigene Frage/Aussage aus der Lobby. Socket.IO liefert den Ack-Callback immer als LETZTES Argument –

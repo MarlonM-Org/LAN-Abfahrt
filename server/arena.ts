@@ -1,7 +1,6 @@
 import type { ArenaPlayer, ArenaState, MiniSnapshot } from '../shared/types';
 import { ARENA, type ArenaCell, type ArenaGeo, type ArenaItem, arenaGeo, arenaSize, blastCells } from '../shared/arena';
 import { type MiniCtx, type MiniGame, OFFLINE_OUT_MS, PRACTICE_RESPAWN_MS, Timers, asRecord, shuffle } from './minigame';
-import { SPECTATOR } from '../shared/spectator';
 import { BetBook } from './spectator';
 
 type Axis = 'x' | 'y';
@@ -60,20 +59,13 @@ interface Plan extends Want {
 
 const other = (a: Axis): Axis => (a === 'x' ? 'y' : 'x');
 
-interface Ghost {
-  x: number;
-  y: number;
-  sx: number;
-  sy: number;
-  readyAt: number;
-}
-
 /**
- * Bomben-Arena (Bomberman am Strand): Kokosnüsse/Wasserbomben legen, Sandburgen &
- * Liegestühle sprengen, Power-ups sammeln. Wer getroffen wird, ist nass und für die
- * Runde raus. Nach 60 s kommt die Flut. Wer zuerst 2 Runden gewinnt, ist Champion.
- * Aufwärmrunde (`ctx.practice`): keine Flut, kein Rundenende – wer nass wird, steht nach PRACTICE_RESPAWN_MS wieder
- * an einem freien Startplatz.
+ * Bomben-Arena (Bomberman im Bomben-Werk, einer alten Fabrikhalle): Bomben legen, Kisten, Fässer und Kartons
+ * sprengen, Power-ups sammeln. Wer von einer Explosion erwischt wird, ist für die Runde raus und schaut nur noch zu
+ * (Zuschauer-Leiste: Live-Stand, Emotes, Wetten). Nach 60 s Endspurt: Die Wände rücken zu (Pressblöcke von außen nach
+ * innen, intern `flood`). Wer zuerst 2 Runden gewinnt, ist Champion.
+ * Aufwärmrunde (`ctx.practice`): kein Endspurt, kein Rundenende – wer erwischt wird, steht nach PRACTICE_RESPAWN_MS
+ * wieder an einem freien Startplatz.
  */
 export class ArenaGame implements MiniGame {
   readonly kind = 'arena' as const;
@@ -94,9 +86,8 @@ export class ArenaGame implements MiniGame {
   private deaths: string[] = [];
   private seq = 0;
   private timers = new Timers();
-  /** Zuschauer: Wetten der Ausgeschiedenen + Geister mit Wasserbomben */
+  /** Zuschauer: Wetten der Ausgeschiedenen (wer raus ist, schaut nur noch zu) */
   private bets = new BetBook();
-  private ghosts = new Map<string, Ghost>();
   /** Feld passend zur Spielerzahl – steht für alle Runden fest */
   private geo: ArenaGeo;
 
@@ -133,7 +124,6 @@ export class ArenaGame implements MiniGame {
     this.endAt = 0;
     this.roundWinner = null;
     this.deaths = [];
-    this.ghosts.clear();
     this.bets.newRound(this.round);
     const geo = this.geo;
     const active = shuffle(this.ids.filter((id) => this.ctx.isConnected(id))).slice(0, geo.spawns.length);
@@ -171,7 +161,7 @@ export class ArenaGame implements MiniGame {
     this.deadline = Date.now() + ARENA.COUNTDOWN_MS;
     this.timers.later(ARENA.COUNTDOWN_MS, () => {
       this.sub = 'play';
-      // Aufwärmrunde: keine Flut, kein Zeitlimit
+      // Aufwärmrunde: kein Endspurt, kein Zeitlimit
       this.floodAt = this.ctx.practice ? Infinity : Date.now() + ARENA.ROUND_MS;
       this.nextFloodAt = this.floodAt;
       this.deadline = this.ctx.practice ? 0 : this.floodAt;
@@ -218,7 +208,7 @@ export class ArenaGame implements MiniGame {
             return [id, `${p.wins} ${p.wins === 1 ? 'Sieg' : 'Siege'} · ${p.kills} Treffer${this.bets.detail(id)}`];
           }),
         ),
-        subtitle: champ ? `${champ} bleibt am längsten trocken!` : 'Alle gleich nass – Unentschieden!',
+        subtitle: champ ? `${champ} übersteht jede Explosion!` : 'Alle weggesprengt – Unentschieden!',
       }),
     );
   }
@@ -236,7 +226,6 @@ export class ArenaGame implements MiniGame {
       if (p.away && (this.ctx.offlineMs?.(id) ?? 0) >= OFFLINE_OUT_MS) this.kill(id, null);
     }
     for (const p of this.players.values()) if (p.alive && !p.away) this.move(p, dt);
-    for (const g of this.ghosts.values()) this.moveGhost(g, dt);
 
     // Power-ups einsammeln
     for (const p of this.players.values()) {
@@ -254,14 +243,14 @@ export class ArenaGame implements MiniGame {
     for (const b of [...this.bombs]) if (now >= b.at && this.bombs.includes(b)) this.explode(b, now);
     for (const [i, f] of this.flames) if (now >= f.until) this.flames.delete(i);
 
-    // Wer in einer Explosion steht, ist nass
+    // Wer in einer Explosion steht, ist erwischt
     for (const [id, p] of this.players) {
       if (!p.alive || p.away) continue;
       const f = this.flames.get(this.cellOf(p));
       if (f) this.kill(id, f.owner);
     }
 
-    // Sudden Death: die Flut kommt
+    // Sudden Death: Die Wände rücken zu (Pressblöcke, intern weiter „Flut“)
     if (now >= this.floodAt) {
       const order = this.geo.flood;
       while (now >= this.nextFloodAt && this.flood < order.length) {
@@ -290,11 +279,9 @@ export class ArenaGame implements MiniGame {
     p.alive = false;
     p.moving = false;
     p.away = false;
+    // Gehaltenen Stick vergessen – sonst läuft die Figur nach dem Wiedereinstieg (Aufwärmrunde) von selbst los
+    p.sx = p.sy = 0;
     this.deaths.push(id);
-    // Ab jetzt Geist: Zielkreuz startet am Rand nahe der Stelle, an der man nass wurde
-    const g: Ghost = { x: p.x, y: p.y, sx: 0, sy: 0, readyAt: Date.now() + 3000 };
-    this.snapGhost(g);
-    this.ghosts.set(id, g);
     if (by && by !== id) {
       const k = this.players.get(by);
       if (k) k.kills += 1;
@@ -319,7 +306,6 @@ export class ArenaGame implements MiniGame {
     const dist = ([x, y]: [number, number]) => Math.min(99, ...others.map((o) => Math.abs(o.x - x) + Math.abs(o.y - y)));
     const [x, y] = spots.reduce((a, b) => (dist(b) > dist(a) ? b : a));
     Object.assign(p, { x, y, alive: true, away: false, moving: false, dir: 'd', lastAxis: null, turnedAt: -1, bombs: ARENA.START_BOMBS, range: ARENA.START_RANGE, speed: 0 });
-    this.ghosts.delete(id);
     this.ctx.onChange();
   }
 
@@ -356,65 +342,6 @@ export class ArenaGame implements MiniGame {
       if (other) chain.push(other);
     }
     for (const o of chain) if (this.bombs.includes(o)) this.explode(o, now);
-  }
-
-  // ---------------------------------------------------------------- Geister
-
-  /** Äußerster Ring, den Geister treffen dürfen: der Rand plus ein Ring – mit der Flut wandert das nach innen */
-  private ghostRing() {
-    const order = this.geo.flood;
-    const edge = this.flood > 0 ? this.geo.ring(...this.geo.at(order[Math.min(this.flood, order.length - 1)])) : 0;
-    return edge + 1;
-  }
-
-  /** Zielkreuz auf den erlaubten Randbereich schieben */
-  private snapGhost(g: Ghost) {
-    const { cols, rows } = this.geo;
-    g.x = clamp(g.x, 1, cols - 2);
-    g.y = clamp(g.y, 1, rows - 2);
-    const max = this.ghostRing();
-    if (this.geo.ring(g.x, g.y) <= max) return;
-    const d = [g.x - 1, cols - 2 - g.x, g.y - 1, rows - 2 - g.y];
-    const side = d.indexOf(Math.min(...d));
-    if (side === 0) g.x = 1 + max;
-    else if (side === 1) g.x = cols - 2 - max;
-    else if (side === 2) g.y = 1 + max;
-    else g.y = rows - 2 - max;
-  }
-
-  private moveGhost(g: Ghost, dt: number) {
-    if (Math.hypot(g.sx, g.sy) < DEAD) return;
-    g.x += g.sx * SPECTATOR.ARENA_GHOST_SPEED * dt;
-    g.y += g.sy * SPECTATOR.ARENA_GHOST_SPEED * dt;
-    this.snapGhost(g);
-  }
-
-  /** Geist wirft eine Wasserbombe auf die nächste freie Randkachel am Zielkreuz */
-  private ghostThrow(id: string, g: Ghost) {
-    const now = Date.now();
-    if (this.sub !== 'play' || now < g.readyAt) return;
-    const max = this.ghostRing();
-    const gx = Math.round(g.x);
-    const gy = Math.round(g.y);
-    let best: [number, number] | null = null;
-    let bestD = Infinity;
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        const x = gx + dx;
-        const y = gy + dy;
-        if (x < 1 || y < 1 || x > this.geo.cols - 2 || y > this.geo.rows - 2 || this.geo.ring(x, y) > max) continue;
-        if (this.cellAt(x, y) !== '.' || this.bombAt(x, y)) continue;
-        const d = Math.hypot(x - g.x, y - g.y);
-        if (d < bestD) {
-          bestD = d;
-          best = [x, y];
-        }
-      }
-    }
-    if (!best) return;
-    g.readyAt = now + SPECTATOR.ARENA_GHOST_MS;
-    this.bombs.push({ id: ++this.seq, x: best[0], y: best[1], at: now + ARENA.FUSE_MS, owner: id, range: SPECTATOR.ARENA_GHOST_RANGE });
-    this.ctx.onChange();
   }
 
   // ---------------------------------------------------------------- Bewegung
@@ -543,20 +470,14 @@ export class ArenaGame implements MiniGame {
       if (this.bets.place(id, payload, this.ids, this.alive(), open)) this.ctx.onChange();
       return;
     }
-    const ghost = !p.alive ? this.ghosts.get(id) : undefined;
-    if (ghost && (action === 'stick' || action === 'ghost')) {
-      const pl = asRecord(payload);
-      ghost.sx = clamp(Number(pl.x) || 0, -1, 1);
-      ghost.sy = clamp(Number(pl.y) || 0, -1, 1);
-      return;
-    }
-    if (ghost && (action === 'bomb' || action === 'throw')) return this.ghostThrow(id, ghost);
+    // Wer raus ist, schaut nur noch zu (Zuschauer-Leiste: Live-Stand, Emotes, Wetten) – keine Eingaben mehr ins Feld
+    if (!p.alive) return;
     if (action === 'stick') {
       const pl = asRecord(payload);
       p.sx = clamp(Number(pl.x) || 0, -1, 1);
       p.sy = clamp(Number(pl.y) || 0, -1, 1);
     } else if (action === 'bomb') {
-      if (this.sub !== 'play' || !p.alive) return;
+      if (this.sub !== 'play') return;
       const x = Math.round(p.x);
       const y = Math.round(p.y);
       if (this.cellAt(x, y) !== '.' || this.bombAt(x, y)) return;
@@ -602,9 +523,6 @@ export class ArenaGame implements MiniGame {
         ),
         roundWinner: this.roundWinner,
         spectator: this.bets.info(this.alive(), this.round, this.sub === 'play' && !this.endAt, this.sub === 'play' || this.sub === 'countdown' ? undefined : this.roundWinner),
-        ghosts: Object.fromEntries(
-          [...this.ghosts.entries()].map(([id, g]) => [id, { x: r2(g.x), y: r2(g.y), cd: Math.max(0, g.readyAt - now) }]),
-        ),
       },
     };
   }

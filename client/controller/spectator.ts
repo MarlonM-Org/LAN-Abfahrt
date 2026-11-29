@@ -4,13 +4,16 @@
  * - **Live-Stand** aus dem Snapshot: wer lebt noch (Avatare, grau = raus) bzw. Teamstand oder Punkte-Spitze
  * - **Wetten** (Elimination-Spiele mit `spectator` im Snapshot): Wer raus ist, tippt einen Lebenden an
  *   (`mini:input` Action `bet`, einmal pro Runde) – richtig = +1 Punkt
- * - **Emote-Leiste** 😂 😱 👏 🍅 (Event `emote`, 2 s Abklingzeit) – schwebt auf dem TV über dem Porträt
+ * - **Emote-Leiste** 😂 😱 👏 🍅 / deep-fried 😂 💩 🍆 🍑 (Event `emote` mit der Kennung aus `EMOTES`) – schwebt auf dem
+ *   TV über dem Porträt. Keine Abklingzeit: man darf schnell hintereinander tippen; nur ein unsichtbarer Spam-Schutz
+ *   (wie am Server höchstens `EMOTE_PER_SEC` pro Sekunde, der Rest wird still verworfen)
  *
  * Screens mit `spectate`/`watch`/`dead`/`out`/`over` im Screen-Key bekommen die Leiste automatisch
- * (`attachSpectator()` in `main.ts`); eigene Zuschauer-Screens (Arena-/Sumo-Geister) bauen sie selbst ein.
+ * (`attachSpectator()` in `main.ts`); eigene Zuschauer-Screens (Sumo-Wellen) bauen sie selbst ein.
  */
 import type { GameState, Team } from '../../shared/types';
 import { EMOTES, SPECTATOR, type SpectatorInfo } from '../../shared/spectator';
+import { drawDeepFried } from '../../shared/emoteArt';
 import { TEAM_INFO } from '../../shared/flunky';
 import { avatarCanvas, el, escapeHtml, nameOf, q, send, socket, store, tapButton } from './core';
 import { haptic } from './haptic';
@@ -20,7 +23,26 @@ const SPECTATOR_KEY = /(^|-)(spectate|watch|dead|out|over)(-|$)/;
 /** Ausnahmen: die Waschbär-Bande (MiniKind igel) hat eine eigene Zuschauer-Karte (eigener Bereich) */
 const SKIP_KEY = /^ig-/;
 
-let emoteReadyAt = 0;
+/** Zeitpunkte der eigenen Emotes der letzten Sekunde (stiller Spam-Schutz, kein sichtbares Sperren) */
+let emoteTimes: number[] = [];
+
+/** Darf jetzt noch ein Emote raus? (gleitendes Fenster wie am Server) */
+function emoteAllowed(now: number) {
+  emoteTimes = emoteTimes.filter((t) => now - t < 1000);
+  if (emoteTimes.length >= SPECTATOR.EMOTE_PER_SEC) return false;
+  emoteTimes.push(now);
+  return true;
+}
+
+/** Kleine Version des deep-fried 😂 für den Knopf (dieselbe Zeichnung wie am TV) */
+function friedCanvas(css: number) {
+  const c = document.createElement('canvas');
+  const px = Math.round(css * Math.min(3, Math.max(1, window.devicePixelRatio || 1)));
+  c.width = c.height = px;
+  c.className = 'spec-fried';
+  drawDeepFried(c.getContext('2d')!, px);
+  return c;
+}
 
 /** Was das laufende Spiel über „wer lebt noch“ bzw. den Stand verrät */
 type Stand =
@@ -77,7 +99,7 @@ export function spectatorBar(root: HTMLElement): () => void {
   const bar = el(`
     <div class="spec-bar">
       <div class="spec-stand"><p class="spec-title"></p><div class="spec-avs"></div></div>
-      <div class="spec-emotes">${EMOTES.map((e, i) => `<button class="spec-emote" data-i="${i}" aria-label="Emote ${e}">${e}</button>`).join('')}</div>
+      <div class="spec-emotes">${EMOTES.map((e) => `<button class="spec-emote" data-e="${e.id}" aria-label="${escapeHtml(e.label)}">${'fried' in e ? '' : e.char}</button>`).join('')}</div>
     </div>
   `).firstElementChild as HTMLElement;
   root.append(bar);
@@ -86,28 +108,25 @@ export function spectatorBar(root: HTMLElement): () => void {
   const standBox = q(bar, '.spec-stand');
   const emoteBtns = [...bar.querySelectorAll<HTMLButtonElement>('.spec-emote')];
   for (const b of emoteBtns) {
+    if (b.dataset.e === 'deepfried') b.append(friedCanvas(30));
+    let sentTimer = 0;
     tapButton(b, () => {
-      if (performance.now() < emoteReadyAt) return;
-      emoteReadyAt = performance.now() + SPECTATOR.EMOTE_COOLDOWN_MS;
-      socket.emit('emote', Number(b.dataset.i));
       haptic('tap');
+      // Knopf federt bei jedem Tipp neu (auch bei schnellen Salven)
+      b.classList.remove('sent');
+      void b.offsetWidth;
       b.classList.add('sent');
-      setTimeout(() => b.classList.remove('sent'), 300);
-      sync();
+      clearTimeout(sentTimer);
+      sentTimer = window.setTimeout(() => b.classList.remove('sent'), 160);
+      if (emoteAllowed(performance.now())) socket.emit('emote', b.dataset.e);
     });
   }
-  const sync = () => {
-    const cooling = performance.now() < emoteReadyAt;
-    bar.classList.toggle('cooling', cooling);
-    for (const b of emoteBtns) b.disabled = cooling;
-  };
 
   let avKey = '';
   const avBtns = new Map<string, HTMLButtonElement>();
   let seenFx = -1;
 
   return () => {
-    sync();
     const s = store.state;
     const stand = readStand(s);
     const myId = store.playerId!;
