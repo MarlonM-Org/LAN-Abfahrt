@@ -44,14 +44,26 @@ function drawMap(c: HTMLCanvasElement, s: BouleState) {
   const ox = (W - (lat1 - lat0) * sc) / 2;
   const P = (x: number, y: number) => ({ u: ox + (y - lat0) * sc, v: H - (x - BOULE.X0) * sc });
   g.clearRect(0, 0, W, H);
-  g.fillStyle = '#f1d49a';
-  g.fillRect(ox, 0, (lat1 - lat0) * sc, H);
-  g.strokeStyle = '#8d5629';
+  // Kiesplatz in der Steinmauer (wie am TV: Dorfplatz in der Provence)
+  const fw = (lat1 - lat0) * sc;
+  g.fillStyle = '#d9cfbb';
+  g.fillRect(ox, 0, fw, H);
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const peb = ['#c7bba4', '#e4dccb', '#9f968a', '#cba982', '#f1ebdf'];
+  for (let i = 0; i < (fw * H) / 9; i++) {
+    g.fillStyle = peb[i % peb.length];
+    g.fillRect(Math.floor(ox + rnd() * fw), Math.floor(rnd() * H), 1, 1);
+  }
+  g.strokeStyle = '#ab9c7f';
   g.lineWidth = 3;
-  g.strokeRect(ox + 1.5, 1.5, (lat1 - lat0) * sc - 3, H - 3);
+  g.strokeRect(ox + 1.5, 1.5, fw - 3, H - 3);
+  g.strokeStyle = '#80725d';
+  g.lineWidth = 1;
+  g.strokeRect(ox + 3.5, 3.5, fw - 7, H - 7);
   const ci = P(BOULE.CIRCLE.x, BOULE.CIRCLE.y);
-  g.strokeStyle = '#3d2414';
-  g.lineWidth = 1.5;
+  g.strokeStyle = '#d8473c';
+  g.lineWidth = 2;
   g.beginPath();
   g.arc(ci.u, ci.v, BOULE.CIRCLE_R * sc, 0, Math.PI * 2);
   g.stroke();
@@ -68,11 +80,11 @@ function drawMap(c: HTMLCanvasElement, s: BouleState) {
   }
   if (s.jack) {
     const p = P(s.jack.x, s.jack.y);
-    g.fillStyle = '#7a4a26';
+    g.fillStyle = '#d6823a';
     g.beginPath();
     g.arc(p.u, p.v, 3.5, 0, Math.PI * 2);
     g.fill();
-    g.strokeStyle = '#fff4d6';
+    g.strokeStyle = '#2d1b12';
     g.lineWidth = 2;
     g.stroke();
   }
