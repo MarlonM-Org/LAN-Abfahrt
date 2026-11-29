@@ -1040,6 +1040,20 @@ export class Bot {
         this.send('guess', { round: st.round, tipp: busBotTipp(st.fragen[st.step], st.cards, st.options) });
       });
     }
+    // Busfahrer-Pyramide: passende Handkarte (nur privat bekannt) ablegen, Schlücke an einen zufälligen Mitspieler
+    if (m.kind === 'hilo' && m.state.sub === 'pyr' && m.state.pyr) {
+      const st = m.state;
+      const pyr = st.pyr!;
+      const p = this.priv?.kind === 'hilo' && this.priv.state.idx === pyr.idx ? this.priv.state : null;
+      if (p && p.match.length && !p.decided) {
+        this.once(`hilo-pyr-${pyr.idx}-${p.hand.length}`, async () => {
+          await sleep(rand(900, 2600));
+          const others = Object.keys(st.sips).filter((id) => id !== this.id);
+          const to = others[Math.floor(Math.random() * others.length)];
+          if (to) this.send('lay', { idx: pyr.idx, to, suit: p.hand[p.match[0]].suit });
+        });
+      }
+    }
     if (m.kind === 'bomb' && m.state.sub === 'pass' && m.state.holder === this.id) {
       this.once(`bomb-${m.state.passSeq}`, async () => {
         await sleep(rand(1200, 3500));
