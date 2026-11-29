@@ -1,21 +1,28 @@
 import type { FliegerControl, FliegerPrivate, FliegerState } from '../../../shared/types';
-import { type Screen, app, el, escapeHtml, message, q, send, store, tapButton } from '../core';
+import { type Builder, type Screen, app, el, escapeHtml, message, q, send, store, tapButton } from '../core';
 
 const flieger = () => (store.state?.mini?.kind === 'flieger' ? store.state.mini.state : null);
 const priv = (): FliegerPrivate | null => (store.priv?.kind === 'flieger' ? store.priv.state : null);
+
+/** Hinweis-Bildschirm im Cockpit-Look (dunkles Metall wie das Panel, siehe `.fl-msg` in style.css) */
+const cockpitMessage = (title: string, sub = ''): Builder => () => {
+  const r = message(title, sub)();
+  app.lastElementChild?.classList.add('fl-msg');
+  return r;
+};
 
 export function pickFlieger(s: FliegerState): Screen {
   const p = priv();
   const next = s.route[s.stage + 1] ?? '';
   switch (s.sub) {
     case 'cleared':
-      return [`fl-cleared-${s.stage}`, message('ETAPPE GESCHAFFT!', `Angedockt: ${next}. Gleich gibt’s ein neues Cockpit!`)];
+      return [`fl-cleared-${s.stage}`, cockpitMessage('ETAPPE GESCHAFFT!', `Angedockt: ${next}. Gleich gibt’s ein neues Cockpit!`)];
     case 'crash':
-      return ['fl-crash', message('ABSTURZ!', 'Der Treibstoff ist alle ... Schau auf den Fernseher!')];
+      return ['fl-crash', cockpitMessage('ABSTURZ!', 'Der Treibstoff ist alle ... Schau auf den Fernseher!')];
     case 'arrived':
-      return ['fl-arrived', message('GELANDET!', `Ziel erreicht: ${s.route[s.route.length - 1]}! Schau auf den Fernseher!`)];
+      return ['fl-arrived', cockpitMessage('GELANDET!', `Ziel erreicht: ${s.route[s.route.length - 1]}! Schau auf den Fernseher!`)];
     default:
-      if (!p || !p.panel.length) return ['fl-wait', message('An Bord gehen ...')];
+      if (!p || !p.panel.length) return ['fl-wait', cockpitMessage('An Bord gehen ...')];
       // Panel-ID im Key: neues Cockpit → neu bauen (auch wenn "private" nach "state" ankommt)
       return [`fl-panel-${p.panel[0].id}`, () => buildCockpit(p.panel)];
   }
