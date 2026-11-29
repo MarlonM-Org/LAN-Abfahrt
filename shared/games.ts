@@ -44,7 +44,7 @@ export const MINI_INFO: Record<MiniKind, MiniInfo> = {
   arena: { title: 'Bomben-Arena', icon: '💣', inspiredBy: 'Bomberman', tagline: 'Bomben legen, Kisten sprengen – wer steht als Letzte(r)?', minPlayers: 2 , orientation: 'landscape' },
   bowling: { title: 'Bowling', icon: '🎳', tagline: 'Handy schwingen wie eine Bowlingkugel – Strike!', minPlayers: 2 , orientation: 'portrait' },
   sekt: { title: 'Sektkorken', icon: '🍾', tagline: 'Schütteln, zittern, PLOPP! – wessen Korken fliegt am weitesten?', minPlayers: 2, orientation: 'portrait' },
-  enten: { title: 'Ententeich', icon: '🦆', inspiredBy: 'Duck Hunt', tagline: 'Handy auf den TV richten und abdrücken – aber nicht auf Leute!', minPlayers: 2 , orientation: 'portrait' },
+  enten: { title: 'Ententeich', icon: '🦆', inspiredBy: 'Duck Hunt', tagline: 'Handy auf den TV richten und abdrücken – aber nicht auf die Angler!', minPlayers: 2 , orientation: 'portrait' },
   ttt: { title: 'Verräter in der Villa', icon: '🕯️', inspiredBy: 'Trouble in Terrorist Town', tagline: 'Licht aus – wer spielt falsch?', minPlayers: 4 , orientation: 'landscape' },
   verstecken: { title: 'Versteckspiel mit Möbeln', icon: '🪴', inspiredBy: 'Prop Hunt', tagline: 'Werdet zur Stehlampe – und bloß nicht bewegen!', minPlayers: 3 , orientation: 'landscape' },
   parcours: { title: 'Fallen-Parcours', icon: '🏁', inspiredBy: 'Ultimate Chicken Horse', tagline: 'Baut Fallen – und schafft es selbst ins Ziel!', minPlayers: 2 , orientation: 'landscape' },
@@ -134,7 +134,7 @@ export const MINI_HOWTO: Record<MiniKind, { goal: string; controls: HowToControl
   arena: { goal: 'Sprengt euch durchs Bomben-Werk – wer als Letzte(r) steht, gewinnt.', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '💣', text: 'BOMBE: Bombe legen' }, { icon: '🚨', text: 'Nach 60 s rücken die Wände zu' }] },
   sekt: { goal: 'Schüttelt Druck in die Flasche und lasst los, bevor sie im Roten platzt – der weiteste Korken gewinnt!', controls: [{ icon: '👍', text: 'Daumen auf den Korken halten' }, { icon: '📳', text: 'Schütteln = Druck (sonst: reiben)' }, { icon: '🍾', text: 'Loslassen = PLOPP! Bester von 3' }] },
   bowling: { goal: 'Räumt alle Pins ab – Strike!', controls: [{ icon: '📱', text: 'Knopf halten, Handy schwingen, loslassen' }, { icon: '👆', text: 'Ohne Sensor: nach oben wischen' }, { icon: '🎳', text: 'Reihum – zwei Würfe pro Frame' }] },
-  enten: { goal: 'Schießt Enten, Möwen und Flamingos – aber keine Leute!', controls: [{ icon: '📱', text: 'Handy auf den TV richten' }, { icon: '👆', text: 'Tippen = schießen' }, { icon: '🔄', text: 'Nach unten wischen = laden' }] },
+  enten: { goal: 'Schießt Enten, Möwen und Reiher – aber keine Angler!', controls: [{ icon: '📱', text: 'Handy auf den TV richten' }, { icon: '👆', text: 'Tippen = schießen' }, { icon: '🔄', text: 'Nach unten wischen = laden' }] },
   ttt: { goal: 'Stromausfall! Findet die Verräter – im Dunkeln zeigt der Fernseher nur Umrisse. Verräter knipsen heimlich das Licht aus.', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '👊', text: 'ANGRIFF: Waffe einsetzen' }, { icon: '💡', text: 'BENUTZEN: Licht an, aufheben' }] },
   verstecken: { goal: 'Verstecker werden zu Möbeln – Sucher prüfen alles, was verdächtig aussieht.', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '🪴', text: 'VERWANDELN / EINRASTEN: Möbel werden' }, { icon: '🔍', text: 'PRÜFEN: Sucher testet Möbel' }] },
   parcours: { goal: 'Baut Fallen in die Strecke – und schafft es selbst ins Ziel.', controls: [{ icon: '🕹️', text: 'Stick: Teil setzen, laufen' }, { icon: '🧱', text: 'PLATZIEREN: Teil einbauen' }, { icon: '⤴️', text: 'SPRINGEN: länger = höher' }] },
@@ -709,7 +709,7 @@ export const ENTEN = {
   FIELD_W: 404,
   /** Schilfkante: hier starten die Enten */
   REED_Y: 226,
-  /** Wasserbereich, auf dem die Badegäste treiben */
+  /** Wasserbereich, auf dem die Angler im Boot treiben */
   FLOAT_MIN_Y: 168,
   FLOAT_MAX_Y: 212,
   INTRO_MS: 6000,
@@ -730,7 +730,7 @@ export const ENTEN = {
   WAVES: [
     { name: 'Enten-Aufwärmen', ms: 24000, maxBirds: 3, every: 1100, speed: 1, life: 6500, floats: 1, weights: { duck: 0.82, gull: 0.13, flamingo: 0.05 } },
     { name: 'Möwen-Alarm!', ms: 26000, maxBirds: 4, every: 850, speed: 1.25, life: 5500, floats: 2, weights: { duck: 0.55, gull: 0.35, flamingo: 0.1 } },
-    { name: 'Flamingo-Fieber', ms: 26000, maxBirds: 6, every: 620, speed: 1.5, life: 4600, floats: 3, weights: { duck: 0.45, gull: 0.37, flamingo: 0.18 } },
+    { name: 'Reiher-Rummel', ms: 26000, maxBirds: 6, every: 620, speed: 1.5, life: 4600, floats: 3, weights: { duck: 0.45, gull: 0.37, flamingo: 0.18 } },
   ],
 };
 
@@ -774,8 +774,8 @@ export const TTT_SHOP: Record<TttShopItem, { title: string; cost: number; text: 
 };
 
 export const TTT_ITEMS: Record<TttItemKind, string> = {
-  pistol: 'Wasserpistole',
-  coconut: 'Kokosnuss',
+  pistol: 'Korkenpistole',
+  coconut: 'Kerzenleuchter',
   medkit: 'Erste-Hilfe-Kasten',
 };
 
@@ -831,15 +831,15 @@ export const TURM = {
   GUST_MS: 3500,
 };
 
-/** Urlaubs-Teile in Tetromino-Form. Zellen als [Spalte, Zeile], Zeile nach unten. */
+/** Bau-Teile für die Hütte am Gipfel in Tetromino-Form. Zellen als [Spalte, Zeile], Zeile nach unten. */
 export const TURM_SHAPES: { name: string; cells: [number, number][] }[] = [
-  { name: 'Surfbrett', cells: [[0, 0], [1, 0], [2, 0], [3, 0]] },
-  { name: 'Kühlbox', cells: [[0, 0], [1, 0], [0, 1], [1, 1]] },
-  { name: 'Liegestuhl', cells: [[0, 0], [1, 0], [2, 0], [1, 1]] },
-  { name: 'Koffer', cells: [[0, 0], [0, 1], [0, 2], [1, 2]] },
-  { name: 'Reisetasche', cells: [[1, 0], [1, 1], [1, 2], [0, 2]] },
-  { name: 'Cocktailkiste', cells: [[1, 0], [2, 0], [0, 1], [1, 1]] },
-  { name: 'Sangriakiste', cells: [[0, 0], [1, 0], [1, 1], [2, 1]] },
+  { name: 'Holzbalken', cells: [[0, 0], [1, 0], [2, 0], [3, 0]] },
+  { name: 'Heuballen', cells: [[0, 0], [1, 0], [0, 1], [1, 1]] },
+  { name: 'Melkschemel', cells: [[0, 0], [1, 0], [2, 0], [1, 1]] },
+  { name: 'Bergstiefel', cells: [[0, 0], [0, 1], [0, 2], [1, 2]] },
+  { name: 'Alphorn', cells: [[1, 0], [1, 1], [1, 2], [0, 2]] },
+  { name: 'Felsbrocken', cells: [[1, 0], [2, 0], [0, 1], [1, 1]] },
+  { name: 'Brennholz', cells: [[0, 0], [1, 0], [1, 1], [2, 1]] },
 ];
 
 /** Schwerpunkt einer Form in Zellen (Mittelwert der Zellmitten) */
