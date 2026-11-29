@@ -14,14 +14,14 @@ export interface WerwarsBotHost {
 }
 
 const BOT_ANSWERS = [
-  'Ich bin im Hotelpool eingeschlafen',
+  'Ich bin im Kino eingeschlafen',
   'Drei Packungen Gummibärchen',
   'Die Backstreet Boys, 1999',
   'Für Döner, immer',
   'Rückwärts einparken',
   'Ich habe den Bus nach Hause verpasst',
   'Ein Foto von mir mit Schnurrbart',
-  'Quallen. Nur Quallen.',
+  'Spinnen. Nur Spinnen.',
   'Pippi Langstrumpf',
   'Astronaut, was sonst',
   'Ich kann mit den Ohren wackeln',
