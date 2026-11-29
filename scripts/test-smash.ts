@@ -7,9 +7,13 @@
  * (Tippen normal, voll ≈ ×1,5, Auto-Auslösen, Treffer bricht ab, fehlendes Loslassen hängt nicht),
  * Items (Blaster-Schüsse/Munition/Wegwerfen, Rakete mit Flächenschaden, Granate mit Zündzeit, Medikit),
  * Dauerlauf mit Zufallseingaben (8 Spieler, halb Fürsten): keine kaputten Zahlen, Spiel endet.
+ * Bühnen: jede gültig (eine feste Hauptplattform in den Blast-Zonen, Ebenen erreichbar, nicht überlappend, Bewegliches
+ * bleibt im Bild), Bühnenwahl ohne Wiederholung (Aufwärmrunde und Kampf auf derselben), `SMASH_STAGE` erzwingt eine;
+ * Bots (`smashThink`) kommen auf jeder Bühne von beiden Seiten zurück und kämpfen.
  * Aufruf: `npm run test:smash`
  */
-import { SmashGame } from '../server/smash';
+import { SmashGame, nextSmashStage } from '../server/smash';
+import { type SmashMem, smashThink } from '../server/botclient';
 import type { MiniCtx, MiniResult } from '../server/minigame';
 import {
   ATTACKS,
@@ -26,7 +30,11 @@ import {
   TAP_JUMP,
   WEAPON,
   mainPlatform,
+  platformPos,
   SMASH_STAGES,
+  SMASH_STAGE_IDS,
+  type SmashStage,
+  type SmashStageId,
 } from '../shared/smash';
 import type { SmashState } from '../shared/types';
 
@@ -86,6 +94,168 @@ function newGame(ids: string[], picks = new Map<string, SmashCharId>(), extra: P
     return it;
   };
   return { game, g, start, step, F, snap, btn, press, release, stick, drop, results, main };
+}
+
+// ---------------------------------------------------------------- Bühnen (zuerst: die Bühnenwahl gilt für den ganzen Prozess)
+
+console.log('Bühnen:');
+{
+  const H = Math.max(SMASH.H, SMASH_BODY.fuerst.h);
+  /** Höchster Doppelsprung der schwächsten Figur (v² / 2g je Sprung) */
+  const reach = Math.min(...Object.values(SMASH_BODY).map((b) => (b.jumpV ** 2 + b.airJumps * b.airJumpV ** 2) / (2 * SMASH.GRAVITY)));
+  /** Bewegliche Plattformen über zwei volle Perioden abtasten */
+  const times = Array.from({ length: 400 }, (_, i) => i * 50);
+  for (const st of SMASH_STAGES) {
+    const solids = st.platforms.filter((p) => p.solid);
+    const main = mainPlatform(st);
+    const B = SMASH.BLAST;
+    check(solids.length === 1 && main.solid && !main.move, `${st.name}: genau eine feste, unbewegte Hauptplattform`);
+    check(main.x - B.left >= 120 && B.right - (main.x + main.w) >= 120 && main.y - B.top >= 200 && B.bottom - main.y >= 90, `${st.name}: Hauptplattform weit innerhalb der Blast-Zonen`);
+    check(main.x >= 60 && main.x + main.w <= 420 && main.y >= 170 && main.y + main.h <= 236, `${st.name}: Hauptplattform im Bild über dem HUD, Kanten frei zum Runterfallen`);
+    const passes = st.platforms.filter((p) => !p.solid);
+    check(passes.length >= 2 && passes.length <= 3 && passes.every((p) => p.h <= 8), `${st.name}: ${passes.length} durchspringbare Ebenen`);
+    check(st.acc.endsWith(st.name) && /^(die|den|das) /.test(st.acc), `${st.name}: „… beherrscht ${st.acc}!“`);
+    let inside = true;
+    let high = 0;
+    for (const p of passes) {
+      for (const t of p.move ? times : [0]) {
+        const q = platformPos(p, t);
+        if (q.x < 0 || q.x + p.w > 480 || q.y < 40 || q.y > main.y - H) inside = false;
+        high = Math.max(high, main.y - q.y);
+      }
+    }
+    check(inside, `${st.name}: alle Ebenen (auch bewegliche) bleiben im Bild und über der Hauptplattform`);
+    check(high <= reach, `${st.name}: höchste Ebene ${high} px über der Bühne – mit Doppelsprung erreichbar (${Math.round(reach)} px)`);
+    let gap = Infinity;
+    for (let i = 0; i < st.platforms.length; i++) {
+      for (let j = i + 1; j < st.platforms.length; j++) {
+        const a = st.platforms[i];
+        const b = st.platforms[j];
+        for (const t of a.move || b.move ? times : [0]) {
+          const qa = platformPos(a, t);
+          const qb = platformPos(b, t);
+          if (qa.x < qb.x + b.w && qb.x < qa.x + a.w) gap = Math.min(gap, Math.abs(qa.y - qb.y));
+        }
+      }
+    }
+    check(gap >= H, `${st.name}: übereinanderliegende Plattformen nie enger als eine Figur (${gap === Infinity ? '–' : Math.round(gap)} px ≥ ${H})`);
+  }
+  check(new Set(SMASH_STAGE_IDS).size === SMASH_STAGES.length && SMASH_STAGES.length >= 4 && SMASH_STAGES[0].id === 'beach', `${SMASH_STAGES.length} Bühnen, Strandbar als erste`);
+
+  // Bühnenwahl: gemischt, erst alle einmal, nie zweimal hintereinander
+  const n = SMASH_STAGE_IDS.length;
+  const seq: SmashStageId[] = [];
+  for (let i = 0; i < n * 6; i++) seq.push(nextSmashStage());
+  check(seq.every((id, i) => i === 0 || id !== seq[i - 1]), 'nie zweimal dieselbe Bühne hintereinander');
+  check([0, 1, 2, 3, 4, 5].every((b) => new Set(seq.slice(b * n, b * n + n)).size === n), `erst alle ${n} Bühnen, dann wieder von vorn`);
+  check(new Set([0, 1, 2, 3, 4, 5].map((b) => seq.slice(b * n, b * n + n).join())).size > 1, 'Reihenfolge wird jedes Mal neu gemischt');
+  // Aufwärmrunde zieht die Bühne des Kampfs vor
+  const warm = nextSmashStage(true);
+  check(nextSmashStage(true) === warm && nextSmashStage() === warm, 'Aufwärmrunde (auch eine frische Übung) und echter Kampf auf derselben Bühne');
+  check(nextSmashStage() !== warm, '„Nochmal“ danach: andere Bühne');
+  // SMASH_STAGE erzwingt eine Bühne (Unsinn wird ignoriert)
+  const solo = (extra: Partial<MiniCtx> = {}) => {
+    const game = new SmashGame(['a', 'b'], { onChange() {}, finish() {}, isConnected: () => true, nameOf: (id) => id, mode: 'arcade', ...extra });
+    const id = (game.snapshot() as { kind: 'smash'; state: SmashState }).state.stage;
+    game.dispose();
+    return id;
+  };
+  process.env.SMASH_STAGE = 'zug';
+  check(nextSmashStage() === 'zug' && solo() === 'zug' && solo({ practice: true }) === 'zug' && solo() === 'zug', 'SMASH_STAGE=zug erzwingt den Expresszug (Snapshot nennt ihn)');
+  process.env.SMASH_STAGE = 'quatsch';
+  check(SMASH_STAGE_IDS.includes(solo()), 'unbekannte SMASH_STAGE wird ignoriert');
+  delete process.env.SMASH_STAGE;
+}
+
+console.log('Bots auf allen Bühnen:');
+{
+  // setTimeout der Bots (SCHLAG loslassen) auf die virtuelle Uhr legen
+  const realTimeout = globalThis.setTimeout;
+  let queue: { at: number; fn: () => void }[] = [];
+  (globalThis as any).setTimeout = (fn: () => void, ms = 0) => (queue.push({ at: now + ms, fn }), 0);
+  const runQueue = () => {
+    const due = queue.filter((q) => q.at <= now);
+    queue = queue.filter((q) => q.at > now);
+    for (const q of due) q.fn();
+  };
+  /** Kampf auf einer Bühne: `think` = welche Fighter die Bot-Logik steuert (alle 3 Ticks ≈ 100 ms, wie die echten Bots) */
+  const arena = (stage: SmashStage, ids: string[], picks: Map<string, SmashCharId>, think: string[]) => {
+    const log: { type: string }[] = [];
+    const t = newGame(ids, picks, { log: (type) => log.push({ type }) });
+    t.g.stage = stage;
+    const main = mainPlatform(stage);
+    const mi = stage.platforms.indexOf(main);
+    ids.forEach((id, i) => Object.assign(t.F(id), { x: main.x + 30 + (i * (main.w - 60)) / Math.max(1, ids.length - 1), y: main.y, ground: mi }));
+    t.start();
+    const mems = new Map<string, SmashMem>(think.map((id) => [id, { shieldUntil: 0, lastJump: 0, lastA: 0, lastB: 0, stick: '', stickAt: 0, aUntil: 0 }]));
+    let k = 0;
+    const tick = () => {
+      if (k++ % 3 === 0) {
+        const st = t.snap();
+        for (const id of think) {
+          const me = st.fighters[id];
+          if (me?.state === 'fight') smashThink({ id, send: (a, pl) => t.game.input(id, a, pl) }, mems.get(id)!, st, me);
+        }
+      }
+      t.step(1);
+      runQueue();
+    };
+    return { t, main, mi, log, tick };
+  };
+
+  for (const stage of SMASH_STAGES) {
+    // Zurückkommen: von links und rechts, unter der Kante, beide Figuren
+    let back = 0;
+    let tries = 0;
+    for (const char of ['self', 'fuerst'] as SmashCharId[]) {
+      for (const side of [-1, 1]) {
+        for (const [dx, dy] of [[40, 10], [60, 30]]) {
+          tries++;
+          const a = arena(stage, ['a', 'z'], new Map([['a', char]]), ['a']);
+          const f = a.t.F('a');
+          a.t.F('z').x = a.main.x + a.main.w / 2 - side * 60;
+          Object.assign(f, { x: side < 0 ? a.main.x - dx : a.main.x + a.main.w + dx, y: a.main.y + dy, vx: 0, vy: 0, ground: -1, jumps: f.body.airJumps });
+          let ok = false;
+          for (let i = 0; i < 150 && !ok; i++) {
+            a.tick();
+            ok = f.state === 'fight' && f.ground === a.mi && f.stocks === 3;
+          }
+          if (ok) back++;
+          a.t.game.dispose();
+        }
+      }
+    }
+    check(back === tries, `${stage.name}: Bots kommen von beiden Seiten zurück (${back}/${tries})`);
+
+    // Kampf: 4 Bots (2 Fürsten), 3 × 45 s – sie treffen sich und fallen selten von allein runter
+    let hurt = 0;
+    let kos = 0;
+    let selfouts = 0;
+    let onPlat = 0;
+    let samples = 0;
+    for (let run = 0; run < 3; run++) {
+      const ids = ['a', 'b', 'c', 'd'];
+      const a = arena(stage, ids, new Map([['a', 'fuerst'], ['c', 'fuerst']]), ids);
+      for (let i = 0; i < Math.round(45_000 / SMASH.TICK_MS) && a.t.g.sub === 'fight'; i++) {
+        a.tick();
+        if (i % 10 === 0) {
+          for (const f of a.t.g.fighters.values()) {
+            if (f.state !== 'fight') continue;
+            samples++;
+            if (f.ground >= 0) onPlat++;
+          }
+        }
+      }
+      for (const f of a.t.g.fighters.values()) hurt += f.pct > 0 || f.stocks < 3 ? 1 : 0;
+      kos += a.log.filter((l) => l.type === 'ko').length;
+      selfouts += a.log.filter((l) => l.type === 'selfout').length;
+      a.t.game.dispose();
+    }
+    console.log(`    ${stage.name}: ${kos} K.O.s, ${selfouts} von selbst runter, ${Math.round((onPlat / samples) * 100)} % der Zeit auf einer Plattform`);
+    check(hurt >= 8 && kos > 0, `${stage.name}: Bots kämpfen (${hurt}/12 haben eingesteckt, ${kos} K.O.s)`);
+    check(selfouts <= Math.max(3, kos), `${stage.name}: Bots fallen selten von allein runter (${selfouts} in 3 × 45 s)`);
+  }
+  (globalThis as any).setTimeout = realTimeout;
 }
 
 console.log('Figurenwahl:');

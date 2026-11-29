@@ -1484,7 +1484,7 @@ export interface SmashState {
   /** Figurenwahl offen (Aufwärmrunde und Countdown): Handy zeigt den Figur-Knopf */
   pick?: boolean;
   endsIn: number;
-  stage: 'beach' | 'pool';
+  stage: import('./smash').SmashStageId;
   /** ms seit Kampfbeginn (für bewegliche Plattformen) */
   t: number;
   /** Serverzeit (Date.now()) dieses Standes – Wiedergabe-Uhr am TV (`client/host/interp.ts`) */
