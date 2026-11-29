@@ -325,54 +325,99 @@ canvas.sky { width: 100%; image-rendering: auto; border: 3px solid var(--wood-da
 @keyframes shake { 50% { transform: translateX(3px); } }
 .partner { color: var(--ink); }
 
-/* ---------------------------------------------------------------- Chaos-Cockpit (flieger) */
-.fl-order {
-  background: var(--paper-light); border: 3px solid var(--wood-darker); padding: 10px 10px 8px;
-  box-shadow: inset 0 0 0 2px var(--gold); display: flex; flex-direction: column; gap: 8px;
+/* ---------------------------------------------------------------- Chaos-Cockpit (flieger) – Raumfrachter: Metall, Nieten, Warnstreifen, Leuchtknöpfe */
+body:has(#app .fl-panel), body:has(#app .fl-msg) {
+  background-color: #07061a;
+  background-image:
+    radial-gradient(circle at 20% 30%, #8a8ad0 0 1px, transparent 1.5px),
+    radial-gradient(circle at 70% 80%, #c8d0f0 0 1px, transparent 1.5px),
+    radial-gradient(circle at 45% 60%, #4a4a8c 0 1px, transparent 1.5px),
+    linear-gradient(#0a0a2c, #1b1149);
+  background-size: 23px 23px, 37px 37px, 13px 13px, 100% 100%;
 }
-.fl-order-text { color: var(--ink); font-size: 13px; line-height: 1.6; min-height: 3.2em; text-align: left; }
-.fl-order.idle .fl-order-text { color: var(--ink-soft); font-size: 10px; }
-.fl-order.urgent { box-shadow: inset 0 0 0 2px #e04a3f; animation: shake 0.25s infinite; }
+#app:has(.fl-panel), #app:has(.fl-msg) {
+  background-color: #262a44;
+  background-image:
+    radial-gradient(circle at 6px 6px, #9aa0c0 0 1.5px, #0c0a1e 1.6px 2.4px, transparent 2.6px),
+    repeating-linear-gradient(90deg, transparent 0 79px, rgba(7, 6, 26, 0.5) 79px 80px, rgba(150, 160, 210, 0.1) 80px 81px),
+    repeating-linear-gradient(0deg, transparent 0 79px, rgba(7, 6, 26, 0.5) 79px 80px, rgba(150, 160, 210, 0.1) 80px 81px),
+    linear-gradient(180deg, #2e3352, #1c1f38);
+  background-size: 80px 80px, auto, auto, auto;
+  box-shadow: 0 0 0 2px #07061a, inset 0 0 0 3px #5d6388, inset 0 0 0 5px #0c0a1e, 0 6px 0 2px rgba(0, 0, 0, 0.35);
+}
+#app:has(.fl-panel) .abort, #app:has(.fl-msg) .abort { background: rgba(20, 16, 50, 0.85); color: #9fb0e0; border-color: #4a4f6e; }
+.fl-msg h2 { color: #ffd27a; text-shadow: 0 0 6px rgba(240, 151, 58, 0.45); }
+.fl-msg p { color: #c8d0f0; }
+/* Anweisung = Bordbildschirm: dunkles Glas, leuchtende Cyan-Schrift, Warnstreifen oben */
+.fl-order {
+  background: #0b1424; border: 3px solid #07061a; padding: 10px 10px 8px;
+  box-shadow: inset 0 0 0 2px #2a6a8a, inset 0 0 18px rgba(79, 227, 255, 0.12), 0 0 0 2px #5d6388, 0 3px 0 2px #07061a;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.fl-order::before {
+  content: ''; height: 5px; margin: -8px -8px -5px;
+  background: repeating-linear-gradient(-45deg, #f2c33a 0 6px, #1a1630 6px 12px);
+}
+.fl-order-text { color: #9ff4ff; text-shadow: 0 0 6px rgba(79, 227, 255, 0.55); font-size: 13px; line-height: 1.6; min-height: 3.2em; text-align: left; }
+.fl-order.idle .fl-order-text { color: #7a90b8; text-shadow: none; font-size: 10px; }
+.fl-order.urgent { box-shadow: inset 0 0 0 2px #ff4a3a, inset 0 0 18px rgba(255, 74, 58, 0.25), 0 0 0 2px #5d6388, 0 3px 0 2px #07061a; animation: shake 0.25s infinite; }
+.fl-order.urgent .fl-order-text { color: #ffc2b8; text-shadow: 0 0 6px rgba(255, 74, 58, 0.6); }
 .fl-order.fresh { animation: fl-pop 0.35s ease-out; }
-@keyframes fl-pop { 0% { transform: scale(0.94); background: #fff0a8; } 100% { transform: scale(1); } }
-.fl-bar { height: 10px; background: var(--paper-dark); border: 2px solid var(--wood-darker); }
-.fl-fill { height: 100%; width: 100%; background: var(--green); transition: width 0.25s linear; }
-.fl-order.urgent .fl-fill { background: #e04a3f; }
-.fl-flash { position: fixed; left: 12%; right: 12%; top: 38%; z-index: 20; pointer-events: none; text-align: center; padding: 10px 6px; border: 3px solid var(--outline); color: #fff4d6; font-size: 10px; }
-.fl-flash.ok { background: var(--green); }
-.fl-flash.bad { background: #c0392b; }
+@keyframes fl-pop { 0% { transform: scale(0.94); background: #1f4a5a; } 100% { transform: scale(1); } }
+.fl-bar { height: 10px; background: #07061a; border: 2px solid #2a6a8a; }
+.fl-fill { height: 100%; width: 100%; background: #3fd4e8; box-shadow: 0 0 6px rgba(79, 227, 255, 0.7); transition: width 0.25s linear; }
+.fl-order.urgent .fl-fill { background: #ff4a3a; box-shadow: 0 0 6px rgba(255, 74, 58, 0.7); }
+.fl-flash { position: fixed; left: 12%; right: 12%; top: 38%; z-index: 20; pointer-events: none; text-align: center; padding: 10px 6px; border: 3px solid #07061a; color: #fff4d6; font-size: 10px; }
+.fl-flash.ok { background: #2f9a5a; box-shadow: 0 0 0 2px #9ad65a, 0 0 18px rgba(154, 214, 90, 0.6); }
+.fl-flash.bad { background: #c0392b; box-shadow: 0 0 0 2px #ff8a7a, 0 0 18px rgba(255, 74, 58, 0.6); }
 .fl-panel { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: dense; grid-auto-rows: minmax(110px, 1fr); gap: 8px; flex: 1; }
+/* Bedienelemente auf genieteten Metallplatten */
 .fl-ctl {
-  background: #dfe7ee; border: 3px solid #4b5563; box-shadow: inset 0 0 0 2px #f4f8fb, 0 3px 0 var(--outline);
+  background-color: #3a3f5c;
+  background-image:
+    radial-gradient(circle at 7px 7px, #b4bad4 0 1.5px, #14112a 1.6px 2.5px, transparent 2.6px),
+    radial-gradient(circle at calc(100% - 7px) 7px, #b4bad4 0 1.5px, #14112a 1.6px 2.5px, transparent 2.6px),
+    radial-gradient(circle at 7px calc(100% - 7px), #b4bad4 0 1.5px, #14112a 1.6px 2.5px, transparent 2.6px),
+    radial-gradient(circle at calc(100% - 7px) calc(100% - 7px), #b4bad4 0 1.5px, #14112a 1.6px 2.5px, transparent 2.6px),
+    linear-gradient(180deg, #4e5478, #353a5a);
+  border: 3px solid #07061a; box-shadow: inset 0 0 0 2px #6a7094, inset 0 3px 0 2px rgba(255, 255, 255, 0.08), 0 3px 0 #07061a;
   padding: 6px; display: flex; flex-direction: column; gap: 6px; align-items: stretch; justify-content: space-evenly;
 }
 .fl-ctl.fl-t-switch, .fl-ctl.wide { grid-column: span 2; }
 .fl-ctl.wide .fl-toggle, .fl-ctl.wide .fl-push.tap { align-self: center; min-width: 50%; }
-.fl-name { font-size: 8px; color: #1f2937; text-align: center; line-height: 1.5; min-height: 3em; display: flex; align-items: center; justify-content: center; word-break: break-word; hyphens: auto; }
+.fl-name {
+  font-size: 8px; color: #e8ecff; text-align: center; line-height: 1.5; min-height: 3em; display: flex; align-items: center; justify-content: center; word-break: break-word; hyphens: auto;
+  background: rgba(7, 6, 26, 0.55); box-shadow: 0 0 0 2px rgba(7, 6, 26, 0.55); text-shadow: 1px 1px 0 #07061a;
+}
 .fl-push {
   align-self: center; width: 76px; height: 76px; border-radius: 50%; padding: 0; touch-action: none;
-  background: #e04a3f; border: 4px solid #6b1d16; box-shadow: inset 0 5px 0 #f28a7f, inset 0 -6px 0 #a3271d, 0 4px 0 var(--outline);
-  font-size: 9px;
+  background: #ff4a3a; border: 4px solid #4a0d0a; box-shadow: inset 0 5px 0 #ff9a8a, inset 0 -6px 0 #a3271d, 0 4px 0 #07061a, 0 0 16px rgba(255, 74, 58, 0.55);
+  outline: 3px solid #8e95ad; outline-offset: 1px;
+  font-size: 9px; color: #fff4d6; text-shadow: 1px 1px 0 #4a0d0a;
 }
-.fl-push.tap { background: #f0b13a; border-color: #7a520e; box-shadow: inset 0 5px 0 #ffd27a, inset 0 -6px 0 #c08316, 0 4px 0 var(--outline); border-radius: 12px; width: 100%; }
+.fl-push.tap {
+  background: #f0973a; border-color: #5a2a08; box-shadow: inset 0 5px 0 #ffc47a, inset 0 -6px 0 #b0601a, 0 4px 0 #07061a, 0 0 14px rgba(240, 151, 58, 0.5);
+  border-radius: 12px; width: 100%; outline: none; text-shadow: 1px 1px 0 #5a2a08;
+}
 .fl-push.pulse { animation: fl-pulse 0.18s ease-out; }
 @keyframes fl-pulse { 50% { transform: scale(0.9); } }
 .fl-toggle {
   display: flex; align-items: center; gap: 8px; justify-content: center; padding: 12px 6px; touch-action: none;
-  background: #6b7280; box-shadow: inset 0 3px 0 #9ca3af, inset 0 -4px 0 #374151, 0 3px 0 var(--outline); border-color: #1f2937;
+  background: #23263e; color: #8a90b0; text-shadow: none; border-color: #07061a;
+  box-shadow: inset 0 3px 0 #3a3f5c, inset 0 -4px 0 #14112a, 0 3px 0 #07061a;
 }
-.fl-toggle.on { background: var(--green); box-shadow: inset 0 3px 0 #7fd47f, inset 0 -4px 0 #2f7d32, 0 3px 0 var(--outline); }
-.fl-knob { width: 14px; height: 14px; background: #fff4d6; border: 2px solid var(--outline); }
-.fl-toggle.on .fl-knob { order: 2; }
+.fl-toggle.on { background: #2fb36a; color: #f4fff6; text-shadow: 1px 1px 0 #135a30; box-shadow: inset 0 3px 0 #7ff0a8, inset 0 -4px 0 #1a7a42, 0 3px 0 #07061a, 0 0 14px rgba(80, 230, 140, 0.55); }
+.fl-knob { width: 14px; height: 14px; background: #8e95ad; border: 2px solid #07061a; }
+.fl-toggle.on .fl-knob { order: 2; background: #f4fff6; }
 .fl-seg { display: flex; gap: 4px; }
 .fl-seg button {
   flex: 1; padding: 12px 2px; font-size: 8px; touch-action: none;
-  background: #cbd5e1; color: #1f2937; text-shadow: none; border-color: #4b5563;
-  box-shadow: inset 0 3px 0 #f1f5f9, inset 0 -3px 0 #94a3b8, 0 3px 0 var(--outline);
+  background: #23263e; color: #c8d0f0; text-shadow: none; border-color: #07061a;
+  box-shadow: inset 0 3px 0 #3a3f5c, inset 0 -3px 0 #14112a, 0 3px 0 #07061a;
 }
-.fl-seg button.active { background: #3f8fe0; color: #fff4d6; text-shadow: 1px 1px 0 #1d4f8a; box-shadow: inset 0 3px 0 #7fbcf0, inset 0 -3px 0 #2d64a8, 0 1px 0 var(--outline); transform: translateY(2px); }
-.fl-status { font-size: 9px; }
-.fl-fuel.low { color: #c0392b; animation: shake 0.3s infinite; }
+.fl-seg button.active { background: #3fd4e8; color: #07061a; text-shadow: 0 1px 0 #c4f7ff; box-shadow: inset 0 3px 0 #c4f7ff, inset 0 -3px 0 #1f9fc4, 0 1px 0 #07061a, 0 0 12px rgba(79, 227, 255, 0.6); transform: translateY(2px); }
+.fl-status { font-size: 9px; color: #9ff4ff; }
+.fl-fuel.low { color: #ff6a5a; animation: shake 0.3s infinite; }
 /* ---------------------------------------------------------------- Kurven-Duell (quer: zwei volle Bildhälften) */
 .lx.kv-lx { --lx-l: 40%; --lx-r: 40%; }
 .kv-color { color: var(--outline); text-shadow: 1px 1px 0 rgba(255, 255, 255, 0.5); }
