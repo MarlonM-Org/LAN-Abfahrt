@@ -47,7 +47,7 @@ export const SMASH = {
   ITEM_MAX_MS: 13000,
   ITEM_MAX: 2,
   ITEM_LIFE_MS: 16000,
-  ANANAS_HEAL: 30,
+  MEDIKIT_HEAL: 30,
 
   /** Ab so vielen Spielern nur 2 statt 3 Leben */
   FEW_STOCKS_FROM: 6,
@@ -144,6 +144,34 @@ export const ATTACKS: Record<AttackId, AttackDef> = {
   dair: { startup: 100, active: 130, end: 200, dmg: 10, angle: -78, base: 115, scale: 1.8, box: { x: -11, y: -8, w: 22, h: 15 } },
 };
 
+// ------------------------------------------------------------------ Stick hoch = springen, Schläge aufladen
+
+/**
+ * Tap-Sprung: Stick schnell nach oben (unter `Y`, vorher darüber) springt wie der SPRUNG-Knopf.
+ * Erst nach `DELAY_MS` – kommt bis dahin (oder `BEFORE_MS` davor) SCHLAG/SPEZIAL/SPRUNG, war es Hoch + Knopf und es gibt keinen Sprung.
+ * Neu scharf erst, wenn der Stick wieder über `REARM` ist (Halten oben oder Zittern an der Schwelle springt nicht mehrfach).
+ */
+export const TAP_JUMP = { Y: -0.7, REARM: -0.4, DELAY_MS: 50, BEFORE_MS: 70 };
+
+/**
+ * Aufladen: SCHLAG am Boden mit Richtung seitlich/hoch/runter gedrückt halten. Am Ende des Anlaufs friert der Schlag ein,
+ * bis man loslässt (spätestens nach `MAX_MS` löst er von selbst aus). Kurz getippt (bis `GRACE_MS` Ladung) = normaler Schlag;
+ * volle Ladung: Schaden × `DMG`, Rückstoß (Grundwert und Skalierung) × `KB`.
+ */
+export const CHARGE = { MAX_MS: 1000, GRACE_MS: 80, DMG: 1.5, KB: 1.4 };
+
+export const CHARGE_KINDS: ReadonlySet<AttackId> = new Set<AttackId>(['side', 'up', 'down']);
+
+/** Ladung 0…1 aus der Haltezeit (ms seit Beginn des Aufladens) */
+export const chargeLevel = (ms: number) => Math.max(0, Math.min(1, (ms - CHARGE.GRACE_MS) / (CHARGE.MAX_MS - CHARGE.GRACE_MS)));
+
+/** Treffer eines aufgeladenen Schlags (Ladung 0…1) */
+export function chargedHit(h: HitData, level: number): HitData {
+  if (level <= 0) return h;
+  const kb = 1 + (CHARGE.KB - 1) * level;
+  return { ...h, dmg: Math.round(h.dmg * (1 + (CHARGE.DMG - 1) * level)), base: h.base * kb, scale: h.scale * kb };
+}
+
 // ------------------------------------------------------------------ Spezialmoves (Urlaubs-Items)
 
 export type SpecialId = 'flipflop' | 'schirm' | 'cocktail' | 'matratze' | 'wasser';
@@ -167,22 +195,51 @@ export const SPECIAL_HITS = {
   wasser: { dmg: 2, angle: 12, base: 250, scale: 0.4 } as HitData,
 };
 
-// ------------------------------------------------------------------ Items
+// ------------------------------------------------------------------ Items („Knarren“)
 
-export type ItemKind = 'kokos' | 'bombe' | 'ananas';
+/**
+ * Blaster und Raketenwerfer: aufheben mit SCHLAG, solange Munition drin ist, schießt SCHLAG geradeaus;
+ * leer fliegt die Waffe beim nächsten SCHLAG weg. Granate: werfen, explodiert bei Treffer oder nach der Zündzeit.
+ * Medikit: beim Berühren −30 %.
+ */
+export type ItemKind = 'blaster' | 'werfer' | 'granate' | 'medikit';
 
-export const ITEM_INFO: Record<ItemKind, { name: string; weight: number }> = {
-  kokos: { name: 'Kokosnuss', weight: 4 },
-  bombe: { name: 'Wasserbombe', weight: 3 },
-  ananas: { name: 'Erste-Hilfe-Ananas', weight: 2 },
+export const ITEM_INFO: Record<ItemKind, { name: string; weight: number; /** Schuss pro Waffe */ ammo?: number }> = {
+  blaster: { name: 'Blaster', weight: 3, ammo: 8 },
+  werfer: { name: 'Raketenwerfer', weight: 2, ammo: 2 },
+  granate: { name: 'Granate', weight: 3 },
+  medikit: { name: 'Medikit', weight: 2 },
 };
+
+/** Waffe mit Munition (schießt statt geworfen zu werden, solange etwas drin ist) */
+export const isGun = (k: ItemKind | null | undefined): k is 'blaster' | 'werfer' => k === 'blaster' || k === 'werfer';
 
 export const ITEM_HITS = {
-  kokos: { dmg: 12, angle: 40, base: 150, scale: 2.0 } as HitData,
-  bombe: { dmg: 12, angle: 55, base: 170, scale: 2.3 } as HitData,
+  /** Laserschuss: wenig Schaden, kleiner Rückstoß */
+  laser: { dmg: 3, angle: 18, base: 70, scale: 0.6 } as HitData,
+  rakete: { dmg: 14, angle: 50, base: 175, scale: 2.4 } as HitData,
+  granate: { dmg: 13, angle: 55, base: 170, scale: 2.3 } as HitData,
+  /** Leere Waffe geworfen */
+  wurf: { dmg: 8, angle: 40, base: 130, scale: 1.8 } as HitData,
 };
 
-export const BOMB_RADIUS = 34;
+export const WEAPON = {
+  LASER_SPEED: 560,
+  LASER_MS: 520,
+  /** Pause zwischen zwei Laserschüssen */
+  BLASTER_MS: 170,
+  /** Rakete startet langsam und beschleunigt */
+  ROCKET_SPEED: 150,
+  ROCKET_MAX: 340,
+  ROCKET_ACCEL: 420,
+  ROCKET_MS: 1800,
+  WERFER_MS: 450,
+  /** Rückstoß für den Schützen */
+  WERFER_RECOIL: 170,
+  GRENADE_FUSE_MS: 1500,
+  /** Explosionsradius (Mitte der Figur muss drin liegen) */
+  RADIUS: { rakete: 38, granate: 38 },
+};
 
 // ------------------------------------------------------------------ Figuren
 

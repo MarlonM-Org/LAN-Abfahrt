@@ -2,7 +2,8 @@ import type { MiniSnapshot, SmashAnim, SmashFx, SmashProjectile, SmashState } fr
 import {
   ATTACKS,
   type AttackId,
-  BOMB_RADIUS,
+  CHARGE,
+  CHARGE_KINDS,
   FUERST_ARMOR_MAX_KB,
   FUERST_ATTACKS,
   FUERST_HITS,
@@ -22,7 +23,12 @@ import {
   SPECIAL_HITS,
   SPECIAL_IDS,
   type SpecialId,
+  TAP_JUMP,
+  WEAPON,
+  chargeLevel,
+  chargedHit,
   fuerstMoveFor,
+  isGun,
   knockback,
   mainPlatform,
   platformPos,
@@ -53,6 +59,12 @@ interface Attack {
   hit: Set<string>;
   /** Finsterfaust umgedreht (stärker) */
   rev?: boolean;
+  /** Seite/hoch/runter am Boden mit gehaltenem SCHLAG: am Ende des Anlaufs wird entschieden, ob aufgeladen wird */
+  chargeable?: boolean;
+  /** Lädt gerade auf – seit wann (Hitbox kommt erst beim Loslassen) */
+  charging?: number;
+  /** Aufgeladen losgegangen: Ladung 0…1 (skaliert Schaden und Rückstoß) */
+  level?: number;
 }
 
 interface Fighter {
@@ -102,6 +114,18 @@ interface Fighter {
   /** Finsterfürst hält gerade jemanden fest */
   holding: { id: string; kind: 'griff' | 'sprung'; t0: number; air: boolean; ticks: number } | null;
   hold: ItemKind | null;
+  /** Munition der gehaltenen Waffe */
+  ammo: number;
+  /** Schießt gerade (Anzeige) */
+  shootUntil: number;
+  /** SCHLAG gedrückt (das Handy schickt Drücken und Loslassen) – zum Aufladen */
+  aHeld: boolean;
+  /** Tap-Sprung: scharf (Stick war seit dem letzten Tap-Sprung wieder weit genug unten) */
+  tapArmed: boolean;
+  /** Tap-Sprung fällig um (0 = keiner) – verworfen, wenn bis dahin SCHLAG/SPEZIAL/SPRUNG kommt */
+  tapAt: number;
+  /** Letzter Druck auf SCHLAG/SPEZIAL/SPRUNG (ein Stick-Ruck kurz danach ist kein Sprung) */
+  lastPressAt: number;
   invUntil: number;
   state: 'fight' | 'respawn' | 'out';
   respawnAt: number;
@@ -117,6 +141,8 @@ interface Fighter {
 interface Item {
   id: number;
   type: ItemKind;
+  /** Restmunition (fallen gelassene Waffe) – fehlt = voll */
+  ammo?: number;
   x: number;
   y: number;
   vy: number;
@@ -127,7 +153,12 @@ interface Item {
 interface Projectile extends SmashProjectile {
   owner: string;
   grav: number;
+  /** Lebensende – Rakete/Granate explodieren dann (Granate: Ende der Zündzeit) */
   dieAt: number;
+  /** Abgefeuert/geworfen um (Zündzeit der Granate) */
+  t0: number;
+  /** Granate liegt auf dieser Plattform */
+  ground?: number;
 }
 
 const ATTACK_MOVES: Record<AttackId, MoveDef> = Object.fromEntries(
@@ -243,6 +274,12 @@ export class SmashGame implements MiniGame {
         held: null,
         holding: null,
         hold: null,
+        ammo: 0,
+        shootUntil: 0,
+        aHeld: false,
+        tapArmed: true,
+        tapAt: 0,
+        lastPressAt: 0,
         invUntil: 0,
         state: 'fight',
         respawnAt: 0,
@@ -299,20 +336,32 @@ export class SmashGame implements MiniGame {
     } else if (action === 'btn') {
       const b = pl.b;
       const down = pl.down !== false;
+      // Knopf-Events bringen die Stick-Richtung mit – ein Ruck nach oben darin wird gleich unten wieder verworfen
       if ('x' in pl || 'y' in pl) this.setStick(f, num(pl.x), num(pl.y));
       if (b === 'shield') f.shieldHeld = down;
-      else if ((b === 'a' || b === 'b' || b === 'jump') && down && this.sub === 'fight') {
-        f.buf = f.buf.filter((x) => x.b !== b);
+      else if (b === 'a' && !down) f.aHeld = false;
+      else if ((b === 'a' || b === 'b' || b === 'jump') && down) {
+        if (b === 'a') f.aHeld = true;
         const now = Date.now();
-        let until = now + 160;
-        if (b === 'jump' && now < f.busyUntil) {
-          // Sprung während eines Angriffs: bis kurz nach dem frühesten Sprung-Abbruch merken (max. ~0,5 s), sonst geht er verloren
-          const cancelAt = f.attack && f.attack.kind !== 'slam' ? f.attack.t0 + f.attack.def.startup + f.attack.def.active : f.busyUntil;
-          until = Math.max(until, Math.min(cancelAt, now + 500) + 80);
-        }
-        f.buf.push({ b, until, x: f.sx, y: f.sy });
+        // Hoch + SCHLAG/SPEZIAL (bzw. SPRUNG-Knopf): der Stick-Ruck nach oben war kein eigener Sprung
+        f.tapAt = 0;
+        f.lastPressAt = now;
+        if (this.sub === 'fight') this.bufferPress(f, b, now, f.sx, f.sy);
       }
     }
+  }
+
+  /** Knopfdruck merken – er kommt evtl. kurz vor dem Ende eines Angriffs und wird dann nachgeholt */
+  private bufferPress(f: Fighter, b: 'a' | 'b' | 'jump', now: number, x: number, y: number) {
+    f.buf = f.buf.filter((e) => e.b !== b);
+    let until = now + 160;
+    if (b === 'jump' && now < f.busyUntil) {
+      // Sprung während eines Angriffs: bis kurz nach dem frühesten Sprung-Abbruch merken (max. ~0,5 s), sonst geht er verloren
+      const a = f.attack;
+      const cancelAt = a && a.kind !== 'slam' && a.charging === undefined ? a.t0 + a.def.startup + a.def.active : f.busyUntil;
+      until = Math.max(until, Math.min(cancelAt, now + 500) + 80);
+    }
+    f.buf.push({ b, until, x, y });
   }
 
   private canPick() {
@@ -442,7 +491,14 @@ export class SmashGame implements MiniGame {
   }
 
   private setStick(f: Fighter, x: number, y: number) {
-    if (y > 0.6 && f.sy <= 0.6) f.downSince = Date.now();
+    const now = Date.now();
+    if (y > 0.6 && f.sy <= 0.6) f.downSince = now;
+    // Tap-Sprung: Stick ruckartig nach oben → gleich springen (kurz verzögert, siehe TAP_JUMP)
+    if (y > TAP_JUMP.REARM) f.tapArmed = true;
+    else if (y < TAP_JUMP.Y && f.tapArmed) {
+      f.tapArmed = false;
+      if (this.sub === 'fight' && now - f.lastPressAt > TAP_JUMP.BEFORE_MS) f.tapAt = now + TAP_JUMP.DELAY_MS;
+    }
     f.sx = x;
     f.sy = y;
   }
@@ -452,6 +508,10 @@ export class SmashGame implements MiniGame {
     if (!f) return;
     f.sx = f.sy = 0;
     f.shieldHeld = false;
+    // Loslassen kommt nicht mehr: Aufladen löst beim nächsten Tick aus, kein Tap-Sprung mehr
+    f.aHeld = false;
+    f.tapAt = 0;
+    f.tapArmed = true;
   }
 
   // ---------------------------------------------------------------- Hauptschleife
@@ -492,6 +552,11 @@ export class SmashGame implements MiniGame {
   /** Eingaben in Bewegung, Angriffe und Spezialmoves übersetzen */
   private control(f: Fighter, now: number, dt: number) {
     f.buf = f.buf.filter((b) => b.until >= now);
+    // Tap-Sprung fällig (kein SCHLAG/SPEZIAL dazwischen): wie ein Druck auf SPRUNG, mit der Stick-Richtung von jetzt
+    if (f.tapAt && now >= f.tapAt) {
+      f.tapAt = 0;
+      this.bufferPress(f, 'jump', now, f.sx, f.sy);
+    }
     const helpless = now < f.hitstunUntil || now < f.stunUntil || !!f.held;
     if (f.dizzy && now >= f.stunUntil) f.dizzy = false;
     const busy = now < f.busyUntil;
@@ -529,6 +594,8 @@ export class SmashGame implements MiniGame {
     // Wer jemanden festhält, kann nichts anderes tun (auch nicht wegspringen)
     if (helpless || f.holding) return;
 
+    this.updateCharge(f, now);
+
     // Durch weiche Plattformen fallen: "runter" kurz gedrückt halten
     if (grounded && !busy && !f.shieldOn && f.sy > 0.6 && Math.abs(f.sx) < 0.6 && now - f.downSince > 170 && !this.stage.platforms[f.ground].solid) {
       f.dropUntil = now + 280;
@@ -539,7 +606,9 @@ export class SmashGame implements MiniGame {
 
     for (const b of [...f.buf]) {
       if (b.b === 'jump') {
-        if (busy && !(f.attack && f.attack.kind !== 'slam' && now > f.attack.t0 + f.attack.def.startup + f.attack.def.active)) continue;
+        // Sprung bricht einen Angriff erst nach seiner aktiven Phase ab – nie beim Aufladen
+        const a = f.attack;
+        if (busy && !(a && a.kind !== 'slam' && a.charging === undefined && now > a.t0 + a.def.startup + a.def.active)) continue;
         if (f.matratze) continue;
         if (f.ground >= 0) {
           f.vy = -f.body.jumpV;
@@ -571,6 +640,32 @@ export class SmashGame implements MiniGame {
     f.buf = f.buf.filter((x) => x !== b);
   }
 
+  /**
+   * Aufladen: Am Ende des Anlaufs (kurz bevor die Hitbox kommt) – SCHLAG noch gedrückt → der Schlag friert ein und lädt.
+   * Loslassen, Boden verlieren oder volle Ladezeit → er geht los, Schaden und Rückstoß nach Ladung (CHARGE).
+   */
+  private updateCharge(f: Fighter, now: number) {
+    const a = f.attack;
+    if (!a) return;
+    if (a.chargeable && now >= a.t0 + a.def.startup) {
+      a.chargeable = false;
+      if (f.aHeld && f.ground >= 0) {
+        a.charging = now;
+        f.busyUntil = now + CHARGE.MAX_MS + a.def.active + a.def.end + 200;
+      }
+    }
+    if (a.charging === undefined) return;
+    if (f.aHeld && f.ground >= 0 && now - a.charging < CHARGE.MAX_MS) return;
+    const level = chargeLevel(now - a.charging);
+    a.charging = undefined;
+    a.level = level;
+    // Hitbox ab jetzt (wie nach dem Anlauf), danach der normale Nachlauf
+    a.t0 = now - a.def.startup;
+    f.busyUntil = now + a.def.active + a.def.end;
+    f.atkSeq += 1;
+    if (level > 0) this.pushFx('smash', f.x + f.face * 12, f.y - f.body.h * 0.6, level, f.id);
+  }
+
   private startMove(f: Fighter, kind: MoveKind, def: MoveDef, now: number, extraBusy = 0) {
     f.attack = { kind, def, t0: now, hit: new Set() };
     f.busyUntil = now + def.startup + def.active + def.end + extraBusy;
@@ -578,12 +673,14 @@ export class SmashGame implements MiniGame {
   }
 
   private pressA(f: Fighter, x: number, y: number, now: number) {
-    if (f.hold) return this.throwItem(f, x, y, now);
-    // Gegenstand aufheben
-    const item = this.items.find((it) => it.type !== 'ananas' && Math.abs(it.x - f.x) < 16 && Math.abs(it.y - (f.y - 4)) < 22);
+    // Waffe mit Munition: schießen – leer (oder Granate): werfen
+    if (f.hold) return isGun(f.hold) && f.ammo > 0 ? this.shoot(f, x, now) : this.throwItem(f, x, y, now);
+    // Gegenstand aufheben (das Medikit wirkt schon beim Berühren)
+    const item = this.items.find((it) => it.type !== 'medikit' && Math.abs(it.x - f.x) < 16 && Math.abs(it.y - (f.y - 4)) < 22);
     if (item) {
       this.items = this.items.filter((it) => it !== item);
       f.hold = item.type;
+      f.ammo = item.ammo ?? ITEM_INFO[item.type].ammo ?? 0;
       f.throwUntil = now + 150;
       f.busyUntil = now + 150;
       return;
@@ -597,6 +694,26 @@ export class SmashGame implements MiniGame {
       f.face = x > 0 ? 1 : -1;
     } else kind = air ? 'nair' : 'jab';
     this.startMove(f, kind, (f.char === 'fuerst' ? FUERST_ATTACK_MOVES : ATTACK_MOVES)[kind], now);
+    // Seite/hoch/runter am Boden mit gehaltenem SCHLAG: aufladbar (entschieden am Ende des Anlaufs)
+    if (!air && f.aHeld && CHARGE_KINDS.has(kind)) f.attack!.chargeable = true;
+  }
+
+  /** Blaster: schneller Laserschuss geradeaus · Raketenwerfer: langsame Rakete, schubst den Schützen zurück */
+  private shoot(f: Fighter, x: number, now: number) {
+    if (Math.abs(x) > 0.35) f.face = x > 0 ? 1 : -1;
+    f.ammo -= 1;
+    const y = f.y - f.body.h * 0.6;
+    if (f.hold === 'blaster') {
+      this.projectiles.push({ id: this.nextId++, type: 'laser', x: f.x + f.face * 10, y, vx: f.face * WEAPON.LASER_SPEED, vy: 0, owner: f.id, grav: 0, dieAt: now + WEAPON.LASER_MS, t0: now });
+      f.busyUntil = now + WEAPON.BLASTER_MS;
+    } else {
+      this.projectiles.push({ id: this.nextId++, type: 'rakete', x: f.x + f.face * 12, y, vx: f.face * WEAPON.ROCKET_SPEED, vy: 0, owner: f.id, grav: 0, dieAt: now + WEAPON.ROCKET_MS, t0: now });
+      if (f.ground >= 0) f.dash = { vx: -f.face * WEAPON.WERFER_RECOIL, until: now + 110 };
+      else f.vx = -f.face * WEAPON.WERFER_RECOIL;
+      f.busyUntil = now + WEAPON.WERFER_MS;
+    }
+    f.shootUntil = now + 160;
+    f.atkSeq += 1;
   }
 
   private pressB(f: Fighter, x: number, y: number, now: number) {
@@ -609,7 +726,7 @@ export class SmashGame implements MiniGame {
     f.cdMax = SPECIALS[sp].cooldown;
     switch (sp) {
       case 'flipflop':
-        this.projectiles.push({ id: this.nextId++, type: 'flipflop', x: f.x + f.face * 10, y: f.y - 24, vx: f.face * 310, vy: -20, owner: f.id, grav: 60, dieAt: now + 850 });
+        this.projectiles.push({ id: this.nextId++, type: 'flipflop', x: f.x + f.face * 10, y: f.y - 24, vx: f.face * 310, vy: -20, owner: f.id, grav: 60, dieAt: now + 850, t0: now });
         f.busyUntil = now + 260;
         f.throwUntil = now + 260;
         f.atkSeq += 1;
@@ -689,8 +806,9 @@ export class SmashGame implements MiniGame {
   }
 
   private throwItem(f: Fighter, x: number, y: number, now: number) {
-    const type = f.hold as 'kokos' | 'bombe';
+    const type = f.hold as 'granate' | 'blaster' | 'werfer';
     f.hold = null;
+    f.ammo = 0;
     if (Math.abs(x) > 0.35) f.face = x > 0 ? 1 : -1;
     let vx = f.face * 330;
     let vy = -90;
@@ -701,7 +819,9 @@ export class SmashGame implements MiniGame {
       vx = 0;
       vy = 380;
     }
-    this.projectiles.push({ id: this.nextId++, type, x: f.x + f.face * 8, y: f.y - 26, vx, vy, owner: f.id, grav: type === 'kokos' ? 520 : 600, dieAt: now + 3000 });
+    const grenade = type === 'granate';
+    // Granate: Zündzeit läuft ab dem Wurf – explodiert bei Treffer oder danach (auch am Boden liegend)
+    this.projectiles.push({ id: this.nextId++, type, x: f.x + f.face * 8, y: f.y - 26, vx, vy, owner: f.id, grav: grenade ? 600 : 520, dieAt: now + (grenade ? WEAPON.GRENADE_FUSE_MS : 3000), t0: now });
     f.throwUntil = now + 220;
     f.busyUntil = now + 220;
     f.atkSeq += 1;
@@ -890,7 +1010,7 @@ export class SmashGame implements MiniGame {
     const a = f.attack;
     if (!a) return;
     const { def } = a;
-    if (now < a.t0 + def.startup || now > a.t0 + def.startup + def.active) return;
+    if (a.charging !== undefined || now < a.t0 + def.startup || now > a.t0 + def.startup + def.active) return;
     // Schattengriff und -sprung packen nur einen
     const grabbing = a.kind === 'griff' || a.kind === 'sprung';
     if (grabbing && (a.hit.size || f.holding)) return;
@@ -909,7 +1029,7 @@ export class SmashGame implements MiniGame {
         a.hit.add(o.id);
         const dir = centered ? Math.sign(o.x - f.x) || f.face : f.face;
         if (a.kind === 'faust') this.pushFx('dark', bx + def.box.w / 2, by + def.box.h / 2, 1, f.id);
-        this.hit(o, f, a.kind === 'faust' && a.rev ? FUERST_HITS.faustRev : def.hit, dir, now);
+        this.hit(o, f, a.kind === 'faust' && a.rev ? FUERST_HITS.faustRev : a.level ? chargedHit(def.hit, a.level) : def.hit, dir, now);
         if (a.kind === 'tritt' && f.dash?.vy !== undefined) {
           // Sturztritt aus der Luft trifft: prallt ab (statt weiter in die Tiefe zu stürzen)
           f.dash = null;
@@ -956,8 +1076,10 @@ export class SmashGame implements MiniGame {
     o.busyUntil = 0;
     o.buf = [];
     if (o.hold) {
-      this.items.push({ id: this.nextId++, type: o.hold, x: o.x, y: o.y - 10, vy: -120, ground: -1, born: now });
+      // Fallen gelassene Waffe behält ihre Restmunition
+      this.items.push({ id: this.nextId++, type: o.hold, ...(isGun(o.hold) ? { ammo: o.ammo } : {}), x: o.x, y: o.y - 10, vy: -120, ground: -1, born: now });
       o.hold = null;
+      o.ammo = 0;
     }
     if (h.stun) {
       o.stunUntil = now + h.stun;
@@ -1015,6 +1137,7 @@ export class SmashGame implements MiniGame {
     f.dash = null;
     f.armorUntil = 0;
     f.hold = null;
+    f.ammo = 0;
     f.vx = f.vy = 0;
     if (f.stocks <= 0) {
       f.state = 'out';
@@ -1054,6 +1177,7 @@ export class SmashGame implements MiniGame {
       held: null,
       holding: null,
       armorUntil: 0,
+      tapAt: 0,
       buf: [],
     });
     this.pushFx('spawn', x, 40, 0.5, f.id);
@@ -1061,58 +1185,103 @@ export class SmashGame implements MiniGame {
 
   // ---------------------------------------------------------------- Wurfgeschosse & Items
 
+  /**
+   * Geschosse: Flip-Flop, Laser (schnell, gerade), Rakete (beschleunigt, explodiert), geworfene Granate
+   * (prallt auf, bleibt liegen, explodiert bei Berührung oder nach der Zündzeit) und leer geworfene Waffen.
+   */
   private updateProjectiles(now: number, dt: number, t: number) {
     const B = SMASH.BLAST;
+    const plats = this.stage.platforms;
+    const main = mainPlatform(this.stage);
     const keep: Projectile[] = [];
     for (const pr of this.projectiles) {
+      const prevX = pr.x;
       const prevY = pr.y;
-      pr.vy += pr.grav * dt;
-      pr.x += pr.vx * dt;
-      pr.y += pr.vy * dt;
-      let gone = now > pr.dieAt || pr.x < B.left || pr.x > B.right || pr.y > B.bottom || pr.y < B.top - 100;
-      // Fighter treffen
-      if (!gone) {
-        for (const o of this.fighters.values()) {
-          if (o.id === pr.owner || o.state !== 'fight') continue;
-          const hb = this.hurtbox(o);
-          if (pr.x + 5 > hb.x && pr.x - 5 < hb.x + hb.w && pr.y + 5 > hb.y && pr.y - 5 < hb.y + hb.h) {
-            if (pr.type === 'bombe') this.explode(pr, now);
-            else {
-              const owner = this.fighters.get(pr.owner) ?? null;
-              this.hit(o, owner, pr.type === 'kokos' ? ITEM_HITS.kokos : SPECIAL_HITS.flipflop, Math.sign(pr.vx) || 1, now);
-            }
-            gone = true;
-            break;
+      if (pr.ground !== undefined) {
+        // Liegende Granate fährt mit ihrer Plattform mit
+        const p = plats[pr.ground];
+        const a = platformPos(p, t - dt * 1000);
+        const b = platformPos(p, t);
+        pr.x += b.x - a.x;
+        pr.y = b.y - 5;
+      } else {
+        if (pr.type === 'rakete') pr.vx = Math.sign(pr.vx) * Math.min(WEAPON.ROCKET_MAX, Math.abs(pr.vx) + WEAPON.ROCKET_ACCEL * dt);
+        pr.vy += pr.grav * dt;
+        pr.x += pr.vx * dt;
+        pr.y += pr.vy * dt;
+      }
+      const boom = pr.type === 'rakete' || pr.type === 'granate';
+      if (pr.x < B.left || pr.x > B.right || pr.y > B.bottom || pr.y < B.top - 100) continue;
+      if (now > pr.dieAt) {
+        if (boom) this.explode(pr, now);
+        continue;
+      }
+      // Fighter treffen (über die ganze Strecke dieses Ticks, damit der schnelle Laser niemanden überspringt)
+      let gone = false;
+      const x0 = Math.min(prevX, pr.x) - 5;
+      const x1 = Math.max(prevX, pr.x) + 5;
+      const y0 = Math.min(prevY, pr.y) - 5;
+      const y1 = Math.max(prevY, pr.y) + 5;
+      for (const o of this.fighters.values()) {
+        if (o.id === pr.owner || o.state !== 'fight') continue;
+        const hb = this.hurtbox(o);
+        if (x1 > hb.x && x0 < hb.x + hb.w && y1 > hb.y && y0 < hb.y + hb.h) {
+          if (boom) this.explode(pr, now);
+          else {
+            const owner = this.fighters.get(pr.owner) ?? null;
+            const h = pr.type === 'laser' ? ITEM_HITS.laser : pr.type === 'flipflop' ? SPECIAL_HITS.flipflop : ITEM_HITS.wurf;
+            this.hit(o, owner, h, Math.sign(pr.vx) || Math.sign(o.x - pr.x) || 1, now);
           }
+          gone = true;
+          break;
         }
       }
-      // Boden
-      if (!gone && pr.type !== 'flipflop' && pr.vy > 0) {
-        for (const p of this.stage.platforms) {
+      if (gone) continue;
+      // Flach Fliegendes (Flip-Flop, Laser, Rakete) prallt an der Hauptbühne ab, durch dünne Plattformen geht es durch
+      if (pr.type === 'flipflop' || pr.type === 'laser' || pr.type === 'rakete') {
+        if (pr.x > main.x && pr.x < main.x + main.w && pr.y > main.y && pr.y < main.y + main.h) {
+          if (pr.type === 'rakete') this.explode(pr, now);
+          else if (pr.type === 'laser') this.pushFx('hit', pr.x, pr.y, 0.05);
+          continue;
+        }
+        keep.push(pr);
+        continue;
+      }
+      // Geworfenes landet: Granate prallt kurz auf und bleibt liegen, leere Waffe zerbricht
+      if (pr.ground === undefined && pr.vy > 0) {
+        for (let i = 0; i < plats.length; i++) {
+          const p = plats[i];
           const pos = platformPos(p, t);
-          if (pr.x > pos.x && pr.x < pos.x + p.w && prevY <= pos.y && pr.y >= pos.y) {
-            if (pr.type === 'bombe') this.explode(pr, now);
-            else this.pushFx('hit', pr.x, pos.y - 4, 0.1);
-            gone = true;
+          if (pr.x > pos.x && pr.x < pos.x + p.w && prevY <= pos.y && pr.y >= pos.y - 5) {
+            if (pr.type !== 'granate') {
+              this.pushFx('hit', pr.x, pos.y - 4, 0.1);
+              gone = true;
+            } else if (pr.vy > 160) {
+              pr.y = pos.y - 5;
+              pr.vy = -pr.vy * 0.35;
+              pr.vx *= 0.5;
+            } else {
+              pr.y = pos.y - 5;
+              pr.vx = pr.vy = 0;
+              pr.ground = i;
+            }
             break;
           }
         }
-      }
-      if (!gone && pr.type === 'flipflop') {
-        const main = mainPlatform(this.stage);
-        if (pr.x > main.x && pr.x < main.x + main.w && pr.y > main.y && pr.y < main.y + main.h) gone = true;
       }
       if (!gone) keep.push(pr);
     }
     this.projectiles = keep.slice(-30);
   }
 
+  /** Rakete/Granate: Explosion mit Flächenschaden (der Schütze selbst bleibt heil) */
   private explode(pr: Projectile, now: number) {
-    this.pushFx('boom', pr.x, pr.y, 1);
+    const kind = pr.type === 'rakete' ? 'rakete' : 'granate';
+    this.pushFx('boom', pr.x, pr.y, kind === 'rakete' ? 1 : 0.9);
     const owner = this.fighters.get(pr.owner) ?? null;
     for (const o of this.fighters.values()) {
       if (o.id === pr.owner || o.state !== 'fight') continue;
-      if (Math.hypot(o.x - pr.x, o.y - o.body.h / 2 - pr.y) < BOMB_RADIUS) this.hit(o, owner, ITEM_HITS.bombe, Math.sign(o.x - pr.x) || 1, now);
+      if (Math.hypot(o.x - pr.x, o.y - o.body.h / 2 - pr.y) < WEAPON.RADIUS[kind]) this.hit(o, owner, ITEM_HITS[kind], Math.sign(o.x - pr.x) || 1, now);
     }
   }
 
@@ -1123,7 +1292,7 @@ export class SmashGame implements MiniGame {
         const kinds = Object.keys(ITEM_INFO) as ItemKind[];
         const total = kinds.reduce((s, k) => s + ITEM_INFO[k].weight, 0);
         let r = Math.random() * total;
-        const type = kinds.find((k) => (r -= ITEM_INFO[k].weight) < 0) ?? 'kokos';
+        const type = kinds.find((k) => (r -= ITEM_INFO[k].weight) < 0) ?? 'blaster';
         const main = mainPlatform(this.stage);
         this.items.push({ id: this.nextId++, type, x: main.x + 20 + Math.random() * (main.w - 40), y: -10, vy: 0, ground: -1, born: now });
       }
@@ -1151,11 +1320,11 @@ export class SmashGame implements MiniGame {
           }
         }
       }
-      // Ananas wird beim Berühren sofort gegessen
-      if (it.type === 'ananas') {
+      // Medikit wirkt beim Berühren sofort
+      if (it.type === 'medikit') {
         for (const f of this.fighters.values()) {
           if (f.state === 'fight' && Math.abs(f.x - it.x) < 13 && it.y > f.y - f.body.h - 4 && it.y < f.y + 6) {
-            f.pct = Math.max(0, f.pct - SMASH.ANANAS_HEAL);
+            f.pct = Math.max(0, f.pct - SMASH.MEDIKIT_HEAL);
             this.pushFx('heal', f.x, f.y - f.body.h, 1, f.id);
             return false;
           }
@@ -1222,6 +1391,7 @@ export class SmashGame implements MiniGame {
     if (f.dizzy && now < f.stunUntil) return 'dizzy';
     if (now < f.stunUntil) return 'stun';
     if (now < f.hitstunUntil) return 'hurt';
+    if (now < f.shootUntil) return 'shoot';
     if (now < f.throwUntil) return f.hold ? 'idle' : 'throw';
     if (f.matratze) return 'spec';
     if (f.attack && now < f.busyUntil) {
@@ -1272,7 +1442,9 @@ export class SmashGame implements MiniGame {
               cd: Math.max(0, f.cdUntil - now),
               cdMax: f.cdMax,
               ...this.charSnap(f, now),
+              ...this.loadSnap(f, now),
               hold: f.hold,
+              ...(isGun(f.hold) ? { ammo: f.ammo } : {}),
               inv: now < f.invUntil,
               ...(f.held ? { held: true } : {}),
               ...(f.state === 'fight' && !this.ctx.isConnected(f.id) ? { away: true } : {}),
@@ -1283,13 +1455,29 @@ export class SmashGame implements MiniGame {
           ]),
         ),
         beams,
-        projectiles: this.projectiles.map(({ id, type, x, y, vx, vy }) => ({ id, type, x: r1(x), y: r1(y), vx: Math.round(vx), vy: Math.round(vy) })),
+        projectiles: this.projectiles.map(({ id, type, x, y, vx, vy, t0 }) => ({
+          id,
+          type,
+          x: r1(x),
+          y: r1(y),
+          vx: Math.round(vx),
+          vy: Math.round(vy),
+          ...(type === 'granate' ? { fuse: Math.round(clamp((now - t0) / WEAPON.GRENADE_FUSE_MS, 0, 1) * 100) / 100 } : {}),
+        })),
         items: this.items.map(({ id, type, x, y }) => ({ id, type, x: r1(x), y: r1(y) })),
         fx: this.fx,
         winner: this.winner,
         spectator: this.bets.info(this.aliveIds(), 1, this.sub === 'fight', this.sub === 'over' ? this.winner : undefined),
       },
     };
+  }
+
+  /** Aufladen im Snapshot: `load` beim Halten, `pow` solange der aufgeladene Schlag läuft */
+  private loadSnap(f: Fighter, now: number): Partial<import('../shared/types').SmashFighter> {
+    const a = f.attack;
+    if (!a || f.state !== 'fight' || now >= f.busyUntil) return {};
+    if (a.charging !== undefined) return { load: Math.round(chargeLevel(now - a.charging) * 100) / 100 };
+    return a.level ? { pow: Math.round(a.level * 100) / 100 } : {};
   }
 
   /** Finsterfürst im Snapshot: Figur, laufender Spezialmove, Ausholen der Faust, Rüstung */

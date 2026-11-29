@@ -953,6 +953,11 @@ canvas.vs-prop { width: 40px; height: 44px; image-rendering: pixelated; }
 }
 .sm-btn .cd { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: rgba(45, 27, 18, 0.55); pointer-events: none; }
 .sm-btn.b.cooling { color: #d8c8e8; }
+/* SCHLAG gehalten = aufladen: glüht mit der Ladung immer stärker gelb auf */
+.sm-btn.a.loading {
+  filter: brightness(calc(1.05 + var(--load, 0) * 0.35));
+  box-shadow: inset 0 4px 0 #f08a7e, inset 0 -6px 0 #a8342a, 0 3px 0 var(--outline), 0 0 calc(4px + var(--load, 0) * 14px) calc(var(--load, 0) * 5px) #ffd25e;
+}
 
 /* Smash/Bogen/Zauber sind Quer-Spiele: das Querlayout ist der Standard, hochkant nur Notbehelf (Tablet/Laptop) */
 /* war: @media (orientation: landscape) – jetzt Klasse von orientation.ts (gilt auch bei Pseudo-Quer) */

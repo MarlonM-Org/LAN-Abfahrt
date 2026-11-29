@@ -240,37 +240,117 @@ export function flamingoPix(w: number): Pix {
   return p;
 }
 
-// ================================================================== Items & Spezial-Requisiten
+// ================================================================== Items („Knarren“) & Spezial-Requisiten
 
-export function kokosPix(): Pix {
-  const p = new Pix(10, 10);
-  p.disc(5, 5, 4.5, '#6b4522');
+/** Blaster: comichafte Strahlenpistole (Lauf zeigt nach rechts) */
+export function blasterPix(): Pix {
+  const p = new Pix(15, 10);
+  // Griff (schräg nach hinten)
+  p.rect(3, 5, 3, 3, '#5a5560').rect(2, 7, 3, 3, '#5a5560');
+  p.px(4, 6, '#7f7b8a');
+  // Kugeliger Tank hinten, Lauf nach vorn
+  p.disc(4.5, 3.5, 3.6, '#e0503f');
+  p.rect(7, 2, 5, 3, '#e0503f');
   p.overlayOn(() => {
-    p.disc(3.5, 3.5, 2, '#8f6031');
-    p.px(4, 6, '#3a2418').px(6, 6, '#3a2418').px(5, 7, '#3a2418');
+    p.hline(2, 1, 5, '#f08a7e').hline(7, 2, 5, '#f08a7e');
+    p.px(3, 2, '#fff4d6');
+    p.hline(1, 5, 11, '#a8342a').hline(2, 6, 4, '#a8342a');
+    // Goldene Ringe am Lauf
+    p.vline(8, 2, 3, '#ffd25e').vline(10, 2, 3, '#ffd25e');
   });
+  // Strahler vorne
+  p.rect(12, 1, 2, 5, '#7fd4ff');
+  p.vline(13, 2, 3, '#eaf8ff');
   p.outline(C.outline);
   return p;
 }
 
-export function bombePix(): Pix {
-  const p = new Pix(11, 13);
-  p.ellipse(5.5, 5.5, 4.8, 5.2, '#3f8fe0');
-  p.overlayOn(() => p.ellipse(4, 3.5, 1.6, 2, '#bfe6f7'));
-  p.rect(4.5, 10, 2, 2, '#2d64a8');
+/** Raketenwerfer: dickes Rohr mit Warnstreifen, vorne guckt die Rakete raus */
+export function werferPix(): Pix {
+  const p = new Pix(21, 10);
+  // Visier oben, Griff unten
+  p.rect(9, 1, 3, 2, '#3a3a40');
+  p.rect(7, 7, 2, 3, '#3a3a40').rect(12, 7, 2, 2, '#3a3a40');
+  // Rohr
+  p.rect(2, 3, 16, 4, '#5f8a3a');
+  p.rect(0, 2, 3, 6, '#3f6a26');
+  p.rect(17, 2, 2, 6, '#3f6a26');
+  p.overlayOn(() => {
+    p.hline(3, 3, 14, '#86b05a');
+    p.hline(3, 6, 14, '#3f6a26');
+    // Warnstreifen
+    for (let x = 4; x < 8; x++) p.vline(x, 3, 4, x % 2 ? '#ffd25e' : '#2d1b12');
+  });
+  // Raketenspitze vorne
+  p.rect(19, 3, 1, 4, '#e0503f').rect(20, 4, 1, 2, '#e0503f');
   p.outline(C.outline);
   return p;
 }
 
-export function ananasPix(): Pix {
-  const p = new Pix(11, 17);
-  for (const [x, y] of [[5, 0], [3, 1], [7, 1], [4, 2], [6, 2], [2, 3], [8, 3], [5, 3], [4, 4], [6, 4]]) p.px(x, y, '#46b04a');
-  p.ellipse(5.5, 10.5, 4.5, 5.8, '#f2c33a');
+/** Granate: olivgrün mit Rillen, Bügel und Ring */
+export function granatePix(): Pix {
+  const p = new Pix(10, 12);
+  p.ellipse(5, 7.5, 4, 4.3, '#5f8a3a');
   p.overlayOn(() => {
-    for (let y = 5; y < 17; y += 3) for (let x = (y % 2) * 1.5; x < 11; x += 3) p.px(x, y, '#c98a10');
-    p.rect(3, 8, 5, 3, '#ffffff').rect(4.5, 7, 2, 5, '#ffffff');
-    p.rect(4, 9, 3, 1, '#e04a3f').rect(5, 8, 1, 3, '#e04a3f');
+    p.hline(0, 6, 10, '#3f6a26').hline(0, 9, 10, '#3f6a26');
+    p.vline(3, 3, 9, '#3f6a26').vline(6, 3, 9, '#3f6a26');
+    p.px(2, 5, '#9ad65a').px(4, 4, '#86b05a');
   });
+  // Zünderkappe + Bügel
+  p.rect(4, 2, 3, 2, '#a7a39a');
+  p.px(5, 2, '#cfcbc1');
+  p.rect(7, 2, 1, 4, '#cfcbc1').px(6, 1, '#cfcbc1');
+  // Abzugsring
+  p.px(2, 0, '#dfe9ee').px(1, 1, '#dfe9ee').px(3, 1, '#dfe9ee').px(2, 2, '#dfe9ee');
+  p.outline(C.outline);
+  return p;
+}
+
+/** Medikit: weißer Koffer mit rotem Kreuz */
+export function medikitPix(): Pix {
+  const p = new Pix(13, 11);
+  // Griff
+  p.rect(4, 0, 5, 2, '#7f7b73');
+  p.g.clearRect(5, 1, 3, 1);
+  // Koffer
+  p.rect(0, 2, 13, 9, '#f4efe2');
+  p.overlayOn(() => {
+    p.hline(0, 2, 13, '#ffffff');
+    p.hline(0, 10, 13, '#c9c2b4');
+  });
+  p.rect(5, 3, 3, 7, '#e0503f').rect(3, 5, 7, 3, '#e0503f');
+  p.px(5, 3, '#f08a7e').px(3, 5, '#f08a7e');
+  p.outline(C.outline);
+  return p;
+}
+
+/** Laserschuss (fliegt nach rechts): pinker Strahl mit hellem Kern, ohne Kontur (leuchtet) */
+export function laserPix(): Pix {
+  const p = new Pix(14, 4);
+  // Schein nach vorn dicker, Schweif hinten dünn
+  p.rect(5, 0, 9, 1, 'rgba(255,61,110,0.5)').rect(5, 3, 9, 1, 'rgba(255,61,110,0.5)');
+  p.rect(0, 1, 14, 2, '#ff3d6e');
+  p.hline(3, 1, 11, '#ffd0de');
+  p.hline(8, 2, 6, '#ffffff');
+  return p;
+}
+
+/** Rakete (fliegt nach rechts): rote Spitze, Leitwerk hinten */
+export function raketePix(): Pix {
+  const p = new Pix(14, 8);
+  // Leitwerk
+  p.rect(1, 1, 3, 1, '#e0503f').rect(1, 6, 3, 1, '#e0503f').rect(2, 0, 1, 1, '#e0503f').rect(2, 7, 1, 1, '#e0503f');
+  // Rumpf
+  p.rect(1, 2, 9, 4, '#dfe9ee');
+  p.rect(0, 3, 1, 2, '#7f7b73');
+  p.overlayOn(() => {
+    p.hline(1, 2, 9, '#ffffff');
+    p.hline(1, 5, 9, '#a7a39a');
+    p.vline(6, 2, 4, '#e0503f');
+  });
+  // Spitze
+  p.rect(10, 2, 2, 4, '#e0503f').rect(12, 3, 1, 2, '#e0503f');
+  p.px(10, 2, '#f08a7e');
   p.outline(C.outline);
   return p;
 }

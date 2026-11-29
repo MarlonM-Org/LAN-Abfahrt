@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { GameState, SmashFighter, SmashFx, SmashState } from '../../shared/types';
+import type { GameState, SmashFighter, SmashFx, SmashProjectile, SmashState } from '../../shared/types';
 import { WORLD } from '../../shared/flunky';
 import { FUERST, SMASH, SMASH_BODY, SMASH_STAGES, type SmashPlatform, pctColor, platformPos } from '../../shared/smash';
 import * as A from '../art/smash';
@@ -44,6 +44,11 @@ interface Fig {
   /** Finsterfaust: holt gerade aus / wann zugeschlagen wurde */
   charging: boolean;
   releaseAt: number;
+  /** Aufladen (SCHLAG gehalten): zuletzt gesehene Ladung, Funken-Takt */
+  load: number;
+  loadAt: number;
+  /** Ladung des laufenden Schlags (0 = normal) – Wisch-Effekt größer */
+  atkPow: number;
 }
 
 interface Card {
@@ -69,6 +74,8 @@ export class SmashScene extends Phaser.Scene {
   private plats: { p: SmashPlatform; img: Phaser.GameObjects.Image; ox: number; oy: number }[] = [];
   private figs = new Map<string, Fig>();
   private projs = new Map<number, Phaser.GameObjects.Image>();
+  /** Rauchspur der Raketen: wann zuletzt gepafft */
+  private trailAt = new Map<number, number>();
   private items = new Map<number, Phaser.GameObjects.Image>();
   private cards = new Map<string, Card>();
   private markers = new Map<string, C>();
@@ -92,6 +99,7 @@ export class SmashScene extends Phaser.Scene {
     this.plats = [];
     this.figs.clear();
     this.projs.clear();
+    this.trailAt.clear();
     this.items.clear();
     this.cards.clear();
     this.markers.clear();
@@ -194,7 +202,7 @@ export class SmashScene extends Phaser.Scene {
     const tag = txt(this, 0, -SMASH.H - 18, (pl?.name ?? '?').replace(/^Bot\s+/, '').slice(0, 5), { color: hex(color) });
     root.add([img, held, prop, swoosh, shield, tag]);
     this.actL.add(root);
-    f = { root, img, shield, prop, held, tag, swoosh, x: 0, y: 0, atkSeq: -1, atkAt: 0, atkAnim: '', spin: 0, trailAt: 0, color, visible: false, char: 'self', charging: false, releaseAt: 0 };
+    f = { root, img, shield, prop, held, tag, swoosh, x: 0, y: 0, atkSeq: -1, atkAt: 0, atkAnim: '', spin: 0, trailAt: 0, color, visible: false, char: 'self', charging: false, releaseAt: 0, load: 0, loadAt: 0, atkPow: 0 };
     this.figs.set(id, f);
     return f;
   }
@@ -274,14 +282,15 @@ export class SmashScene extends Phaser.Scene {
       this.actL.add(img);
       this.items.set(it.id, img);
     }
-    // Wurfgeschosse
+    // Geschosse
     const projIds = new Set(st.projectiles.map((p) => p.id));
-    for (const [id, img] of this.projs) if (!projIds.has(id)) (img.destroy(), this.projs.delete(id));
+    for (const [id, img] of this.projs) if (!projIds.has(id)) (img.destroy(), this.projs.delete(id), this.trailAt.delete(id));
     for (const p of st.projectiles) {
       if (this.projs.has(p.id)) continue;
-      const img = this.add.image(p.x, p.y, p.type === 'flipflop' ? ensureTex(this, 'sm_flipflop', A.flipflopPix) : this.itemTex(p.type));
+      const img = this.add.image(p.x, p.y, this.projTex(p.type)).setFlipX(p.vx < 0);
       this.actL.add(img);
       this.projs.set(p.id, img);
+      this.launchFx(p);
     }
 
     // Effekte
@@ -346,9 +355,39 @@ export class SmashScene extends Phaser.Scene {
   }
 
   private itemTex(type: string) {
-    if (type === 'kokos') return ensureTex(this, 'sm_kokos', A.kokosPix);
-    if (type === 'bombe') return ensureTex(this, 'sm_bombe', A.bombePix);
-    return ensureTex(this, 'sm_ananas', A.ananasPix);
+    if (type === 'blaster') return ensureTex(this, 'sm_blaster', A.blasterPix);
+    if (type === 'werfer') return ensureTex(this, 'sm_werfer', A.werferPix);
+    if (type === 'granate') return ensureTex(this, 'sm_granate', A.granatePix);
+    return ensureTex(this, 'sm_medikit', A.medikitPix);
+  }
+
+  private projTex(type: SmashProjectile['type']) {
+    if (type === 'flipflop') return ensureTex(this, 'sm_flipflop', A.flipflopPix);
+    if (type === 'laser') return ensureTex(this, 'sm_laser', A.laserPix);
+    if (type === 'rakete') return ensureTex(this, 'sm_rakete', A.raketePix);
+    return this.itemTex(type);
+  }
+
+  /** Neues Geschoss: Mündungsfeuer + Ton */
+  private launchFx(p: SmashProjectile) {
+    const dir = Math.sign(p.vx) || 1;
+    if (p.type === 'laser') {
+      sfx('shoot', { x: p.x, pitch: 1.9, vol: 0.45 });
+      this.muzzle(p.x - dir * 4, p.y, 0xff3d6e, 4);
+    } else if (p.type === 'rakete') {
+      sfx('shoot', { x: p.x, pitch: 0.6, vol: 0.8 });
+      sfx('whoosh', { x: p.x, pitch: 0.7, delay: 0.05 });
+      this.muzzle(p.x - dir * 6, p.y, 0xffd25e, 7);
+      this.juice.burst(p.x - dir * 18, p.y, 'smoke', 5);
+    } else if (p.type !== 'flipflop') sfx('throw', { x: p.x, pitch: p.type === 'granate' ? 1.1 : 0.85 });
+  }
+
+  /** Kurzer Mündungsblitz */
+  private muzzle(x: number, y: number, color: number, r: number) {
+    const c = this.add.circle(x, y, r, color, 0.95).setBlendMode(Phaser.BlendModes.ADD);
+    const core = this.add.circle(x, y, r * 0.45, 0xffffff, 1);
+    this.fxL.add([c, core]);
+    this.tweens.add({ targets: [c, core], scale: 1.8, alpha: 0, duration: 120, onComplete: () => (c.destroy(), core.destroy()) });
   }
 
   private pop(text: string, sub: string, ms: number) {
@@ -429,9 +468,20 @@ export class SmashScene extends Phaser.Scene {
         break;
       }
       case 'heal':
-        this.floatText(fx.x, fx.y - 6, `-${SMASH.ANANAS_HEAL}%`, '#9ad65a');
+        this.floatText(fx.x, fx.y - 6, `-${SMASH.MEDIKIT_HEAL}%`, '#9ad65a');
+        this.juice.burst(fx.x, fx.y + 8, 'confetti', 8);
         sfx('powerup', { x: fx.x, vol: 0.7 });
         break;
+      case 'smash': {
+        // Aufgeladener Schlag geht los: je voller, desto lauter, heller und wackliger
+        const p = fx.p;
+        sfx('whoosh', { x: fx.x, pitch: 1.05 - p * 0.45, vol: 0.6 + p * 0.5 });
+        if (p > 0.35) sfx('crack', { x: fx.x, pitch: 1.6 - p * 0.6, vol: 0.3 + p * 0.4 });
+        this.juice.burst(fx.x, fx.y, 'spark', 4 + Math.round(p * 14));
+        this.star(fx.x, fx.y, 0.4 + p * 0.7, p > 0.8 ? 0xffd25e : 0xfff1b0);
+        if (p > 0.6) this.cameras.main.shake(80 + p * 80, 0.003 + p * 0.004);
+        break;
+      }
       case 'wave':
         for (const dir of [-1, 1]) {
           const e = this.add.ellipse(fx.x, fx.y - 2, 16, 6, 0xf4efe2, 0.9);
@@ -443,19 +493,29 @@ export class SmashScene extends Phaser.Scene {
         sfx('splash', { x: fx.x });
         break;
       case 'boom': {
-        const c = this.add.circle(fx.x, fx.y, 8, 0x7fd4ff, 0.8);
-        this.fxL.add(c);
-        this.tweens.add({ targets: c, scale: 4, alpha: 0, duration: 300, onComplete: () => c.destroy() });
+        // Explosion (Rakete/Granate): Feuerball, Druckring, Funken und Rauch
+        const r = 6 + fx.p * 4;
+        const ball = this.add.circle(fx.x, fx.y, r, 0xf0973a, 0.95);
+        const core = this.add.circle(fx.x, fx.y, r * 0.6, 0xfff1b0, 1);
+        const ring = this.add.circle(fx.x, fx.y, r, 0xe0503f, 0).setStrokeStyle(3, 0xe0503f, 0.9);
+        this.fxL.add([ball, core, ring]);
+        this.tweens.add({ targets: ball, scale: 3.6, alpha: 0, duration: 340, ease: 'Cubic.Out', onComplete: () => ball.destroy() });
+        this.tweens.add({ targets: core, scale: 2.6, alpha: 0, duration: 220, ease: 'Cubic.Out', onComplete: () => core.destroy() });
+        this.tweens.add({ targets: ring, scale: 4.4, alpha: 0, duration: 300, onComplete: () => ring.destroy() });
         for (let i = 0; i < 10; i++) {
-          const a = (i / 10) * Math.PI * 2;
-          const d = this.add.rectangle(fx.x, fx.y, 3, 3, i % 2 ? 0x3f8fe0 : 0xbfe6f7);
+          const a = (i / 10) * Math.PI * 2 + Math.random() * 0.3;
+          const d = this.add.rectangle(fx.x, fx.y, 3, 3, i % 3 ? 0xf0973a : 0x2d1b12);
           this.fxL.add(d);
-          this.tweens.add({ targets: d, x: fx.x + Math.cos(a) * 30, y: fx.y + Math.sin(a) * 24 + 8, alpha: 0, duration: 420, onComplete: () => d.destroy() });
+          this.tweens.add({ targets: d, x: fx.x + Math.cos(a) * 34, y: fx.y + Math.sin(a) * 26 + 10, alpha: 0, duration: 460, onComplete: () => d.destroy() });
         }
-        this.cameras.main.shake(160, 0.008);
-        this.juice.burst(fx.x, fx.y, 'splash', 18);
-        sfx('boom', { x: fx.x, vol: 0.8 });
-        sfx('splash', { x: fx.x, delay: 0.05 });
+        this.juice.burst(fx.x, fx.y, 'fire', 22);
+        this.juice.burst(fx.x, fx.y - 4, 'smoke', 10);
+        this.cameras.main.shake(200, 0.011);
+        this.juice.zoomPunch(0.03, 220);
+        this.flash.setFillStyle(0xffd25e, 0.14);
+        this.tweens.add({ targets: this.flash, fillAlpha: 0, duration: 200 });
+        sfx('boom', { x: fx.x, vol: 0.9 });
+        sfx('crack', { x: fx.x, pitch: 0.7, vol: 0.5, delay: 0.03 });
         break;
       }
       case 'spawn': {
@@ -535,9 +595,29 @@ export class SmashScene extends Phaser.Scene {
       const img = this.projs.get(p.id);
       if (!img) continue;
       const pa = a.projectiles.find((q) => q.id === p.id) ?? p;
-      img.setPosition(lerp(pa.x, p.x, f), lerp(pa.y, p.y, f));
+      const x = lerp(pa.x, p.x, f);
+      const y = lerp(pa.y, p.y, f);
+      img.setPosition(x, y);
       if (p.type === 'flipflop') img.rotation += spin * 0.025 * Math.sign(p.vx || 1);
-      else img.rotation += spin * 0.01;
+      else if (p.type === 'laser') img.setFlipX(p.vx < 0);
+      else if (p.type === 'rakete') {
+        img.setFlipX(p.vx < 0);
+        // Rauchspur + Flamme am Heck
+        const last = this.trailAt.get(p.id) ?? 0;
+        if (time - last > 40) {
+          this.trailAt.set(p.id, time);
+          const back = x - Math.sign(p.vx || 1) * 8;
+          this.juice.burst(back, y, 'smoke', 1);
+          this.juice.burst(back, y, 'fire', 2);
+        }
+      } else if (p.type === 'granate') {
+        // Liegt sie, dreht sie sich nicht mehr; kurz vor der Explosion blinkt sie immer schneller rot
+        if (p.vx || p.vy) img.rotation += spin * 0.012 * Math.sign(p.vx || 1);
+        const fuse = p.fuse ?? 0;
+        const rate = fuse > 0.75 ? 60 : fuse > 0.45 ? 120 : 240;
+        if (fuse > 0.2 && Math.floor(time / rate) % 2) img.setTintFill(0xff4a3a);
+        else img.clearTint();
+      } else img.rotation += spin * 0.012 * Math.sign(p.vx || 1);
     }
     for (const it of b.items) {
       const ia = a.items.find((q) => q.id === it.id) ?? it;
@@ -578,6 +658,7 @@ export class SmashScene extends Phaser.Scene {
       if (g.atkSeq >= 0) {
         g.atkAt = time;
         g.atkAnim = f.anim;
+        g.atkPow = f.pow ?? 0;
         if (fu && f.anim === 'spec') this.fuerstSound(f, g.x);
       }
       g.atkSeq = f.atkSeq;
@@ -634,6 +715,10 @@ export class SmashScene extends Phaser.Scene {
       case 'throw':
         img.setX(f.face * 3).setAngle(f.face * 10);
         break;
+      case 'shoot':
+        // Rückstoß des Schusses: kurz nach hinten gelehnt
+        img.setX(-f.face * 1.5).setAngle(-f.face * 5);
+        break;
       case 'spec':
         if (fu) this.drawFuerstMove(g, f, time, H);
         else this.drawSpecial(g, f, time);
@@ -646,15 +731,71 @@ export class SmashScene extends Phaser.Scene {
     }
     // Rüstung (Finsterfaust beim Ausholen): violett flackern
     if (f.armor && Math.floor(time / 70) % 2) img.setTint(0xd8b8ff);
+    if (f.load !== undefined) this.drawLoad(g, f, time, H);
+    else g.load = 0;
     const airMove = fu && f.anim === 'spec' && (f.move === 'sprung' || (f.move === 'tritt' && !f.ground));
     playAvatar(img, f.anim === 'run' ? 'walk' : f.anim === 'air' || airMove ? 'jump' : f.anim === 'hurt' || f.anim === 'stun' || f.anim === 'dizzy' ? 'hit' : 'idle', fu && f.anim === 'run' ? 0.8 : 1);
-    // Wisch-Effekt des Angriffs
+    // Wisch-Effekt des Angriffs (nicht beim Aufladen – der kommt erst beim Loslassen, aufgeladen größer)
     const since = time - g.atkAt;
-    if (since < 240 && ATTACK_ANIMS.has(g.atkAnim)) this.drawSwoosh(g, g.atkAnim, f.face, 1 - since / 240, H);
+    const swooshMs = 240 + g.atkPow * 120;
+    if (since < swooshMs && ATTACK_ANIMS.has(g.atkAnim) && f.load === undefined) this.drawSwoosh(g, g.atkAnim, f.face, 1 - since / swooshMs, H, g.atkPow);
 
     if (f.hold) {
-      g.held.setTexture(this.itemTex(f.hold)).setVisible(true).setPosition(f.face * 10, -H * 0.62).setOrigin(0.5, 0.5);
+      // Waffe in der Hand, zeigt in Blickrichtung (Raketenwerfer auf der Schulter); beim Schuss kurzer Rückstoß
+      const shoot = f.anim === 'shoot' ? -f.face * 2 : 0;
+      const werfer = f.hold === 'werfer';
+      const empty = f.ammo === 0;
+      g.held
+        .setTexture(this.itemTex(f.hold))
+        .setVisible(true)
+        .setOrigin(0.5, 0.5)
+        .setFlipX(f.face < 0)
+        .setAngle(f.hold === 'granate' || f.hold === 'medikit' ? 0 : f.anim === 'shoot' ? -f.face * 8 : 0)
+        .setPosition(f.face * (werfer ? 5 : 11) + shoot, -H * (werfer ? 0.74 : 0.6))
+        .setAlpha(empty ? 0.75 : 1);
+      if (f.anim === 'shoot' && time - g.atkAt < 90) {
+        // Mündungsblitz an der Waffe
+        const mx = f.face * (werfer ? 17 : 19);
+        const my = -H * (werfer ? 0.74 : 0.62);
+        g.swoosh.fillStyle(werfer ? 0xffd25e : 0xff3d6e, 0.9).fillCircle(mx, my, werfer ? 5 : 3.5);
+        g.swoosh.fillStyle(0xffffff, 1).fillCircle(mx, my, werfer ? 2.5 : 1.5);
+      }
     } else g.held.setVisible(false);
+  }
+
+  /** Schlag wird aufgeladen: zurücklehnen, gelbweiß flackern (immer schneller), Funken werden in die Faust gesogen */
+  private drawLoad(g: Fig, f: SmashFighter, time: number, H: number) {
+    const load = f.load ?? 0;
+    const img = g.img;
+    const face = f.face;
+    if (g.load === 0) sfx('powerup', { x: g.x, pitch: 0.7, vol: 0.45 });
+    if (load >= 1 && g.load < 1) {
+      sfx('select', { x: g.x, pitch: 1.5, vol: 0.6 });
+      this.juice.burst(g.x - face * 8, g.y - H * 0.6, 'spark', 8);
+    }
+    g.load = Math.max(0.01, load);
+    const up = f.anim === 'up';
+    const down = f.anim === 'down';
+    img.setX(-face * (2 + load * 2)).setAngle(up ? -face * 4 : down ? face * 4 : -face * (6 + load * 6));
+    img.setScale(SMASH.SCALE * (1 + load * 0.06), SMASH.SCALE * (1 - load * 0.06));
+    const rate = Math.max(45, 140 - load * 100);
+    if (Math.floor(time / rate) % 2) img.setTint(load >= 1 ? 0xffffff : 0xfff1a0);
+    // Glühen an der Faust
+    const fx = up ? face * 2 : down ? -face * 10 : -face * 9;
+    const fy = up ? -H * 0.85 : down ? -H * 0.3 : -H * 0.6;
+    const r = 2 + load * 5 + Math.sin(time / 45) * 0.8;
+    const s = g.swoosh;
+    s.fillStyle(0xf0973a, 0.35 + load * 0.25).fillCircle(fx, fy, r + 3);
+    s.fillStyle(0xffd25e, 0.9).fillCircle(fx, fy, r);
+    s.fillStyle(0xffffff, 0.95).fillCircle(fx, fy, r * 0.45);
+    if (time - g.loadAt > 70 - load * 30) {
+      g.loadAt = time;
+      const a = Math.random() * Math.PI * 2;
+      const d = this.add.rectangle(g.x + fx + Math.cos(a) * 18, g.y + fy + Math.sin(a) * 14, 2, 2, 0xffd25e, 1).setBlendMode(Phaser.BlendModes.ADD);
+      this.fxL.add(d);
+      this.tweens.add({ targets: d, x: g.x + fx, y: g.y + fy, alpha: 0.3, duration: 200, onComplete: () => d.destroy() });
+      if (load > 0.5) this.juice.burst(g.x + fx, g.y + fy, 'spark', 1);
+    }
   }
 
   /** Töne beim Start eines Fürsten-Moves */
@@ -768,18 +909,24 @@ export class SmashScene extends Phaser.Scene {
     }
   }
 
-  private drawSwoosh(g: Fig, anim: string, face: number, a: number, H = SMASH.H) {
+  private drawSwoosh(g: Fig, anim: string, face: number, a: number, H = SMASH.H, pow = 0) {
     const s = g.swoosh;
-    // Größere Figur (Finsterfürst): größere Bögen
-    const k = H / SMASH.H;
+    // Größere Figur (Finsterfürst): größere Bögen · aufgeladen: noch größer, dicker und goldener
+    const k = (H / SMASH.H) * (1 + pow * 0.35);
     const arc = (cx: number, cy: number, r0: number, from: number, to: number) => {
       const r = r0 * k;
       cx *= k;
-      s.lineStyle(5, 0xffffff, a * 0.9);
+      if (pow > 0) {
+        s.lineStyle(5 + pow * 6, 0xf0973a, a * 0.5 * pow);
+        s.beginPath();
+        s.arc(cx, cy, r, Phaser.Math.DegToRad(from), Phaser.Math.DegToRad(to), false);
+        s.strokePath();
+      }
+      s.lineStyle(5 + pow * 3, pow > 0.5 ? 0xfff1b0 : 0xffffff, a * 0.9);
       s.beginPath();
       s.arc(cx, cy, r, Phaser.Math.DegToRad(from), Phaser.Math.DegToRad(to), false);
       s.strokePath();
-      s.lineStyle(2, g.color, a);
+      s.lineStyle(2, pow > 0.5 ? 0xffd25e : g.color, a);
       s.beginPath();
       s.arc(cx, cy, r, Phaser.Math.DegToRad(from), Phaser.Math.DegToRad(to), false);
       s.strokePath();

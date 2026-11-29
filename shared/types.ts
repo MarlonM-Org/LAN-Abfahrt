@@ -1393,7 +1393,7 @@ export interface IgelState {
 
 export type SmashAnim =
   | 'idle' | 'run' | 'air' | 'crouch' | 'shield' | 'hurt' | 'stun' | 'dizzy'
-  | 'jab' | 'side' | 'up' | 'down' | 'nair' | 'dair' | 'spec' | 'throw';
+  | 'jab' | 'side' | 'up' | 'down' | 'nair' | 'dair' | 'spec' | 'throw' | 'shoot';
 
 export interface SmashFighter {
   x: number;
@@ -1426,7 +1426,13 @@ export interface SmashFighter {
   armor?: boolean;
   /** Vom Finsterfürsten gepackt (Schattengriff/-sprung) */
   held?: boolean;
+  /** Schlag wird aufgeladen (SCHLAG gehalten): Ladung 0…1 – nur während des Aufladens */
+  load?: number;
+  /** Laufender aufgeladener Schlag: mit welcher Ladung er losging (0…1) – für stärkeren Wisch-Effekt/Ton */
+  pow?: number;
   hold: import('./smash').ItemKind | null;
+  /** Munition der gehaltenen Waffe (Blaster/Raketenwerfer) */
+  ammo?: number;
   /** Kurz unverwundbar nach dem Wiedereinstieg */
   inv: boolean;
   state: 'fight' | 'respawn' | 'out';
@@ -1439,17 +1445,23 @@ export interface SmashFighter {
 
 export interface SmashProjectile {
   id: number;
-  type: 'flipflop' | 'kokos' | 'bombe';
+  /** laser/rakete = Schüsse · granate = geworfene Granate · blaster/werfer = leer weggeworfene Waffe */
+  type: 'flipflop' | 'laser' | 'rakete' | 'granate' | 'blaster' | 'werfer';
   x: number;
   y: number;
   vx: number;
   vy: number;
+  /** Granate: abgelaufene Zündzeit 0…1 (TV blinkt schneller) */
+  fuse?: number;
 }
 
 export interface SmashFx {
   seq: number;
-  /** armor = Treffer steckt die Rüstung weg · dark = Schattenflammen (Finsterfürst) · morph = Figur gewechselt */
-  type: 'hit' | 'shield' | 'ko' | 'boom' | 'heal' | 'spawn' | 'break' | 'wave' | 'stun' | 'armor' | 'dark' | 'morph';
+  /**
+   * armor = Treffer steckt die Rüstung weg · dark = Schattenflammen (Finsterfürst) · morph = Figur gewechselt ·
+   * boom = Explosion (Rakete/Granate) · smash = aufgeladener Schlag geht los (p = Ladung)
+   */
+  type: 'hit' | 'shield' | 'ko' | 'boom' | 'heal' | 'spawn' | 'break' | 'wave' | 'stun' | 'armor' | 'dark' | 'morph' | 'smash';
   x: number;
   y: number;
   /** Stärke 0…1 */
