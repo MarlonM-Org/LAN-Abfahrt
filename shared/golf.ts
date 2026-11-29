@@ -156,7 +156,7 @@ const base = (): Pick<GolfHole, 'blocks' | 'bumpers' | 'sand' | 'water' | 'bridg
 export const GOLF_HOLES: GolfHole[] = [
   {
     ...base(),
-    name: 'Flamingo-Allee',
+    name: 'Sternen-Allee',
     par: 2,
     tee: { x: 66, y: 143 },
     cup: { x: 410, y: 143 },

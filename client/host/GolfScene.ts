@@ -494,7 +494,7 @@ export class GolfScene extends Phaser.Scene {
         this,
         240,
         96,
-        `${st.holes} Löcher – alle putten gleichzeitig!\nHandy quer, vom Ball zurückziehen wie\neine Schleuder, loslassen = Schlag.\nBälle stoßen sich an! Wasser = +1,\nmax. ${GOLF.MAX_STROKES} Schläge pro Loch.\nWenigste Schläge gewinnen!`,
+        `${st.holes} Löcher – alle putten gleichzeitig!\nHandy quer, vom Ball zurückziehen wie\neine Schleuder, loslassen = Schlag.\nBälle stoßen sich an! Schleim = +1,\nmax. ${GOLF.MAX_STROKES} Schläge pro Loch.\nWenigste Schläge gewinnen!`,
       ),
     );
   }
