@@ -1,5 +1,5 @@
-import type { ParcoursState } from '../../../shared/types';
-import { PARCOURS as P, PART_DEFS, type PartType } from '../../../shared/parcours';
+import type { ParcoursGain, ParcoursState } from '../../../shared/types';
+import { GAIN_KINDS, PARCOURS as P, PART_DEFS, type PartType, gainTotal, parcoursMap } from '../../../shared/parcours';
 import { partPix } from '../../art/parcours';
 import { type Screen, app, el, escapeHtml, message, nameOf, q, send, store, tapButton } from '../core';
 import { onInputReset, stickZone } from '../stick';
@@ -16,9 +16,9 @@ const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 const pc = () => (store.state?.mini?.kind === 'parcours' ? store.state.mini.state : null);
 const secs = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
 
-/** Teil-Bild, das in eine Box der Breite maxW passt (höchstens 3-fach) */
+/** Teil-Bild, das in eine Box der Breite maxW passt (höchstens 3-fach) – Plattform/Planke in der Optik der Karte */
 function partIcon(type: PartType, maxW = 84) {
-  const c = partPix(type).canvas;
+  const c = partPix(type, pc()?.map).canvas;
   const scale = Math.min(3, maxW / c.width);
   c.className = 'pc-icon';
   c.style.width = `${c.width * scale}px`;
@@ -90,7 +90,7 @@ export function pickParcours(s: ParcoursState): Screen {
         buildWait(
           s,
           'Fallen-Parcours',
-          'Jede Runde baut jeder ein Teil in die Strecke – dann rennen alle vom Handtuch zur Cocktailbar.\n\nPunkte gibt es nur, wenn manche ankommen – aber nicht alle! Halte das Handy quer.',
+          `Karte: ${parcoursMap(s.map).name}\n\nJede Runde baut jeder ein Teil in die Strecke – dann rennen alle ${parcoursMap(s.map).route}.\n\nPunkte gibt es nur, wenn manche ankommen – aber nicht alle! Halte das Handy quer.`,
         ),
     ];
   }
@@ -120,10 +120,13 @@ export function pickParcours(s: ParcoursState): Screen {
           ? `${nameOf(r.by)}s Falle hat dich erwischt.`
           : r.by === id
             ? 'Von deiner eigenen Falle ...'
-            : 'Platsch – ab ins Wasser!';
+            : parcoursMap(s.map).fall;
       return [`pc-dead-${s.round}`, () => buildWait(s, r.zzz ? 'Zzz ...' : 'Erwischt!', `${why}\nWarte, bis alle fertig sind.`)];
     }
-    if (r.st === 'goal') return [`pc-goal-${s.round}`, () => buildWait(s, r.place === 1 ? 'Erster an der Bar!' : 'An der Bar!', 'Prost! Schau, wer es noch schafft.')];
+    if (r.st === 'goal') {
+      const m = parcoursMap(s.map);
+      return [`pc-goal-${s.round}`, () => buildWait(s, r.place === 1 ? `Erster ${m.atGoal}!` : `Angekommen – ${m.atGoal}!`, `${m.cheer} Schau, wer es noch schafft.`)];
+    }
     return [`pc-run-${s.round}`, () => buildRun(s)];
   }
   return [`pc-score-${s.round}-${s.sub}`, () => buildScore(s)];
@@ -282,29 +285,61 @@ function buildRun(s: ParcoursState) {
     if (!st) return;
     giveup.classList.toggle('hidden', st.sub !== 'run');
     const warn = st.sub === 'run' ? afkText(st.runners[store.playerId!]?.afk ?? 0, 'run') : '';
-    hint.textContent = st.sub === 'countdown' ? `Gleich geht’s los! ${secs(st.endsIn)}` : warn || 'Ab zur Cocktailbar! Länger drücken = höher springen';
+    hint.textContent = st.sub === 'countdown' ? `Gleich geht’s los! ${secs(st.endsIn)}` : warn || `Ab ${parcoursMap(st.map).toGoal}! Länger drücken = höher springen`;
     hint.classList.toggle('warn', !!warn);
   };
 }
 
+const ZERO: ParcoursGain = { goal: 0, first: 0, traps: 0 };
+
+/**
+ * Balken wie am TV: bisherige Runden gedämpft, diese Runde leuchtend (wächst per CSS an), Ziellinie bei
+ * `target`. `units` = Skala (Zielpunktzahl oder mehr, wenn jemand drüber ist).
+ */
+function barHtml(history: ParcoursGain[], now: boolean, target: number, units: number) {
+  const segs: string[] = [];
+  history.forEach((g, ri) => {
+    const fresh = now && ri === history.length - 1;
+    GAIN_KINDS.forEach((k, ki) => {
+      const v = g[k.key];
+      if (!v) return;
+      const style = `width:${(v / units) * 100}%;background:${hex(k.color)}${fresh ? `;animation-delay:${0.35 + ki * 0.45}s` : ''}`;
+      segs.push(`<i class="pc-seg${fresh ? ' new' : ''}" style="${style}">${(v / units) * 100 > 7 ? k.short : ''}</i>`);
+    });
+  });
+  return `<span class="pc-bar">${segs.join('')}<span class="pc-line" style="left:${(target / units) * 100}%"></span></span>`;
+}
+
 function buildScore(s: ParcoursState) {
   const id = store.playerId!;
-  const g = s.last?.gains[id] ?? { goal: 0, first: 0, traps: 0 };
+  const now = s.sub === 'score';
+  const g = (now && s.last?.gains[id]) || ZERO;
   const verdict = s.sub === 'over' ? 'Spiel vorbei!' : s.last?.verdict === 'easy' ? 'Zu leicht!' : s.last?.verdict === 'hard' ? 'Zu schwer!' : 'Wertung';
   const lines =
-    s.last?.verdict !== 'ok'
-      ? s.last?.verdict === 'easy'
-        ? 'Alle sind angekommen – niemand bekommt Punkte.'
-        : 'Keiner hat es geschafft – niemand bekommt Punkte.'
-      : [g.goal ? `Ziel +${g.goal}` : 'Nicht im Ziel', g.first ? `Erster +${g.first}` : '', g.traps ? `Falle +${g.traps}` : ''].filter(Boolean).join(' · ');
-  const ranking = Object.keys(s.points)
+    s.sub === 'over'
+      ? 'Schau auf den Fernseher!'
+      : s.last?.verdict !== 'ok'
+        ? s.last?.verdict === 'easy'
+          ? 'Alle sind angekommen – niemand bekommt Punkte.'
+          : 'Keiner hat es geschafft – niemand bekommt Punkte.'
+        : gainTotal(g)
+          ? GAIN_KINDS.filter((k) => g[k.key]).map((k) => `${k.label} +${g[k.key]}`).join(' · ')
+          : 'Diesmal keine Punkte';
+  const ids = Object.keys(s.points);
+  const units = Math.max(s.target, ...ids.map((pid) => s.points[pid] ?? 0));
+  const hist = (pid: string) => s.history[pid] ?? [];
+  const legend = GAIN_KINDS.map((k) => `<span><i style="background:${hex(k.color)}">${k.short}</i>${k.label}</span>`).join('');
+  const ranking = [...ids]
     .sort((a, b) => s.points[b] - s.points[a])
-    .map((pid) => `<li${pid === id ? ' class="me"' : ''}><i class="pc-dot" style="background:${hex(P.COLORS[s.colors[pid] ?? 0])}"></i>${escapeHtml(nameOf(pid))}<b>${s.points[pid]}</b></li>`)
+    .map(
+      (pid) =>
+        `<li${pid === id ? ' class="me"' : ''}><i class="pc-dot" style="background:${hex(P.COLORS[s.colors[pid] ?? 0])}"></i><span class="pc-rname">${escapeHtml(nameOf(pid).replace(/^Bot\s+/, ''))}</span>${barHtml(hist(pid), now, s.target, units)}<b>${s.points[pid]}</b></li>`,
+    )
     .join('');
   frame(
     s,
     'score',
-    `<div class="pcq-center"><h2>${verdict}</h2><p>${escapeHtml(s.sub === 'over' ? 'Schau auf den Fernseher!' : lines)}</p><p class="pc-big">${s.points[id] ?? 0} Punkte</p></div><ol class="pc-rank">${ranking}</ol>`,
+    `<div class="pcq-center pc-me"><h2>${verdict}</h2><p>${escapeHtml(lines)}</p><div class="pc-mybar">${barHtml(hist(id), now, s.target, units)}</div><p class="pc-big">${s.points[id] ?? 0} / ${s.target} Punkte</p><p class="pc-legend">${legend}</p></div><ol class="pc-rank">${ranking}</ol>`,
   );
   return null;
 }

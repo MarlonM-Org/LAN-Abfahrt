@@ -29,7 +29,8 @@
     "test:busfahrer": "tsx scripts/test-busfahrer.ts",
     "test:flunky": "tsx scripts/test-flunky.ts",
     "test:rhythmus": "tsx scripts/test-rhythmus.ts",
-    "test:smash": "tsx scripts/test-smash.ts"
+    "test:smash": "tsx scripts/test-smash.ts",
+    "test:parcours": "tsx scripts/test-parcours.ts"
   },
   "dependencies": {
     "@fontsource/press-start-2p": "^5.3.0",

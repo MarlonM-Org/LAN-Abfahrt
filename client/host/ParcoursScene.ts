@@ -1,20 +1,31 @@
 import Phaser from 'phaser';
 import type { GameState, ParcoursState } from '../../shared/types';
 import { WORLD } from '../../shared/flunky';
-import { PARCOURS as P, type ParcoursPart, fanZone, partRect, partSize } from '../../shared/parcours';
+import { PARCOURS as P, type ParcoursMap, type ParcoursPart, type PartType, fanZone, parcoursMap, partRect, partSize } from '../../shared/parcours';
 import * as O from '../art/objects';
-import { coconutPix, paintParcours, partPix } from '../art/parcours';
+import { Pix } from '../art/pix';
+import { FALL_BURST, coconutPix, paintParcours, partPix } from '../art/parcours';
 import { bus, getState, playerById } from './store';
-import { ensureAvatar, avatarSprite, playAvatar } from './textures';
+import { avatarSprite, playAvatar } from './textures';
 import { GOLD, INK, NameTags, background, ensureTex, ink, panel, prop, txt } from './ui';
 import { Juice } from './juice';
 import { sfx } from './sfx';
 import { pcol } from './playerColor';
+import { ParcoursBoard } from './parcoursBoard';
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 const short = (id: string) => (playerById(id)?.name ?? '?').replace(/^Bot\s+/, '');
 /** Nur Plattform, Kanone und Ventilator werden gedreht gezeichnet */
 const spriteAngle = (p: Pick<ParcoursPart, 'type' | 'rot'>) => (p.type === 'platform' || p.type === 'cannon' || p.type === 'fan' ? p.rot * 90 : 0);
+/** Plattform und Planke sehen je Karte anders aus */
+const SKINNED: PartType[] = ['platform', 'plank'];
+
+/** Kleiner Geist fürs Spukschloss (schwebt durch den Hintergrund) */
+function ghostPix(): Pix {
+  const p = new Pix(14, 16);
+  p.map(0, 0, ['....wwwww.....', '...wwwwwww....', '..wwwwwwwww...', '..wwbwwwbww...', '..wwbwwwbww...', '..wwwwwwwww...', '..wwwwbwwww...', '..wwwwwwwww...', '..wwwwwwwww...', '..wwwwwwwww...', '..wwwwwwwww...', '..ww.www.ww...', '..w...w...w...'], { w: '#eef0ff', b: '#2a1f3d' });
+  return p;
+}
 
 interface PartView {
   part: ParcoursPart;
@@ -51,6 +62,11 @@ export class ParcoursScene extends Phaser.Scene {
   private ground = new Map<string, boolean>();
   /** Lokale Uhr für Schwebeplattformen */
   private tBase = 0;
+  /** Karte dieser Partie (Hintergrund, Plattform-Optik, Texte) – kommt mit dem ersten Zustand */
+  private map: ParcoursMap = parcoursMap('strand');
+  private mapId = '';
+  private scenery: Phaser.GameObjects.GameObject[] = [];
+  private board!: ParcoursBoard;
 
   constructor() {
     super('parcours');
@@ -67,15 +83,15 @@ export class ParcoursScene extends Phaser.Scene {
     this.fxSeq = 0;
     this.lastSub = '';
     this.latest = null;
-    background(this, 'parcours', WORLD.W, WORLD.H, paintParcours);
-    prop(this, 'palm', () => O.palm(6), 30, 202).setDepth(-500);
-    prop(this, 'cocktailP', O.cocktail, 418, 176).setDepth(-400);
+    this.mapId = '';
+    this.scenery = [];
     this.wind = this.add.graphics().setDepth(5);
     this.juice = new Juice(this, { depth: 950 });
     this.tags = new NameTags(this, 600);
     this.ground.clear();
     this.hud = this.add.container(0, 0).setDepth(1000);
     this.overlay = this.add.container(0, 0).setDepth(1100);
+    this.board = new ParcoursBoard(this, this.juice, 1100);
     this.banner = txt(this, WORLD.W / 2, 96, '', { size: 24, color: GOLD }).setDepth(1200);
     const fn = (s: GameState) => this.onState(s);
     bus.on('state', fn);
@@ -139,6 +155,7 @@ export class ParcoursScene extends Phaser.Scene {
     if (s.mini?.kind !== 'parcours') return;
     const st = s.mini.state;
     this.latest = st;
+    if (st.map !== this.mapId) this.setMap(parcoursMap(st.map));
     if (st.sub === 'run') {
       const base = performance.now() - st.t;
       if (Math.abs(base - this.tBase) > 90) this.tBase = base;
@@ -162,6 +179,72 @@ export class ParcoursScene extends Phaser.Scene {
     }
     if (st.sub === 'countdown') this.banner.setText(String(Math.max(1, Math.ceil(st.endsIn / 1000))));
     else if (this.banner.getData('flash') !== true) this.banner.setText('');
+  }
+
+  /** Hintergrund, Kulisse und kleine Animationen der Karte */
+  private setMap(map: ParcoursMap) {
+    this.map = map;
+    this.mapId = map.id;
+    for (const o of this.scenery) {
+      this.tweens.killTweensOf(o);
+      o.destroy();
+    }
+    this.scenery = [];
+    this.partsRev = -1;
+    for (const v of this.partViews.values()) {
+      v.img.destroy();
+      v.frame.destroy();
+      v.arrow?.destroy();
+    }
+    this.partViews.clear();
+    const add = <T extends Phaser.GameObjects.GameObject>(o: T) => (this.scenery.push(o), o);
+    add(background(this, `parcours_${map.id}`, WORLD.W, WORLD.H, paintParcours(map)));
+    const blink = (o: Phaser.GameObjects.GameObject, ms: number, delay = 0, min = 0.15) =>
+      this.tweens.add({ targets: o, alpha: min, duration: ms, delay, yoyo: true, repeat: -1, ease: 'Stepped', easeParams: [1] });
+    if (map.id === 'strand') {
+      add(prop(this, 'palm', () => O.palm(6), 30, 202).setDepth(-500));
+      add(prop(this, 'cocktailP', O.cocktail, 418, 176).setDepth(-400));
+    } else if (map.id === 'baustelle') {
+      // Warnlicht an der Kranspitze
+      blink(add(this.add.circle(101, 44, 2, 0xff4a3a).setDepth(-900)), 500);
+      blink(add(this.add.circle(101, 44, 5, 0xff4a3a, 0.25).setDepth(-900)), 500);
+    } else if (map.id === 'eis') {
+      // Schneeflocken rieseln, Kristalle funkeln
+      for (let i = 0; i < 26; i++) {
+        const f = add(this.add.rectangle(Phaser.Math.Between(12, 468), Phaser.Math.Between(40, 240), 1, 1, 0xffffff, 0.8).setDepth(-900));
+        this.tweens.add({ targets: f, y: 246, duration: Phaser.Math.Between(5000, 9000), repeat: -1, onRepeat: () => f.setPosition(Phaser.Math.Between(12, 468), 40) });
+        this.tweens.add({ targets: f, x: `+=${Phaser.Math.Between(4, 9)}`, duration: Phaser.Math.Between(900, 1600), yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      }
+      for (const [x, y] of [[60, 84], [150, 124], [236, 92], [400, 90], [330, 126]]) blink(add(this.add.rectangle(x, y, 1, 1, 0xffffff).setDepth(-900)), Phaser.Math.Between(400, 900), Phaser.Math.Between(0, 900), 0);
+    } else if (map.id === 'dach') {
+      // Fenster gehen an und aus, rote Antennenlampe, Partylichter am Ziel
+      for (let i = 0; i < 14; i++) {
+        const w = add(this.add.rectangle(Phaser.Math.Between(4, 476), Phaser.Math.Between(150, 240), 2, 3, Phaser.Math.RND.pick([0xffd877, 0x9fd3ff])).setDepth(-900));
+        blink(w, Phaser.Math.Between(1500, 4000), Phaser.Math.Between(0, 3000), 0);
+      }
+      const tower = map.solids.find((b) => b.look === 'tower');
+      if (tower) blink(add(this.add.circle(tower.x + tower.w - 6, tower.y - 15, 2, 0xff4a4a).setDepth(-900)), 700);
+      const top = map.solids.find((b) => b.y === map.goal.y + map.goal.h);
+      if (top) {
+        for (let k = 0; k < 4; k++) {
+          const beam = add(this.add.triangle(top.x + 22, top.y - 41, 0, 0, -18 + k * 12, 40, -10 + k * 12, 40, [0xff5fb0, 0x7ff4ff, 0xffd877, 0x8aff7a][k], 0.18).setOrigin(0, 0).setDepth(-890));
+          blink(beam, 350 + k * 90, k * 120, 0.02);
+        }
+      }
+    } else if (map.id === 'spuk') {
+      // Kerzen flackern, ein Geist schwebt durch die Halle
+      const ch = map.solids.find((b) => b.look === 'chandelier');
+      if (ch) for (const cx of [ch.x + 1, ch.x + ch.w - 3]) blink(add(this.add.rectangle(cx + 0.5, ch.y - 6, 2, 2, 0xffd25e).setDepth(-900)), 120, Phaser.Math.Between(0, 200), 0.4);
+      const ghost = add(this.add.image(-20, 110, ensureTex(this, 'pc_ghost', ghostPix)).setAlpha(0.45).setDepth(-880));
+      this.tweens.add({ targets: ghost, x: 500, duration: 16000, repeat: -1, repeatDelay: 4000 });
+      this.tweens.add({ targets: ghost, y: 96, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      this.tweens.add({ targets: ghost, alpha: 0.15, duration: 2100, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    }
+  }
+
+  /** Textur eines Teils (Plattform/Planke je nach Karte) */
+  private partTex(type: PartType) {
+    return SKINNED.includes(type) ? ensureTex(this, `pc_${type}_${this.map.id}`, () => partPix(type, this.map.id)) : ensureTex(this, `pc_${type}`, () => partPix(type));
   }
 
   private flash(text: string) {
@@ -190,7 +273,7 @@ export class ParcoursScene extends Phaser.Scene {
       if (this.partViews.has(p.id)) continue;
       const r = partRect(p, this.localT());
       const color = P.COLORS[st.colors[p.owner] ?? 0];
-      const img = this.add.image(r.x + r.w / 2, r.y + r.h / 2, ensureTex(this, `pc_${p.type}`, () => partPix(p.type))).setAngle(spriteAngle(p)).setDepth(10);
+      const img = this.add.image(r.x + r.w / 2, r.y + r.h / 2, this.partTex(p.type)).setAngle(spriteAngle(p)).setDepth(10);
       const frame = this.add.rectangle(r.x + r.w / 2, r.y + r.h / 2, r.w + 3, r.h + 3).setStrokeStyle(1, color, 0.9).setDepth(9);
       const view: PartView = { part: p, img, frame };
       if (p.type === 'mover') view.arrow = txt(this, r.x + r.w / 2, r.y - 1, p.rot % 2 ? '↕' : '↔', { color: hex(color) }).setOrigin(0.5, 1).setDepth(11).setScale(0.75);
@@ -220,7 +303,7 @@ export class ParcoursScene extends Phaser.Scene {
       const color = P.COLORS[st.colors[id] ?? 0];
       if (!g) {
         const { w, h } = partSize(type, b.rot);
-        const img = this.add.image(0, 0, ensureTex(this, `pc_${type}`, () => partPix(type))).setAngle(spriteAngle({ type, rot: b.rot })).setAlpha(0.75);
+        const img = this.add.image(0, 0, this.partTex(type)).setAngle(spriteAngle({ type, rot: b.rot })).setAlpha(0.75);
         const frame = this.add.rectangle(0, 0, w + 4, h + 4).setStrokeStyle(1, color, 1);
         const name = txt(this, 0, -h / 2 - 12, short(id).slice(0, 6), { color: hex(color) });
         const parts: Phaser.GameObjects.GameObject[] = [frame, img, name];
@@ -279,10 +362,12 @@ export class ParcoursScene extends Phaser.Scene {
         v.st = r.st;
         if (r.st === 'dead') {
           this.tweens.add({ targets: v.root, alpha: 0, angle: 180, duration: 500 });
-          if (!r.by && !r.zzz) {
-            // ins Wasser gefallen
-            sfx('splash', { x: r.x });
-            this.juice.burst(r.x, Math.min(r.y, 262), 'splash', 12);
+          if (!r.by && !r.zzz && !r.quit && r.y > 240) {
+            // abgestürzt: ins Wasser, in die Baugrube, durch die Dielen …
+            const fx = this.map.fallFx;
+            sfx(fx === 'splash' ? 'splash' : 'whoosh', { x: r.x, pitch: fx === 'shadow' ? 0.7 : 1 });
+            if (fx === 'dust') sfx('bonk', { x: r.x, delay: 0.15, vol: 0.7 });
+            this.juice.burst(r.x, Math.min(r.y, 256), FALL_BURST[fx], 12);
           }
         }
         if (r.st === 'goal') this.tweens.add({ targets: v.img, scale: 0.9, yoyo: true, duration: 180, repeat: 2 });
@@ -339,7 +424,7 @@ export class ParcoursScene extends Phaser.Scene {
         sfx('coin', { x: f.x });
         sfx('cheer', { x: f.x, vol: 0.6, delay: 0.1 });
         this.juice.burst(f.x, f.y - 20, 'confetti', 20);
-        const t = txt(this, f.x, f.y - 30, 'PROST!', { color: GOLD }).setDepth(900);
+        const t = txt(this, f.x, f.y - 30, this.map.cheer.toUpperCase(), { color: GOLD }).setDepth(900);
         this.tweens.add({ targets: t, y: t.y - 14, alpha: 0, duration: 1100, onComplete: () => t.destroy() });
       } else if (f.kind === 'place') {
         sfx('pop', { x: f.x, pitch: 0.8 });
@@ -374,7 +459,7 @@ export class ParcoursScene extends Phaser.Scene {
       this.hud.add(panel(this, 3, 25, w, 17));
       this.hud.add(t);
     }
-    // Punkte rechts: Farbpunkt + Kurzname + Punkte
+    // Punkte rechts: Farbpunkt + Kurzname + Punkte, darunter ein dünner Balken bis zur Zielpunktzahl
     const sorted = [...ids].sort((a, b) => st.points[b] - st.points[a]);
     const slot = Math.min(60, 250 / Math.max(1, sorted.length));
     let x = WORLD.W - 8 - slot * sorted.length;
@@ -385,25 +470,39 @@ export class ParcoursScene extends Phaser.Scene {
       this.hud.add(this.add.rectangle(x + 3, 12, 6, 6, color).setStrokeStyle(1, 0x2d1b12).setAlpha(st.sub === 'build' && !done ? 0.5 : 1));
       const label = slot >= 48 ? `${short(id).slice(0, 3)} ${st.points[id]}` : `${st.points[id]}`;
       this.hud.add(ink(this, x + 9, 8, label, { origin: [0, 0] }));
+      const bw = Math.floor(slot - 8);
+      this.hud.add(this.add.rectangle(x, 18, bw, 2, 0x5e3518, 0.25).setOrigin(0, 0.5));
+      this.hud.add(this.add.rectangle(x, 18, Math.max(1, Math.round(bw * Math.min(1, st.points[id] / st.target))), 2, color).setOrigin(0, 0.5).setVisible(st.points[id] > 0));
       x += slot;
     }
   }
 
   private drawOverlay(st: ParcoursState) {
-    const key = st.sub === 'intro' ? 'intro' : st.sub === 'score' || st.sub === 'over' ? `score-${st.round}-${st.sub}` : st.sub === 'build' ? `build-${st.round}` : '';
-    if (key === this.overlayKey) return;
+    const scoring = st.sub === 'score' || st.sub === 'over';
+    const key = st.sub === 'intro' ? 'intro' : scoring ? `score-${st.round}` : st.sub === 'build' ? `build-${st.round}` : '';
+    if (key === this.overlayKey) {
+      // Wertung → Endstand: Tabelle bleibt stehen, nur der Kopf wechselt
+      if (st.sub === 'over' && this.board.root.getData('sub') !== 'over') {
+        this.board.root.setData('sub', 'over');
+        this.board.final(st);
+      }
+      return;
+    }
     this.overlayKey = key;
     this.overlay.removeAll(true);
+    if (!scoring) this.board.clear();
     if (st.sub === 'intro') {
-      this.overlay.add(panel(this, 70, 50, 340, 112));
-      this.overlay.add(ink(this, WORLD.W / 2, 60, 'FALLEN-PARCOURS', { size: 16, color: '#a8342a' }));
+      const map = this.map;
+      this.overlay.add(panel(this, 70, 46, 340, 124));
+      this.overlay.add(ink(this, WORLD.W / 2, 56, 'FALLEN-PARCOURS', { size: 16, color: '#a8342a' }));
+      this.overlay.add(ink(this, WORLD.W / 2, 76, `Karte: ${map.name}`, { color: '#7a5a3a' }));
       this.overlay.add(
         ink(
           this,
           WORLD.W / 2,
-          84,
-          `1. BAUEN: Teil wählen, mit dem\nJoystick platzieren.\n2. LAUFEN: vom Handtuch zur Bar!\nPunkte nur, wenn nicht ALLE\n(und nicht KEINER) ankommen.\nErster bei ${st.target} Punkten gewinnt.`,
-          { align: 'left' },
+          94,
+          `1. BAUEN: Teil wählen, mit dem\nJoystick platzieren.\n2. LAUFEN: ${map.route}!\nPunkte nur, wenn nicht ALLE\n(und nicht KEINER) ankommen.\nErster bei ${st.target} Punkten gewinnt.`,
+          { align: 'left', wrap: 320 },
         ),
       );
       return;
@@ -414,24 +513,9 @@ export class ParcoursScene extends Phaser.Scene {
       this.overlay.add([bg, hint]);
       return;
     }
-    if ((st.sub === 'score' || st.sub === 'over') && st.last) {
-      const ids = Object.keys(st.points).sort((a, b) => st.points[b] - st.points[a]);
-      const h = 44 + ids.length * 12;
-      const y0 = Math.max(30, 135 - h / 2);
-      this.overlay.add(panel(this, 110, y0, 260, Math.ceil(h / 2) * 2));
-      const verdict = st.sub === 'over' ? 'ENDSTAND' : st.last.verdict === 'easy' ? 'ZU LEICHT! Alle im Ziel' : st.last.verdict === 'hard' ? 'ZU SCHWER! Keiner im Ziel' : `Runde ${st.round}`;
-      this.overlay.add(ink(this, WORLD.W / 2, y0 + 10, verdict, { color: st.last.verdict === 'ok' || st.sub === 'over' ? INK : '#a8342a' }));
-      if (st.last.verdict !== 'ok' && st.sub !== 'over') this.overlay.add(ink(this, WORLD.W / 2, y0 + 22, 'keine Punkte', { color: '#7a5a3a' }));
-      ids.forEach((id, i) => {
-        const y = y0 + 36 + i * 12;
-        const g = st.last!.gains[id] ?? { goal: 0, first: 0, traps: 0 };
-        const color = P.COLORS[st.colors[id] ?? 0];
-        this.overlay.add(this.add.rectangle(124, y + 3, 6, 6, color).setStrokeStyle(1, 0x2d1b12));
-        this.overlay.add(ink(this, 132, y, short(id).slice(0, 8), { origin: [0, 0] }));
-        const bits = [g.goal ? `Z+${g.goal}` : '', g.first ? `1.+${g.first}` : '', g.traps ? `F+${g.traps}` : ''].filter(Boolean).join(' ');
-        if (st.sub !== 'over') this.overlay.add(ink(this, 232, y, bits, { origin: [0, 0], color: '#2f7d32' }));
-        this.overlay.add(ink(this, 360, y, String(st.points[id]), { origin: [1, 0] }));
-      });
+    if (scoring && st.last) {
+      this.board.root.setData('sub', st.sub);
+      this.board.show(st, st.sub === 'score');
     }
   }
 }

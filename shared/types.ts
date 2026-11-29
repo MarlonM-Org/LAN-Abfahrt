@@ -1059,6 +1059,7 @@ export interface ParcoursBuilder {
   pass?: boolean;
 }
 
+/** Punkte einer Runde nach Art (Reihenfolge/Farben: `GAIN_KINDS` in shared/parcours.ts) */
 export interface ParcoursGain {
   goal: number;
   first: number;
@@ -1067,6 +1068,8 @@ export interface ParcoursGain {
 
 export interface ParcoursState {
   sub: 'intro' | 'build' | 'countdown' | 'run' | 'score' | 'over';
+  /** Karte dieser Partie (Grundriss + Optik: `PARCOURS_MAPS`) */
+  map: import('./parcours').ParcoursMapId;
   /** Restzeit nur für Intro/Countdown/Wertung – Bauen und Laufen haben kein Zeitlimit (dann 0) */
   endsIn: number;
   round: number;
@@ -1083,6 +1086,11 @@ export interface ParcoursState {
   /** Farbindex pro Spieler */
   colors: Record<string, number>;
   points: Record<string, number>;
+  /**
+   * Punkte pro Spieler und Runde nach Art (Index = Runde − 1, Runden ohne Punkte = Nullen) – Summe = `points`.
+   * Für die Balken-Tabelle; nur in Wertung/Ende gefüllt (sonst leer, spart Bandbreite beim Laufen).
+   */
+  history: Record<string, ParcoursGain[]>;
   /** Ergebnis der letzten Runde */
   last: { verdict: 'ok' | 'easy' | 'hard'; gains: Record<string, ParcoursGain> } | null;
   /** Effekte fürs TV (Explosion, KO, Ziel) */

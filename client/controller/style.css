@@ -682,6 +682,22 @@ canvas.vs-prop { width: 40px; height: 44px; image-rendering: pixelated; }
 .pcq-wait .pcq-center p { max-width: 520px; }
 .pcq-score .pcq-body { grid-template-columns: 1fr 1fr; align-items: center; }
 .pcq-score .pc-rank { max-height: 100%; }
+.pcq-score .pcq-center { gap: 8px; }
+
+/* Wertung: Punkte als Balken wie am TV (Art = Farbe + Kürzel, diese Runde wächst an, Ziellinie = Zielpunktzahl) */
+.pc-bar { position: relative; display: flex; flex: 1; min-width: 0; height: 10px; background: rgba(94, 53, 24, 0.15); border: 2px solid var(--paper-dark); }
+.pc-seg { display: block; flex: none; height: 100%; border-right: 1px solid var(--outline); font-style: normal; font-size: 0; color: var(--outline); text-align: center; overflow: hidden; filter: saturate(0.7) brightness(0.9); }
+.pc-seg.new { filter: none; transform-origin: left; animation: pc-grow 0.4s ease-out both; }
+@keyframes pc-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.pc-line { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -2px; background: repeating-linear-gradient(var(--outline) 0 3px, #fff 3px 6px); }
+.pc-mybar { width: 100%; max-width: 360px; }
+.pc-mybar .pc-bar { height: 22px; }
+.pc-mybar .pc-seg { font-size: 8px; line-height: 18px; }
+.pc-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; font-size: 7px; color: var(--ink-soft); }
+.pc-legend i { display: inline-block; width: 14px; height: 11px; margin-right: 4px; border: 1px solid var(--outline); font-style: normal; font-size: 6px; line-height: 9px; text-align: center; vertical-align: -2px; color: var(--outline); }
+.pc-rank li { gap: 6px; }
+.pc-rank li .pc-rname { flex: none; width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-rank li b { margin-left: 2px; min-width: 2.5ch; text-align: right; }
 
 /* war: @media (orientation: portrait) – jetzt Klasse von orientation.ts (gilt auch bei Pseudo-Quer) */
 :where(html:not(.land)) .pcq-cards { grid-template-columns: 1fr; }
