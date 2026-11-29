@@ -12,7 +12,8 @@ import { Juice } from './juice';
 import { SnapBuffer, lerp } from './interp';
 import { sfx } from './sfx';
 import { Parallax } from './parallax';
-import { clouds, daylight, gulls } from './ambient';
+import { daylight } from './ambient';
+import { BogenAmbient } from './bogenAmbient';
 
 type C = Phaser.GameObjects.Container;
 const AY = BOGEN.AY;
@@ -49,6 +50,8 @@ export class BogenScene extends Phaser.Scene {
   private bgFar!: Phaser.GameObjects.TileSprite;
   private bgMid!: Phaser.GameObjects.TileSprite;
   private parallax!: Parallax;
+  /** Fackeln/Nebel bzw. Laternen/Glühwürmchen – wechselt mit der Arena */
+  private ambient!: BogenAmbient;
   private bgL!: C;
   private itemL!: C;
   private actL!: C;
@@ -107,13 +110,19 @@ export class BogenScene extends Phaser.Scene {
         return n ? { x: x / n, y: y / n } : null;
       },
     });
+    // Ebenen: Himmel · Ambient fern · Kulisse · Ambient mittel · Kacheln · Tageszeit · Ambient nah (Lichter)
     this.bgFar = this.parallax.tile('__WHITE', 0.2);
-    clouds(this, { n: 3, y: [AY + 14, AY + 70], alpha: 0.6, layer: this.bgL });
+    const ambFar = this.add.container(0, 0);
+    this.bgL.add(ambFar);
     this.bgMid = this.parallax.tile('__WHITE', 0.5);
+    const ambMid = this.add.container(0, 0);
+    this.bgL.add(ambMid);
     this.bg = this.add.image(0, 0, '__WHITE').setOrigin(0, 0);
     this.bgL.add(this.bg);
-    daylight(this, { layer: this.bgL, strength: 0.6 });
-    gulls(this, { n: 2, y: [AY + 12, AY + 80], layer: this.bgL });
+    const day = daylight(this, { layer: this.bgL, strength: 0.4 });
+    const ambNear = this.add.container(0, 0);
+    this.bgL.add(ambNear);
+    this.ambient = new BogenAmbient(this, ambFar, ambMid, ambNear, day);
 
     // HUD-Leiste oben
     const bar = this.add.graphics();
@@ -153,6 +162,7 @@ export class BogenScene extends Phaser.Scene {
       this.bgFar.setTexture(ensureTex(this, `bogen_bg_${st.stage}_far`, () => bogenBackdrop(st.stage, 'far')));
       this.bgMid.setTexture(ensureTex(this, `bogen_bg_${st.stage}_mid`, () => bogenBackdrop(st.stage, 'mid')));
       this.bg.setTexture(ensureTex(this, `bogen_bg_${st.stage}_near`, () => bogenBackdrop(st.stage, 'near')));
+      this.ambient.show(st.stage);
     }
     const ids = Object.keys(st.players);
     ids.forEach((id, i) => this.ensureFig(id, i));
