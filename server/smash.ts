@@ -597,7 +597,7 @@ export class SmashGame implements MiniGame {
     this.updateCharge(f, now);
 
     // Durch weiche Plattformen fallen: "runter" kurz gedrückt halten
-    if (grounded && !busy && !f.shieldOn && f.sy > 0.6 && Math.abs(f.sx) < 0.6 && now - f.downSince > 170 && !this.stage.platforms[f.ground].solid) {
+    if (f.ground >= 0 && !busy && !f.shieldOn && f.sy > 0.6 && Math.abs(f.sx) < 0.6 && now - f.downSince > 170 && !this.stage.platforms[f.ground].solid) {
       f.dropUntil = now + 280;
       f.ground = -1;
       f.y += 1;
