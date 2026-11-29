@@ -280,5 +280,6 @@ const CSS = `
 .player-btn.ww-pick.active { background: var(--gold); border-color: var(--red); }
 .player-btn.ww-pick:disabled { opacity: 0.4; }
 .player-btn.ww-pick.active:disabled { opacity: 1; filter: none; }
-.big-btn.ww-next { flex: none; min-height: 18vh; font-size: 16px; background: #e46e98; box-shadow: inset 0 4px 0 #f59ab9, inset 0 -6px 0 #b0306a, 0 3px 0 var(--outline); }
+/* Weiter-Knopf in Glut-Orange wie das Lagerfeuer am TV */
+.big-btn.ww-next { flex: none; min-height: 18vh; font-size: 16px; background: #dd7a2c; box-shadow: inset 0 4px 0 #f5a95c, inset 0 -6px 0 #a4441a, 0 3px 0 var(--outline); }
 `;
