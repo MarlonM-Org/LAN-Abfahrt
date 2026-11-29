@@ -1337,15 +1337,26 @@ body:has(#app .k3) .pl-fab { right: auto; left: calc(50% + 50px); top: calc(var(
 .big-btn.um-throw:disabled { opacity: 0.55; }
 
 /* ---------------------------------------------------------------- Wer ist der Tourist? */
+/* Kulisse Bahnhofshalle: außen Bahnsteigplatten statt Gras, Kartenrückseite wie die Fallblatt-Tafel am TV */
+body:has(.tour-card), body:has(.tour-vote), body:has(.tour-reveal) {
+  background-color: #7b8695;
+  background-image: linear-gradient(90deg, #6e7988 2px, transparent 2px), linear-gradient(#6e7988 2px, transparent 2px);
+  background-size: 48px 22px;
+}
 .tour-turn { display: flex; flex-direction: column; gap: 8px; }
 .tour-turn .btn-grid button { font-size: 9px; padding: 12px 4px; }
 .tour-card {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   min-height: 112px; padding: 12px; text-align: center; cursor: pointer;
-  background: repeating-linear-gradient(45deg, #3f8fe0 0 8px, #5aa2ea 8px 16px);
-  color: #fff4d6; text-shadow: 1px 1px 0 var(--outline);
-  border: 3px solid var(--outline); box-shadow: inset 0 0 0 3px #f4efe2, 0 3px 0 var(--outline);
+  /* Blätter: senkrechte Fugen, Zeilenfugen und die feine Trennlinie in der Mitte jedes Blatts */
+  background:
+    repeating-linear-gradient(90deg, transparent 0 14px, #0c0f13 14px 16px),
+    repeating-linear-gradient(180deg, transparent 0 13px, #15181e 13px 14px, transparent 14px 26px, #0c0f13 26px 28px),
+    #1e222a;
+  color: #ffcd45; text-shadow: 1px 1px 0 #0c0f13, 2px 2px 0 #0c0f13;
+  border: 3px solid var(--outline); box-shadow: inset 0 0 0 3px #475669, inset 0 0 0 5px #28303d, 0 3px 0 var(--outline);
 }
+.tour-card:not(.open) small { color: #eef2f5; opacity: 0.9; }
 .tour-card.open { background: var(--paper-light); color: var(--ink); text-shadow: none; box-shadow: inset 0 0 0 3px var(--gold), 0 3px 0 var(--outline); }
 .tour-card-back, .tour-card-front { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .tour-card-back b { font-size: 14px; font-weight: normal; }
