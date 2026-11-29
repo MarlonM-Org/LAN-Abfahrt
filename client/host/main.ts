@@ -62,6 +62,7 @@ import { WackelScene } from './WackelScene';
 import { FunkScene } from './FunkScene';
 import { IntroScene } from './IntroScene';
 import { WarmupScene, isWarmup } from './WarmupScene';
+import { PickFlashScene } from './PickFlashScene';
 import { SchaetzScene } from './SchaetzScene';
 import { LexikonScene } from './LexikonScene';
 import { LiederScene } from './LiederScene';
@@ -103,7 +104,7 @@ async function start() {
     pixelArt: true,
     backgroundColor: '#2d1b12',
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    scene: [LobbyScene, BoardScene, IntroScene, ResultsScene, FlunkyScene, WweScene, SprintScene, MurderScene, ...DATE_SCENES, ...DRINK_SCENES, KingsCupScene, ...CONTROLLER_SCENES, FliegerScene, KurveScene, ArenaScene, BowlingScene, SektScene, EntenScene, TttScene, VersteckScene, ParcoursScene, ...KART_SCENES, TurmScene, IgelScene, SmashScene, StillepostScene, FangenScene, GeistScene, GrillScene, BouleScene, SumoScene, ...KOPF_SCENES, TouristScene, SpruecheScene, WerwolfScene, WolfrundeScene, PixelScene, BogenScene, DartsScene, GolfScene, AutoballScene, WpistoleScene, ZauberScene, AngelnScene, KofferScene, SuessScene, SpionScene, UmzugScene, WackelScene, WerwarsScene, MaexScene, SchaetzScene, LexikonScene, LiederScene, FunkScene, SkisprungScene, TeppichScene, KugelScene, MalerScene, BandScene, WarmupScene],
+    scene: [LobbyScene, BoardScene, IntroScene, ResultsScene, FlunkyScene, WweScene, SprintScene, MurderScene, ...DATE_SCENES, ...DRINK_SCENES, KingsCupScene, ...CONTROLLER_SCENES, FliegerScene, KurveScene, ArenaScene, BowlingScene, SektScene, EntenScene, TttScene, VersteckScene, ParcoursScene, ...KART_SCENES, TurmScene, IgelScene, SmashScene, StillepostScene, FangenScene, GeistScene, GrillScene, BouleScene, SumoScene, ...KOPF_SCENES, TouristScene, SpruecheScene, WerwolfScene, WolfrundeScene, PixelScene, BogenScene, DartsScene, GolfScene, AutoballScene, WpistoleScene, ZauberScene, AngelnScene, KofferScene, SuessScene, SpionScene, UmzugScene, WackelScene, WerwarsScene, MaexScene, SchaetzScene, LexikonScene, LiederScene, FunkScene, SkisprungScene, TeppichScene, KugelScene, MalerScene, BandScene, WarmupScene, PickFlashScene],
   });
 
   let currentKey = '';
@@ -164,6 +165,8 @@ async function start() {
     const key = sceneKey(s);
     const inst = s.mini && key === s.mini.kind ? (s.miniSeq ?? 0) : -1;
     setState(s);
+    // Arcade: Spiel aus der Lobby gestartet → die gewählte Kachel kurz groß über Regelkarte/Aufwärmrunde (wartet auf nichts)
+    const pick = currentKey === 'lobby' && key !== 'lobby' && s.mode === 'arcade' ? (s.intro?.kind ?? s.mini?.kind) : undefined;
     if (key !== currentKey || inst !== currentInst) {
       // Neue Instanz desselben Spiels (Aufwärmrunde → echtes Spiel, frische Übungsrunde): Szene neu starten, create() setzt zurück
       const music = key !== currentKey;
@@ -181,6 +184,8 @@ async function start() {
       if (!game.scene.isActive('warmup')) game.scene.run('warmup');
       game.scene.bringToTop('warmup');
     } else if (game.scene.isActive('warmup') || game.scene.isPaused('warmup')) game.scene.stop('warmup');
+    if (pick) game.scene.run('pickflash', { kind: pick });
+    if (game.scene.isActive('pickflash')) game.scene.bringToTop('pickflash');
     showOrientBanner(s);
   }
 
