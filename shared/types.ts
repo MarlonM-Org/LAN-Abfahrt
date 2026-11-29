@@ -560,7 +560,7 @@ export interface ArenaState {
   sub: 'countdown' | 'play' | 'roundOver' | 'over';
   /** Serverzeit (Date.now()) dieses Standes – Wiedergabe-Uhr am TV (`client/host/interp.ts`) */
   t: number;
-  /** countdown: bis zum Start · play: bis zur Flut (0 = Flut läuft) · roundOver: bis zur nächsten Runde */
+  /** countdown: bis zum Start · play: bis zum Endspurt (0 = Wände rücken zu) · roundOver: bis zur nächsten Runde */
   endsIn: number;
   round: number;
   winRounds: number;
@@ -569,7 +569,7 @@ export interface ArenaState {
   rows: number;
   /** cols × rows Zeichen, siehe ArenaCell in shared/arena.ts */
   grid: string;
-  /** Anzahl bereits gefluteter Zellen (Index in `arenaGeo(cols, rows).flood`) */
+  /** Endspurt: Anzahl bereits gefallener Pressblöcke (Index in `arenaGeo(cols, rows).flood`) */
   flood: number;
   floodActive: boolean;
   bombs: { id: number; x: number; y: number; fuse: number; owner: string; range: number }[];
@@ -580,8 +580,6 @@ export interface ArenaState {
   roundWinner: string | null;
   /** Zuschauer-Ebene: Lebende, Rundensieger, Wetten (siehe shared/spectator.ts) */
   spectator?: import('./spectator').SpectatorInfo;
-  /** Geister (Ausgeschiedene): Zielkreuz in Kacheln + Abklingzeit der Wasserbombe (ms) */
-  ghosts?: Record<string, { x: number; y: number; cd: number }>;
 }
 
 // ------------------------------------------------------------------ Controller-Spiele: Bowling

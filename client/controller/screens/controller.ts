@@ -1,10 +1,8 @@
 import type { ArenaState, SupState, TidyState } from '../../../shared/types';
 import { TEAM_INFO } from '../../../shared/flunky';
-import { type Screen, app, avatarCanvas, colorOfId, el, me, message, myColor, nameOf, q, secondsLeft, send, store, tapButton } from '../core';
+import { type Screen, app, avatarCanvas, el, me, message, myColor, nameOf, q, secondsLeft, send, store, tapButton } from '../core';
 import { stickZone, localPoint } from '../stick';
 import { haptic } from '../haptic';
-import { spectatorBar } from '../spectator';
-import { SPECTATOR } from '../../../shared/spectator';
 
 // ------------------------------------------------------------------ Joystick
 
@@ -149,8 +147,17 @@ export function pickArena(s: ArenaState): Screen {
   const mine = s.players[id];
   if (!mine) return ['spectate', message('Du schaust zu')];
   if (s.sub === 'over') return ['ar-over', message('Arena vorbei!', 'Schau auf den Fernseher!')];
-  // Raus: als Geist alle 8 s eine Wasserbombe an den Rand werfen + auf den Rundensieger tippen
-  if (!mine.alive && (s.sub === 'play' || s.sub === 'roundOver')) return [`ar-dead-${s.round}`, buildArenaGhost];
+  // Raus (bis die nächste Runde startet): nur noch zuschauen – Zuschauer-Leiste mit Live-Stand, Emotes und Wetten hängt
+  // main.ts an (Key mit „dead“). In der Aufwärmrunde geht es nach PRACTICE_RESPAWN_MS von selbst wieder rein.
+  if (!mine.alive && (s.sub === 'play' || s.sub === 'roundOver')) {
+    const msg = store.noTimer
+      ? message('BUMM – erwischt!', 'Gleich bist du wieder drin …')
+      : message('BUMM – erwischt!', 'Du bist für diese Runde raus. Tipp unten auf den Sieger!');
+    return [`ar-dead-${s.round}`, () => {
+      haptic([60, 40, 120]);
+      return msg();
+    }, 'any'];
+  }
   return ['ar-ctl', () => {
     const look = me()?.look;
     const color = myColor()?.hex ?? '#f2c33a';
@@ -176,84 +183,15 @@ export function pickArena(s: ArenaState): Screen {
       const p = st?.players[id];
       if (!st || !p) return;
       q(root, '.arena-round').textContent = `Runde ${st.round} · Siege ${p.wins}/${st.winRounds}`;
-      q(root, '.arena-stats').textContent = `Bomben ${p.bombs} · Weite ${p.range} · Tempo ${p.speed + 1}`;
+      q(root, '.arena-stats').textContent = `Bomben ${p.bombs} · Feuer ${p.range} · Tempo ${p.speed + 1}`;
       let hint = '';
       if (st.sub === 'countdown') hint = `Gleich geht’s los … ${secondsLeft()}`;
-      else if (st.sub === 'roundOver') hint = st.roundWinner === id ? 'Rundensieg! Du bist trocken geblieben!' : st.roundWinner ? `${nameOf(st.roundWinner)} gewinnt die Runde.` : 'Alle nass – Unentschieden!';
-      else if (st.floodActive) hint = 'FLUT! Weg vom Rand!';
-      // Aufwärmrunde: keine Flut, kein Zeitlimit
-      else hint = store.noTimer ? 'Bomben legen, ausprobieren – nichts zählt!' : `Flut in ${secondsLeft()}s`;
+      else if (st.sub === 'roundOver') hint = st.roundWinner === id ? 'Rundensieg! Du stehst als Letzte(r)!' : st.roundWinner ? `${nameOf(st.roundWinner)} gewinnt die Runde.` : 'Alle erwischt – Unentschieden!';
+      else if (st.floodActive) hint = 'ALARM! Die Wände rücken zu – ab in die Mitte!';
+      // Aufwärmrunde: kein Endspurt, kein Zeitlimit
+      else hint = store.noTimer ? 'Bomben legen, ausprobieren – nichts zählt!' : `Wände rücken in ${secondsLeft()}s zu`;
       q(root, '.arena-hint').textContent = hint;
       bomb.disabled = st.sub !== 'play' || !p.alive;
     };
   }];
-}
-
-// ------------------------------------------------------------------ Bomben-Arena: Geister-Screen
-
-const GHOST_TILE = 6;
-const MAP_COLORS: Record<string, string> = { '#': '#5e3518', P: '#2f7d32', b: '#c99b5a', '.': '#f1d49a', '~': '#3f8fe0' };
-
-/** Quer: links Stick fürs Zielkreuz, Mitte Mini-Karte + Zuschauer-Leiste, rechts WERFEN */
-function buildArenaGhost() {
-  const id = store.playerId!;
-  const root = el(`
-    <div class="lx ar-lx ar-ghost">
-      <div class="lx-head"><b>👻 Geist</b><span class="arena-round ghost-round"></span><span class="arena-stats grow ghost-hint"></span></div>
-      <div class="lx-left ar-stick"><span class="st-label">ZIELEN · Zielkreuz am Rand verschieben</span></div>
-      <div class="lx-mid"><canvas class="ghost-map"></canvas></div>
-      <div class="lx-right"><button class="big-btn ghost-throw">WASSER-<br/>BOMBE<small>alle 8 s</small><i class="cd"></i></button></div>
-    </div>
-  `);
-  stickZone(q(root, '.ar-stick'), (x, y) => send('ghost', { x, y }));
-  const throwBtn = q<HTMLButtonElement>(root, '.ghost-throw');
-  const cd = q(root, '.ghost-throw .cd');
-  tapButton(throwBtn, () => {
-    if (throwBtn.disabled) return;
-    send('throw');
-    haptic(30);
-  });
-  const canvas = q<HTMLCanvasElement>(root, '.ghost-map');
-  const ctx = canvas.getContext('2d')!;
-  const mid = q(root, '.lx-mid');
-  const bar = spectatorBar(mid);
-  app.append(root);
-  haptic([60, 40, 120]);
-  return () => {
-    bar();
-    const st = store.state?.mini?.kind === 'arena' ? store.state.mini.state : null;
-    if (!st) return;
-    const g = st.ghosts?.[id];
-    q(root, '.ghost-round').textContent = `Runde ${st.round}`;
-    q(root, '.ghost-hint').textContent =
-      st.sub === 'roundOver' ? (st.roundWinner ? `${nameOf(st.roundWinner)} gewinnt die Runde.` : 'Alle nass – Unentschieden!') : g && g.cd > 0 ? `Nachladen … ${Math.ceil(g.cd / 1000)}s` : 'Rache! Wirf eine Wasserbombe an den Rand.';
-    const ready = st.sub === 'play' && !!g && g.cd <= 0;
-    throwBtn.disabled = !ready;
-    cd.style.transform = `scaleY(${g && st.sub === 'play' ? Math.min(1, g.cd / SPECTATOR.ARENA_GHOST_MS) : 1})`;
-    // Mini-Karte (Feldgröße hängt von der Spielerzahl ab)
-    const T = GHOST_TILE;
-    if (canvas.width !== st.cols * T || canvas.height !== st.rows * T) {
-      canvas.width = st.cols * T;
-      canvas.height = st.rows * T;
-    }
-    for (let y = 0; y < st.rows; y++) {
-      for (let x = 0; x < st.cols; x++) {
-        ctx.fillStyle = MAP_COLORS[st.grid[y * st.cols + x]] ?? '#f1d49a';
-        ctx.fillRect(x * T, y * T, T, T);
-      }
-    }
-    ctx.fillStyle = '#2d1b12';
-    for (const b of st.bombs) ctx.fillRect(b.x * T + 1, b.y * T + 1, T - 2, T - 2);
-    for (const [pid, p] of Object.entries(st.players)) {
-      if (!p.alive) continue;
-      ctx.fillStyle = colorOfId(pid).hex;
-      ctx.fillRect(Math.round(p.x * T) + 1, Math.round(p.y * T) + 1, T - 2, T - 2);
-    }
-    if (g) {
-      const blink = Math.floor(performance.now() / 250) % 2 === 0;
-      ctx.strokeStyle = blink ? '#e0503f' : '#fff4d6';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(Math.round(g.x) * T - 2, Math.round(g.y) * T - 2, T + 4, T + 4);
-    }
-  };
 }

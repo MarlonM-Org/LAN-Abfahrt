@@ -390,7 +390,8 @@ canvas.sky { width: 100%; image-rendering: auto; border: 3px solid var(--wood-da
 .arena-round { font-size: 9px; }
 .arena-stats { font-size: 7px; color: var(--ink-soft); }
 .lx-mid .arena-hint { min-height: 1.4em; }
-.lx .big-btn.arena-bomb { font-size: 16px; background: #8a5a2b; box-shadow: inset 0 4px 0 #b47a42, inset 0 -6px 0 #5a3418, 0 3px 0 var(--outline); }
+/* BOMBE: schwarze Comic-Bombe mit glühender Schrift (Bomben-Werk) */
+.lx .big-btn.arena-bomb { font-size: 16px; color: #ffc23a; background: #2e3036; box-shadow: inset 0 4px 0 #555862, inset 0 -6px 0 #17181c, 0 3px 0 var(--outline); }
 .big-btn.arena-bomb:disabled { opacity: 0.5; }
 .td-lx .big-btn.dash { font-size: 15px; }
 
@@ -1951,7 +1952,8 @@ button.spec-av.win { background: var(--green); color: #fff4d6; }
 .spec-emotes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 button.spec-emote { padding: 6px 0 4px; font-size: 24px; line-height: 1.2; font-family: system-ui, sans-serif; background: var(--paper); border: 3px solid var(--wood-dark); box-shadow: inset 0 3px 0 #fff, 0 3px 0 var(--outline); touch-action: manipulation; }
 button.spec-emote.sent { transform: scale(1.15); }
-.spec-bar.cooling button.spec-emote:disabled { opacity: 0.4; }
+/* deep-fried 😂: kleine Canvas-Version der TV-Zeichnung (shared/emoteArt.ts), so groß wie ein Emoji im Knopf */
+button.spec-emote canvas.spec-fried { display: block; width: 1.2em; height: 1.2em; margin: 0 auto; }
 /* In schmalen Spalten (Querlayout-Mitte): Emotes 2 × 2, kleinere Avatare */
 .lx-mid .spec-bar, .lx-left .spec-bar { margin-top: 0; padding: 5px; gap: 5px; }
 .lx-mid .spec-emotes, .lx-left .spec-emotes { gap: 4px; }
@@ -1967,13 +1969,11 @@ button.spec-emote.sent { transform: scale(1.15); }
 :where(html.land-short) #app > .spec-bar button.spec-av canvas { height: 20px; }
 :where(html.land-short) #app:has(> .spec-bar) .center { gap: 6px; }
 
-/* Geister: Bomben-Arena (Stick + Zielkarte + WERFEN) und Sumo-Steg (WELLE) */
-.lx.ar-ghost { --lx-l: 30%; --lx-r: 24%; }
+/* Sumo-Steg: Ausgeschiedene schicken Wellen (WELLE-Knopf) */
 .lx.su-ghost { --lx-l: 38%; --lx-r: 30%; }
-.ghost-map { display: block; width: 100%; max-height: 40%; object-fit: contain; image-rendering: pixelated; border: 2px solid var(--wood-darker); background: #2d1b12; }
-.lx .big-btn.ghost-throw, .lx .big-btn.ghost-wave { position: relative; overflow: hidden; font-size: 13px; background: #3f8fe0; box-shadow: inset 0 4px 0 #7fbcf0, inset 0 -6px 0 #2d64a8, 0 3px 0 var(--outline); }
-.big-btn.ghost-throw .cd, .big-btn.ghost-wave .cd { position: absolute; inset: 0; background: rgba(45, 27, 18, 0.45); transform-origin: bottom; transform: scaleY(0); pointer-events: none; }
-.big-btn.ghost-throw:disabled, .big-btn.ghost-wave:disabled { opacity: 0.7; }
+.lx .big-btn.ghost-wave { position: relative; overflow: hidden; font-size: 13px; background: #3f8fe0; box-shadow: inset 0 4px 0 #7fbcf0, inset 0 -6px 0 #2d64a8, 0 3px 0 var(--outline); }
+.big-btn.ghost-wave .cd { position: absolute; inset: 0; background: rgba(45, 27, 18, 0.45); transform-origin: bottom; transform: scaleY(0); pointer-events: none; }
+.big-btn.ghost-wave:disabled { opacity: 0.7; }
 .lx-left.su-ghost-info { display: flex; flex-direction: column; justify-content: center; gap: 6px; }
 /* Kurven-Duell: wer raus ist, bekommt mehr Platz in der Mitte für die Zuschauer-Leiste */
 .lx.kv-lx.out { --lx-l: 22%; --lx-r: 22%; }

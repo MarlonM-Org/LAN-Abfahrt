@@ -1,6 +1,6 @@
 /**
- * Bots als Zuschauer: Wer raus ist, schickt ab und zu ein Emote, setzt einmal pro Runde auf einen
- * Lebenden und nutzt die Geister-Aktionen (Arena: Wasserbombe an den Rand, Sumo: Welle).
+ * Bots als Zuschauer: Wer raus ist, schickt ab und zu ein Emote (manchmal mehrere schnell hintereinander),
+ * setzt einmal pro Runde auf einen Lebenden und schickt im Sumo-Steg Wellen.
  */
 import type { GameState } from '../shared/types';
 import { EMOTES, type SpectatorInfo } from '../shared/spectator';
@@ -8,15 +8,13 @@ import { EMOTES, type SpectatorInfo } from '../shared/spectator';
 export interface SpectatorBotHost {
   id: string;
   send(action: string, payload?: unknown): void;
-  socket: { emit(ev: 'emote', i: number): unknown };
+  socket: { emit(ev: 'emote', e: string): unknown };
 }
 
 interface Mem {
   emoteAt: number;
   betKey: string;
   betAt: number;
-  ghostAt: number;
-  stickAt: number;
   waveAt: number;
 }
 
@@ -27,16 +25,18 @@ const pick = <T>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
 export function spectatorBot(bot: SpectatorBotHost, s: GameState) {
   if (s.phase !== 'mini' || !s.mini) return;
   let mem = mems.get(bot);
-  if (!mem) mems.set(bot, (mem = { emoteAt: Date.now() + rand(3000, 12000), betKey: '', betAt: 0, ghostAt: 0, stickAt: 0, waveAt: 0 }));
+  if (!mem) mems.set(bot, (mem = { emoteAt: Date.now() + rand(3000, 12000), betKey: '', betAt: 0, waveAt: 0 }));
   const now = Date.now();
   const st = s.mini.state as unknown as { spectator?: SpectatorInfo };
   const spec = st.spectator;
   const watching = (s.inGame && !s.inGame.includes(bot.id)) || (spec ? !spec.alive.includes(bot.id) : false);
 
-  // Emotes: nur wer zuschaut, und nur gelegentlich
+  // Emotes: nur wer zuschaut, und nur gelegentlich – manchmal eine kurze Salve (es gibt keine Abklingzeit)
   if (watching && now >= mem.emoteAt) {
     mem.emoteAt = now + rand(5000, 16000);
-    bot.socket.emit('emote', Math.floor(Math.random() * EMOTES.length));
+    const e = pick(EMOTES).id;
+    const n = Math.random() < 0.3 ? 2 + Math.floor(Math.random() * 4) : 1;
+    for (let k = 0; k < n; k++) setTimeout(() => bot.socket.emit('emote', k && Math.random() < 0.3 ? pick(EMOTES).id : e), k * rand(90, 160));
   }
 
   // Wetten: einmal pro Runde, mit kurzer Bedenkzeit
@@ -51,29 +51,9 @@ export function spectatorBot(bot: SpectatorBotHost, s: GameState) {
     }
   }
 
-  // Geister-Aktionen
+  // Sumo-Steg: Wellen der Ausgeschiedenen
   const m = s.mini;
-  if (m.kind === 'arena' && m.state.sub === 'play') {
-    const g = m.state.ghosts?.[bot.id];
-    if (!g) return;
-    const targets = Object.values(m.state.players).filter((p) => p.alive);
-    if (!targets.length) return;
-    const t = targets.reduce((a, b) => (Math.hypot(a.x - g.x, a.y - g.y) < Math.hypot(b.x - g.x, b.y - g.y) ? a : b));
-    const dx = t.x - g.x;
-    const dy = t.y - g.y;
-    const d = Math.hypot(dx, dy);
-    if (now >= mem.stickAt) {
-      mem.stickAt = now + 150;
-      bot.send('ghost', d > 1 ? { x: dx / d, y: dy / d } : { x: 0, y: 0 });
-    }
-    if (g.cd <= 0) {
-      if (!mem.ghostAt) mem.ghostAt = now + rand(800, 3000);
-      if (now >= mem.ghostAt) {
-        mem.ghostAt = 0;
-        bot.send('throw');
-      }
-    }
-  } else if (m.kind === 'sumo' && m.state.sub === 'play') {
+  if (m.kind === 'sumo' && m.state.sub === 'play') {
     const g = m.state.ghosts?.[bot.id];
     if (!g || g.cd > 0) return;
     if (!mem.waveAt) mem.waveAt = now + rand(500, 4000);

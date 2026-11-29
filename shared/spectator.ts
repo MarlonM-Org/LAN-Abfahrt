@@ -1,24 +1,53 @@
 /**
- * Zuschauer-Ebene (für alle Spiele): Emotes, Wetten auf den Rundensieger, Geister-Aktionen.
+ * Zuschauer-Ebene (für alle Spiele): Emotes, Wetten auf den Rundensieger, Sumo-Wellen.
  * Gemeinsame Konstanten und Typen für Server, TV, Handy und Bots.
  */
 
-/** Die vier Emotes der Zuschauer-Leiste (Index geht als Event `emote` an den Server) */
-export const EMOTES = ['😂', '😱', '👏', '🍅'] as const;
+/**
+ * Die Emotes der Zuschauer-Leiste. Am Draht zählt nur die Kennung `id` (Event `emote`), nie das Zeichen –
+ * „deep-fried“ zeigt dasselbe 😂 wie `lach`, nur durch den Meme-Filter (`shared/emoteArt.ts`).
+ */
+export const EMOTES = [
+  { id: 'lach', char: '😂', label: 'Lachen' },
+  { id: 'schock', char: '😱', label: 'Schock' },
+  { id: 'klatsch', char: '👏', label: 'Applaus' },
+  { id: 'tomate', char: '🍅', label: 'Tomate' },
+  { id: 'deepfried', char: '😂', label: 'Deep-fried', fried: true },
+  { id: 'kacke', char: '💩', label: 'Kackhaufen' },
+  { id: 'aubergine', char: '🍆', label: 'Aubergine' },
+  { id: 'pfirsich', char: '🍑', label: 'Pfirsich' },
+] as const satisfies readonly { id: string; char: string; label: string; fried?: boolean }[];
+
+export type EmoteId = (typeof EMOTES)[number]['id'];
+export type EmoteDef = (typeof EMOTES)[number] & { fried?: boolean };
+
+const BY_ID = new Map<string, EmoteDef>(EMOTES.map((e) => [e.id, e]));
+
+/**
+ * Kennung aus einem `emote`-Event: bekannte `id` – oder (ältere Handys, die noch den Index schicken) Index in die
+ * ersten vier. Alles andere: null (der Server verwirft es).
+ */
+export function emoteId(raw: unknown): EmoteId | null {
+  if (typeof raw === 'string') return BY_ID.has(raw) ? (raw as EmoteId) : null;
+  if (typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 && raw < 4) return EMOTES[raw].id;
+  return null;
+}
+
+export const emoteDef = (id: string): EmoteDef | undefined => BY_ID.get(id);
 
 export const SPECTATOR = {
-  /** Abklingzeit pro Spieler zwischen zwei Emotes */
-  EMOTE_COOLDOWN_MS: 2000,
-  /** So lange steht ein Emote im Zustand (TV lässt es in dieser Zeit aufsteigen und verblassen) */
-  EMOTE_TTL_MS: 4000,
-  /** Ringpuffer: höchstens so viele Emotes gleichzeitig */
-  EMOTE_MAX: 12,
-  /** Bomben-Arena: Geister werfen höchstens alle 8 s eine Wasserbombe */
-  ARENA_GHOST_MS: 8000,
-  /** Bomben-Arena: Geister-Zielkreuz (Kacheln pro Sekunde bei vollem Stick-Ausschlag) */
-  ARENA_GHOST_SPEED: 9,
-  /** Bomben-Arena: Reichweite einer Geister-Bombe */
-  ARENA_GHOST_RANGE: 2,
+  /**
+   * Keine Abklingzeit – nur ein unsichtbarer Spam-Schutz: höchstens so viele Emotes pro Spieler in einer Sekunde
+   * (gleitendes Fenster), der Rest wird still verworfen
+   */
+  EMOTE_PER_SEC: 8,
+  /**
+   * So lange steht ein Emote im Zustand. Der TV holt pro Zustand nur die neuen (`seq`) und lässt sie selbst aufsteigen –
+   * kurz halten, damit Emote-Salven den Zustand nicht aufblähen
+   */
+  EMOTE_TTL_MS: 1500,
+  /** Ringpuffer: höchstens so viele Emotes gleichzeitig im Zustand (reicht auch, wenn 12 Leute gleichzeitig tippen) */
+  EMOTE_MAX: 16,
   /** Sumo-Steg: Geister schicken höchstens alle 5 s eine Welle */
   SUMO_WAVE_MS: 5000,
   /** Sumo-Steg: Tempo der Wellenfront (px/s), halbe Breite (px) und Stoß (px/s) */
@@ -31,8 +60,8 @@ export const SPECTATOR = {
 export interface EmoteEntry {
   seq: number;
   playerId: string;
-  /** Index in EMOTES */
-  i: number;
+  /** Kennung aus EMOTES */
+  e: EmoteId;
   /** Serverzeit (ms) */
   at: number;
 }
