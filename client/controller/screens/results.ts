@@ -1,12 +1,63 @@
 import type { EveningTitle, ResultsState } from '../../../shared/types';
 import { MINI_INFO } from '../../../shared/games';
-import { type Screen, app, el, escapeHtml, q, socket, store } from '../core';
+import { type Screen, app, el, escapeHtml, nameOf, q, socket, store } from '../core';
 import { myLine, sessionPanel, sessionTableHtml } from './leaderboard';
+import { holdButton } from './smash';
 
 export function pickResults(r: ResultsState, vip: boolean): Screen {
   const single = !!store.state?.nochmal;
   const turnier = !!store.state?.turnier;
-  return [`results-${r.final}-${r.title}-${vip}-${single}-${turnier}`, () => (turnier ? buildTurnier(r, vip) : single ? buildSingle(r, vip) : build(r, vip))];
+  return [`results-${r.final}-${r.title}-${vip}-${single}-${turnier}-${onStage() ? 'stage' : ''}`, () => (turnier ? buildTurnier(r, vip) : single ? buildSingle(r, vip) : build(r, vip))];
+}
+
+/** Steht dieses Handy gerade auf der Siegerbühne (TV)? */
+function onStage(): boolean {
+  return !!store.playerId && !!store.state?.winnerStage?.ids.includes(store.playerId);
+}
+
+/**
+ * Siegerbühne: Sieger bekommen den großen HOCKE-Knopf (halten = unten bleiben, schnell tippen = wippen) –
+ * Eingabe sofort an den Server, beim Halten alle 250 ms Nachschub (sonst steht die Figur nach 700 ms wieder auf).
+ * Alle anderen sehen nur, wer gerade auf der Bühne posiert.
+ */
+function stageSlot(root: HTMLElement): () => void {
+  const slot = q(root, '.stage-slot');
+  if (onStage()) {
+    slot.append(el(`<p class="stage-me">🏆 Du stehst auf der Siegerbühne!</p>`));
+    const btn = el(`<button class="hocke-btn">HOCKE</button>`).firstElementChild as HTMLButtonElement;
+    slot.append(btn);
+    const pose = (down: boolean) => socket.emit('results:pose', { down });
+    let keep = 0;
+    holdButton(
+      btn,
+      () => {
+        pose(true);
+        clearInterval(keep);
+        keep = window.setInterval(() => (btn.isConnected ? pose(true) : clearInterval(keep)), 250);
+      },
+      () => {
+        clearInterval(keep);
+        pose(false);
+      },
+    );
+    return () => {};
+  }
+  const hint = el(`<p class="stage-hint"></p>`).firstElementChild as HTMLElement;
+  slot.append(hint);
+  let key: string | null = null;
+  return () => {
+    const ids = store.state?.winnerStage?.ids ?? [];
+    const k = ids.join(',');
+    if (k === key) return;
+    key = k;
+    const names = ids.map((id) => escapeHtml(nameOf(id).replace(/^Bot\s+/, '')));
+    slot.style.display = names.length ? '' : 'none';
+    hint.innerHTML = !names.length
+      ? ''
+      : names.length === 1
+        ? `🏆 ${names[0]} posiert auf der Siegerbühne`
+        : `🏆 ${names.slice(0, -1).join(', ')} & ${names.at(-1)} posieren auf der Siegerbühne`;
+  };
 }
 
 /** Eigene „Titel des Abends“ (am Ende von Party/Turnier und im Einzelspiel-Ergebnis) */
@@ -33,6 +84,7 @@ function buildTurnier(r: ResultsState, vip: boolean) {
       ${r.hearts !== undefined ? `<h2 class="pink">♥ ${r.hearts} / ${r.maxHearts}</h2>` : ''}
       ${r.final && first ? '<h2 class="yellow">Du gewinnst das Turnier!</h2>' : ''}
       <h2 class="yellow pts">${pts !== undefined ? `+${pts} Punkte` : ''}</h2>
+      <div class="stage-slot"></div>
       <p class="my-total"></p>
       <div class="my-titles"></div>
     </div>
@@ -51,8 +103,10 @@ function buildTurnier(r: ResultsState, vip: boolean) {
   }
   app.append(root);
   navigator.vibrate?.(first ? [80, 60, 80] : 60);
+  const stage = stageSlot(root);
   let key = '';
   return () => {
+    stage();
     const s = store.state;
     const tt = s?.turnier;
     if (!tt) return;
@@ -83,6 +137,7 @@ function buildSingle(r: ResultsState, vip: boolean) {
       ${r.hearts !== undefined ? `<h2 class="pink">♥ ${r.hearts} / ${r.maxHearts}</h2>` : ''}
       ${r.sips && row ? `<p class="pink">${r.sips[row.playerId] ?? 0} Schlücke</p>` : ''}
       <h2 class="yellow pts">${pts !== undefined ? `+${pts} Punkte` : ''}</h2>
+      <div class="stage-slot"></div>
       <p class="my-total"></p>
       <div class="my-titles"></div>
     </div>
@@ -108,9 +163,11 @@ function buildSingle(r: ResultsState, vip: boolean) {
   root.append(table.root);
   app.append(root);
   navigator.vibrate?.(row?.place === 1 ? [80, 60, 80] : 60);
+  const stage = stageSlot(root);
 
   let titlesKey = '';
   return () => {
+    stage();
     const s = store.state;
     const n = s?.nochmal;
     const ses = s?.session;
@@ -143,6 +200,7 @@ function build(r: ResultsState, vip: boolean) {
       ${r.hearts !== undefined ? `<h1 class="pink">♥ ${r.hearts} / ${r.maxHearts}</h1><p>gemeinsam verdient</p>` : ''}
       ${r.sips && row ? `<h2 class="pink">${r.sips[row.playerId] ?? 0} Schlücke</h2>` : ''}
       ${r.final && first ? '<h2 class="yellow">Du bist Party-Champion!</h2>' : ''}
+      <div class="stage-slot"></div>
       <div class="my-titles"></div>
     </div>
   `);
@@ -163,10 +221,12 @@ function build(r: ResultsState, vip: boolean) {
   }
   app.append(root);
   navigator.vibrate?.(first ? [80, 60, 80] : 60);
+  const stage = stageSlot(root);
   // Titel des Abends nur am Ende der Party (Endstand) – nicht nach jedem Brett-Minispiel
-  if (!r.final) return null;
+  if (!r.final) return stage;
   let titlesKey = '';
   return () => {
+    stage();
     const tk = JSON.stringify(store.state?.evening?.titles ?? []);
     if (tk === titlesKey) return;
     titlesKey = tk;

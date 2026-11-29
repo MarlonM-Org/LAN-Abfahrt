@@ -5,7 +5,7 @@
 import { io, type Socket } from 'socket.io-client';
 import type { ArenaState, GameLive, GameMeta, GameState, IgelState, IgelWeapon, KurveState, ParcoursState, PrivateState, SmashFighter, SmashState, TttState, TurmLane } from '../shared/types';
 import { ARENA, type ArenaCell, DIRS, arenaGeo, blastCells } from '../shared/arena';
-import { BASE_SOLIDS, PARCOURS, PART_DEFS, type Rect, canPlace, overlaps, partRect, snap } from '../shared/parcours';
+import { PARCOURS, PART_DEFS, canPlace, jumpPlan, parcoursMap, snap } from '../shared/parcours';
 import { BAZOOKA, GRENADE, IGEL, IGEL_TAUNTS, PUNCH, type Mask, applyOp, buildTerrain, isTool, ropeAnchor, sameSide, simulateBazooka, surfaceY } from '../shared/igel';
 import { randomLook } from '../shared/avatar';
 import { BOULE, bouleAim, bouleDist, boulePowerFor } from '../shared/boule';
@@ -14,7 +14,7 @@ import { FLUNKY_THROWERS, flunkyBotThrow } from '../shared/flunky';
 import { ARCADE_GROUPS, ITEM_INFO, KURVE, ROOMS, TTT, TURM, turmCellOffsets, turmSnapX } from '../shared/games';
 import { type TrailCursor, ingestTrail, walkLine } from '../shared/kurve';
 import { lightSwitch, lineFree, nextWaypoint, roomAt, roomInner } from '../shared/house';
-import { SMASH_STAGES, mainPlatform } from '../shared/smash';
+import { SMASH_STAGES, isGun, mainPlatform } from '../shared/smash';
 import { GEIST, inCone, navTarget, roomCenter } from '../shared/geist';
 import { CONSTELLATIONS, DESCENT, DESCENT_OBSTACLES, WRAP_DISTRACTORS, WRAP_RECIPE } from '../shared/dategames';
 import { PROPS, VS, type PropType, baseRect, canStand, judgeSpot, nextWaypoint as verstWaypoint, overlap, pickTarget, zoneAt } from '../shared/verstecken';
@@ -64,6 +64,7 @@ import { bandBot } from './bandbot';
 import { rhythmusBot } from './rhythmusbot';
 import { malerBot } from './malerbot';
 import { kopfBot } from './kopfbot';
+import { ubootBot } from './ubootbot';
 import { type BotSkill, asBotSkill } from '../shared/players';
 
 export interface BotOptions {
@@ -132,6 +133,8 @@ export class Bot {
   private resultCount = 0;
   private nochmalCount = 0;
   private resultsEntered = 0;
+  /** Siegerbühne: für welches Ergebnis schon posiert wurde */
+  private posedFor = '';
   private lastPhase = '';
   /** Stille Post: bereits erledigte Schritte/Abstimmungen */
   private postDone = new Set<string>();
@@ -174,7 +177,7 @@ export class Bot {
   private kartItemAt = 0;
   private kartDrift = false;
   /** Kurzzeitgedächtnis für die Smash-Arena */
-  private sm = { shieldUntil: 0, lastJump: 0, lastA: 0, lastB: 0, stick: '', stickAt: 0 };
+  private sm: SmashMem = { shieldUntil: 0, lastJump: 0, lastA: 0, lastB: 0, stick: '', stickAt: 0, aUntil: 0 };
   /** Urlaubs-Fangen: Gedächtnis des Bots (nur, was auch auf dem TV zu sehen ist) */
   private fg: FangenMemory = { round: 0, seen: new Set(), goal: null, until: 0 };
   /** Sprüche-Duell: bereits erledigte Antworten/Abstimmungen */
@@ -218,6 +221,40 @@ export class Bot {
       live = l;
       if (meta) onState({ ...meta, ...l });
     });
+  }
+
+  /**
+   * Siegerbühne: Ein siegender Bot wippt ab und zu ein paar Mal schnell in die Hocke (zum Testen des HOCKE-Knopfs) –
+   * zwei, drei kurze Serien pro Ergebnis, manchmal einmal kurz unten bleiben, aber kein Dauerfeuer.
+   */
+  private stagePose(s: GameState) {
+    const key = `${this.resultsEntered}|${s.results!.title}|${s.results!.final}`;
+    if (this.posedFor === key) return;
+    this.posedFor = key;
+    const still = () => {
+      const cur = this.state;
+      return cur?.phase === 'results' && `${this.resultsEntered}|${cur.results?.title}|${cur.results?.final}` === key && !!cur.winnerStage?.ids.includes(this.id);
+    };
+    const pose = (down: boolean) => this.socket.connected && this.socket.emit('results:pose', { down });
+    void (async () => {
+      // erst nach dem Trommelwirbel am TV, dann 2–3 Serien mit Pausen
+      await sleep(rand(1800, 2600));
+      for (let burst = 0; burst < 3 && still(); burst++) {
+        if (burst) await sleep(rand(1500, 3500));
+        const taps = Math.round(rand(2, 6));
+        for (let i = 0; i < taps && still(); i++) {
+          pose(true);
+          await sleep(rand(60, 150));
+          pose(false);
+          await sleep(rand(70, 160));
+        }
+        if (Math.random() < 0.35 && still()) {
+          pose(true);
+          await sleep(rand(350, 600));
+          pose(false);
+        }
+      }
+    })();
   }
 
   /** Darts: Zielpunkt (mm) des Bots – bleibt wie am Handy von Dart zu Dart stehen */
@@ -587,6 +624,7 @@ export class Bot {
   /** Bauen: zufälliges Teil an eine freie Stelle; Laufen: rennen und über Lücken/Fallen springen */
   private parcours(st: ParcoursState) {
     const now = Date.now();
+    const map = parcoursMap(st.map);
     if (st.sub === 'build') {
       const b = st.builders[this.id];
       if (!b || b.stage === 'done') return;
@@ -612,7 +650,7 @@ export class Bot {
           const x = snap(rand(100, 390));
           // gemein, aber schaffbar: meist knapp über der Laufhöhe
           const y = snap(Math.random() < 0.4 ? rand(165, 240) : rand(70, 165));
-          if (canPlace(type, x, y, rot, st.parts)) spot = { x, y };
+          if (canPlace(type, x, y, rot, st.parts, map)) spot = { x, y };
         }
         this.pc.target = { round: st.round, x: spot?.x ?? b.gx, y: spot?.y ?? b.gy, rot };
       }
@@ -643,27 +681,21 @@ export class Bot {
     if (st.sub === 'countdown') return this.stickTo(0, 0);
     this.stickTo(1, 0);
     if (this.pc.jumping || !r.ground) return;
-    const solids: Rect[] = [...BASE_SOLIDS];
-    for (const p of st.parts) if (PART_DEFS[p.type].kind !== 'hazard' && p.type !== 'bomb') solids.push(partRect(p, st.t));
-    const hit = (rc: Rect) => solids.some((s) => overlaps(rc, s));
-    // Vorausschauen um die eigene Reaktionszeit (wie ein Mensch, der die Lücke kommen sieht)
-    const lead = (PARCOURS.RUN * this.reactMs) / 1000;
-    const gapAhead = !hit({ x: r.x + 3 + lead, y: r.y + 1, w: 6, h: 40 });
-    const wallAhead = hit({ x: r.x + 4, y: r.y - PARCOURS.PH + 2, w: 10, h: PARCOURS.PH - 4 });
-    const danger =
-      st.parts.some((p) => p.type === 'urchin' && overlaps(partRect(p), { x: r.x + 2, y: r.y - 40, w: 26, h: 44 })) ||
-      st.nuts.some((n) => Math.abs(n.x - r.x) < 34 && Math.abs(n.y - (r.y - 6)) < 14);
-    if ((gapAhead || wallAhead || danger) && Math.random() > this.pc.sloppy) {
-      // Sprungstärke nach Augenmaß: breite Lücke = lange drücken, schmale = kurz
-      let land = 0;
-      for (let dx = 12; dx <= 96 && !land; dx += 4) if (hit({ x: r.x + dx, y: r.y - 24, w: 4, h: 60 })) land = dx;
-      const hold = gapAhead && (!land || land > 52) ? rand(400, 520) : rand(200, 340);
+    // Wann und wie lange springen, rechnet jumpPlan() mit der eigenen (schwankenden) Reaktionszeit aus –
+    // Eingaben kommen der Reihe nach an, also frühestens nach der zuletzt abgeschickten
+    const wait = Math.max(0, this.sendAt - now);
+    const lag: [number, number] = this.reactMs ? [Math.max(this.human.lag[0], wait), Math.max(this.human.lag[1], wait)] : [0, 0];
+    const plan = jumpPlan(map, st.parts, st.t, st.nuts, r, lag);
+    if (plan !== null && Math.random() > this.pc.sloppy) {
+      const hold = Math.max(60, plan + rand(-25, 25));
       this.pc.jumping = true;
       this.send('jump', { down: true });
-      setTimeout(() => {
-        this.send('jump', { down: false });
-        this.pc.jumping = false;
-      }, hold);
+      // Loslassen wie ein Mensch: die Reaktionszeit verschiebt es genauso wie das Drücken, die Haltedauer stimmt
+      const up = Math.max(this.sendAt, now) + hold;
+      this.sendAt = up;
+      setTimeout(() => this.socket.connected && this.socket.emit('mini:input', { action: 'jump', payload: { down: false } }), up - now);
+      // Erst neu planen, wenn der Sprung sicher angekommen ist – sonst springt er doppelt
+      setTimeout(() => (this.pc.jumping = false), hold + lag[1] + 80);
     }
   }
 
@@ -786,6 +818,7 @@ export class Bot {
         this.socket.emit('vip:continue', drink && this.resultCount >= 4 ? 'end' : undefined);
       });
     }
+    if (s.phase === 'results' && s.results && s.winnerStage?.ids.includes(this.id)) this.stagePose(s);
     if (s.phase === 'story' && this.leader && s.date?.card) {
       const card = s.date.card;
       this.once(`story-${card.title}`, async () => {
@@ -1002,6 +1035,20 @@ export class Bot {
         await sleep(rand(800, 3500));
         this.send('guess', { round: st.round, tipp: busBotTipp(st.fragen[st.step], st.cards, st.options) });
       });
+    }
+    // Busfahrer-Pyramide: passende Handkarte (nur privat bekannt) ablegen, Schlücke an einen zufälligen Mitspieler
+    if (m.kind === 'hilo' && m.state.sub === 'pyr' && m.state.pyr) {
+      const st = m.state;
+      const pyr = st.pyr!;
+      const p = this.priv?.kind === 'hilo' && this.priv.state.idx === pyr.idx ? this.priv.state : null;
+      if (p && p.match.length && !p.decided) {
+        this.once(`hilo-pyr-${pyr.idx}-${p.hand.length}`, async () => {
+          await sleep(rand(900, 2600));
+          const others = Object.keys(st.sips).filter((id) => id !== this.id);
+          const to = others[Math.floor(Math.random() * others.length)];
+          if (to) this.send('lay', { idx: pyr.idx, to, suit: p.hand[p.match[0]].suit });
+        });
+      }
     }
     if (m.kind === 'bomb' && m.state.sub === 'pass' && m.state.holder === this.id) {
       this.once(`bomb-${m.state.passSeq}`, async () => {
@@ -1337,6 +1384,8 @@ export class Bot {
     if (m.kind === 'autoball') afbBot(this, m.state);
 
     if (m.kind === 'kopfball' || m.kind === 'kopfkorb') kopfBot(this, m.state);
+
+    if (m.kind === 'uboot') ubootBot(this, m.state);
 
     if (m.kind === 'geist' && m.state.sub === 'play') {
       const g = m.state;
@@ -2152,8 +2201,19 @@ export interface SmashBrainHost {
   send(action: string, payload?: unknown): void;
 }
 
-/** Smash-Arena-Bot: hinlaufen, hauen, manchmal blocken – und vor allem zurück auf die Bühne kommen */
-export function smashThink(bot: SmashBrainHost & { id: string }, mem: { shieldUntil: number; lastJump: number; lastA: number; lastB: number; stick: string; stickAt: number }, st: SmashState, me: SmashFighter) {
+export interface SmashMem {
+  shieldUntil: number;
+  lastJump: number;
+  lastA: number;
+  lastB: number;
+  stick: string;
+  stickAt: number;
+  /** SCHLAG gedrückt bis (Aufladen) – so lange nichts anderes drücken */
+  aUntil: number;
+}
+
+/** Smash-Arena-Bot: hinlaufen, hauen, manchmal blocken (oder aufladen, schießen) – und vor allem zurück auf die Bühne kommen */
+export function smashThink(bot: SmashBrainHost & { id: string }, mem: SmashMem, st: SmashState, me: SmashFighter) {
   const now = Date.now();
   const stage = SMASH_STAGES.find((x) => x.id === st.stage)!;
   const main = mainPlatform(stage);
@@ -2167,7 +2227,17 @@ export function smashThink(bot: SmashBrainHost & { id: string }, mem: { shieldUn
     mem.stickAt = now;
     bot.send('stick', { x, y });
   };
-  const btn = (b: string, x = 0, y = 0) => bot.send('btn', { b, down: true, x, y });
+  const btn = (b: string, x = 0, y = 0) => {
+    bot.send('btn', { b, down: true, x, y });
+    // SCHLAG wieder loslassen wie ein Mensch beim Tippen (sonst lädt jeder Seit-/Hoch-/Tiefschlag auf)
+    if (b === 'a') releaseA(30 + Math.random() * 40);
+  };
+  const releaseA = (ms: number) => {
+    mem.aUntil = now + ms;
+    setTimeout(() => bot.send('btn', { b: 'a', down: false }), ms);
+  };
+  // Lädt gerade einen Schlag auf: bis zum Loslassen nichts anderes drücken
+  if (now < mem.aUntil) return;
   if (me.anim === 'hurt' || me.anim === 'stun' || me.anim === 'dizzy') {
     stick(me.x < (left + right) / 2 ? 1 : -1, 0);
     return;
@@ -2209,11 +2279,11 @@ export function smashThink(bot: SmashBrainHost & { id: string }, mem: { shieldUn
   const dy = t.y - me.y;
   const sgn = dx >= 0 ? 1 : -1;
 
-  // Gegenstände
+  // Gegenstände: Waffen aufheben, Medikit nur mitnehmen, wenn es sich lohnt
   if (!me.hold) {
-    const it = st.items.find((i) => Math.abs(i.x - me.x) < 70 && Math.abs(i.y - me.y) < 30);
+    const it = st.items.find((i) => Math.abs(i.x - me.x) < 70 && Math.abs(i.y - me.y) < 30 && (i.type !== 'medikit' || me.pct > 25));
     if (it && Math.abs(dx) > 30) {
-      if (it.type !== 'ananas' && Math.abs(it.x - me.x) < 12 && now - mem.lastA > 250) {
+      if (it.type !== 'medikit' && Math.abs(it.x - me.x) < 12 && now - mem.lastA > 250) {
         mem.lastA = now;
         btn('a');
         return;
@@ -2221,7 +2291,17 @@ export function smashThink(bot: SmashBrainHost & { id: string }, mem: { shieldUn
       stick(it.x > me.x ? 1 : -1, 0);
       return;
     }
+  } else if (isGun(me.hold) && me.ammo) {
+    // Blaster/Raketenwerfer: schießen, wenn das Ziel ungefähr auf gleicher Höhe vor einem steht
+    const range = me.hold === 'blaster' ? 260 : 210;
+    const every = me.hold === 'blaster' ? 230 : 600;
+    if (Math.abs(dy) < 16 && Math.abs(dx) > 18 && Math.abs(dx) < range && now - mem.lastA > every) {
+      mem.lastA = now;
+      btn('a', sgn, 0);
+      return;
+    }
   } else if (Math.abs(dx) < 150 && Math.abs(dy) < 30 && now - mem.lastA > 300) {
+    // Granate oder leere Waffe: werfen
     mem.lastA = now;
     btn('a', sgn, 0);
     return;
@@ -2254,7 +2334,11 @@ export function smashThink(bot: SmashBrainHost & { id: string }, mem: { shieldUn
     else if (!me.ground && dy > 10) btn('a', 0, 1);
     else {
       const r = Math.random();
-      if (t.pct > 80 || r < 0.45) btn('a', sgn, 0);
+      if (me.ground && t.pct > 80 && r < 0.3) {
+        // Hohe Prozente: Seitwärtsschlag kurz aufladen
+        bot.send('btn', { b: 'a', down: true, x: sgn, y: 0 });
+        releaseA(300 + Math.random() * 300);
+      } else if (t.pct > 80 || r < 0.45) btn('a', sgn, 0);
       else if (r < 0.7) btn('a', 0, me.ground ? 1 : 0);
       else btn('a', 0, 0);
     }

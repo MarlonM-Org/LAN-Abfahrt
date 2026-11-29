@@ -1,5 +1,5 @@
 import type { SmashState } from '../../../shared/types';
-import { FUERST, FUERST_MOVES, FUERST_MOVE_IDS, SPECIALS, pctColor } from '../../../shared/smash';
+import { FUERST, FUERST_MOVES, FUERST_MOVE_IDS, ITEM_INFO, type ItemKind, SPECIALS, pctColor } from '../../../shared/smash';
 import { FU_H, FU_W, drawFuerst } from '../../../shared/smashFuerst';
 import { type Screen, app, avatarCanvas, el, escapeHtml, me, message, myColor, q, send, store } from '../core';
 import { onInputReset, stickZone } from '../stick';
@@ -7,7 +7,7 @@ import { haptic } from '../haptic';
 
 /**
  * Schwebender Joystick für Smash/Bogen/Zauber – jetzt der gemeinsame aus stick.ts
- * (Deadzone, mitziehender Ring, input-reset). Der alte Ring im Markup wird ersetzt.
+ * (Deadzone, fester Ring, input-reset). Der alte Ring im Markup wird ersetzt.
  */
 export function floatingStick(zone: HTMLElement, onMove: (x: number, y: number) => void) {
   zone.querySelector('.sm-ring')?.remove();
@@ -45,6 +45,15 @@ export function holdButton(btn: HTMLElement, onDown: () => void, onUp?: () => vo
   });
 }
 
+/** Hinweis zur gehaltenen Waffe: was es ist, wie viel Munition, was SCHLAG tut */
+function holdHint(k: ItemKind, ammo = 0) {
+  if (k === 'granate') return 'Granate – SCHLAG = werfen, sie zündet gleich!';
+  const name = ITEM_INFO[k].name;
+  if (!ammo) return `${name} leer – SCHLAG = wegwerfen`;
+  const unit = k === 'werfer' ? (ammo === 1 ? 'Rakete' : 'Raketen') : 'Schuss';
+  return `${name}: ${ammo} ${unit} – SCHLAG = schießen`;
+}
+
 export function pickSmash(s: SmashState): Screen {
   const id = store.playerId!;
   const f = s.fighters[id];
@@ -74,7 +83,7 @@ export function pickSmash(s: SmashState): Screen {
         <div class="sm-pad">
           <div class="sm-zone">
             <div class="sm-ring"><div class="sm-knob"></div></div>
-            <span class="sm-zone-label">Bewegen · ▼ = ducken / durchfallen</span>
+            <span class="sm-zone-label">Bewegen · ▲ = springen · ▼ = ducken / durchfallen</span>
           </div>
           <div class="sm-btns">
             <button class="sm-btn b">SPEZIAL<i class="cd"></i></button>
@@ -103,7 +112,8 @@ export function pickSmash(s: SmashState): Screen {
       const d = stick();
       send('btn', { b, down: true, x: d.x, y: d.y });
     };
-    holdButton(q(root, '.sm-btn.a'), press('a'));
+    // SCHLAG schickt auch das Loslassen: gehalten = aufladen (Seite/hoch/runter am Boden)
+    holdButton(q(root, '.sm-btn.a'), press('a'), () => send('btn', { b: 'a', down: false }));
     holdButton(q(root, '.sm-btn.b'), press('b'));
     holdButton(q(root, '.sm-btn.jump'), press('jump'));
     holdButton(q(root, '.sm-btn.shield'), press('shield'), () => send('btn', { b: 'shield', down: false }));
@@ -111,6 +121,7 @@ export function pickSmash(s: SmashState): Screen {
 
     let lastPct = f.pct;
     let lastStocks = f.stocks;
+    let lastLoad = 0;
     return () => {
       const st = store.state?.mini?.kind === 'smash' ? store.state.mini.state : null;
       const me2 = st?.fighters[id];
@@ -127,12 +138,20 @@ export function pickSmash(s: SmashState): Screen {
       q(root, '.sm-btn.b').classList.toggle('cooling', me2.cd > 0);
       const shieldBtn = q(root, '.sm-btn.shield');
       shieldBtn.style.setProperty('--shield', `${me2.shield}%`);
+      // SCHLAG glüht beim Aufladen auf
+      const aBtn = q(root, '.sm-btn.a');
+      const load = me2.load ?? 0;
+      aBtn.classList.toggle('loading', me2.load !== undefined);
+      aBtn.style.setProperty('--load', String(load));
+      if (load >= 1 && lastLoad < 1) haptic(25);
+      lastLoad = me2.load === undefined ? 0 : load;
       let hint = fu ? `SPEZIAL + Richtung: ${moves}` : sp.text;
-      if (st.sub === 'countdown' && !fu) hint = `${sp.text} Joystick-Richtung + SCHLAG = andere Schläge.`;
+      if (st.sub === 'countdown') hint = `${fu ? '' : `${sp.text} `}Stick hoch = springen · SCHLAG halten = aufladen.`;
       else if (me2.held) hint = 'Gepackt! Gleich fliegst du …';
+      else if (me2.load !== undefined) hint = `Aufladen ${'▮'.repeat(Math.round(load * 5))}${'▯'.repeat(5 - Math.round(load * 5))} – loslassen = zuschlagen!`;
       else if (fu && me2.move) hint = FUERST_MOVES[me2.move].text;
       else if (me2.state === 'respawn') hint = 'Autsch! Gleich bist du wieder da ...';
-      else if (me2.hold) hint = `${me2.hold === 'kokos' ? 'Kokosnuss' : 'Wasserbombe'} in der Hand – SCHLAG zum Werfen!`;
+      else if (me2.hold) hint = holdHint(me2.hold, me2.ammo);
       else if (me2.anim === 'dizzy') hint = 'Schild kaputt – du bist benommen!';
       q(root, '.sm-hint').textContent = hint;
       if (me2.pct > lastPct) haptic(Math.min(60, 15 + (me2.pct - lastPct) * 3));

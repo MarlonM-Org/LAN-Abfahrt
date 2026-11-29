@@ -390,7 +390,8 @@ canvas.sky { width: 100%; image-rendering: auto; border: 3px solid var(--wood-da
 .arena-round { font-size: 9px; }
 .arena-stats { font-size: 7px; color: var(--ink-soft); }
 .lx-mid .arena-hint { min-height: 1.4em; }
-.lx .big-btn.arena-bomb { font-size: 16px; background: #8a5a2b; box-shadow: inset 0 4px 0 #b47a42, inset 0 -6px 0 #5a3418, 0 3px 0 var(--outline); }
+/* BOMBE: schwarze Comic-Bombe mit glühender Schrift (Bomben-Werk) */
+.lx .big-btn.arena-bomb { font-size: 16px; color: #ffc23a; background: #2e3036; box-shadow: inset 0 4px 0 #555862, inset 0 -6px 0 #17181c, 0 3px 0 var(--outline); }
 .big-btn.arena-bomb:disabled { opacity: 0.5; }
 .td-lx .big-btn.dash { font-size: 15px; }
 
@@ -401,6 +402,40 @@ canvas.sky { width: 100%; image-rendering: auto; border: 3px solid var(--wood-da
 }
 .big-btn.su-dash:disabled { filter: saturate(0.4) brightness(0.9); }
 .su-cd { position: absolute; left: 0; right: 0; bottom: 0; height: 100%; background: rgba(45, 27, 18, 0.45); transform-origin: bottom; transform: scaleY(0); pointer-events: none; }
+
+/* ---------------------------------------------------------------- U-Boot-Jagd (quer: Stick links = Kurs, Mitte Sonar-Schirm, rechts TORPEDO + PING) */
+.lx.ub-lx { --lx-l: 27%; --lx-r: 21%; gap: 4px 8px; background: #10261c; background-image: radial-gradient(circle at 30% 20%, rgba(120, 255, 170, 0.08) 0 1px, transparent 2px); color: #bff5d0; }
+.ub-lx .lx-head { color: #bff5d0; }
+.ub-lx .arena-av canvas { display: block; height: 22px; width: auto; }
+.ub-lx .ub-hull b { font-weight: normal; color: #3d5a48; margin-left: 2px; }
+.ub-lx .ub-hull b.on { color: #3fd07a; }
+.ub-lx .meter.ub-noise { width: 60px; height: 10px; background: #0a1a12; border-color: #2c7a4a; }
+.ub-lx .meter.ub-noise > div { background: #3fd07a; transition: width 120ms linear; }
+.ub-lx .meter.ub-noise.loud > div { background: #f0973a; }
+.ub-lx .lx-head .timer { color: #ffd25e; }
+.ub-lx .st-zone { background: repeating-linear-gradient(45deg, rgba(90, 240, 150, 0.06) 0 8px, transparent 8px 16px), #0b1d14; border-color: #2c7a4a; }
+.ub-lx .st-label { color: #6fbf8c; }
+.ub-lx .lx-mid { justify-content: stretch; }
+.ub-scope { position: relative; flex: 1; min-height: 0; }
+/* Tablet/Laptop hochkant (Querlayout gestapelt): dem Schirm eine feste Höhe geben */
+:where(html:not(.land)) .ub-scope { min-height: 40vh; }
+.ub-canvas { position: absolute; left: 0; top: 0; display: block; touch-action: none; }
+.ub-flash { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%) scale(0.8); padding: 6px 10px; font-size: 13px; line-height: 1.4; white-space: nowrap; border: 3px solid #04140a; opacity: 0; pointer-events: none; transition: opacity 0.15s, transform 0.15s; }
+.ub-flash.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.ub-flash.bad { background: #c0392b; color: #fff4d6; animation: shake 0.25s 3; }
+.ub-flash.good { background: #46b04a; color: #fff4d6; }
+.ub-flash.gold { background: #ffd25e; color: #2d1b12; }
+.ub-flash.dim { background: rgba(10, 30, 20, 0.85); color: #9fc9ad; font-size: 10px; }
+.ub-flash.info { background: #ffd25e; color: #2d1b12; font-size: 10px; }
+.ub-flash.warn { background: #f0973a; color: #2d1b12; font-size: 10px; }
+.ub-msg { position: absolute; left: 0; right: 0; bottom: 18%; text-align: center; font-size: 9px; color: #ffd25e; text-shadow: 1px 1px 0 #04140a; pointer-events: none; }
+.ub-lx .lx-right { grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr); }
+.big-btn.ub-btn { position: relative; overflow: hidden; touch-action: none; }
+.big-btn.ub-torp { font-size: 15px; background: #c0392b; box-shadow: inset 0 4px 0 #e86a5c, inset 0 -6px 0 #8a2419, 0 3px 0 var(--outline); }
+.big-btn.ub-ping { font-size: 12px; background: #1f8a8a; box-shadow: inset 0 4px 0 #4fc4c4, inset 0 -6px 0 #145e5e, 0 3px 0 var(--outline); }
+.big-btn.ub-btn:disabled { filter: saturate(0.4) brightness(0.85); opacity: 1; }
+.ub-cd { position: absolute; left: 0; right: 0; bottom: 0; height: 100%; background: rgba(4, 20, 10, 0.5); transform-origin: bottom; transform: scaleY(0); pointer-events: none; }
+.ub-sunk h2 { color: #c0392b; }
 
 /* ---------------------------------------------------------------- Kopfball-Duell + Kopf-Korb (quer: Stick links, SPRUNG + SCHUSS rechts) */
 .lx.kb-lx { --lx-l: 38%; --lx-r: 38%; }
@@ -682,6 +717,22 @@ canvas.vs-prop { width: 40px; height: 44px; image-rendering: pixelated; }
 .pcq-wait .pcq-center p { max-width: 520px; }
 .pcq-score .pcq-body { grid-template-columns: 1fr 1fr; align-items: center; }
 .pcq-score .pc-rank { max-height: 100%; }
+.pcq-score .pcq-center { gap: 8px; }
+
+/* Wertung: Punkte als Balken wie am TV (Art = Farbe + Kürzel, diese Runde wächst an, Ziellinie = Zielpunktzahl) */
+.pc-bar { position: relative; display: flex; flex: 1; min-width: 0; height: 10px; background: rgba(94, 53, 24, 0.15); border: 2px solid var(--paper-dark); }
+.pc-seg { display: block; flex: none; height: 100%; border-right: 1px solid var(--outline); font-style: normal; font-size: 0; color: var(--outline); text-align: center; overflow: hidden; filter: saturate(0.7) brightness(0.9); }
+.pc-seg.new { filter: none; transform-origin: left; animation: pc-grow 0.4s ease-out both; }
+@keyframes pc-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.pc-line { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -2px; background: repeating-linear-gradient(var(--outline) 0 3px, #fff 3px 6px); }
+.pc-mybar { width: 100%; max-width: 360px; }
+.pc-mybar .pc-bar { height: 22px; }
+.pc-mybar .pc-seg { font-size: 8px; line-height: 18px; }
+.pc-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; font-size: 7px; color: var(--ink-soft); }
+.pc-legend i { display: inline-block; width: 14px; height: 11px; margin-right: 4px; border: 1px solid var(--outline); font-style: normal; font-size: 6px; line-height: 9px; text-align: center; vertical-align: -2px; color: var(--outline); }
+.pc-rank li { gap: 6px; }
+.pc-rank li .pc-rname { flex: none; width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-rank li b { margin-left: 2px; min-width: 2.5ch; text-align: right; }
 
 /* war: @media (orientation: portrait) – jetzt Klasse von orientation.ts (gilt auch bei Pseudo-Quer) */
 :where(html:not(.land)) .pcq-cards { grid-template-columns: 1fr; }
@@ -952,6 +1003,11 @@ canvas.vs-prop { width: 40px; height: 44px; image-rendering: pixelated; }
 }
 .sm-btn .cd { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: rgba(45, 27, 18, 0.55); pointer-events: none; }
 .sm-btn.b.cooling { color: #d8c8e8; }
+/* SCHLAG gehalten = aufladen: glüht mit der Ladung immer stärker gelb auf */
+.sm-btn.a.loading {
+  filter: brightness(calc(1.05 + var(--load, 0) * 0.35));
+  box-shadow: inset 0 4px 0 #f08a7e, inset 0 -6px 0 #a8342a, 0 3px 0 var(--outline), 0 0 calc(4px + var(--load, 0) * 14px) calc(var(--load, 0) * 5px) #ffd25e;
+}
 
 /* Smash/Bogen/Zauber sind Quer-Spiele: das Querlayout ist der Standard, hochkant nur Notbehelf (Tablet/Laptop) */
 /* war: @media (orientation: landscape) – jetzt Klasse von orientation.ts (gilt auch bei Pseudo-Quer) */
@@ -1635,6 +1691,54 @@ button.fav-star:active { transform: scale(1.2); box-shadow: none; }
 .bf-result.out h1 { color: var(--ink-soft); }
 .bf-result b { color: var(--ink); font-weight: normal; }
 .bf-total { font-size: 9px; }
+/* Busfahrer: Pyramide + Handkarten */
+.bf-pyr { display: flex; flex-direction: column; align-items: center; }
+.bf-prow { display: grid; grid-template-columns: 34px auto 34px; align-items: start; }
+.bf-prow + .bf-prow { margin-top: -12px; }
+.bf-prow > b { font-weight: normal; font-size: 8px; color: var(--ink-soft); padding-top: 6px; }
+.bf-pcards { display: flex; justify-content: center; gap: 4px; }
+.bf-pslot { position: relative; }
+.bf-card.mini { width: 30px; height: 40px; border-width: 2px; box-shadow: 0 2px 0 var(--wood-darker); justify-content: flex-start; padding-top: 3px; }
+.bf-card.mini span { font-size: 9px; }
+.bf-card.mini small { font-size: 13px; }
+.bf-card.mini.back { background-size: 6px 6px; padding-top: 10px; }
+.bf-card.mini.back span { font-size: 8px; }
+.bf-card.mini.done { filter: saturate(0.6) brightness(0.92); }
+.bf-card.mini.cur { outline-width: 2px; outline-offset: 1px; z-index: 2; position: relative; }
+.bf-laid { position: absolute; right: -4px; bottom: -4px; z-index: 3; font-style: normal; font-size: 7px; background: var(--red); color: #fff4d6; border: 2px solid var(--outline); padding: 2px 3px; }
+.bf-hand { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.bf-hand.empty { font-size: 18px; color: var(--ink-soft); }
+.bf-card.hand { width: 62px; height: 88px; }
+.bf-card.hand span { font-size: 22px; }
+.bf-card.hand small { font-size: 26px; }
+.bf-card.hand.match { outline: 4px solid var(--gold); outline-offset: 2px; animation: bf-bob 0.9s ease-in-out infinite; }
+.bf-hand.dim .bf-card { opacity: 0.55; }
+.bf-hand.deal .bf-card { animation: bf-deal 0.45s ease-out backwards; }
+.bf-hand.deal .bf-card:nth-child(2) { animation-delay: 0.12s; }
+.bf-hand.deal .bf-card:nth-child(3) { animation-delay: 0.24s; }
+.bf-hand.deal .bf-card:nth-child(4) { animation-delay: 0.36s; }
+@keyframes bf-deal { from { transform: translateY(-40px) rotate(-12deg) scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+.bf-rule { font-size: 10px; line-height: 1.7; }
+.bf-yes { color: #2f7d32; }
+.bf-lay-btns { flex: 1; display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
+.big-btn.bf-drop { min-height: 22vh; font-size: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: var(--green); box-shadow: inset 0 4px 0 #7fd47f, inset 0 -6px 0 #2f7d32, 0 3px 0 var(--outline); }
+.bf-lay-btns small { font-size: 8px; display: block; }
+.bf-pass { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 11px; }
+.bf-layer { display: contents; }
+.bf-pickcard { background: none; border: none; box-shadow: none; padding: 4px; }
+.bf-pickcard .bf-card.hand { width: 92px; height: 128px; }
+.bf-pickcard .bf-card.hand span { font-size: 30px; }
+.bf-pickcard .bf-card.hand small { font-size: 34px; }
+.bf-target { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.bf-target h2 { margin: 0; line-height: 1.6; }
+.bf-target h2 b { color: var(--red); font-weight: normal; }
+.bf-lays { display: flex; flex-direction: column; gap: 6px; }
+.bf-lay { font-size: 9px; margin: 0; }
+.bf-lay b { color: var(--red); font-weight: normal; }
+.bf-lay.me { color: var(--red); }
+.bf-sign { width: 46px; height: 46px; margin: 0 auto; border-radius: 50%; background: #f2c33a; border: 4px solid #2f7d32; color: #2f7d32; font-size: 20px; line-height: 38px; text-align: center; text-indent: 2px; box-shadow: 0 3px 0 var(--outline); }
+.bf-over.driver h2:first-of-type { color: var(--red); }
+.bf-big-sips { font-size: 26px; color: var(--red); margin: 6px 0; }
 .big-btn.kc-race.wait { background: #6e6a62; box-shadow: inset 0 -6px 0 #4a4740, 0 3px 0 var(--outline); }
 .big-btn.kc-race.go { background: #46b04a; box-shadow: inset 0 4px 0 #7fd47f, inset 0 -6px 0 #2f7d32, 0 3px 0 var(--outline); animation: kc-pulse 0.3s ease-in-out infinite alternate; }
 .big-btn.kc-race.done { background: var(--wood); }
@@ -1663,6 +1767,22 @@ button.nochmal-other { font-size: 12px; padding: 16px 12px; }
 table.lb-session td:nth-child(2) { text-align: left; }
 table.lb tr.lb-head td { color: var(--ink-soft); font-size: 8px; }
 table.lb tr.off td { opacity: 0.55; }
+
+/* ---------------------------------------------------------------- Siegerbühne (Ergebnis): HOCKE-Knopf für die Sieger */
+.stage-slot { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 8px; }
+.stage-slot:empty { display: none; }
+.stage-me { color: var(--ink); font-size: 9px; }
+.stage-hint { font-size: 8px; color: var(--ink-soft); line-height: 1.8; }
+button.hocke-btn {
+  width: min(56vw, 210px, 46vh); aspect-ratio: 1 / 1; border-radius: 50%; padding: 0; touch-action: none;
+  font-size: 18px; background: var(--gold); border-width: 4px;
+  box-shadow: inset 0 6px 0 #ffd98a, inset 0 -9px 0 #c07f1c, 0 4px 0 var(--outline);
+  transition: transform 40ms linear;
+}
+button.hocke-btn.pressed, button.hocke-btn:active {
+  transform: translateY(3px) scale(1.04, 0.9);
+  box-shadow: inset 0 3px 0 #c07f1c, inset 0 -3px 0 #ffd98a, 0 1px 0 var(--outline);
+}
 .lb-up { color: var(--green); }
 .lb-down { color: var(--red); }
 .lb-same { color: var(--ink-soft); }
@@ -1951,7 +2071,8 @@ button.spec-av.win { background: var(--green); color: #fff4d6; }
 .spec-emotes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 button.spec-emote { padding: 6px 0 4px; font-size: 24px; line-height: 1.2; font-family: system-ui, sans-serif; background: var(--paper); border: 3px solid var(--wood-dark); box-shadow: inset 0 3px 0 #fff, 0 3px 0 var(--outline); touch-action: manipulation; }
 button.spec-emote.sent { transform: scale(1.15); }
-.spec-bar.cooling button.spec-emote:disabled { opacity: 0.4; }
+/* deep-fried 😂: kleine Canvas-Version der TV-Zeichnung (shared/emoteArt.ts), so groß wie ein Emoji im Knopf */
+button.spec-emote canvas.spec-fried { display: block; width: 1.2em; height: 1.2em; margin: 0 auto; }
 /* In schmalen Spalten (Querlayout-Mitte): Emotes 2 × 2, kleinere Avatare */
 .lx-mid .spec-bar, .lx-left .spec-bar { margin-top: 0; padding: 5px; gap: 5px; }
 .lx-mid .spec-emotes, .lx-left .spec-emotes { gap: 4px; }
@@ -1967,13 +2088,11 @@ button.spec-emote.sent { transform: scale(1.15); }
 :where(html.land-short) #app > .spec-bar button.spec-av canvas { height: 20px; }
 :where(html.land-short) #app:has(> .spec-bar) .center { gap: 6px; }
 
-/* Geister: Bomben-Arena (Stick + Zielkarte + WERFEN) und Sumo-Steg (WELLE) */
-.lx.ar-ghost { --lx-l: 30%; --lx-r: 24%; }
+/* Sumo-Steg: Ausgeschiedene schicken Wellen (WELLE-Knopf) */
 .lx.su-ghost { --lx-l: 38%; --lx-r: 30%; }
-.ghost-map { display: block; width: 100%; max-height: 40%; object-fit: contain; image-rendering: pixelated; border: 2px solid var(--wood-darker); background: #2d1b12; }
-.lx .big-btn.ghost-throw, .lx .big-btn.ghost-wave { position: relative; overflow: hidden; font-size: 13px; background: #3f8fe0; box-shadow: inset 0 4px 0 #7fbcf0, inset 0 -6px 0 #2d64a8, 0 3px 0 var(--outline); }
-.big-btn.ghost-throw .cd, .big-btn.ghost-wave .cd { position: absolute; inset: 0; background: rgba(45, 27, 18, 0.45); transform-origin: bottom; transform: scaleY(0); pointer-events: none; }
-.big-btn.ghost-throw:disabled, .big-btn.ghost-wave:disabled { opacity: 0.7; }
+.lx .big-btn.ghost-wave { position: relative; overflow: hidden; font-size: 13px; background: #3f8fe0; box-shadow: inset 0 4px 0 #7fbcf0, inset 0 -6px 0 #2d64a8, 0 3px 0 var(--outline); }
+.big-btn.ghost-wave .cd { position: absolute; inset: 0; background: rgba(45, 27, 18, 0.45); transform-origin: bottom; transform: scaleY(0); pointer-events: none; }
+.big-btn.ghost-wave:disabled { opacity: 0.7; }
 .lx-left.su-ghost-info { display: flex; flex-direction: column; justify-content: center; gap: 6px; }
 /* Kurven-Duell: wer raus ist, bekommt mehr Platz in der Mitte für die Zuschauer-Leiste */
 .lx.kv-lx.out { --lx-l: 22%; --lx-r: 22%; }

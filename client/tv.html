@@ -17,8 +17,10 @@
       #orient-tv.now { transition: none; }
       /* Zuschauer-Overlay (host/emotes.ts): Emotes mit Porträt, Wett-Anzeige, Konfetti – unabhängig von der Phaser-Szene */
       #spec-layer { position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; font-family: 'Press Start 2P', monospace; }
-      .spec-emote { position: absolute; bottom: 1vh; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; animation: spec-rise 3.4s ease-out forwards; }
+      .spec-emote { position: absolute; bottom: 1vh; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; animation: spec-rise 3.4s ease-out forwards; will-change: transform, opacity; }
       .spec-emote span { font-size: 6vh; line-height: 1; filter: drop-shadow(0 0.4vh 0 rgba(45, 27, 18, 0.55)); }
+      .spec-emote img.fried { width: 7.2vh; height: 7.2vh; margin: -0.6vh 0; image-rendering: auto; background: none; border: 0; border-radius: 0; box-shadow: none; filter: drop-shadow(0 0.4vh 0 rgba(45, 27, 18, 0.55)); animation: spec-fry 0.12s steps(2) infinite; }
+      @keyframes spec-fry { 50% { transform: translate(0.15vh, -0.1vh) rotate(-2deg); } }
       .spec-emote img { width: 4.2vh; height: auto; image-rendering: pixelated; margin-top: 0.4vh; background: #f7e4b5; border: 0.35vh solid #8d5629; border-radius: 0.6vh; box-shadow: 0 0 0 0.25vh #2d1b12; }
       @keyframes spec-rise {
         0% { transform: translate(-50%, 4vh) scale(0.4); opacity: 0; }

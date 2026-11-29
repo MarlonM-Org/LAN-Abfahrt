@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-28T19:30+00:00",
+  "updated": "2026-11-29T14:00+00:00",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
@@ -135,9 +135,77 @@
       "kind": "rhythm",
       "title": "Halte-Noten im Rhythmusspiel („Das erste Gespräch“)",
       "detail": "Marlon (24.11.): Gedrückt-Halten wie bei Piano Tiles „ist gar nicht nötig, auch wenn es ein cooles Feature wäre – kann gerne auf die Roadmap“. Lange Noten in einer Spur, Wertung für Anschlag und Loslassen. Weitere Ideen vom Umbau (#124): mehr Songs/Schwierigkeitsstufen, Ton-Versatz pro TV statt pro Server, 9–12 Spieler mit geteilter Bahn."
+    },
+    {
+      "area": "Action / Smash",
+      "prio": 13,
+      "size": "L",
+      "kind": "smash",
+      "title": "Smash-Arena: Figurenauswahl wie bei Smash",
+      "detail": "Marlon (29.11.): „Bei Smash soll der Sprung auch ausgeführt werden, wenn man nach oben lenkt. Normale Attacken soll man aufladen können. Die Items können aus dem Strand-Thema raus, lieber Knarren oder so. Ausbaustufe: paar Charaktere zur Auswahl wie bei Smash.“ Stufen 1–3 (Stick hoch = Sprung, Aufladen, Knarren) in #127 umgesetzt.",
+      "steps": [
+        "Figurenauswahl wie bei Smash: mehrere Figuren (neben eigenem Avatar und Finsterfürst) mit eigenen Werten, Spezialmoves und Pixelgrafik, Auswahl-Bildschirm in der Aufwärmrunde (Ausbaustufe)"
+      ]
+    },
+    {
+      "area": "Alle Spiele / Look",
+      "prio": 14,
+      "size": "L",
+      "kind": null,
+      "title": "Eigener Stil pro Spiel statt Strand-Thema überall",
+      "detail": "Marlon (29.11.): „Das Strand-Theme finde ich overall eher nervig. Alle Maps und Spiele sollten den eigenen Stil haben – das Strand-Thema muss nicht übergreifend sein.“ Bomben-Arena („Bomben-Werk“) und Fallen-Parcours (vier neue Karten) in #127 umgesetzt.",
+      "steps": [
+        "Stufe 3 · Smash-Arena: neue Bühnen mit eigenem Stil statt Strandbar/Pool-Party, Spezialmoves der normalen Figuren ohne Urlaubs-Items",
+        "Stufe 4 · Bestandsaufnahme aller Spiele mit Screenshots, wo Strand/Urlaub nur Deko ist (u. a. Sumo-Steg, Wackel-Prügelei „Steg überm Meer“, Kopfball/Kopf-Korb, Wackelturm „Urlaubsgepäck“, Minigolf, Urlaubs-Fangen, Urlaubsflieger, Mäxchen am Pool, Strand-Band, Verräter „Poolnudeln“), dann pro Spiel einen eigenen Stil festlegen und umsetzen – Titel mit Urlaubs-Vorsilbe (Karte „Neues Framing“, Stufe 3) gleich mit"
+      ]
     }
   ],
   "done": [
+    {
+      "title": "Stick wandert in keinem Spiel mehr mit: setzt dort auf, wo der Daumen hinkommt, und bleibt dann stehen (Auto-Fußball fiel besonders auf)",
+      "pr": 127,
+      "date": "2026-11-29"
+    },
+    {
+      "title": "Busfahrer: Pyramidenphase mit geheimen Handkarten (ablegen, Schlücke je Reihe verteilen, Busfahrer = meiste Karten übrig) und Bus-Ankunft an der Endstation – Tür auf, alle steigen aus",
+      "pr": 127,
+      "date": "2026-11-29"
+    },
+    {
+      "title": "Smash-Arena 2.0: Stick hoch = springen, Schläge aufladen (SCHLAG halten, bis ×1,5), Knarren statt Strand-Items (Blaster, Raketenwerfer, Granate, Medikit)",
+      "pr": 127,
+      "date": "2026-11-29"
+    },
+    {
+      "title": "Siegerbühne: Sieger-Figuren nach jedem Spiel am TV, HOCKE-Knopf am Sieger-Handy (halten/schnell tippen)",
+      "pr": 127,
+      "date": "2026-11-29"
+    },
+    {
+      "title": "Spielauswahl in der TV-Lobby: alle Spiele mit Stimmen unter der Arcade-Halle, VIP entscheidet weiter am Handy",
+      "pr": 127,
+      "date": "2026-11-29"
+    },
+    {
+      "title": "Bomben-Arena: Ausgeschiedene schauen nur zu (Geister-Bomben raus), neuer Stil „Bomben-Werk“ mit Comic-Bomben statt Wasserbomben",
+      "pr": 127,
+      "date": "2026-11-29"
+    },
+    {
+      "title": "Reaktions-Emojis ohne Abklingzeit (nur Spam-Schutz), neu 💩 🍆 🍑 und deep-fried 😂",
+      "pr": 127,
+      "date": "2026-11-29"
+    },
+    {
+      "title": "Neues Spiel: ⚓ U-Boot-Jagd – träge U-Boote, Gegner nur übers Sonar am Handy, Torpedos ins Ungewisse, TV zeigt den Ozean mit Wellenringen und Wracks; test:uboot",
+      "pr": 127,
+      "date": "2026-11-29"
+    },
+    {
+      "title": "Fallen-Parcours: vier neue Karten ohne Strand (Baustelle, Eishöhle, Dächer bei Nacht, Spukschloss) und Punkte-Tabelle mit wachsenden Balken; test:parcours",
+      "pr": 127,
+      "date": "2026-11-29"
+    },
     {
       "title": "Smash-Arena: Finsterfürst als spielbare Figur (Wunsch von Anton) – eigener Dunkelritter, schwer und langsam, Spezialmoves nach dem Vorbild: Finsterfaust (Rüstung, umdrehbar), Schattengriff (packt durchs Schild, hinschmettern bzw. gemeinsam abstürzen), Schattensprung (packt + Explosion), Sturztritt; Wahl in der Aufwärmrunde, test:smash",
       "pr": 126,
@@ -660,7 +728,7 @@
     },
     "parcours": {
       "status": "umgesetzt",
-      "notes": "„Nur 4 Sekunden zum Platzieren“: jeder Tipp auf den Joystick baute das Teil sofort ein → behoben, nur noch PLATZIEREN baut ein (#112) · vorher: kein Zeitlimit (AFK nach 60 s), alles quer, bis 12 Läufer (#43)"
+      "notes": "Marlon (29.11.): mehr Karten, auch ohne Strand; Punkte als Tabelle mit Balken wie bei Ultimate Chicken Horse → vier neue Karten + Balken-Tabelle (#127) · vorher: „Nur 4 Sekunden zum Platzieren“: jeder Tipp auf den Joystick baute das Teil sofort ein → behoben, nur noch PLATZIEREN baut ein (#112) · vorher: kein Zeitlimit (AFK nach 60 s), alles quer, bis 12 Läufer (#43)"
     },
     "turm": {
       "status": "umgesetzt",
@@ -692,11 +760,11 @@
     },
     "smash": {
       "status": "umgesetzt",
-      "notes": "Wunsch von Anton: einen schweren Bösewicht spielen → Finsterfürst als wählbare Figur mit vier Spezialmoves nach dem Vorbild (packen, hinschmettern, Schattenexplosion, umdrehbare Faust; #126) · vorher: Max. 8 Spieler, SnapBuffer-Glättung, Parallax (#79, #83, #84)"
+      "notes": "Marlon (29.11.): Stick hoch soll auch springen, Schläge aufladen, Items ohne Strand-Thema (lieber Knarren), Ausbaustufe Figurenauswahl → Stick hoch = Sprung, Aufladen, Knarren umgesetzt (#127); Figurenauswahl auf der Roadmap · vorher: Wunsch von Anton: einen schweren Bösewicht spielen → Finsterfürst als wählbare Figur mit vier Spezialmoves nach dem Vorbild (packen, hinschmettern, Schattenexplosion, umdrehbare Faust; #126) · vorher: Max. 8 Spieler, SnapBuffer-Glättung, Parallax (#79, #83, #84)"
     },
     "autoball": {
       "status": "umgesetzt",
-      "notes": "Joystick absolut statt Links/Rechts aus Autosicht, Hüpfer weg, große Knöpfe rechts; Kippen-Steuerung entfällt hier (#99) · vorher: Tor-Wiederholung, Tick 30 Hz (#83)"
+      "notes": "Marlon (29.11.): „Weird, dass der Stick sich bewegt – sollte fix sein und sich nicht entlang der linken Bildschirmhälfte ziehen lassen“ → Stick wandert nicht mehr mit, in allen Spielen (#127) · vorher: Joystick absolut statt Links/Rechts aus Autosicht, Hüpfer weg, große Knöpfe rechts; Kippen-Steuerung entfällt hier (#99) · vorher: Tor-Wiederholung, Tick 30 Hz (#83)"
     },
     "sumo": {
       "status": "umgesetzt",
@@ -720,7 +788,7 @@
     },
     "arena": {
       "status": "umgesetzt",
-      "notes": "Hängenbleiben an Ecken/Kreuzungen behoben (Ursache: Abbiege-Regel ab 22° Stick-Schräge ließ die Figur zittern); Feld 17×9 (2) · 19×11 (3–4) · 23×11 (5–6) · 23×13 (7–8) · 25×13 (9–12) (#101)"
+      "notes": "Marlon (29.11.): Wer raus ist, kann unsichtbar mitspielen (Geister-Bomben) – soll nicht → Geister raus, dazu Stil „Bomben-Werk“ mit Comic-Bomben (#127) · vorher: Hängenbleiben an Ecken/Kreuzungen behoben (Ursache: Abbiege-Regel ab 22° Stick-Schräge ließ die Figur zittern); Feld 17×9 (2) · 19×11 (3–4) · 23×11 (5–6) · 23×13 (7–8) · 25×13 (9–12) (#101)"
     },
     "golf": {
       "status": "umgesetzt",
@@ -748,7 +816,7 @@
     },
     "hilo": {
       "status": "umgesetzt",
-      "notes": "Jetzt Busfahrer: alle im Doppeldecker, 4 Karten – Rot/Schwarz (1), Höher/Tiefer/Gleich (2), Dazwischen/Außerhalb/Gleich (3), Symbol schon gehabt? (4 Schlücke), aufgedeckt erst wenn alle getippt haben oder der VIP aufdeckt (#123)"
+      "notes": "Marlon (29.11.): Pyramidenphase dazu, am Ende Bus-Ankunft (hält, Spieler steigen aus) → umgesetzt (#127) · vorher: Jetzt Busfahrer: alle im Doppeldecker, 4 Karten – Rot/Schwarz (1), Höher/Tiefer/Gleich (2), Dazwischen/Außerhalb/Gleich (3), Symbol schon gehabt? (4 Schlücke), aufgedeckt erst wenn alle getippt haben oder der VIP aufdeckt (#123)"
     },
     "rhythm": {
       "status": "umgesetzt",
@@ -890,6 +958,26 @@
     },
     {
       "title": "TV läuft per AirPlay (Mac → Apple TV): Bild und Ton kommen verzögert – eigene Verzögerung reduziert (#123), Soundcheck im Rhythmusspiel gleicht den Ton-Versatz aus (#124); Empfehlung für Action-Spiele: HDMI",
+      "status": "umgesetzt"
+    },
+    {
+      "title": "Nach dem Sieg die Sieger-Figur zeigen, die man bis zum nächsten Spiel noch bewegen kann (nur Hocke-Knopf, schnell drücken = hoch/runter) (#127)",
+      "status": "umgesetzt"
+    },
+    {
+      "title": "Spielauswahl auch am Laptop/TV anzeigen – VIP entscheidet trotzdem (#127)",
+      "status": "umgesetzt"
+    },
+    {
+      "title": "Reaktions-Emojis ohne Abklingzeit, dazu deep-fried 😂, 💩, 🍆, 🍑 (#127)",
+      "status": "umgesetzt"
+    },
+    {
+      "title": "Strand-Thema nicht mehr übergreifend – jedes Spiel und jede Karte mit eigenem Stil – Bomben-Arena und Fallen-Parcours umgesetzt (#127), Smash-Bühnen und übrige Spiele auf der Roadmap",
+      "status": "offen"
+    },
+    {
+      "title": "Stick soll in keinem Spiel mitwandern (Ring bleibt, wo der Daumen aufsetzt) (#127)",
       "status": "umgesetzt"
     }
   ]

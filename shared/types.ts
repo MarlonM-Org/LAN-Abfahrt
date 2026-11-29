@@ -20,6 +20,7 @@ import type { SuessState } from './suess';
 import type { UmzugState } from './umzug';
 import type { SektState } from './sekt';
 import type { MalerPrivate, MalerState } from './maler';
+import type { UbootPrivate, UbootState } from './uboot';
 
 export interface Look {
   skin: number;
@@ -104,7 +105,8 @@ export type MiniKind =
   | 'teppich'
   | 'kugel'
   | 'band'
-  | 'maler';
+  | 'maler'
+  | 'uboot';
 
 export type GameMode = 'party' | 'date' | 'drink' | 'arcade' | 'turnier';
 
@@ -560,7 +562,7 @@ export interface ArenaState {
   sub: 'countdown' | 'play' | 'roundOver' | 'over';
   /** Serverzeit (Date.now()) dieses Standes – Wiedergabe-Uhr am TV (`client/host/interp.ts`) */
   t: number;
-  /** countdown: bis zum Start · play: bis zur Flut (0 = Flut läuft) · roundOver: bis zur nächsten Runde */
+  /** countdown: bis zum Start · play: bis zum Endspurt (0 = Wände rücken zu) · roundOver: bis zur nächsten Runde */
   endsIn: number;
   round: number;
   winRounds: number;
@@ -569,7 +571,7 @@ export interface ArenaState {
   rows: number;
   /** cols × rows Zeichen, siehe ArenaCell in shared/arena.ts */
   grid: string;
-  /** Anzahl bereits gefluteter Zellen (Index in `arenaGeo(cols, rows).flood`) */
+  /** Endspurt: Anzahl bereits gefallener Pressblöcke (Index in `arenaGeo(cols, rows).flood`) */
   flood: number;
   floodActive: boolean;
   bombs: { id: number; x: number; y: number; fuse: number; owner: string; range: number }[];
@@ -580,8 +582,6 @@ export interface ArenaState {
   roundWinner: string | null;
   /** Zuschauer-Ebene: Lebende, Rundensieger, Wetten (siehe shared/spectator.ts) */
   spectator?: import('./spectator').SpectatorInfo;
-  /** Geister (Ausgeschiedene): Zielkreuz in Kacheln + Abklingzeit der Wasserbombe (ms) */
-  ghosts?: Record<string, { x: number; y: number; cd: number }>;
 }
 
 // ------------------------------------------------------------------ Controller-Spiele: Bowling
@@ -1059,6 +1059,7 @@ export interface ParcoursBuilder {
   pass?: boolean;
 }
 
+/** Punkte einer Runde nach Art (Reihenfolge/Farben: `GAIN_KINDS` in shared/parcours.ts) */
 export interface ParcoursGain {
   goal: number;
   first: number;
@@ -1067,6 +1068,8 @@ export interface ParcoursGain {
 
 export interface ParcoursState {
   sub: 'intro' | 'build' | 'countdown' | 'run' | 'score' | 'over';
+  /** Karte dieser Partie (Grundriss + Optik: `PARCOURS_MAPS`) */
+  map: import('./parcours').ParcoursMapId;
   /** Restzeit nur für Intro/Countdown/Wertung – Bauen und Laufen haben kein Zeitlimit (dann 0) */
   endsIn: number;
   round: number;
@@ -1083,6 +1086,11 @@ export interface ParcoursState {
   /** Farbindex pro Spieler */
   colors: Record<string, number>;
   points: Record<string, number>;
+  /**
+   * Punkte pro Spieler und Runde nach Art (Index = Runde − 1, Runden ohne Punkte = Nullen) – Summe = `points`.
+   * Für die Balken-Tabelle; nur in Wertung/Ende gefüllt (sonst leer, spart Bandbreite beim Laufen).
+   */
+  history: Record<string, ParcoursGain[]>;
   /** Ergebnis der letzten Runde */
   last: { verdict: 'ok' | 'easy' | 'hard'; gains: Record<string, ParcoursGain> } | null;
   /** Effekte fürs TV (Explosion, KO, Ziel) */
@@ -1395,7 +1403,7 @@ export interface IgelState {
 
 export type SmashAnim =
   | 'idle' | 'run' | 'air' | 'crouch' | 'shield' | 'hurt' | 'stun' | 'dizzy'
-  | 'jab' | 'side' | 'up' | 'down' | 'nair' | 'dair' | 'spec' | 'throw';
+  | 'jab' | 'side' | 'up' | 'down' | 'nair' | 'dair' | 'spec' | 'throw' | 'shoot';
 
 export interface SmashFighter {
   x: number;
@@ -1428,7 +1436,13 @@ export interface SmashFighter {
   armor?: boolean;
   /** Vom Finsterfürsten gepackt (Schattengriff/-sprung) */
   held?: boolean;
+  /** Schlag wird aufgeladen (SCHLAG gehalten): Ladung 0…1 – nur während des Aufladens */
+  load?: number;
+  /** Laufender aufgeladener Schlag: mit welcher Ladung er losging (0…1) – für stärkeren Wisch-Effekt/Ton */
+  pow?: number;
   hold: import('./smash').ItemKind | null;
+  /** Munition der gehaltenen Waffe (Blaster/Raketenwerfer) */
+  ammo?: number;
   /** Kurz unverwundbar nach dem Wiedereinstieg */
   inv: boolean;
   state: 'fight' | 'respawn' | 'out';
@@ -1441,17 +1455,23 @@ export interface SmashFighter {
 
 export interface SmashProjectile {
   id: number;
-  type: 'flipflop' | 'kokos' | 'bombe';
+  /** laser/rakete = Schüsse · granate = geworfene Granate · blaster/werfer = leer weggeworfene Waffe */
+  type: 'flipflop' | 'laser' | 'rakete' | 'granate' | 'blaster' | 'werfer';
   x: number;
   y: number;
   vx: number;
   vy: number;
+  /** Granate: abgelaufene Zündzeit 0…1 (TV blinkt schneller) */
+  fuse?: number;
 }
 
 export interface SmashFx {
   seq: number;
-  /** armor = Treffer steckt die Rüstung weg · dark = Schattenflammen (Finsterfürst) · morph = Figur gewechselt */
-  type: 'hit' | 'shield' | 'ko' | 'boom' | 'heal' | 'spawn' | 'break' | 'wave' | 'stun' | 'armor' | 'dark' | 'morph';
+  /**
+   * armor = Treffer steckt die Rüstung weg · dark = Schattenflammen (Finsterfürst) · morph = Figur gewechselt ·
+   * boom = Explosion (Rakete/Granate) · smash = aufgeladener Schlag geht los (p = Ladung)
+   */
+  type: 'hit' | 'shield' | 'ko' | 'boom' | 'heal' | 'spawn' | 'break' | 'wave' | 'stun' | 'armor' | 'dark' | 'morph' | 'smash';
   x: number;
   y: number;
   /** Stärke 0…1 */
@@ -2195,6 +2215,20 @@ export interface ResultsState {
   maxHearts?: number;
 }
 
+/**
+ * Siegerbühne im Ergebnis (`GameLive.winnerStage`): Die Sieger stehen am TV groß im Spotlight, bis das nächste Spiel
+ * startet, und gehen per HOCKE-Knopf am Handy in die Hocke (Event `results:pose` mit `{ down }`, halten = unten bleiben,
+ * das Handy wiederholt „unten“ alle 250 ms). Keine Bühne ohne echten Sieger (Date Night, Gemeinschaftsspiel, Trinkrunde).
+ */
+export interface WinnerStageState {
+  /** Auf der Bühne: Platz 1 (Gleichstand: alle), höchstens 4 – verbundene Menschen zuerst */
+  ids: string[];
+  /** Wer gerade in der Hocke ist */
+  down: string[];
+  /** Wie oft jeder schon runtergegangen ist – der TV spielt auch Tipps nach, die zwischen zwei Sendungen schon vorbei waren */
+  squats: Record<string, number>;
+}
+
 // ------------------------------------------------------------------ Gesamtzustand
 
 /** `intro` = Regelkarte vor einem Minispiel (Ziel, Steuerung, „Bereit!“) – bei `WARMUP_KINDS` als Aufwärmrunde */
@@ -2285,7 +2319,8 @@ export type MiniSnapshot =
   | { kind: 'teppich'; state: TepState }
   | { kind: 'kugel'; state: KugelState }
   | { kind: 'band'; state: BandState }
-  | { kind: 'maler'; state: MalerState };
+  | { kind: 'maler'; state: MalerState }
+  | { kind: 'uboot'; state: UbootState };
 
 /**
  * Selten wechselnde Daten (Spielerliste, Leaderboards, Beitritts-Link, Zähler).
@@ -2347,6 +2382,8 @@ export interface GameLive {
    */
   miniSeq?: number;
   results: ResultsState | null;
+  /** Siegerbühne (nur in Phase `results`, wenn es einen Sieger gibt) – wer oben steht und wer gerade hockt */
+  winnerStage?: WinnerStageState | null;
   /** Wer im laufenden Minispiel (bzw. in der Aufwärmrunde) mitspielt (wer später zurückkommt, schaut zu) */
   inGame?: string[] | null;
   /** Arcade: „Alle dürfen wählen“ – Stimmen der Spieler für das nächste Spiel (null = aus) */
@@ -2473,6 +2510,8 @@ export type PrivateState =
   | { kind: 'werwars'; state: WerwarsPrivate }
   | { kind: 'maler'; state: MalerPrivate }
   | { kind: 'lexikon'; state: LexPrivate }
+  | { kind: 'hilo'; state: import('./busfahrer').BusPrivate }
+  | { kind: 'uboot'; state: UbootPrivate }
   | { kind: 'board'; state: BoardPrivate }
   | null;
 

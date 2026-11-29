@@ -1,6 +1,12 @@
 /**
  * Busfahrer (Trinkspiel, MiniKind `hilo` – der Bezeichner bleibt wegen gespeicherter Leaderboards/Favoriten).
- * Vier verdeckte Karten, alle tippen gleichzeitig; Karte n falsch getippt = n Schlücke.
+ * Teil 1: vier verdeckte Karten, alle tippen gleichzeitig; Karte n falsch getippt = n Schlücke.
+ * Teil 2 – Pyramide: jeder bekommt `BUS.HAND` Handkarten (sieht nur er selbst), 10 verdeckte Karten liegen als
+ * Pyramide (Reihen 4-3-2-1). Sie werden von unten nach oben einzeln aufgedeckt; wer eine Handkarte mit gleichem
+ * Wert hat, darf sie ablegen und verteilt so viele Schlücke, wie die Reihe zählt (unten 1 … Spitze 4), an einen
+ * Mitspieler seiner Wahl – für jede passende Karte einmal. Passen (Karte behalten) ist erlaubt.
+ * Busfahrer-Regel am Ende: wer die meisten Handkarten übrig hat, fährt den Bus (Gleichstand: alle) und trinkt
+ * einen Schluck pro übriger Karte. Hat keiner mehr eine Karte, fährt keiner. Wer am Ende offline ist, setzt aus.
  *
  * Kartenwerte: 2–10 wie aufgedruckt, Bube 11, Dame 12, König 13, Ass 14 (Ass ist hoch, wie `cardLabel`).
  * Symbole (`suit`): 0 ♥, 1 ♦ (rot), 2 ♣, 3 ♠ (schwarz) – wie bei Kings Cup.
@@ -31,8 +37,23 @@ export const BUS = {
   GUESS_MS: null as number | null,
   /** Auflösung einer Karte (schaltet von selbst weiter, VIP kann überspringen) */
   REVEAL_MS: 9000,
-  /** Zusammenfassung am Ende, dann Ergebnis-Screen */
-  OVER_MS: 10000,
+  /**
+   * Pyramide nach den vier Karten: Reihengrößen von unten nach oben. Reihe r (1-basiert, unten = 1) zählt
+   * r Schlücke pro abgelegter Karte. Leer = ohne Pyramide (nur die vier Karten).
+   */
+  PYRAMIDE: [4, 3, 2, 1] as number[],
+  /** Handkarten pro Spieler für die Pyramide */
+  HAND: 4,
+  /** Austeilen (reine Anzeige, VIP kann überspringen), dann wird die erste Pyramidenkarte aufgedeckt */
+  DEAL_MS: 4500,
+  /**
+   * Sobald alle, die zur aufgedeckten Karte passen, abgelegt oder gepasst haben: so lange bleibt sie noch stehen,
+   * dann kommt die nächste. Solange noch jemand überlegt, wartet das Spiel (kein Zeitlimit) – nur VIP/Laptop überspringen.
+   */
+  PYR_NEXT_MS: 2600,
+  /** Ankunft an der Endstation (Bus hält, alle steigen aus), dann Ergebnis-Screen: Grundzeit + pro Spieler */
+  OVER_MS: 8500,
+  OVER_PER_PLAYER_MS: 450,
 };
 
 export const BUS_FRAGEN: Record<BusFrage, { titel: string; tipps: BusTipp[]; /** braucht so viele aufgedeckte Karten davor */ braucht: number }> = {
@@ -65,6 +86,9 @@ export const busRed = (c: BusCard) => c.suit < 2;
 export const busRankWord = (rank: number) => RANK_WORDS[rank] ?? String(rank);
 /** Mit Artikel: „die 7“, „der Bube“, „das Ass“ */
 export const busRankArtikel = (rank: number) => ARTICLE[rank] ?? `die ${rank}`;
+const EINE: Record<number, string> = { 11: 'einen Buben', 12: 'eine Dame', 13: 'einen König', 14: 'ein Ass' };
+/** Für „Wer hat …?“: „eine 7“, „einen Buben“, „ein Ass“ (`spoken`: „eine Sieben“) */
+export const busRankEine = (rank: number, spoken = false) => EINE[rank] ?? `eine ${spoken ? (RANK_SPOKEN[rank] ?? rank) : rank}`;
 /** „♥7“, „♠A“ (Handy) */
 export const busCardText = (c: BusCard) => `${BUS_SUIT_CHARS[c.suit]}${cardLabel(c.rank)}`;
 /** „Herz Sieben“, „Pik Ass“ (Sprecher) */
@@ -79,6 +103,47 @@ export function busDeck(): BusCard[] {
   for (let suit = 0; suit < 4; suit++) for (let rank = 2; rank <= 14; rank++) d.push({ rank, suit });
   return d;
 }
+
+// ------------------------------------------------------------------ Pyramide
+
+/** Anzahl Karten der Pyramide */
+export const busPyrSize = (rows: number[] = BUS.PYRAMIDE) => rows.reduce((a, b) => a + b, 0);
+
+/** Lage einer Pyramidenkarte: Reihe (0 = unten) und Platz in der Reihe. Index 0 = unten links, letzter = Spitze. */
+export function busPyrPos(idx: number, rows: number[] = BUS.PYRAMIDE): { row: number; col: number } {
+  let i = idx;
+  for (let row = 0; row < rows.length; row++) {
+    if (i < rows[row]) return { row, col: i };
+    i -= rows[row];
+  }
+  return { row: rows.length - 1, col: 0 };
+}
+
+/** Schlücke pro abgelegter Karte auf Pyramidenkarte `idx`: Reihe 1 (unten) = 1 … oberste Reihe = Anzahl Reihen */
+export const busPyrSips = (idx: number, rows: number[] = BUS.PYRAMIDE) => busPyrPos(idx, rows).row + 1;
+
+/** Wie viele Blätter es für Handkarten + Pyramide braucht (ab 11 Spielern zwei) */
+export const busDecksFor = (players: number, rows: number[] = BUS.PYRAMIDE, hand = BUS.HAND) => Math.max(1, Math.ceil((players * hand + busPyrSize(rows)) / 52));
+
+/** Handkarten sortiert anzeigen: nach Wert, dann Symbol */
+export const busSortHand = (hand: BusCard[]) => [...hand].sort((a, b) => a.rank - b.rank || a.suit - b.suit);
+
+/** Welche Handkarten (Indizes) zur aufgedeckten Pyramidenkarte passen: gleicher Wert, Symbol egal */
+export const busMatches = (hand: BusCard[], card: BusCard | null | undefined): number[] =>
+  card ? hand.flatMap((c, i) => (c.rank === card.rank ? [i] : [])) : [];
+
+/**
+ * Busfahrer-Regel am Ende der Pyramide: wer von den `candidates` (am Ende verbunden) die meisten Handkarten übrig
+ * hat, fährt den Bus – bei Gleichstand alle mit dieser Anzahl. Hat keiner mehr eine Karte: niemand (null).
+ */
+export function busDriver(hand: Record<string, number>, candidates: string[]): { ids: string[]; cards: number } | null {
+  const most = Math.max(0, ...candidates.map((id) => hand[id] ?? 0));
+  if (!most) return null;
+  return { ids: candidates.filter((id) => (hand[id] ?? 0) === most), cards: most };
+}
+
+/** Strafe des Busfahrers: ein Schluck pro übriger Handkarte */
+export const busDriverSips = (cards: number) => cards;
 
 /** Passt die Reihenfolge? Jede Frage braucht genug aufgedeckte Karten davor (z. B. „dazwischen“ zwei). */
 export function busFragenOk(fragen: BusFrage[]): boolean {
@@ -247,10 +312,11 @@ export interface BusState {
   /** Aktuelle Karte (0-basiert) und die Fragen-Reihenfolge (`BUS.FRAGEN`) */
   step: number;
   fragen: BusFrage[];
-  /** Zählt jede Karte über alle Durchgänge (Timer-Schlüssel, Animationen) */
+  /** Zählt jede Karte über alle Durchgänge inkl. Pyramide (Timer-Schlüssel, Animationen) */
   round: number;
   rounds: number;
-  sub: 'guess' | 'reveal' | 'over';
+  /** guess/reveal: die vier Karten · deal: Handkarten austeilen · pyr: Pyramide · over: Endstation (Bus hält) */
+  sub: 'guess' | 'reveal' | 'deal' | 'pyr' | 'over';
   /** Restzeit in ms (0 = kein Zeitlimit) */
   endsIn: number;
   /** Aufgedeckte Karten dieses Durchgangs (in `reveal` inkl. der gerade aufgedeckten) */
@@ -267,6 +333,54 @@ export interface BusState {
   roundSips: Record<string, number> | null;
   /** Hat bei dieser Karte ausgesetzt (Handy weg, nicht getippt) */
   out: string[];
-  /** Schlücke insgesamt */
+  /** Schlücke insgesamt (inkl. Pyramide und Busfahrer-Strafe) */
   sips: Record<string, number>;
+  /** Pyramide (ab `deal`; null davor bzw. ohne Pyramide) */
+  pyr: BusPyr | null;
+  /** Wer den Bus fährt (erst in `over`; null = keiner) */
+  driver: BusDriver | null;
+}
+
+export interface BusPyr {
+  /** Reihengrößen von unten nach oben (`BUS.PYRAMIDE`) */
+  rows: number[];
+  /** Pyramidenkarten (Index 0 = unten links … letzte = Spitze) – verdeckte sind null */
+  cards: (BusCard | null)[];
+  /** Gerade aufgedeckte Karte (−1 = noch keine, beim Austeilen) */
+  idx: number;
+  /** Handkarten pro Spieler – nur die ANZAHL; welche Karten, steht nur in `BusPrivate` (privateFor) */
+  hand: Record<string, number>;
+  /** Abgelegte Karten (offen, wie am Tisch): auf welche Pyramidenkarte, von wem, an wen, wie viele Schlücke */
+  lays: BusLay[];
+  /** So viele überlegen noch (passende Karte, verbunden, weder alles abgelegt noch gepasst) – bewusst ohne Namen */
+  waiting: number;
+  /** Alle haben entschieden: die nächste Karte kommt gleich (`endsIn`) */
+  next: boolean;
+}
+
+export interface BusLay {
+  idx: number;
+  by: string;
+  to: string;
+  card: BusCard;
+  sips: number;
+}
+
+export interface BusDriver {
+  ids: string[];
+  /** Übrige Handkarten (0 ohne Pyramide: dann fährt, wer die meisten Schlücke hat) */
+  cards: number;
+  /** Strafe, schon in `sips` enthalten */
+  sips: number;
+}
+
+/** Nur für den jeweiligen Spieler (privateFor): seine Handkarten */
+export interface BusPrivate {
+  /** Pyramidenkarte, auf die sich `match`/`decided` beziehen (−1 = noch keine) */
+  idx: number;
+  hand: BusCard[];
+  /** Indizes in `hand`, die zur aufgedeckten Karte passen */
+  match: number[];
+  /** Hat zu dieser Karte gepasst (bzw. nichts Passendes mehr) */
+  decided: boolean;
 }

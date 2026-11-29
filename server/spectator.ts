@@ -2,28 +2,36 @@
  * Zuschauer-Ebene auf dem Server: Emotes (für alle Spiele, im Raum) und Wetten auf den
  * Rundensieger (pro Elimination-Spiel ein `BetBook`).
  */
-import { EMOTES, type EmoteEntry, type BetFx, SPECTATOR, type SpectatorInfo } from '../shared/spectator';
+import { type EmoteEntry, type BetFx, SPECTATOR, type SpectatorInfo, emoteId } from '../shared/spectator';
 import { groupByScore } from './minigame';
 
-/** Kurzlebige Emotes: Ringpuffer (12), Einträge leben 4 s, 2 s Abklingzeit pro Spieler. */
+/**
+ * Kurzlebige Emotes: Ringpuffer (`EMOTE_MAX`), Einträge leben `EMOTE_TTL_MS`. Keine Abklingzeit – nur ein stiller
+ * Spam-Schutz: höchstens `EMOTE_PER_SEC` pro Spieler in einer gleitenden Sekunde, der Rest wird verworfen.
+ */
 export class EmoteFeed {
   private list: EmoteEntry[] = [];
-  private last = new Map<string, number>();
+  /** Zeitpunkte der angenommenen Emotes der letzten Sekunde pro Spieler */
+  private recent = new Map<string, number[]>();
   private seq = 0;
 
   /** true = angenommen (Zustand hat sich geändert) */
   add(playerId: string, raw: unknown, now = Date.now()): boolean {
-    const i = Number(raw);
-    if (!Number.isInteger(i) || i < 0 || i >= EMOTES.length) return false;
-    const last = this.last.get(playerId);
-    if (last !== undefined && now - last < SPECTATOR.EMOTE_COOLDOWN_MS) return false;
-    this.last.set(playerId, now);
-    this.list.push({ seq: ++this.seq, playerId, i, at: now });
+    const e = emoteId(raw);
+    if (!e) return false;
+    const times = (this.recent.get(playerId) ?? []).filter((t) => now - t < 1000);
+    if (times.length >= SPECTATOR.EMOTE_PER_SEC) {
+      this.recent.set(playerId, times);
+      return false;
+    }
+    times.push(now);
+    this.recent.set(playerId, times);
+    this.list.push({ seq: ++this.seq, playerId, e, at: now });
     if (this.list.length > SPECTATOR.EMOTE_MAX) this.list.shift();
     return true;
   }
 
-  /** Für den Zustand: nur die der letzten 4 s */
+  /** Für den Zustand: nur die der letzten `EMOTE_TTL_MS` */
   state(now = Date.now()): EmoteEntry[] {
     if (this.list.length && now - this.list[0].at > SPECTATOR.EMOTE_TTL_MS) this.list = this.list.filter((e) => now - e.at <= SPECTATOR.EMOTE_TTL_MS);
     return this.list;

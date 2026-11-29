@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import QRCode from 'qrcode';
-import type { GameMode, GameState, MiniKind } from '../../shared/types';
+import type { GameMode, GameState, MiniKind, PlayerPublic } from '../../shared/types';
 import { ARCADE_KINDS, MINI_INFO } from '../../shared/games';
 import { WORLD } from '../../shared/flunky';
 import * as O from '../art/objects';
@@ -9,6 +9,8 @@ import { bus, getState, joinUrlOf } from './store';
 import { figure } from './textures';
 import { GOLD, LIGHT, RED_INK, background, ensureTex, fitText, ink, nameTag, txt } from './ui';
 import { drawSessionBoard } from './sessionBoard';
+import { Juice } from './juice';
+import { SelectionPanel } from './selectionPanel';
 
 /** Bis 8 Spieler: 2 Reihen à 4; ab 9 Spielern: 2 Reihen à 6 im Zickzack (Platz für 12) */
 const SLOTS = 8;
@@ -26,6 +28,27 @@ const CABINET_X = [172, 226, 280, 334, 388, 442];
 const CABINET_BOTTOM = HALL_FLOOR_Y + 6;
 /** Alle paar Sekunden wandert das Rampenlicht zum nächsten Automaten, der dann ein neues Spiel zeigt */
 const SPOT_MS = 3200;
+
+/**
+ * Zwei Aufteilungen der Halle: `klassisch` (Party, Turnier, Trinken, Story, Leaderboard des Abends) wie bisher –
+ * QR-Automat links, Spieler auf dem Teppich, Adresse auf dem Laufband. `auswahl` (Arcade): QR-Automat oben links,
+ * die Spieler stehen in einer Reihe vor den Automaten, darunter die Spielauswahl als Neon-Tafel (`SelectionPanel`),
+ * Adresse + „VIP … wählt“ in deren Fußzeile.
+ */
+type Layout = 'klassisch' | 'auswahl';
+const layoutOf = (s: GameState | null): Layout => ((s?.mode ?? 'arcade') === 'arcade' && !s?.showBoard ? 'auswahl' : 'klassisch');
+
+/** QR-Automat je Aufteilung (Pixel-Kasten ohne Füße) */
+const KIOSK: Record<Layout, { x: number; y: number; w: number; h: number }> = {
+  klassisch: { x: 10, y: 104, w: 124, h: 122 },
+  auswahl: { x: 6, y: 14, w: 116, h: 116 },
+};
+/** Auswahl-Tafel (volle Breite unter der Spieler-Reihe) */
+const PANEL = { x: 4, y: 140, w: 472, h: 128 };
+/** Auswahl: Spieler-Reihe vor den Automaten (Füße), x-Bereich rechts vom QR-Automaten */
+const ROW_FEET = 114;
+const ROW_LEFT = 128;
+const ROW_RIGHT = 474;
 
 const MODE_TITLE: Record<GameMode, string> = { arcade: '~ ARCADE ~', party: '~ PARTY ~', turnier: '~ TURNIER ~', drink: '~ TRINKSPIEL ~', date: '~ STORY ~' };
 const MODE_COLOR: Record<GameMode, string> = { arcade: HALL.neonCyan, party: HALL.neonGreen, turnier: HALL.neonYellow, drink: '#ff9a4a', date: HALL.neonPink };
@@ -80,6 +103,13 @@ export class LobbyScene extends Phaser.Scene {
   private pool: MiniKind[] = [];
   private poolAt = 0;
   private poolKey = '';
+  private layout: Layout = 'klassisch';
+  private panel: SelectionPanel | null = null;
+  private juice!: Juice;
+  /** Figuren in der Halle (Hüpfer bei einer Stimme) */
+  private figs = new Map<string, Phaser.GameObjects.Container>();
+  /** Nach einer Stimme bleibt das Rampenlicht kurz auf dem gewünschten Spiel */
+  private spotHoldUntil = 0;
 
   constructor() {
     super('lobby');
@@ -94,6 +124,11 @@ export class LobbyScene extends Phaser.Scene {
     this.pool = [];
     this.poolAt = 0;
     this.poolKey = '';
+    this.panel = null;
+    this.figs = new Map();
+    this.spotHoldUntil = 0;
+    this.layout = layoutOf(getState());
+    this.juice = new Juice(this);
 
     background(this, 'hall', WORLD.W, WORLD.H, (p) => paintHall(p, WORLD.W, WORLD.H));
 
@@ -120,7 +155,7 @@ export class LobbyScene extends Phaser.Scene {
     this.spotLabelBg = this.add.image(0, 0, ensureTex(this, 'neon_label_8', () => neonPanel(8, 14))).setOrigin(0.5, 0);
     this.spotLabelText = txt(this, 0, 3, '', { color: LIGHT, shadow: false });
     this.spotLabel = this.add.container(0, 38, [this.spotLabelBg, this.spotLabelText]).setDepth(400).setAlpha(0);
-    this.time.addEvent({ delay: SPOT_MS, loop: true, callback: () => this.advanceSpot() });
+    this.time.addEvent({ delay: SPOT_MS, loop: true, callback: () => this.time.now >= this.spotHoldUntil && this.advanceSpot() });
     this.advanceSpot();
 
     // Neon-Schild mit Lauflicht
@@ -134,7 +169,8 @@ export class LobbyScene extends Phaser.Scene {
     this.subtitle = txt(this, 260, 25, MODE_TITLE.arcade, { color: HALL.neonCyan, shadow: false }).setDepth(502);
 
     // QR-Code auf einem Automaten
-    this.add.image(10, 104, ensureTex(this, 'qrkiosk', () => qrKiosk(124, 122))).setOrigin(0, 0).setDepth(240);
+    const k = KIOSK[this.layout];
+    this.add.image(k.x, k.y, ensureTex(this, `qrkiosk_${k.w}_${k.h}`, () => qrKiosk(k.w, k.h))).setOrigin(0, 0).setDepth(240);
     this.qrLayer = this.add.container(0, 0).setDepth(241);
 
     this.playerLayer = this.add.container(0, 0).setDepth(300);
@@ -144,6 +180,11 @@ export class LobbyScene extends Phaser.Scene {
     this.urlPanelTall = this.add.image(150, 225, ensureTex(this, 'neon_panel_316_43', () => neonPanel(316, 43))).setOrigin(0, 0).setDepth(500).setVisible(false);
     this.urlText = txt(this, 308, 240, '', { color: LIGHT, shadow: false }).setDepth(501);
     this.hintText = txt(this, 308, 252, '', { color: HALL.neonCyan, shadow: false }).setDepth(501);
+    if (this.layout === 'auswahl') {
+      // Adresse und Hinweis stehen in der Fußzeile der Tafel
+      for (const o of [this.urlPanel, this.urlPanelTall, this.urlText, this.hintText]) o.setVisible(false);
+      this.panel = new SelectionPanel(this, PANEL, this.juice, (id, kind) => this.onVote(id, kind));
+    }
 
     const onState = (s: GameState) => this.render(s);
     bus.on('state', onState);
@@ -178,14 +219,18 @@ export class LobbyScene extends Phaser.Scene {
     return this.pool[0] ?? 'kart';
   }
 
-  /** Rampenlicht zum nächsten Automaten: der blättert (mit Flackern) zu einem neuen Spiel, Schild zeigt den Titel */
-  private advanceSpot() {
+  /**
+   * Rampenlicht zum nächsten Automaten: der blättert (mit Flackern) zu einem neuen Spiel, Schild zeigt den Titel.
+   * Mit `kind` (gerade gewünscht): dieses Spiel – läuft es schon auf einem Automaten, wandert das Licht dorthin.
+   */
+  private advanceSpot(kind?: MiniKind) {
     if (!this.cabinets.length) return;
     const prev = this.cabinets[this.spot];
     if (prev) this.tweens.add({ targets: prev.glow, alpha: 0.14, scaleX: 1, duration: 300 });
-    this.spot = (this.spot + 1) % this.cabinets.length;
+    const already = kind ? this.cabinets.findIndex((c) => c.kind === kind) : -1;
+    this.spot = already >= 0 ? already : (this.spot + 1) % this.cabinets.length;
     const cab = this.cabinets[this.spot];
-    cab.kind = this.nextKind();
+    cab.kind = kind ?? this.nextKind();
     const info = MINI_INFO[cab.kind];
     // Flackern: altes Icon aus, neues rein
     this.tweens.add({ targets: cab.icon, alpha: 0, duration: 90, yoyo: true, repeat: 1, onYoyo: () => cab.icon.setText(info.icon) });
@@ -205,15 +250,19 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private render(s: GameState) {
+    // Modus gewechselt bzw. Leaderboard ein/aus → Halle in der anderen Aufteilung neu aufbauen
+    if (layoutOf(s) !== this.layout) return void this.scene.restart();
     const url = joinUrlOf(s);
     if (url !== this.renderedUrl) this.renderQr(url);
     this.refillPool(s);
+    this.panel?.update(s);
 
     this.subtitle.setText(MODE_TITLE[s.mode] ?? MODE_TITLE.arcade).setColor(MODE_COLOR[s.mode] ?? HALL.neonCyan);
     const n = s.players.filter((p) => p.connected && !p.removed).length;
     const offMin = (p: GameState['players'][number]) => Math.floor((p.offlineMs ?? 0) / 60_000);
     this.hintText.setText(
-      s.showBoard ? 'Leaderboard des Abends (L / VIP-Handy)' : n < 2 ? 'Scannt den QR-Code – mind. 2 Spieler!' : s.mode === 'arcade' && s.arcadeVote ? this.voteHint(s) : s.mode === 'turnier' ? 'Der VIP wählt am Handy eine Playlist!' : 'Der VIP wählt am Handy ein Spiel!',
+      // (Arcade ohne Leaderboard hat die Auswahl-Tafel mit eigener Fußzeile – Abstimmung und Wünsche stehen dort)
+      s.showBoard ? 'Leaderboard des Abends (L / VIP-Handy)' : n < 2 ? 'Scannt den QR-Code – mind. 2 Spieler!' : s.mode === 'turnier' ? 'Der VIP wählt am Handy eine Playlist!' : 'Der VIP wählt am Handy ein Spiel!',
     );
 
     // Startseite = die Spieler, die gerade da sind. Das Leaderboard des Abends (nur Anwesende) gibt es auf Wunsch
@@ -229,6 +278,8 @@ export class LobbyScene extends Phaser.Scene {
     this.renderedPlayers = key;
 
     this.playerLayer.removeAll(true);
+    this.figs.clear();
+    if (this.layout === 'auswahl') return this.renderRow(players, scores, offMin);
     if (s.showBoard) {
       drawSessionBoard(this, this.playerLayer, s.session, { x: 150, y: 42, w: 316, maxBottom: 228 }, { title: s.session.games ? undefined : 'LEADERBOARD HEUTE · NOCH LEER' });
       return;
@@ -250,6 +301,7 @@ export class LobbyScene extends Phaser.Scene {
         continue;
       }
       const f = figure(this, p.look, x, y, 2);
+      this.figs.set(p.id, f);
       if (!p.connected) f.setAlpha(0.4);
       const img = f.getData('img') as Phaser.GameObjects.Image;
       this.tweens.add({ targets: img, y: -3, duration: 380 + i * 41, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
@@ -266,15 +318,60 @@ export class LobbyScene extends Phaser.Scene {
     }
   }
 
-  /** Arcade-Abstimmung: meistgewünschtes Spiel in der Fußzeile */
-  private voteHint(s: GameState) {
-    const counts = new Map<MiniKind, number>();
-    for (const k of Object.values(s.arcadeVote?.votes ?? {})) counts.set(k, (counts.get(k) ?? 0) + 1);
-    const top = [...counts].sort((a, b) => b[1] - a[1])[0];
-    if (!top) return 'Alle wählen am Handy – tippt euer Wunschspiel!';
-    const title = MINI_INFO[top[0]].title;
-    // Fußzeile fasst ~38 Zeichen
-    return `Wunsch: ${MINI_INFO[top[0]].icon} ${title.length > 21 ? `${title.slice(0, 20)}…` : title} (${top[1]})`;
+  /**
+   * Auswahl-Aufteilung: alle in einer Reihe vor den Automaten (Figuren ×1,5, damit die Automaten-Bildschirme frei
+   * bleiben). Bis 6 Spieler mit Punkten/„offline“ unter dem Namen; ab 7 im Zickzack (hintere Reihe etwas höher,
+   * Namensschilder versetzt) – dort nur Namen, Offline-Spieler sind grau, die Punkte zeigt das Leaderboard (L).
+   */
+  private renderRow(players: PlayerPublic[], scores: Map<string, GameState['session']['rows'][number]> | null, offMin: (p: PlayerPublic) => number) {
+    const n = players.length;
+    const zig = n > 6;
+    const span = ROW_RIGHT - ROW_LEFT;
+    // Zickzack: Schilder der gleichen Reihe dürfen 2 Abstände breit sein, das äußerste bleibt im Bereich
+    // (step·(n−1) + Schild = span, Schild = 2·step − 6)
+    const step = zig ? (span + 6) / (n + 1) : Math.min(62, span / Math.max(1, n));
+    const tagW = zig ? Math.min(60, 2 * step - 6) : step - 4;
+    const x0 = (ROW_LEFT + ROW_RIGHT) / 2 - (step * (n - 1)) / 2;
+    // Erst alle Figuren, dann Schilder/Kronen/Punkte – sonst verdeckt die vordere Figur das Schild der hinteren
+    const labels: Phaser.GameObjects.GameObject[] = [];
+    players.forEach((p, i) => {
+      const x = Math.round(x0 + i * step);
+      const back = zig && i % 2 === 0;
+      const y = ROW_FEET - (back ? 9 : 0); // Schilder (11 px) der hinteren Reihe enden genau über denen der vorderen
+      const f = figure(this, p.look, x, y, 1.5).setData('baseY', y);
+      this.figs.set(p.id, f);
+      if (!p.connected) f.setAlpha(0.4);
+      const img = f.getData('img') as Phaser.GameObjects.Image;
+      this.tweens.add({ targets: img, y: -2, duration: 380 + i * 41, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      this.playerLayer.add(f);
+      labels.push(nameTag(this, x, y + 2, p.name.slice(0, 8), undefined, tagW));
+      if (p.isVip) labels.push(this.crown(x, y - 46));
+      if (zig) return;
+      if (!p.connected) labels.push(txt(this, x, y + 15, offMin(p) ? `offline ${offMin(p)}m` : 'offline', { color: '#ff8aa8' }));
+      else if (scores) {
+        const r = scores.get(p.id);
+        const lead = r?.rank === 1 && r.points > 0;
+        labels.push(txt(this, x, y + 15, `${r?.points ?? 0} Pkt`, { color: lead ? GOLD_INK : SOFT }));
+      }
+    });
+    this.playerLayer.add(labels);
+  }
+
+  /** Stimme abgegeben: Figur hüpft, das Wunsch-Icon steigt über ihr auf, ein Automat schaltet auf das Spiel */
+  private onVote(id: string, kind: MiniKind) {
+    const f = this.figs.get(id);
+    if (f) {
+      const base = (f.getData('baseY') as number | undefined) ?? f.y;
+      this.tweens.killTweensOf(f);
+      f.setY(base);
+      this.tweens.add({ targets: f, y: base - 8, duration: 150, yoyo: true, ease: 'Quad.Out' });
+      const head = base - 52;
+      const icon = txt(this, f.x, head, MINI_INFO[kind].icon, { size: 16, origin: [0.5, 0.5], shadow: false }).setDepth(420).setScale(0.4);
+      this.tweens.add({ targets: icon, scale: 1, duration: 220, ease: 'Back.Out' });
+      this.tweens.add({ targets: icon, y: head - 14, alpha: 0, delay: 900, duration: 600, onComplete: () => icon.destroy() });
+    }
+    this.advanceSpot(kind);
+    this.spotHoldUntil = this.time.now + SPOT_MS * 1.5;
   }
 
   private crown(x: number, y: number) {
@@ -290,17 +387,20 @@ export class LobbyScene extends Phaser.Scene {
     // Lange Adressen (Online-Tunnel: …trycloudflare.com) auf zwei Zeilen, der Hinweis rutscht darunter
     const lines = fitLines(url.replace(/^https?:\/\//, '').replace(/\/$/, ''), URL_CHARS);
     const two = lines.length > 1;
-    this.urlPanel.setVisible(!two);
-    this.urlPanelTall.setVisible(two);
+    // Auswahl-Aufteilung: kein Laufband (Adresse steht in der Fußzeile der Tafel)
+    const band = this.layout === 'klassisch';
+    this.urlPanel.setVisible(band && !two);
+    this.urlPanelTall.setVisible(band && two);
     this.urlText.setText(lines.join('\n')).setY(two ? 231 : 240);
     this.hintText.setY(two ? 255 : 252);
 
     const qr = QRCode.create(url, { errorCorrectionLevel: 'M' });
     const size = qr.modules.size;
-    const cell = Math.max(2, Math.floor(104 / (size + 2)));
+    const k = KIOSK[this.layout];
+    const cell = Math.max(2, Math.floor(Math.min(k.w - 20, k.h - 18) / (size + 2)));
     const total = (size + 2) * cell;
-    const ox = 10 + Math.floor((124 - total) / 2);
-    const oy = 104 + Math.floor((122 - total) / 2);
+    const ox = k.x + Math.floor((k.w - total) / 2);
+    const oy = k.y + Math.floor((k.h - total) / 2);
     const g = this.add.graphics();
     g.fillStyle(0xffffff).fillRect(ox, oy, total, total);
     g.fillStyle(Phaser.Display.Color.HexStringToColor(HALL.outline).color);
