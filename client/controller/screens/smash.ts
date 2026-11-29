@@ -1,7 +1,9 @@
 import type { SmashState } from '../../../shared/types';
-import { FUERST, FUERST_MOVES, FUERST_MOVE_IDS, ITEM_INFO, type ItemKind, SPECIALS, pctColor } from '../../../shared/smash';
-import { FU_H, FU_W, drawFuerst } from '../../../shared/smashFuerst';
-import { type Screen, app, avatarCanvas, el, escapeHtml, me, message, myColor, q, send, store } from '../core';
+import { AV_H, AV_W, drawAvatar } from '../../../shared/avatar';
+import { ITEM_INFO, type ItemKind, SPECIALS, type SmashCharId, pctColor } from '../../../shared/smash';
+import { DIR_GLYPH, SMASH_CHARS, SMASH_CHAR_IDS, SMASH_MOVES, SPEC_DIRS } from '../../../shared/smashChars';
+import { FIGURE_ART, drawFigure, drawFigurePortrait } from '../../../shared/smashFiguren';
+import { type Screen, app, avatarCanvas, el, escapeHtml, me, message, myColor, q, send, store, tapButton } from '../core';
 import { onInputReset, stickZone } from '../stick';
 import { haptic } from '../haptic';
 
@@ -54,6 +56,74 @@ function holdHint(k: ItemKind, ammo = 0) {
   return `${name}: ${ammo} ${unit} – SCHLAG = schießen`;
 }
 
+/** Porträt (16 × 15, doppelt so groß) einer Figur in der eigenen Spielerfarbe – „Du“ = eigener Avatar */
+function charPortrait(c: SmashCharId, color: string): HTMLCanvasElement {
+  const cv = document.createElement('canvas');
+  cv.width = 32;
+  cv.height = 30;
+  const ctx = cv.getContext('2d')!;
+  if (c === 'self') {
+    const pl = me();
+    if (pl) {
+      const full = document.createElement('canvas');
+      full.width = AV_W;
+      full.height = AV_H;
+      drawAvatar(full.getContext('2d')!, pl.look);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(full, 0, 0, AV_W, 15, 0, 0, 32, 30);
+    }
+  } else drawFigurePortrait(ctx, c, color, 0, 0, 2);
+  return cv;
+}
+
+/** Ganze Figur (oben am Controller) */
+function charCanvas(c: SmashCharId, color: string): HTMLCanvasElement {
+  if (c === 'self') {
+    const pl = me();
+    return pl ? avatarCanvas(2, pl.look) : document.createElement('canvas');
+  }
+  const art = FIGURE_ART[c];
+  const cv = document.createElement('canvas');
+  cv.width = art.w * 2;
+  cv.height = art.h * 2;
+  drawFigure(cv.getContext('2d')!, c, color, 0, 0, 2);
+  return cv;
+}
+
+const bar = (n: number) => `<i>${'<u></u>'.repeat(n)}${'<s></s>'.repeat(5 - n)}</i>`;
+
+/**
+ * Figuren-Leiste (Aufwärmrunde und Countdown): Porträt, Name, Balken Tempo/Kraft/Gewicht, ein Satz zur Spezialität.
+ * Tippen wählt sofort (Eingabe `char`, der Server übernimmt und merkt sich die Wahl für den Abend).
+ */
+function charStrip(current: SmashCharId, color: string): HTMLElement {
+  const strip = el(`<div class="sm-chars" hidden></div>`).firstElementChild as HTMLElement;
+  for (const c of SMASH_CHAR_IDS) {
+    const info = SMASH_CHARS[c];
+    const b = el(`
+      <button class="sm-ch${c === current ? ' on' : ''}" data-c="${c}" style="--acc: ${info.accent}">
+        <span class="sm-ch-pt"></span>
+        <b>${escapeHtml(info.short)}</b>
+        <span class="sm-ch-bars">
+          <span title="Tempo">💨${bar(info.stats.tempo)}</span>
+          <span title="Kraft">👊${bar(info.stats.kraft)}</span>
+          <span title="Gewicht">⚖️${bar(info.stats.gewicht)}</span>
+        </span>
+        <small>${escapeHtml(info.tagline)}</small>
+      </button>
+    `).firstElementChild as HTMLElement;
+    q(b, '.sm-ch-pt').append(charPortrait(c, color));
+    tapButton(b, () => {
+      if (c === current) return;
+      haptic(15);
+      strip.querySelectorAll('.sm-ch').forEach((x) => x.classList.toggle('on', x === b));
+      send('char', { c });
+    });
+    strip.append(b);
+  }
+  return strip;
+}
+
 export function pickSmash(s: SmashState): Screen {
   const id = store.playerId!;
   const f = s.fighters[id];
@@ -65,18 +135,19 @@ export function pickSmash(s: SmashState): Screen {
   if (f.state === 'out') return ['sm-out', message('K.O. – du bist raus!', `${f.kos === 1 ? '1 K.O.' : `${f.kos} K.O.s`} verteilt. Feuer die anderen an!`)];
 
   // Figur im Key: Umwählen (Aufwärmrunde/Countdown) baut den Controller neu
-  const fu = f.char === 'fuerst';
-  return [`sm-play-${fu ? 'fuerst' : 'self'}`, () => {
+  const char: SmashCharId = f.char ?? 'self';
+  return [`sm-play-${char}`, () => {
+    const info = SMASH_CHARS[char];
     const sp = SPECIALS[f.special];
-    const title = fu ? FUERST.name : `Spezial: ${sp.name}`;
-    const moves = FUERST_MOVE_IDS.map((k) => `${FUERST_MOVES[k].dir} ${FUERST_MOVES[k].short}`).join(' · ');
+    const title = char === 'self' ? `Du: ${sp.name}` : `${info.name} · ${info.title}`;
+    const moves = info.moves ? SPEC_DIRS.map((d) => `${DIR_GLYPH[d]} ${SMASH_MOVES[info.moves![d]].short}`).join(' · ') : '';
+    const color = myColor()?.hex ?? '#e0503f';
     const root = el(`
-      <div class="smash${fu ? ' fuerst' : ''}">
+      <div class="smash char-${char}" style="--acc: ${info.accent}">
         <div class="sm-top">
           <span class="sm-av"></span>
           <span class="sm-pct">0%</span>
           <span class="sm-stocks"></span>
-          <button class="sm-char ${fu ? 'self' : ''}" hidden>${fu ? '🙂 ICH SELBST' : '😈 FÜRST'}</button>
           <span class="sm-timer"></span>
         </div>
         <div class="sm-info"><b>${escapeHtml(title)}</b><span class="sm-hint"></span></div>
@@ -94,27 +165,18 @@ export function pickSmash(s: SmashState): Screen {
         </div>
       </div>
     `);
-    const pl = me();
-    if (fu) {
-      const c = document.createElement('canvas');
-      c.width = FU_W * 2;
-      c.height = FU_H * 2;
-      drawFuerst(c.getContext('2d')!, myColor()?.hex, 0, 0, 2);
-      q(root, '.sm-av').append(c);
-    } else if (pl) q(root, '.sm-av').append(avatarCanvas(2, pl.look));
-    const charBtn = q(root, '.sm-char') as HTMLButtonElement;
-    charBtn.addEventListener('click', () => {
-      haptic(15);
-      send('char', { c: fu ? 'self' : 'fuerst' });
-    });
+    const sm = q(root, '.smash');
+    q(root, '.sm-av').append(charCanvas(char, color));
+    const strip = charStrip(char, color);
+    q(root, '.sm-top').after(strip);
     const stick = floatingStick(q(root, '.sm-zone'), (x, y) => send('stick', { x, y }));
     const press = (b: string) => () => {
       const d = stick();
       send('btn', { b, down: true, x: d.x, y: d.y });
     };
-    // SCHLAG schickt auch das Loslassen: gehalten = aufladen (Seite/hoch/runter am Boden)
+    // SCHLAG und SPEZIAL schicken auch das Loslassen: gehalten = aufladen (Schlag am Boden, Sternkugel)
     holdButton(q(root, '.sm-btn.a'), press('a'), () => send('btn', { b: 'a', down: false }));
-    holdButton(q(root, '.sm-btn.b'), press('b'));
+    holdButton(q(root, '.sm-btn.b'), press('b'), () => send('btn', { b: 'b', down: false }));
     holdButton(q(root, '.sm-btn.jump'), press('jump'));
     holdButton(q(root, '.sm-btn.shield'), press('shield'), () => send('btn', { b: 'shield', down: false }));
     app.append(root);
@@ -122,6 +184,7 @@ export function pickSmash(s: SmashState): Screen {
     let lastPct = f.pct;
     let lastStocks = f.stocks;
     let lastLoad = 0;
+    let lastCharge = 0;
     return () => {
       const st = store.state?.mini?.kind === 'smash' ? store.state.mini.state : null;
       const me2 = st?.fighters[id];
@@ -131,25 +194,32 @@ export function pickSmash(s: SmashState): Screen {
       pct.style.color = pctColor(me2.pct);
       q(root, '.sm-stocks').textContent = '●'.repeat(me2.stocks);
       const secs = Math.ceil(st.endsIn / 1000);
-      q(root, '.sm-timer').textContent = st.sub === 'countdown' ? `Start in ${secs}` : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-      charBtn.hidden = !st.pick;
+      q(root, '.sm-timer').textContent = st.sub === 'countdown' ? `Start in ${secs}` : st.endsIn > 0 ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : '';
+      strip.hidden = !st.pick;
+      sm.classList.toggle('picking', !!st.pick);
       const cdFrac = Math.min(1, me2.cd / (me2.cdMax || sp.cooldown));
       (q(root, '.sm-btn.b .cd') as HTMLElement).style.height = `${cdFrac * 100}%`;
       q(root, '.sm-btn.b').classList.toggle('cooling', me2.cd > 0);
       const shieldBtn = q(root, '.sm-btn.shield');
       shieldBtn.style.setProperty('--shield', `${me2.shield}%`);
-      // SCHLAG glüht beim Aufladen auf
+      // SCHLAG glüht beim Aufladen auf, SPEZIAL beim Laden der Sternkugel
       const aBtn = q(root, '.sm-btn.a');
       const load = me2.load ?? 0;
       aBtn.classList.toggle('loading', me2.load !== undefined);
       aBtn.style.setProperty('--load', String(load));
       if (load >= 1 && lastLoad < 1) haptic(25);
       lastLoad = me2.load === undefined ? 0 : load;
-      let hint = fu ? `SPEZIAL + Richtung: ${moves}` : sp.text;
-      if (st.sub === 'countdown') hint = `${fu ? '' : `${sp.text} `}Stick hoch = springen · SCHLAG halten = aufladen.`;
-      else if (me2.held) hint = 'Gepackt! Gleich fliegst du …';
+      const kugel = me2.move === 'kugel' && me2.charge !== undefined ? me2.charge : undefined;
+      const bBtn = q(root, '.sm-btn.b');
+      bBtn.classList.toggle('loading', kugel !== undefined);
+      bBtn.style.setProperty('--load', String(kugel ?? 0));
+      if ((kugel ?? 0) >= 1 && lastCharge < 1) haptic(25);
+      lastCharge = kugel ?? 0;
+      let hint = char === 'self' ? sp.text : `SPEZIAL + Richtung: ${moves}`;
+      if (me2.held) hint = 'Gepackt! Gleich fliegst du …';
       else if (me2.load !== undefined) hint = `Aufladen ${'▮'.repeat(Math.round(load * 5))}${'▯'.repeat(5 - Math.round(load * 5))} – loslassen = zuschlagen!`;
-      else if (fu && me2.move) hint = FUERST_MOVES[me2.move].text;
+      else if (kugel !== undefined) hint = `Sternkugel ${'▮'.repeat(Math.round(kugel * 5))}${'▯'.repeat(5 - Math.round(kugel * 5))} – loslassen = Schuss!`;
+      else if (me2.move) hint = SMASH_MOVES[me2.move].text;
       else if (me2.state === 'respawn') hint = 'Autsch! Gleich bist du wieder da ...';
       else if (me2.hold) hint = holdHint(me2.hold, me2.ammo);
       else if (me2.anim === 'dizzy') hint = 'Schild kaputt – du bist benommen!';

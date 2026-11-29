@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-29T14:00+00:00",
+  "updated": "2026-11-29T17:00+00:00",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
@@ -137,30 +137,39 @@
       "detail": "Marlon (24.11.): Gedrückt-Halten wie bei Piano Tiles „ist gar nicht nötig, auch wenn es ein cooles Feature wäre – kann gerne auf die Roadmap“. Lange Noten in einer Spur, Wertung für Anschlag und Loslassen. Weitere Ideen vom Umbau (#124): mehr Songs/Schwierigkeitsstufen, Ton-Versatz pro TV statt pro Server, 9–12 Spieler mit geteilter Bahn."
     },
     {
-      "area": "Action / Smash",
-      "prio": 13,
-      "size": "L",
-      "kind": "smash",
-      "title": "Smash-Arena: Figurenauswahl wie bei Smash",
-      "detail": "Marlon (29.11.): „Bei Smash soll der Sprung auch ausgeführt werden, wenn man nach oben lenkt. Normale Attacken soll man aufladen können. Die Items können aus dem Strand-Thema raus, lieber Knarren oder so. Ausbaustufe: paar Charaktere zur Auswahl wie bei Smash.“ Stufen 1–3 (Stick hoch = Sprung, Aufladen, Knarren) in #127 umgesetzt.",
-      "steps": [
-        "Figurenauswahl wie bei Smash: mehrere Figuren (neben eigenem Avatar und Finsterfürst) mit eigenen Werten, Spezialmoves und Pixelgrafik, Auswahl-Bildschirm in der Aufwärmrunde (Ausbaustufe)"
-      ]
-    },
-    {
       "area": "Alle Spiele / Look",
-      "prio": 14,
+      "prio": 13,
       "size": "L",
       "kind": null,
       "title": "Eigener Stil pro Spiel statt Strand-Thema überall",
-      "detail": "Marlon (29.11.): „Das Strand-Theme finde ich overall eher nervig. Alle Maps und Spiele sollten den eigenen Stil haben – das Strand-Thema muss nicht übergreifend sein.“ Bomben-Arena („Bomben-Werk“) und Fallen-Parcours (vier neue Karten) in #127 umgesetzt.",
+      "detail": "Marlon (29.11.): „Das Strand-Theme finde ich overall eher nervig. Alle Maps und Spiele sollten den eigenen Stil haben – das Strand-Thema muss nicht übergreifend sein.“ Bomben-Arena („Bomben-Werk“) und Fallen-Parcours (vier neue Karten) in #127, Smash-Bühnen und -Spezials in #128 umgesetzt. Bestandsaufnahme mit Screenshots, Befund und Stil-Vorschlag pro Spiel: https://claude.ai/artifact/4AwqJYBGGVJASEaq7V3RwD (29.11.: 22 Spiele stark, 13 mittel, 29 kaum betroffen).",
       "steps": [
-        "Stufe 3 · Smash-Arena: neue Bühnen mit eigenem Stil statt Strandbar/Pool-Party, Spezialmoves der normalen Figuren ohne Urlaubs-Items",
-        "Stufe 4 · Bestandsaufnahme aller Spiele mit Screenshots, wo Strand/Urlaub nur Deko ist (u. a. Sumo-Steg, Wackel-Prügelei „Steg überm Meer“, Kopfball/Kopf-Korb, Wackelturm „Urlaubsgepäck“, Minigolf, Urlaubs-Fangen, Urlaubsflieger, Mäxchen am Pool, Strand-Band, Verräter „Poolnudeln“), dann pro Spiel einen eigenen Stil festlegen und umsetzen – Titel mit Urlaubs-Vorsilbe (Karte „Neues Framing“, Stufe 3) gleich mit"
+        "Stufe 4 · Schnelle Gewinne (nur Texte): Teamnamen „Team Sonne/Meer“, Reste wie „STRAND-BOWLING“/„BOULE AM STRAND“, Titel ohne Urlaubs-Vorsilbe, Rollen- und Item-Namen, Brett-Texte, Songtitel – Entscheidung von Marlon über die Bestandsaufnahme",
+        "Stufe 5 · Neue Kulissen nach Wirkung: Sportabend (Bowling, Boule, Darts, Minigolf), Ballspiele (Kopfball, Kopf-Korb, Auto-Fußball), Kart-Strecken, Flunkyball, Bogen-Arena, Rate-/Partyspiele, Ferienhaus-Familie (Mord, Verräter, Spion, Mäxchen, Versteckspiel, Fangen)"
       ]
     }
   ],
   "done": [
+    {
+      "title": "Smash-Arena: sechs Figuren zur Auswahl (Du, Finsterfürst, Flitz, Mira, Bolzen, Kniff) mit eigenen Werten, vier Spezialmoves und Pixelgrafik; Gadgets statt Urlaubs-Items",
+      "pr": 128,
+      "date": "2026-11-29"
+    },
+    {
+      "title": "Smash-Arena: fünf Bühnen mit eigenem Stil – Gewitterburg, Raumstation, Expresszug, Vulkanschmiede, Strandbar (Pool-Party raus)",
+      "pr": 128,
+      "date": "2026-11-29"
+    },
+    {
+      "title": "Smash-Arena: Server-Absturz behoben (Schild platzt + Stick unten); Spielbrett: veralteter Würfel-Hinweis korrigiert",
+      "pr": 128,
+      "date": "2026-11-29"
+    },
+    {
+      "title": "Bestandsaufnahme Strand-Thema: alle 64 Spiele + 10 übergreifende Bildschirme mit Screenshots, Befund, Stil-Vorschlag und Aufwand (https://claude.ai/artifact/4AwqJYBGGVJASEaq7V3RwD)",
+      "pr": null,
+      "date": "2026-11-29"
+    },
     {
       "title": "Stick wandert in keinem Spiel mehr mit: setzt dort auf, wo der Daumen hinkommt, und bleibt dann stehen (Auto-Fußball fiel besonders auf)",
       "pr": 127,
@@ -760,7 +769,7 @@
     },
     "smash": {
       "status": "umgesetzt",
-      "notes": "Marlon (29.11.): Stick hoch soll auch springen, Schläge aufladen, Items ohne Strand-Thema (lieber Knarren), Ausbaustufe Figurenauswahl → Stick hoch = Sprung, Aufladen, Knarren umgesetzt (#127); Figurenauswahl auf der Roadmap · vorher: Wunsch von Anton: einen schweren Bösewicht spielen → Finsterfürst als wählbare Figur mit vier Spezialmoves nach dem Vorbild (packen, hinschmettern, Schattenexplosion, umdrehbare Faust; #126) · vorher: Max. 8 Spieler, SnapBuffer-Glättung, Parallax (#79, #83, #84)"
+      "notes": "Marlon (29.11.): Stick hoch soll auch springen, Schläge aufladen, Items ohne Strand-Thema (lieber Knarren), Ausbaustufe Figurenauswahl → Stick hoch = Sprung, Aufladen, Knarren umgesetzt (#127); Figurenauswahl mit sechs Figuren und fünf eigene Bühnen (#128) · vorher: Wunsch von Anton: einen schweren Bösewicht spielen → Finsterfürst als wählbare Figur mit vier Spezialmoves nach dem Vorbild (packen, hinschmettern, Schattenexplosion, umdrehbare Faust; #126) · vorher: Max. 8 Spieler, SnapBuffer-Glättung, Parallax (#79, #83, #84)"
     },
     "autoball": {
       "status": "umgesetzt",

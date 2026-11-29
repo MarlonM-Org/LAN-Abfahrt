@@ -55,7 +55,28 @@ export const SMASH = {
 
 // ------------------------------------------------------------------ Bühnen
 
-export type PlatformKind = 'deck' | 'plank' | 'surf' | 'pooldeck' | 'board' | 'flamingo';
+/** Plattform-Arten = Grafik am TV (Physik hängt nur an `solid`/`move`) – je Bühne eine eigene Hauptplattform + Ebenen */
+export type PlatformKind =
+  // Strandbar
+  | 'deck'
+  | 'plank'
+  | 'surf'
+  // Gewitterburg
+  | 'zinne'
+  | 'balken'
+  | 'lift'
+  // Raumstation
+  | 'modul'
+  | 'steg'
+  | 'drohne'
+  // Expresszug
+  | 'waggon'
+  | 'abnehmer'
+  | 'flieger'
+  // Vulkanschmiede
+  | 'basalt'
+  | 'gitter'
+  | 'tiegel';
 
 export interface SmashPlatform {
   x: number;
@@ -70,16 +91,26 @@ export interface SmashPlatform {
   move?: { ax: number; ay: number; period: number };
 }
 
+export type SmashStageId = 'beach' | 'burg' | 'orbit' | 'zug' | 'schmiede';
+
 export interface SmashStage {
-  id: 'beach' | 'pool';
+  id: SmashStageId;
   name: string;
+  /** Mit Artikel im Akkusativ – „Lena beherrscht die Gewitterburg!“ */
+  acc: string;
+  /** Genau eine feste Hauptplattform (Spawn, Items, Bots), dazu 2–3 durchspringbare Ebenen */
   platforms: SmashPlatform[];
 }
 
+/**
+ * Bühnen: jede mit eigenem Stil (Grafik + Ambient in `client/host/smashStages.ts`) und eigenem Grundriss.
+ * Die Strandbar ist die erste (Tests rechnen mit ihr); gewählt wird reihum gemischt (`nextSmashStage()` im Server).
+ */
 export const SMASH_STAGES: SmashStage[] = [
   {
     id: 'beach',
     name: 'Strandbar',
+    acc: 'die Strandbar',
     platforms: [
       { x: 100, y: 196, w: 280, h: 30, solid: true, kind: 'deck' },
       { x: 118, y: 146, w: 72, h: 6, solid: false, kind: 'plank' },
@@ -88,16 +119,59 @@ export const SMASH_STAGES: SmashStage[] = [
     ],
   },
   {
-    id: 'pool',
-    name: 'Pool-Party',
+    // Burgzinnen im Gewitter: Wehrgang-Balken ragen über die Kanten, in der Mitte fährt ein Lastenaufzug auf und ab
+    id: 'burg',
+    name: 'Gewitterburg',
+    acc: 'die Gewitterburg',
     platforms: [
-      { x: 92, y: 198, w: 296, h: 28, solid: true, kind: 'pooldeck' },
-      { x: 62, y: 150, w: 66, h: 5, solid: false, kind: 'board' },
-      { x: 352, y: 150, w: 66, h: 5, solid: false, kind: 'board' },
-      { x: 206, y: 108, w: 68, h: 6, solid: false, kind: 'flamingo', move: { ax: 14, ay: 10, period: 2600 } },
+      { x: 96, y: 194, w: 288, h: 32, solid: true, kind: 'zinne' },
+      { x: 64, y: 148, w: 68, h: 6, solid: false, kind: 'balken' },
+      { x: 348, y: 148, w: 68, h: 6, solid: false, kind: 'balken' },
+      { x: 206, y: 104, w: 68, h: 6, solid: false, kind: 'lift', move: { ax: 0, ay: 22, period: 5200 } },
+    ],
+  },
+  {
+    // Aussichtsdeck einer Raumstation vor dem Erd-Fenster: klassisches Dreieck, oben schwebt eine Drohne
+    id: 'orbit',
+    name: 'Raumstation',
+    acc: 'die Raumstation',
+    platforms: [
+      { x: 108, y: 190, w: 264, h: 30, solid: true, kind: 'modul' },
+      { x: 128, y: 142, w: 64, h: 5, solid: false, kind: 'steg' },
+      { x: 288, y: 142, w: 64, h: 5, solid: false, kind: 'steg' },
+      { x: 208, y: 96, w: 64, h: 6, solid: false, kind: 'drohne', move: { ax: 0, ay: 5, period: 2600 } },
+    ],
+  },
+  {
+    // Dach eines fahrenden Zugs: zwei Stromabnehmer, daneben fliegt ein Doppeldecker mit (die Tragfläche trägt)
+    id: 'zug',
+    name: 'Expresszug',
+    acc: 'den Expresszug',
+    platforms: [
+      { x: 84, y: 192, w: 312, h: 34, solid: true, kind: 'waggon' },
+      { x: 116, y: 146, w: 60, h: 5, solid: false, kind: 'abnehmer' },
+      { x: 304, y: 146, w: 60, h: 5, solid: false, kind: 'abnehmer' },
+      { x: 206, y: 92, w: 68, h: 5, solid: false, kind: 'flieger', move: { ax: 86, ay: 10, period: 7000 } },
+    ],
+  },
+  {
+    // Schmiede im Vulkan: Basaltblock über dem Lavasee, Gitter an Ketten, oben fährt die Gießpfanne am Kran
+    id: 'schmiede',
+    name: 'Vulkanschmiede',
+    acc: 'die Vulkanschmiede',
+    platforms: [
+      { x: 104, y: 198, w: 272, h: 28, solid: true, kind: 'basalt' },
+      { x: 72, y: 152, w: 62, h: 5, solid: false, kind: 'gitter' },
+      { x: 346, y: 152, w: 62, h: 5, solid: false, kind: 'gitter' },
+      { x: 210, y: 100, w: 60, h: 6, solid: false, kind: 'tiegel', move: { ax: 96, ay: 3, period: 8400 } },
     ],
   },
 ];
+
+export const SMASH_STAGE_IDS = SMASH_STAGES.map((st) => st.id);
+export const isSmashStage = (id: unknown): id is SmashStageId => typeof id === 'string' && SMASH_STAGES.some((st) => st.id === id);
+/** Bühne zur id (unbekannt → Strandbar) */
+export const smashStage = (id: string | undefined) => SMASH_STAGES.find((st) => st.id === id) ?? SMASH_STAGES[0];
 
 /** Aktuelle Position einer (evtl. beweglichen) Plattform zum Zeitpunkt t (ms seit Kampfbeginn) */
 export function platformPos(p: SmashPlatform, t: number): { x: number; y: number } {
@@ -172,28 +246,36 @@ export function chargedHit(h: HitData, level: number): HitData {
   return { ...h, dmg: Math.round(h.dmg * (1 + (CHARGE.DMG - 1) * level)), base: h.base * kb, scale: h.scale * kb };
 }
 
-// ------------------------------------------------------------------ Spezialmoves (Urlaubs-Items)
+// ------------------------------------------------------------------ Spezialmoves des eigenen Avatars („Du“)
 
-export type SpecialId = 'flipflop' | 'schirm' | 'cocktail' | 'matratze' | 'wasser';
+/**
+ * Wer sich selbst spielt, bekommt pro Spiel eines von fünf Gadgets zugelost (gleichmäßig verteilt):
+ * Wurfgeschoss, Rückkehr nach oben, Blenden (betäubt), Druckwelle, Schub. Die anderen Figuren haben
+ * stattdessen vier feste Spezialmoves (SPEZIAL + Richtung, `shared/smashChars.ts`).
+ */
+export type SpecialId = 'bumerang' | 'rucksack' | 'blitz' | 'amboss' | 'blaeser';
 
 export const SPECIALS: Record<SpecialId, { name: string; text: string; cooldown: number }> = {
-  flipflop: { name: 'Flip-Flop-Wurf', text: 'Wirft einen Flip-Flop geradeaus.', cooldown: 1300 },
-  schirm: { name: 'Sonnenschirm-Rückstoß', text: 'Schießt dich nach oben und du segelst langsam runter – perfekt zum Zurückkommen!', cooldown: 1600 },
-  cocktail: { name: 'Cocktail-Spritzer', text: 'Kurzer Spritzer nach vorn – wer getroffen wird, ist kurz benommen.', cooldown: 2600 },
-  matratze: { name: 'Luftmatratzen-Klatscher', text: 'Hüpfer hoch, dann Bauchklatscher – Druckwelle bei der Landung!', cooldown: 2800 },
-  wasser: { name: 'Wasserpistole', text: 'Langer Wasserstrahl – schubst Gegner weg, ideal am Rand.', cooldown: 2000 },
+  bumerang: { name: 'Bumerang', text: 'Fliegt geradeaus und kommt zu dir zurück – trifft hin und zurück.', cooldown: 1100 },
+  rucksack: { name: 'Raketenrucksack', text: 'Schießt dich nach oben, danach gleitest du langsam runter – perfekt zum Zurückkommen!', cooldown: 1600 },
+  blitz: { name: 'Blitzlicht', text: 'Greller Kamerablitz nach vorn – wer getroffen wird, ist kurz geblendet.', cooldown: 2200 },
+  amboss: { name: 'Amboss-Sturz', text: 'Hüpfer hoch, dann kracht ein Amboss runter – Druckwelle bei der Landung!', cooldown: 2800 },
+  blaeser: { name: 'Laubbläser', text: 'Langer Luftstrahl – schubst Gegner weg, ideal am Rand.', cooldown: 1700 },
 };
 
 export const SPECIAL_IDS = Object.keys(SPECIALS) as SpecialId[];
 
 export const SPECIAL_HITS = {
-  flipflop: { dmg: 7, angle: 35, base: 90, scale: 1.3 } as HitData,
-  schirm: { dmg: 6, angle: 82, base: 120, scale: 1.4 } as HitData,
-  cocktail: { dmg: 3, angle: 20, base: 60, scale: 0, fixed: true, stun: 1000 } as HitData,
-  matratzeSlam: { dmg: 7, angle: -70, base: 100, scale: 1.2 } as HitData,
-  matratzeWave: { dmg: 11, angle: 50, base: 160, scale: 2.3 } as HitData,
-  wasser: { dmg: 2, angle: 12, base: 250, scale: 0.4 } as HitData,
+  bumerang: { dmg: 6, angle: 40, base: 90, scale: 1.2 } as HitData,
+  rucksack: { dmg: 6, angle: 82, base: 120, scale: 1.4 } as HitData,
+  blitz: { dmg: 3, angle: 20, base: 60, scale: 0, fixed: true, stun: 1000 } as HitData,
+  ambossSlam: { dmg: 7, angle: -70, base: 100, scale: 1.2 } as HitData,
+  ambossWave: { dmg: 11, angle: 50, base: 160, scale: 2.3 } as HitData,
+  blaeser: { dmg: 2, angle: 12, base: 250, scale: 0.4 } as HitData,
 };
+
+/** Bumerang: fliegt los, dreht nach `TURN_MS` um und fliegt zum Werfer zurück (fängt ihn dort auf) */
+export const BUMERANG = { SPEED: 320, TURN_MS: 380, BACK_SPEED: 340, STEER: 1500, LIFE_MS: 1800, CATCH: 14 };
 
 // ------------------------------------------------------------------ Items („Knarren“)
 
@@ -244,11 +326,14 @@ export const WEAPON = {
 // ------------------------------------------------------------------ Figuren
 
 /**
- * Wer man in der Arena ist: man selbst (eigener Avatar, zufälliges Urlaubs-Spezial) oder der Finsterfürst –
- * ein schwerer, langsamer Brocken mit eigenen Schlägen und vier Spezialmoves (SPEZIAL + Stick-Richtung).
+ * Wer man in der Arena ist: man selbst (eigener Avatar, zufällig zugelostes Gadget-Spezial) oder eine der Figuren –
+ * Finsterfürst (schwer, packt zu), Flitz (federleicht, flink, Teleport), Mira (Fernkampf mit aufladbarer Sternkugel),
+ * Bolzen (tonnenschwerer Schrottroboter mit Rammbock) und Kniff (Trickser mit Konter und Springfalle).
+ * Jede Figur hat eigene Körperwerte (`SMASH_BODY`), eigene Schläge und vier Spezialmoves (SPEZIAL + Stick-Richtung) –
+ * Namen, Texte und Werte im Figuren-Register `shared/smashChars.ts`.
  * Gewählt wird am Handy in der Aufwärmrunde (und im Countdown); die Wahl gilt für den ganzen Abend.
  */
-export type SmashCharId = 'self' | 'fuerst';
+export type SmashCharId = 'self' | 'fuerst' | 'flitz' | 'mira' | 'bolzen' | 'kniff';
 
 export interface SmashBody {
   run: number;
@@ -268,6 +353,14 @@ export interface SmashBody {
 export const SMASH_BODY: Record<SmashCharId, SmashBody> = {
   self: { run: SMASH.RUN, air: SMASH.AIR_SPEED, jumpV: SMASH.JUMP_V, airJumpV: SMASH.AIR_JUMP_V, airJumps: SMASH.AIR_JUMPS, maxFall: SMASH.MAX_FALL, fastFall: SMASH.FAST_FALL, w: SMASH.W, h: SMASH.H, weight: 1 },
   fuerst: { run: 104, air: 98, jumpV: 395, airJumpV: 350, airJumps: 1, maxFall: 440, fastFall: 610, w: 20, h: 42, weight: 0.8 },
+  /** Federleicht und flink: drei Luftsprünge, schwebt langsam, fliegt aber früh weg */
+  flitz: { run: 168, air: 148, jumpV: 395, airJumpV: 335, airJumps: 3, maxFall: 335, fastFall: 520, w: 14, h: 30, weight: 1.25 },
+  /** Etwas leichter als normal, eher gemächlich am Boden */
+  mira: { run: 122, air: 116, jumpV: 400, airJumpV: 350, airJumps: 2, maxFall: 350, fastFall: 520, w: 15, h: 35, weight: 1.04 },
+  /** Tonnenschwer: am langsamsten, nur ein Luftsprung, fällt schnell – fliegt aber am spätesten weg */
+  bolzen: { run: 90, air: 88, jumpV: 385, airJumpV: 330, airJumps: 1, maxFall: 450, fastFall: 640, w: 22, h: 40, weight: 0.72 },
+  /** Fast normal, springt etwas höher */
+  kniff: { run: 140, air: 126, jumpV: 420, airJumpV: 370, airJumps: 2, maxFall: 380, fastFall: 540, w: 15, h: 34, weight: 1.03 },
 };
 
 export const FUERST = {

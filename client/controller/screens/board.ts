@@ -110,12 +110,12 @@ function buildRoll(b: BoardState) {
       ? missing.length
         ? `Warte auf ${missing.length > 3 ? `${missing.length} Spieler` : missing.map((id) => nameOf(id)).join(', ')} ...`
         : 'Alle haben gewürfelt – gleich geht es los!'
-      : 'Nicht gewürfelt? Am Ende würfelt der Server für dich.';
+      : 'Alle warten auf dich – würfle, wenn du so weit bist.';
     paint();
   };
 }
 
-/** Entscheidung am Handy: Cocktail kaufen, Laden, Abzweigung – mit Countdown, danach entscheidet der Server */
+/** Entscheidung am Handy: Cocktail kaufen, Laden, Abzweigung – ohne Zeitlimit (nur VIP/Laptop überspringen) */
 function buildAsk(ask: BoardAsk) {
   const b = store.state!.board!;
   const me = store.playerId ?? '';
