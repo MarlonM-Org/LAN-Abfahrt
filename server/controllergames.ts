@@ -101,7 +101,7 @@ export class SupGame implements MiniGame {
         const d = Math.hypot(dx, dy);
         if (d >= o.r + SUP.BOARD_R) continue;
         if (o.type !== 'rock') {
-          // Boje/Qualle: wird weggeschoben bzw. taucht ab – kostet Tempo und Gleichgewicht, aber man bleibt nie hängen
+          // Pfahl/Treibholz: wird weggeschoben bzw. taucht ab – kostet Tempo und Gleichgewicht, aber man bleibt nie hängen
           o.gone = true;
           b.v *= 0.55;
           b.balance += (o.type === 'jelly' ? 0.45 : 0.25) * (Math.sign(b.balance) || 1);
