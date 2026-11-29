@@ -12,6 +12,7 @@ import { drawSessionBoard, seriesTitle } from './sessionBoard';
 import { Juice } from './juice';
 import { sfx } from './sfx';
 import { say, spokenName } from './speech';
+import { WinnerStage } from './winnerStage';
 
 /** Einzelspiel-Ergebnis: erst dieses Spiel, dann das Leaderboard des Abends – im Wechsel */
 const STAGE_GAME_MS = 7000;
@@ -33,12 +34,19 @@ export class ResultsScene extends Phaser.Scene {
   /** Einzelspiel: 'game' = Platzierung dieses Spiels, 'board' = Leaderboard des Abends (bzw. Turnier-Zwischenstand), 'titles' = Titel des Abends */
   private stage: 'game' | 'board' | 'titles' = 'game';
   private stageTimer: Phaser.Time.TimerEvent | null = null;
-  private stageFor: unknown = null;
+  /** Für welches Ergebnis der Wechsel läuft – nach Inhalt, denn jede Sendung (z. B. Hocke auf der Siegerbühne) bringt ein neues Objekt */
+  private stageFor: string | null = null;
   private juice!: Juice;
   /** Welches Ergebnis schon aufgebaut wurde (nur ein neues Ergebnis wird animiert und vertont) */
   private revealKey = '';
   private anim = false;
   private revealTimers: Phaser.Time.TimerEvent[] = [];
+  /** Siegerbühne: Sieger-Figuren am Rand bzw. auf dem Podest, Hocke per Handy */
+  private winners!: WinnerStage;
+  /** Wann der Sieger im gerade gebauten Ergebnis aufgedeckt wird (ms, nach dem Trommelwirbel) – null = keiner */
+  private winnerAt: number | null = null;
+  /** Bäume/Büsche am linken bzw. rechten Rand – weichen der Siegerbühne */
+  private sideProps: { L: Phaser.GameObjects.Image[]; R: Phaser.GameObjects.Image[] } = { L: [], R: [] };
 
   constructor() {
     super('results');
@@ -52,16 +60,18 @@ export class ResultsScene extends Phaser.Scene {
     this.revealKey = '';
     this.anim = false;
     this.revealTimers = [];
+    this.winnerAt = null;
     background(this, 'results', WORLD.W, WORLD.H, (p) => {
       paintGrass(p, 0, 0, WORLD.W, WORLD.H, 61);
       paintPath(p, [{ x: 0, y: 250 }, { x: 480, y: 246 }], 18, 62);
     });
-    prop(this, 'tree1', () => O.tree(1), 22, 120);
-    prop(this, 'tree7', () => O.tree(7), 460, 110);
-    prop(this, 'fruitTree', () => O.fruitTree(3), 34, 236);
-    prop(this, 'bush4', () => O.bush(4, true), 446, 236);
+    this.sideProps = {
+      L: [prop(this, 'tree1', () => O.tree(1), 22, 120), prop(this, 'fruitTree', () => O.fruitTree(3), 34, 236)],
+      R: [prop(this, 'tree7', () => O.tree(7), 460, 110), prop(this, 'bush4', () => O.bush(4, true), 446, 236)],
+    };
     this.layer = this.add.container(0, 0).setDepth(500);
     this.juice = new Juice(this, { depth: 600 });
+    this.winners = new WinnerStage(this, this.juice, 450);
 
     const onState = (s: GameState) => this.render(s);
     bus.on('state', onState);
@@ -85,8 +95,9 @@ export class ResultsScene extends Phaser.Scene {
       this.stageFor = null;
       return;
     }
-    if (this.stageFor === r) return;
-    this.stageFor = r;
+    const rk = JSON.stringify([r!.title, r!.subtitle, r!.rows, r!.final]);
+    if (this.stageFor === rk) return;
+    this.stageFor = rk;
     this.stage = 'game';
     this.stageTimer?.remove();
     const order = (): ('game' | 'board' | 'titles')[] => {
@@ -107,6 +118,8 @@ export class ResultsScene extends Phaser.Scene {
 
   private render(s: GameState) {
     this.scheduleStage(s);
+    // Hocke der Sieger: bei jeder Sendung, ohne die Tafeln neu aufzubauen
+    this.winners.pose(s.winnerStage);
     const r = s.results;
     const single = !!r && !r.final && !!r.points && !s.partyActive;
     const key = JSON.stringify(single ? [r, s.session, s.nochmal, s.turnier, this.stage] : [r, this.stage]);
@@ -118,6 +131,33 @@ export class ResultsScene extends Phaser.Scene {
     const rk = r ? JSON.stringify([r.title, r.subtitle, r.rows, r.final]) : '';
     this.anim = !!r && rk !== this.revealKey && this.stage === 'game';
     if (r) this.revealKey = rk;
+    this.winnerAt = null;
+    this.renderContent(s, single);
+    this.placeWinners(s);
+  }
+
+  /**
+   * Siegerbühne zum Ergebnis: neue Sieger treten nach dem Trommelwirbel auf (zusammen mit Platz 1), danach stehen
+   * sie über alle Stufen hinweg da – am Rand, im Endstand oben auf dem Podest. Bäume/Büsche am Rand weichen.
+   */
+  private placeWinners(s: GameState) {
+    const r = s.results;
+    const ids = (r && s.winnerStage?.ids) || [];
+    const fresh = this.winners.setWinners(ids, this.revealKey);
+    this.winners.layout(!ids.length ? 'none' : r!.final && this.stage === 'game' ? 'podium' : 'side');
+    if (fresh && ids.length) this.winners.reveal(this.anim && this.winnerAt !== null ? this.winnerAt : 0);
+    const { left, right } = this.winners.sides();
+    for (const p of this.sideProps.L) p.setVisible(!left);
+    for (const p of this.sideProps.R) p.setVisible(!right);
+  }
+
+  /** Sieger stehen am Rand (Tafeln mit Titeln etwas schmaler) */
+  private sideStage(s: GameState) {
+    return !!s.winnerStage?.ids.length;
+  }
+
+  private renderContent(s: GameState, single: boolean) {
+    const r = s.results;
     if (!r) return;
     if (this.stage === 'titles') return this.renderTitles(s);
     if (single) return this.renderSingle(s);
@@ -201,7 +241,8 @@ export class ResultsScene extends Phaser.Scene {
     this.layer.add(ink(this, WORLD.W / 2, 22, `${s.evening?.games ?? 0} Spiele heute – und das bleibt hängen:`, { wrap: 340 }));
     const rowH = titles.length > 4 ? 36 : 40;
     const top = 48;
-    const x = 40, w = 400;
+    // Mit Siegerbühne am Rand bleiben die Kacheln zwischen den Bühnen
+    const x = this.sideStage(s) ? 60 : 40, w = this.sideStage(s) ? 360 : 400;
     const animate = this.stage === 'titles';
     titles.forEach((t, i) => {
       const y = top + i * rowH;
@@ -325,6 +366,7 @@ export class ResultsScene extends Phaser.Scene {
   /** Trommelwirbel bis zum Sieger, dann Fanfare + Ansage */
   private revealSound(plan: { winnerAt: number; hasWinner: boolean }, winners: string[], announce: boolean) {
     if (!plan.hasWinner) return;
+    this.winnerAt = plan.winnerAt;
     sfx('drumroll', { delay: Math.max(0, plan.winnerAt / 1000 - DRUMROLL_S) });
     this.at(plan.winnerAt, () => {
       sfx('fanfare');
@@ -371,6 +413,8 @@ export class ResultsScene extends Phaser.Scene {
     const baseY = 214;
     const crate = ensureTex(this, 'crate', O.crate);
     const units: { place: number; c: C }[] = [];
+    // Sieger auf der Siegerbühne stehen als eigene Figuren oben (winnerStage.ts) – hier nur die übrigen
+    const staged = new Set(s.winnerStage?.ids ?? []);
     for (const slot of podium) {
       for (let k = 0; k < slot.h; k++) {
         for (const dx of [-16, 0, 16]) this.layer.add(this.add.image(slot.x + dx, baseY - k * 16, crate).setOrigin(0.5, 1));
@@ -383,7 +427,7 @@ export class ResultsScene extends Phaser.Scene {
       if (row.length) units.push({ place: slot.place, c: sc });
       row.slice(0, 3).forEach((rw, i) => {
         const p = playerById(rw.playerId);
-        if (!p) return;
+        if (!p || staged.has(rw.playerId)) return;
         const ox = (i - (Math.min(3, row.length) - 1) / 2) * 24;
         const f = figure(this, p.look, slot.x + ox, top, 2);
         sc.add(f);
