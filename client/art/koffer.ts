@@ -1,5 +1,5 @@
 import { C } from './palette';
-import { Pix, shade } from './pix';
+import { Pix, rng, shade } from './pix';
 import { KOFFER, KOFFER_ITEMS } from '../../shared/koffer';
 
 /** Grundfarben je Gepäckstück und Farbvariante (0–2) */
@@ -192,9 +192,72 @@ export function paintCar(p: Pix, ox: number, oy: number, b: number, color: strin
   }
 }
 
-/** Asphalt mit Mittelstreifen */
+/** Asphalt-Einfahrt mit Bordstein und gestrichelter Mittellinie */
 export function paintRoad(p: Pix, y: number, w: number, h: number) {
-  p.rect(0, y, w, h, '#57545c');
-  p.hline(0, y, w, '#7a7680');
-  for (let x = 4; x < w; x += 22) p.rect(x, y + Math.floor(h / 2), 10, 1, '#e8e2c8');
+  p.rect(0, y, w, h, '#5b5a62');
+  p.rect(0, y, w, 2, '#a9a6a0');
+  p.hline(0, y + 2, w, '#3a3840');
+  const r = rng(y * 7 + 3);
+  for (let i = 0; i < w / 5; i++) p.px(r() * w, y + 3 + r() * Math.max(1, h - 3), r() < 0.5 ? '#6b6a72' : '#4c4b53');
+  for (let x = 4; x < w; x += 22) p.rect(x, y + 2 + Math.floor((h - 2) / 2), 10, 1, '#d8d4c4');
+}
+
+/** Pflaster-Streifen unter dem Namensschild (hell, damit dunkle Schrift lesbar bleibt) */
+export function paintPaving(p: Pix, y: number, w: number, h: number) {
+  p.rect(0, y, w, h, '#cdc9c2');
+  p.hline(0, y, w, '#a9a6a0');
+  for (let yy = y + 5, k = 0; yy < y + h; yy += 5, k++) {
+    p.hline(0, yy, w, '#bab6af');
+    for (let x = (k % 2) * 6; x < w; x += 12) p.vline(x, yy - 5 + 1, 5, '#bab6af');
+  }
+}
+
+/**
+ * Reihenhauszeile im Morgendunst, Boden bei y = ground: Giebel, Garagentor, Haustür, Hecke,
+ * dazwischen Briefkasten und Straßenlaterne. Bewusst blass, damit der Kofferraum davor führt.
+ */
+export function paintHouses(p: Pix, x0: number, x1: number, ground: number, maxH: number, seed: number) {
+  const rnd = rng(seed);
+  const walls = ['#d9b8a0', '#e4d2a8', '#c9b4aa', '#d8c4b0', '#bcc6c4'];
+  const roofs = ['#8a5a52', '#7a6a72', '#86605a'];
+  const HW = 46;
+  const H = Math.max(18, Math.min(46, maxH));
+  const roofH = Math.round(H * 0.3);
+  const wallH = H - roofH;
+  const dark = '#4a3d44';
+  let i = 0;
+  for (let x = x0 - 6; x < x1; x += HW, i++) {
+    const wall = walls[Math.floor(rnd() * walls.length)];
+    const roof = roofs[Math.floor(rnd() * roofs.length)];
+    const top = ground - wallH;
+    p.rect(x, top, HW, wallH, wall);
+    p.rect(x, top, HW, 1, shade(wall, 1.2));
+    p.vline(x, top, wallH, dark).vline(x + HW - 1, top, wallH, dark);
+    // Satteldach
+    for (let r = 0; r < roofH; r++) p.rect(x + r * 2, top - roofH + r, HW - r * 4 > 0 ? HW - r * 4 : 0, 1, r < 1 ? dark : roof);
+    p.rect(x + HW / 2 - 1, top - roofH - 1, 2, 2, dark);
+    // Garagentor links
+    const gw = Math.round(HW * 0.46);
+    const gh = Math.round(wallH * 0.62);
+    p.rect(x + 4, ground - gh, gw, gh, '#8d929c');
+    for (let yy = ground - gh + 3; yy < ground; yy += 3) p.hline(x + 4, yy, gw, '#6f7480');
+    p.rect(x + 3, ground - gh - 1, gw + 2, 1, dark).vline(x + 3, ground - gh, gh, dark).vline(x + 4 + gw, ground - gh, gh, dark);
+    // Haustür rechts + Fenster
+    const dx = x + 4 + gw + 6;
+    p.rect(dx, ground - gh + 1, 6, gh - 1, ['#7a4a3a', '#3f6a5a', '#3a4f7a'][i % 3]).px(dx + 4, ground - gh * 0.5, '#f2d27a');
+    p.rect(dx - 1, ground - gh, 8, 1, dark);
+    if (wallH > 22) p.rect(x + HW - 12, top + 4, 8, 7, '#a8d4ea').hline(x + HW - 12, top + 7, 8, dark).vline(x + HW - 8, top + 4, 7, dark);
+    if (wallH > 22) p.rect(x + 8, top + 4, 8, 7, '#a8d4ea').hline(x + 8, top + 7, 8, dark).vline(x + 12, top + 4, 7, dark);
+  }
+  // Hecken, Briefkästen, Laternen vor den Häusern
+  for (let x = x0; x < x1; x += HW) {
+    const hx = x + HW - 10;
+    p.rect(hx, ground - 5, 12, 5, '#5f8a54').rect(hx + 1, ground - 6, 10, 1, '#74a066').hline(hx, ground - 1, 12, '#3f6a3c');
+    if (rnd() < 0.5) {
+      p.rect(x + 2, ground - 7, 1, 7, dark).rect(x, ground - 10, 5, 3, '#c8483c').hline(x, ground - 10, 5, dark);
+    } else if (rnd() < 0.5) {
+      p.vline(x + 1, ground - 20, 20, '#3d3d48').rect(x - 2, ground - 22, 6, 3, '#f6e8a8').hline(x - 2, ground - 23, 6, '#3d3d48');
+    }
+  }
+  p.rect(x0, ground, x1 - x0, 1, '#4a3d44');
 }
