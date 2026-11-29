@@ -7,7 +7,7 @@ import { haptic } from '../haptic';
 
 /**
  * Schwebender Joystick für Smash/Bogen/Zauber – jetzt der gemeinsame aus stick.ts
- * (Deadzone, mitziehender Ring, input-reset). Der alte Ring im Markup wird ersetzt.
+ * (Deadzone, fester Ring, input-reset). Der alte Ring im Markup wird ersetzt.
  */
 export function floatingStick(zone: HTMLElement, onMove: (x: number, y: number) => void) {
   zone.querySelector('.sm-ring')?.remove();

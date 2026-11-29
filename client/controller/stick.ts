@@ -1,7 +1,8 @@
 /**
  * Ein schwebender Stick für alle Joystick-Spiele: Wo der Daumen in der Zone aufsetzt, ist die Mitte.
- * So muss man keinen Kreis treffen und kann auf den TV schauen. Zieht der Daumen über den Rand hinaus,
- * wandert der Ring mit (`trailing`), man muss nie „zurückgreifen“.
+ * So muss man keinen Kreis treffen und kann auf den TV schauen. Danach steht der Ring fest – zieht der Daumen
+ * über den Rand hinaus, bleibt es einfach voller Ausschlag (Marlon, 29.11.: „Der Stick sollte in keinem Spiel
+ * mitwandern“). Mitwandern gibt es nur noch auf ausdrücklichen Wunsch (`trailing: true`).
  *
  * - Deadzone 0,18 (danach auf 0…1 umskaliert), Werte auf 2 Nachkommastellen gerundet
  * - gedrosselt: große Richtungswechsel sofort, kleine höchstens alle 50 ms (`every`), beim Halten alle 250 ms erneut
@@ -28,7 +29,7 @@ export interface StickOpts {
   axis?: 'x' | 'xy';
   /** Auslenkung in px für vollen Ausschlag (Standard 46) */
   radius?: number;
-  /** Ring folgt dem Daumen, wenn er über den Radius hinauszieht (Standard: an) */
+  /** Ring folgt dem Daumen, wenn er über den Radius hinauszieht (Standard: aus – der Ring steht fest) */
   trailing?: boolean;
   /** Kleinste Änderung, die (gedrosselt) gesendet wird – kleiner = feinere Vorschau auf dem TV (Standard 0,08) */
   step?: number;
@@ -43,7 +44,7 @@ const DEAD = 0.18;
 export function stickZone(zone: HTMLElement, onMove: (x: number, y: number) => void, opts: StickOpts = {}) {
   const R = opts.radius ?? 46;
   const axis = opts.axis ?? 'xy';
-  const trailing = opts.trailing ?? true;
+  const trailing = opts.trailing ?? false;
   const step = opts.step ?? 0.08;
   const every = opts.every ?? 50;
   zone.classList.add('st-zone');
