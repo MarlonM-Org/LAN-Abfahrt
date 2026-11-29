@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-29T15:20+00:00",
+  "updated": "2026-11-29T16:40+00:00",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
@@ -19,14 +19,6 @@
       "kind": "smash",
       "title": "Smash-Arena: neue Bühnen mit eigenem Stil",
       "detail": "Neue Bühnen statt Strand/Pool, Strandbar bleibt höchstens als eine von mehreren.",
-      "branch": "claude/magical-faraday-f881v6",
-      "since": "2026-11-29"
-    },
-    {
-      "type": "in Arbeit · Claude",
-      "kind": null,
-      "title": "Bestandsaufnahme: wo steckt noch Strand/Urlaub drin?",
-      "detail": "Alle Spiele mit Screenshots durchgehen, Strand-/Urlaubs-Elemente auflisten und pro Spiel einen eigenen Stil vorschlagen – als eigene Seite zum Entscheiden.",
       "branch": "claude/magical-faraday-f881v6",
       "since": "2026-11-29"
     }
@@ -178,14 +170,20 @@
       "size": "L",
       "kind": null,
       "title": "Eigener Stil pro Spiel statt Strand-Thema überall",
-      "detail": "Marlon (29.11.): „Das Strand-Theme finde ich overall eher nervig. Alle Maps und Spiele sollten den eigenen Stil haben – das Strand-Thema muss nicht übergreifend sein.“ Bomben-Arena („Bomben-Werk“) und Fallen-Parcours (vier neue Karten) in #127 umgesetzt.",
+      "detail": "Marlon (29.11.): „Das Strand-Theme finde ich overall eher nervig. Alle Maps und Spiele sollten den eigenen Stil haben – das Strand-Thema muss nicht übergreifend sein.“ Bomben-Arena („Bomben-Werk“) und Fallen-Parcours (vier neue Karten) in #127 umgesetzt. Bestandsaufnahme mit Screenshots, Befund und Stil-Vorschlag pro Spiel: https://claude.ai/artifact/4AwqJYBGGVJASEaq7V3RwD (29.11.: 22 Spiele stark, 13 mittel, 29 kaum betroffen).",
       "steps": [
         "Stufe 3 · Smash-Arena: neue Bühnen mit eigenem Stil statt Strandbar/Pool-Party, Spezialmoves der normalen Figuren ohne Urlaubs-Items ← Claude",
-        "Stufe 4 · Bestandsaufnahme aller Spiele mit Screenshots, wo Strand/Urlaub nur Deko ist (u. a. Sumo-Steg, Wackel-Prügelei „Steg überm Meer“, Kopfball/Kopf-Korb, Wackelturm „Urlaubsgepäck“, Minigolf, Urlaubs-Fangen, Urlaubsflieger, Mäxchen am Pool, Strand-Band, Verräter „Poolnudeln“), dann pro Spiel einen eigenen Stil festlegen und umsetzen – Titel mit Urlaubs-Vorsilbe (Karte „Neues Framing“, Stufe 3) gleich mit ← Claude"
+        "Stufe 4 · Schnelle Gewinne (nur Texte): Teamnamen „Team Sonne/Meer“, Reste wie „STRAND-BOWLING“/„BOULE AM STRAND“, Titel ohne Urlaubs-Vorsilbe, Rollen- und Item-Namen, Brett-Texte, Songtitel – Entscheidung von Marlon über die Bestandsaufnahme",
+        "Stufe 5 · Neue Kulissen nach Wirkung: Sportabend (Bowling, Boule, Darts, Minigolf), Ballspiele (Kopfball, Kopf-Korb, Auto-Fußball), Kart-Strecken, Flunkyball, Bogen-Arena, Rate-/Partyspiele, Ferienhaus-Familie (Mord, Verräter, Spion, Mäxchen, Versteckspiel, Fangen)"
       ]
     }
   ],
   "done": [
+    {
+      "title": "Bestandsaufnahme Strand-Thema: alle 64 Spiele + 10 übergreifende Bildschirme mit Screenshots, Befund, Stil-Vorschlag und Aufwand (https://claude.ai/artifact/4AwqJYBGGVJASEaq7V3RwD)",
+      "pr": null,
+      "date": "2026-11-29"
+    },
     {
       "title": "Stick wandert in keinem Spiel mehr mit: setzt dort auf, wo der Daumen hinkommt, und bleibt dann stehen (Auto-Fußball fiel besonders auf)",
       "pr": 127,
