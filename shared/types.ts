@@ -753,13 +753,13 @@ export interface GolfState {
 
 // ------------------------------------------------------------------ Controller-Spiele: Ententeich
 
-/** duck/gull/flamingo = Vögel (Punkte), float = Badegast/Schwimmring (Strafe!) */
+/** duck/gull/flamingo = Vögel (Punkte; `flamingo` = Reiher, ID historisch), float = Angler im Boot (Strafe!) */
 export type EntenKind = 'duck' | 'gull' | 'flamingo' | 'float';
 
 export interface EntenTarget {
   id: number;
   kind: EntenKind;
-  /** Optik-Variante (z. B. Badegast auf Quietscheente vs. Schwimmring) */
+  /** Optik-Variante (z. B. Angler mit Fischerhut, Cap oder Südwester) */
   look: number;
   x: number;
   y: number;
@@ -813,6 +813,7 @@ export interface EntenState {
 // ------------------------------------------------------------------ Verräter im Ferienhaus
 
 export type TttRole = 'innocent' | 'traitor' | 'detective';
+/** `pistol` = Korkenpistole, `coconut` = Kerzenleuchter (IDs historisch) */
 export type TttWeapon = 'pistol' | 'coconut';
 export type TttItemKind = TttWeapon | 'medkit';
 export type TttShopItem = 'trap' | 'cloak' | 'radio' | 'blackout';
@@ -1099,6 +1100,7 @@ export interface ParcoursState {
 
 // ------------------------------------------------------------------ Controller-Spiele: Kart-Rennen
 
+/** `coconut` = Bombe, `gull` = Krähe (IDs historisch) */
 export type KartItem = 'coconut' | 'banana' | 'ice' | 'gull';
 
 export interface KartCar {
@@ -2002,7 +2004,7 @@ export interface BogenPlayer {
   /** Restliche Abklingzeit des Ausweichens (ms) */
   cd: number;
   arrows: number;
-  /** Übrige Wasserbomben-Pfeile bzw. Doppelpfeil-Schüsse */
+  /** Übrige Farbbeutel-Pfeile bzw. Doppelpfeil-Schüsse */
   bombs: number;
   double: number;
   shield: boolean;

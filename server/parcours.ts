@@ -511,7 +511,7 @@ export class ParcoursGame implements MiniGame {
       }
     }
 
-    // Kokosnuss-Kanonen
+    // Kanonen
     for (const c of this.parts) {
       if (c.type !== 'cannon') continue;
       const next = this.nextFire.get(c.id) ?? now;

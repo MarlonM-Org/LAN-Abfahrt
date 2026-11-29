@@ -199,9 +199,10 @@ export function arrowPix(bomb: boolean): Pix {
   p.rect(1, 2, 10, 1, '#d39a5c');
   p.px(4, 2, '#8d5629');
   if (bomb) {
-    // Wasserbombe als Spitze
-    p.disc(11.5, 2.5, 2.4, '#3f8fe0');
-    p.px(11, 1, '#bfe6f7');
+    // Farbbeutel als Spitze (zugebunden am Schaft)
+    p.disc(11.5, 2.5, 2.4, '#e0559e');
+    p.px(11, 1, '#f6a6cf').px(12, 1, '#f6a6cf');
+    p.px(9, 2, '#f4efe2');
   } else {
     // Saugnapf
     p.rect(11, 1, 1, 3, '#a8342a');
@@ -223,7 +224,7 @@ export function bowPix(): Pix {
   return p;
 }
 
-/** Schatztruhe (Strandkiste) – 16 × 13 */
+/** Schatztruhe (Holzkiste) – 16 × 13 */
 export function chestPix(): Pix {
   const p = new Pix(16, 13);
   p.rect(1, 5, 14, 8, C.wood);
@@ -237,12 +238,28 @@ export function chestPix(): Pix {
   return p;
 }
 
+/** Runder Holzschild mit Eisenrand und Buckel – 9 × 11 (wird neben der Figur getragen) */
+export function shieldPix(): Pix {
+  const p = new Pix(9, 11);
+  p.ellipse(4.5, 5.5, 4.4, 5.4, '#7f7b73');
+  p.overlayOn(() => {
+    p.ellipse(4.5, 5.5, 3.4, 4.4, C.wood);
+    p.vline(2, 0, 11, C.woodDark).vline(6, 0, 11, C.woodDark);
+    p.vline(3, 1, 3, C.woodLight).vline(7, 2, 2, C.woodLight);
+    p.disc(4.5, 5.5, 1.5, C.gold);
+    p.px(4, 5, '#fff1b0');
+    p.px(1, 3, '#cfcbc1');
+  });
+  p.outline(C.outline);
+  return p;
+}
+
 /** Kleines Pfeil-Symbol für die HUD-Leiste – 3 × 9 (senkrecht) */
 export function quiverIconPix(bomb: boolean): Pix {
   const p = new Pix(5, 11);
   p.rect(2, 2, 1, 7, '#d39a5c');
   p.rect(1, 8, 1, 2, '#e0503f').rect(3, 8, 1, 2, '#e0503f');
-  if (bomb) p.disc(2.5, 1.5, 1.6, '#3f8fe0');
+  if (bomb) p.disc(2.5, 1.5, 1.6, '#e0559e');
   else p.rect(1, 0, 3, 2, '#e0503f');
   p.outline(C.outline);
   return p;
