@@ -113,7 +113,7 @@ export function pickUmzug(s: UmzugState): Screen {
         if (!st || !p) return;
         const hs = st.houses[p.k];
         q(root, '.timer').textContent = `${Math.ceil(st.endsIn / 1000)}s`;
-        q(root, '.score').textContent = st.teams ? `Sonne ${st.houses[0].score} : ${st.houses[1].score} Meer` : `${hs.score} Pkt · noch ${hs.left}`;
+        q(root, '.score').textContent = st.teams ? `${TEAM_INFO.A.short} ${st.houses[0].score} : ${st.houses[1].score} ${TEAM_INFO.B.short}` : `${hs.score} Pkt · noch ${hs.left}`;
         const item = p.g !== null ? st.items.find((i) => i.id === p.g) : undefined;
         const k = item ? item.k : -1;
         if (k !== heldKey) {

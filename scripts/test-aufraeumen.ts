@@ -248,7 +248,7 @@ console.log('Bots – mit dem Besen voran zum Korb:');
     const sc = api.score();
     const per = ids.length === 1 ? sc.A : Math.min(sc.A, sc.B);
     const need = ids.length === 1 ? 8 : 5;
-    check(per >= need, `${ids.length} Bot(s), ${secs} s: Sonne ${sc.A}${ids.length > 1 ? ` · Meer ${sc.B}` : ''} Teile (mindestens ${need} pro Team)`);
+    check(per >= need, `${ids.length} Bot(s), ${secs} s: Gelb ${sc.A}${ids.length > 1 ? ` · Blau ${sc.B}` : ''} Teile (mindestens ${need} pro Team)`);
     game.dispose();
   }
   Math.random = orig;

@@ -10,7 +10,7 @@ import { BAZOOKA, GRENADE, IGEL, IGEL_TAUNTS, PUNCH, type Mask, applyOp, buildTe
 import { randomLook } from '../shared/avatar';
 import { BOULE, bouleAim, bouleDist, boulePowerFor } from '../shared/boule';
 import type { BouleState } from '../shared/types';
-import { FLUNKY_THROWERS, flunkyBotThrow } from '../shared/flunky';
+import { FLUNKY_THROWERS, TEAM_INFO, flunkyBotThrow } from '../shared/flunky';
 import { ARCADE_GROUPS, ITEM_INFO, KURVE, ROOMS, TTT, TURM, turmCellOffsets, turmSnapX } from '../shared/games';
 import { type TrailCursor, ingestTrail, walkLine } from '../shared/kurve';
 import { lightSwitch, lineFree, nextWaypoint, roomAt, roomInner } from '../shared/house';
@@ -912,7 +912,7 @@ export class Bot {
       const it = s.intro;
       this.once(`intro-${it.seq}`, async () => {
         if (this.leader) {
-          const teams = it.teams ? ` · ${it.teams.label} (Sonne ${it.teams.A.length} / Meer ${it.teams.B.length})` : '';
+          const teams = it.teams ? ` · ${it.teams.label} (${TEAM_INFO.A.short} ${it.teams.A.length} / ${TEAM_INFO.B.short} ${it.teams.B.length})` : '';
           const humans = it.ids.filter((id) => !s.players.find((p) => p.id === id)?.bot).length;
           const what = it.warm ? 'Aufwärmrunde' : 'Regelkarte';
           this.opts.log?.(`[${new Date().toLocaleTimeString()}] ${what}: ${it.kind}${it.short ? ' (bekannt)' : ''}${teams}${humans ? ` – wartet auf ${humans} Mensch(en)` : ''}`);

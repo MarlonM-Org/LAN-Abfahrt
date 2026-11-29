@@ -55,7 +55,7 @@ interface P extends KbPlayer {
 
 /**
  * Kopfball-Duell (à la Head Soccer) und Kopf-Korb (à la Head Basketball) – eine Engine, zwei Spiele.
- * Seitenansicht, Figuren mit Riesenköpfen. Team Sonne (links) gegen Team Meer (rechts), alle gleichzeitig im Feld.
+ * Seitenansicht, Figuren mit Riesenköpfen. Team Gelb (links) gegen Team Blau (rechts), alle gleichzeitig im Feld.
  * Laufen (Stick), springen (SPRUNG oder Stick hoch), SCHUSS: Fuß raus (Fußball) bzw. Wurf im Bogen zum Korb.
  * Anstoß bzw. Einwurf: am Anfang per Los, nach jedem Tor/Korb das Team, das kassiert hat – der Ball schwebt in
  * seiner Hälfte, bis ihn jemand berührt, die Gegner bleiben so lange drüben.
@@ -387,7 +387,7 @@ export class KopfballGame implements MiniGame {
         const dx = q.x - p.x;
         const d = Math.abs(dx);
         if (d >= min) continue;
-        // Ganz übereinander: das Team bestimmt die Seite (Sonne nach links)
+        // Ganz übereinander: das Team bestimmt die Seite (Gelb nach links)
         const s = d > 0.01 ? Math.sign(dx) : p.t === 'A' ? 1 : -1;
         const push = (min - d) / 2;
         p.x -= s * push;

@@ -251,7 +251,7 @@ function buildAim(team: Team) {
   };
 }
 
-/** Kleine Anzeige des Zielpfeils – so gedreht wie am TV (Team Sonne wirft nach rechts, Team Meer nach links) */
+/** Kleine Anzeige des Zielpfeils – so gedreht wie am TV (Team Gelb wirft nach rechts, Team Blau nach links) */
 function drawAimDial(c: HTMLCanvasElement, team: Team, aim: number) {
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   const w = Math.max(120, c.clientWidth);

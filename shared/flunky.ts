@@ -72,9 +72,13 @@ export const RUN_TAPS = FLUNKY.RUN_TAPS;
  */
 export const FLUNKY_AIM_IDLE_MS: number | null = null;
 
-export const TEAM_INFO: Record<Team, { name: string; color: string; colorNum: number }> = {
-  A: { name: 'Team Sonne', color: '#f4c542', colorNum: 0xf4c542 },
-  B: { name: 'Team Meer', color: '#3fa7e0', colorNum: 0x3fa7e0 },
+/**
+ * Teamnamen und -farben aller Team-Spiele: `name` für Sätze („Team Gelb gewinnt!“), `short` für knappe Anzeigen
+ * („Gelb 3 : 2 Blau“), `dot` als Farbmarker vor Namen/Punkten
+ */
+export const TEAM_INFO: Record<Team, { name: string; short: string; dot: string; color: string; colorNum: number }> = {
+  A: { name: 'Team Gelb', short: 'Gelb', dot: '🟡', color: '#f4c542', colorNum: 0xf4c542 },
+  B: { name: 'Team Blau', short: 'Blau', dot: '🔵', color: '#3fa7e0', colorNum: 0x3fa7e0 },
 };
 
 export const otherTeam = (t: Team): Team => (t === 'A' ? 'B' : 'A');
@@ -187,7 +191,7 @@ export function flunkyDev(team: Team, slantDeg: number): number {
   const a = Math.abs(slantDeg);
   if (!Number.isFinite(a) || a <= 5) return 0;
   const dev = (Math.sign(slantDeg) * (a - 5) * 0.15 * Math.PI) / 180;
-  // aus Werfersicht rechts = am TV unten (Team Sonne) bzw. oben (Team Meer)
+  // aus Werfersicht rechts = am TV unten (Team Gelb) bzw. oben (Team Blau)
   return clamp(dev * fwd(team), -FLUNKY.DEV_MAX, FLUNKY.DEV_MAX);
 }
 

@@ -2,8 +2,8 @@
  * Auto-Fußball: Konstanten, Spielfeld-Geometrie und Zustandstypen.
  * Wird von Server (Physik), TV (Zeichnen), Handy und Bots benutzt – keine DOM-/Node-Imports.
  *
- * Draufsicht, Welt 480 × 270. Team Sonne (A) verteidigt das linke Tor und spielt nach rechts,
- * Team Meer (B) umgekehrt. Das Feld bleibt immer gleich groß (der TV zeigt das ganze Feld),
+ * Draufsicht, Welt 480 × 270. Team Gelb (A) verteidigt das linke Tor und spielt nach rechts,
+ * Team Blau (B) umgekehrt. Das Feld bleibt immer gleich groß (der TV zeigt das ganze Feld),
  * nur die Tore werden mit der Teamgröße breiter (mehr Autos = mehr Gedränge vor dem Tor).
  */
 import type { Team } from './types';

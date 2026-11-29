@@ -115,7 +115,7 @@ interface P {
  * Umzugschaos: Das Ferienhaus muss leer sein, bevor der Vermieter kommt. Leichte Sachen trägt man
  * (und wirft sie – gern durchs Fenster), Schweres packt man zu zweit an den Enden an und zerrt es
  * durch die Türrahmen. Physik (matter-js) läuft auf dem Server; bis 6 Spieler ein Haus, ab 7 zwei
- * Häuser nebeneinander (Team Sonne gegen Team Meer).
+ * Häuser nebeneinander (Team Gelb gegen Team Blau).
  */
 export class UmzugGame implements MiniGame {
   readonly kind = 'umzug' as const;

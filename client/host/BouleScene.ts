@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { BouleState, BouleTrack, GameState, Point } from '../../shared/types';
-import { WORLD } from '../../shared/flunky';
+import { TEAM_INFO, WORLD } from '../../shared/flunky';
 import { BOULE, bouleDist } from '../../shared/boule';
 import { bouleBall, cochonnet, paintBoulePitch } from '../art/boule';
 import { crown } from '../art/objects';
@@ -364,7 +364,7 @@ export class BouleScene extends Phaser.Scene {
     if (!want) return;
     this.intro.add(panel(this, 80, 80, 320, 112));
     this.intro.add(ink(this, 240, 92, 'BOULE AM STRAND', { size: 16, color: RED_INK }));
-    const mode = st.teams ? 'Team Sonne gegen Team Meer' : 'Jeder gegen jeden';
+    const mode = st.teams ? `${TEAM_INFO.A.name} gegen ${TEAM_INFO.B.name}` : 'Jeder gegen jeden';
     this.intro.add(
       ink(this, 240, 118, `${mode}.\nKugeln ans Schweinchen legen!\nWer NICHT vorn liegt, wirft.\nLegen = Bogen · Schießen = hart\nBis ${st.target} Punkte, max. ${st.maxEnds} Aufnahmen.`),
     );

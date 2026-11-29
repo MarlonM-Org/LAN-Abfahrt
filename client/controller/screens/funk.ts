@@ -53,8 +53,8 @@ function head(): { root: HTMLElement; update: (st: FunkState) => void } {
   return {
     root: box,
     update: (st) => {
-      q(box, '.fk-A').textContent = `☀ ${st.score.A}`;
-      q(box, '.fk-B').textContent = `🌊 ${st.score.B}`;
+      q(box, '.fk-A').textContent = `${TEAM_INFO.A.dot} ${st.score.A}`;
+      q(box, '.fk-B').textContent = `${TEAM_INFO.B.dot} ${st.score.B}`;
       q(box, '.fk-round').textContent = `Runde ${st.round}/${st.rounds}`;
       q(box, '.timer').textContent = timerText();
     },
@@ -449,7 +449,7 @@ function buildReveal() {
         <p>Ziel ${Math.round(r.target)} · Zeiger ${Math.round(r.dial)}</p>
         <p>${escapeHtml(betLine)}</p>
         <h2 class="${mineGain ? 'yellow' : ''}">${mineGain ? `Euer Team: +${mineGain}` : 'Euer Team: diesmal nichts'}</h2>
-        <p>Stand: ☀ ${st.score.A} – ${st.score.B} 🌊${st.funker === me ? ' · Danke, Funker!' : ''}</p>
+        <p>Stand: ${TEAM_INFO.A.dot} ${st.score.A} – ${st.score.B} ${TEAM_INFO.B.dot}${st.funker === me ? ' · Danke, Funker!' : ''}</p>
       </div>
     `),
   );

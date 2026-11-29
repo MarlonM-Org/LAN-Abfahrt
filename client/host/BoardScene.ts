@@ -639,7 +639,7 @@ export class BoardScene extends Phaser.Scene {
         ring.fillStyle(TEAM_INFO[t].colorNum, 0.25).fillEllipse(tok.x, tok.y + 3, 24, 12);
         this.introLayer.add(ring);
         this.tweens.add({ targets: ring, alpha: 0.35, duration: 420, yoyo: true, repeat: 3 });
-        this.juice.float(tok.x, tok.y - 44, t === 'A' ? 'SONNE' : 'MEER', TEAM_INFO[t].color);
+        this.juice.float(tok.x, tok.y - 44, TEAM_INFO[t].short.toUpperCase(), TEAM_INFO[t].color);
       }
     }
   }

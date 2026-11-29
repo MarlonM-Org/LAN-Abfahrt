@@ -24,7 +24,7 @@ function newGame(kind: 'kopfball' | 'kopfkorb', ids = ['a', 'b'], extra: Partial
     isConnected: () => true,
     nameOf: (id) => id,
     mode: 'arcade',
-    // Feste Teams: a, c, e … = Sonne (links), b, d, f … = Meer (rechts)
+    // Feste Teams: a, c, e … = Gelb (links), b, d, f … = Blau (rechts)
     warmTeams: { A: ids.filter((_, i) => i % 2 === 0), B: ids.filter((_, i) => i % 2 === 1), label: '' },
     ...extra,
   };
@@ -44,7 +44,7 @@ console.log('Anstoß / Einwurf:');
     seen[t.kick]++;
     game.dispose();
   }
-  check(seen.A > 60 && seen.B > 60, `erster Anstoß per Los (Sonne ${seen.A}×, Meer ${seen.B}× von 200)`);
+  check(seen.A > 60 && seen.B > 60, `erster Anstoß per Los (Gelb ${seen.A}×, Blau ${seen.B}× von 200)`);
 
   // Countdown → Anstoß mit schwebendem Ball in der Hälfte des Teams mit Anstoß
   const { game, t } = newGame('kopfball');
@@ -100,7 +100,7 @@ console.log('Anstoß / Einwurf:');
   check(g2.t.score.A === 3 && g2.t.score.B === 3, `Spielstand stimmt (${g2.t.score.A}:${g2.t.score.B})`);
   g2.game.dispose();
 
-  // Korb: Ball fällt durch den Ring von Meer → 2 Punkte Sonne, Einwurf Meer (und umgekehrt)
+  // Korb: Ball fällt durch den Ring von Blau → 2 Punkte Gelb, Einwurf Blau (und umgekehrt)
   const k2 = newGame('kopfkorb');
   const kf = k2.t.field;
   const res: string[] = [];
@@ -139,10 +139,10 @@ console.log('\nTore und Körbe:');
   t.setBall(f.goalLine.A + 30, G - KB.GOAL_H - 30, -260, -40);
   t.step(40);
   check(t.sub === 'play' && t.score.B === 0, 'Ball über die Latte: kein Tor');
-  // Ball unter der Latte ins linke Tor → Punkt für Meer
+  // Ball unter der Latte ins linke Tor → Punkt für Blau
   t.setBall(f.goalLine.A + 30, G - 30, -320, -60);
   t.step(20);
-  check(t.score.B === 1 && t.sub === 'goal', 'Ball unter der Latte ins linke Tor: Tor für Team Meer');
+  check(t.score.B === 1 && t.sub === 'goal', 'Ball unter der Latte ins linke Tor: Tor für Team Blau');
   game.dispose();
 
   // Lattentreffer prallt ab
@@ -230,11 +230,11 @@ console.log('\nSteuerung:');
   t.step(1);
   check(t.ball.vx > 250 && t.ball.vy < -100, `SCHUSS: Ball fliegt nach rechts oben (vx ${t.ball.vx.toFixed(0)}, vy ${t.ball.vy.toFixed(0)})`);
   t.pad('a', { kick: false });
-  // Meer schießt nach links
+  // Blau schießt nach links
   t.setBall(f.x1 - 40 - 16, G - KB.BALL_R);
   t.pad('b', { kick: true });
   t.step(1);
-  check(t.ball.vx < -250, `SCHUSS von Team Meer geht nach links (vx ${t.ball.vx.toFixed(0)})`);
+  check(t.ball.vx < -250, `SCHUSS von Team Blau geht nach links (vx ${t.ball.vx.toFixed(0)})`);
   t.pad('b', { kick: false });
   // Abklingzeit: sofort nochmal drücken schießt nicht
   t.setBall(f.x1 - 40 - 16, G - KB.BALL_R);
@@ -253,7 +253,7 @@ console.log('\nSteuerung:');
       break;
     }
   }
-  check(up && t.ball.vx > 0, `Kopfball: Ball prallt vom Kopf nach oben, Richtung Meer-Tor (vx ${t.ball.vx.toFixed(0)})`);
+  check(up && t.ball.vx > 0, `Kopfball: Ball prallt vom Kopf nach oben, Richtung Blau-Tor (vx ${t.ball.vx.toFixed(0)})`);
   // Sprung per Knopf und per Stick hoch
   t.setPlayer('a', f.mid - 40);
   t.pad('a', { jump: true });
@@ -293,7 +293,7 @@ console.log('\nSpielende und Aufwärmrunde:');
     t.step(Math.ceil((KB.GOAL_MS + KB.KICKOFF_MS) / KB.TICK_MS) + 3);
     if (t.sub !== 'over') t.begin();
   }
-  check(t.sub === 'over' && t.winner === 'A', `${KB.TARGET.fuss} Tore: Team Sonne gewinnt (${t.score.A}:${t.score.B})`);
+  check(t.sub === 'over' && t.winner === 'A', `${KB.TARGET.fuss} Tore: Team Gelb gewinnt (${t.score.A}:${t.score.B})`);
   game.dispose();
   void results;
 
@@ -319,7 +319,7 @@ console.log('\nSpielende und Aufwärmrunde:');
   q.t.step(5);
   gone = true;
   q.t.step(2);
-  check(q.t.sub === 'over' && q.t.winner === 'A', 'Meer 15 s offline: Team Sonne gewinnt');
+  check(q.t.sub === 'over' && q.t.winner === 'A', 'Blau 15 s offline: Team Gelb gewinnt');
   q.game.dispose();
 }
 

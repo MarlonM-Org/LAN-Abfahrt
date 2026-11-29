@@ -4,7 +4,7 @@
  *
  * Draufsicht in Welt-Pixeln (480 × 270). Ein Haus ist ein Kachelraster (TILE px), Spalte c / Zeile r
  * liegt bei x0 + c·TILE … x0 + (c+1)·TILE bzw. Y0 + r·TILE. Ab 7 Spielern gibt es zwei gespiegelte
- * Häuser nebeneinander (Team Sonne links, Team Meer rechts).
+ * Häuser nebeneinander (Team Gelb links, Team Blau rechts).
  */
 import type { Team } from './types';
 
@@ -146,7 +146,7 @@ export const UMZUG_LAYOUTS = {
       [K.PFLANZE, 30, 15, 0, 6],
     ] as [number, number, number, number, number][],
   },
-  /** Ab 7 Spielern: zwei kleine Häuser nebeneinander (je 20 × 20 Kacheln, Team Meer gespiegelt) */
+  /** Ab 7 Spielern: zwei kleine Häuser nebeneinander (je 20 × 20 Kacheln, Team Blau gespiegelt) */
   small: {
     grid: [
       'gggggggggggggggggggg',
@@ -199,7 +199,7 @@ export type UmzugLayoutId = keyof typeof UMZUG_LAYOUTS;
 export const umzugRows = (layout: UmzugLayoutId) => UMZUG_LAYOUTS[layout].grid.length;
 export const umzugCols = (layout: UmzugLayoutId) => UMZUG_LAYOUTS[layout].grid[0].length;
 
-/** Raster eines Hauses, Team Meer gespiegelt (Zeilen rückwärts) */
+/** Raster eines Hauses, Team Blau gespiegelt (Zeilen rückwärts) */
 export function umzugGrid(layout: UmzugLayoutId, mirror: boolean): string[] {
   const g = UMZUG_LAYOUTS[layout].grid;
   return mirror ? g.map((row) => [...row].reverse().join('')) : g;

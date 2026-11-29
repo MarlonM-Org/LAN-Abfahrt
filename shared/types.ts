@@ -2898,7 +2898,7 @@ export interface WerwarsPrivate {
 
 /**
  * Vorgegebene Teams für ein Minispiel („2 gegen 2“, „1 gegen 3“). Das Spielbrett leitet sie aus der Feldfarbe ab
- * (`Board.teamsByField()`): Rot = Team Sonne (A), Blau/Start = Team Meer (B), Ereignisfeld = kleinere Seite.
+ * (`Board.teamsByField()`): Rot = Team Gelb (A), Blau/Start = Team Blau (B), Ereignisfeld = kleinere Seite.
  * Bei ungleichen Teams startet das kleinere mit Vorsprung (`teamHandicap()` in `shared/games.ts`) und bekommt
  * bei Sieg doppelte Münzen.
  */
