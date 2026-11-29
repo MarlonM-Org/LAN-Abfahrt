@@ -32,7 +32,7 @@ export const tourRoundMs = (players: number) => Math.max(360000, Math.min(480000
  * und Reise (Flughafen, Hotel, Hütte …); Strand/Meer nur noch vereinzelt.
  */
 export const TOUR_LOCATIONS: { name: string; roles: string[] }[] = [
-  { name: 'Bahnhof', roles: ['Zugbegleiterin', 'Pendler mit Coffee-to-go', 'Stimme der Durchsage', 'Brezel-Verkäufer am Gleis', 'Fahrgast, der dem Zug nachrennt', 'Wartende bei 40 Minuten Verspätung', 'Taube'] },
+  { name: 'Waschsalon', roles: ['Student mit Wäscheberg', 'Rentnerin, die der Trommel zuschaut', 'Besitzer mit Kleingeld-Schürze', 'Jemand, der eine Socke sucht', 'Pärchen beim ersten Date', 'Wartender mit Kreuzworträtsel', 'Waschmaschine im Schleudergang'] },
   { name: 'Ballermann-Bude', roles: ['Schlagersänger', 'Kellner mit Sangria-Eimer', 'Kegelclub-Präsident', 'Türsteher', 'Junggesellin mit Krone', 'Polizistin', 'Strohhalm-Verkäufer'] },
   { name: 'Baumarkt', roles: ['Fachverkäufer in Latzhose', 'Heimwerker-Papa', 'Paar, das Wandfarben aussucht', 'Kunde mit einer Schraube in der Hand', 'Gabelstaplerfahrerin', 'Opa, der alles besser weiß', 'Grill-Vorführer am Eingang'] },
   { name: 'Bürgeramt', roles: ['Sachbearbeiterin', 'Wartender mit Nummer 437', 'Kunde ohne Termin', 'Wachmann am Eingang', 'Mann mit falschem Formular', 'Student, der sich ummeldet', 'Kaputter Nummern-Automat'] },
