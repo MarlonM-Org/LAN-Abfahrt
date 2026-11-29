@@ -39,7 +39,7 @@ const BIRDS: EntenKind[] = ['duck', 'gull', 'flamingo'];
 
 /**
  * Ententeich (Duck-Hunt-Hommage): Alle zielen gleichzeitig mit dem Handy auf den TV.
- * Enten, Möwen (klauen Pommes) und Reiher geben Punkte, Angler im Boot kosten Punkte.
+ * Enten, Möwen und Reiher geben Punkte, Angler im Boot kosten Punkte.
  * Der Server prüft Treffer anhand der eigenen Zielpositionen (mit kurzem Rückblick gegen Lag).
  */
 export class EntenGame implements MiniGame {
