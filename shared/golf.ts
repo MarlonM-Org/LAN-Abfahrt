@@ -152,7 +152,7 @@ const base = (): Pick<GolfHole, 'blocks' | 'bumpers' | 'sand' | 'water' | 'bridg
   deco: [],
 });
 
-/** Die 6 Löcher des Urlaubs-Minigolfplatzes */
+/** Die 6 Löcher des Minigolfplatzes */
 export const GOLF_HOLES: GolfHole[] = [
   {
     ...base(),
@@ -194,7 +194,7 @@ export const GOLF_HOLES: GolfHole[] = [
   },
   {
     ...base(),
-    name: 'Sandbank',
+    name: 'Bunker',
     par: 3,
     tee: { x: 66, y: 201 },
     cup: { x: 366, y: 88 },
@@ -219,7 +219,7 @@ export const GOLF_HOLES: GolfHole[] = [
   },
   {
     ...base(),
-    name: 'Lagune',
+    name: 'Brücke',
     par: 3,
     tee: { x: 66, y: 200 },
     cup: { x: 408, y: 100 },
@@ -239,7 +239,7 @@ export const GOLF_HOLES: GolfHole[] = [
   },
   {
     ...base(),
-    name: 'Surfbrett',
+    name: 'Schranke',
     par: 3,
     tee: { x: 66, y: 148 },
     cup: { x: 404, y: 118 },

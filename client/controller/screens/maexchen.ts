@@ -6,7 +6,7 @@ import { haptic } from '../haptic';
 import { unlockAudio } from '../audio';
 
 /**
- * Mäxchen am Pool am Handy (hochkant): schütteln (oder Becher antippen) = glauben & würfeln,
+ * Mäxchen am Handy (hochkant): schütteln (oder Becher antippen) = glauben & würfeln,
  * AUFDECKEN!, unter dem Becher heimlich die Würfel ansehen (gedrückt halten) und einen Wert ansagen.
  */
 

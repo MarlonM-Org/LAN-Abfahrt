@@ -64,7 +64,7 @@ function perfToAudio(ctx: AudioContext, perf: number): number {
   return naive - Math.min(0.3, Math.max(0, lat));
 }
 
-/** Strand-Band am TV: Bühne bei Sonnenuntergang, bis zu 12 wippende Musiker, Groove der Band, Stimmung im Publikum */
+/** Garagen-Band am TV: Bühne bei Sonnenuntergang, bis zu 12 wippende Musiker, Groove der Band, Stimmung im Publikum */
 export class BandScene extends Phaser.Scene {
   private juice!: Juice;
   private tags!: NameTags;
@@ -122,7 +122,7 @@ export class BandScene extends Phaser.Scene {
     const palmR = this.add.image(458, S.SAND + 8, ensureTex(this, 'bd_palmR', () => palm(9))).setOrigin(0.5, 1).setDepth(-900).setFlipX(true);
     sway(this, [palmL, palmR], { angle: 1.6 });
     // Banner-Schrift + Fackelflammen
-    ink(this, 240, S.BEAM + 10, 'STRAND-BAND', { color: RED_INK }).setDepth(-500);
+    ink(this, 240, S.BEAM + 10, 'GARAGEN-BAND', { color: RED_INK }).setDepth(-500);
     for (const x of [13, WORLD.W - 11]) {
       const f = this.add.ellipse(x, S.FLOOR - 58, 6, 9, 0xffa040).setDepth(-500);
       this.tweens.add({ targets: f, scaleY: 1.35, scaleX: 0.8, duration: 160, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
@@ -343,7 +343,7 @@ export class BandScene extends Phaser.Scene {
     this.juice.banner('Applaus!', `${st.bandAcc} % getroffen · Groove-Serie ${st.bestGroove}`, 2200);
     this.juice.burst(240, 120, 'confetti', 40);
     sfx('cheer');
-    say('Applaus für die Strand-Band!');
+    say('Applaus für die Garagen-Band!');
     this.crowdCheer();
     // Ausklingen lassen, dann leise abräumen
     this.time.delayedCall(1200, () => {

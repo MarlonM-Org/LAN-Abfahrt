@@ -634,7 +634,7 @@ canvas.sky { width: 100%; image-rendering: auto; border: 3px solid var(--wood-da
 @keyframes en-bang { 0% { filter: brightness(1.8); transform: translateY(3px); } 100% { filter: none; transform: none; } }
 .en-motion { background: var(--sea); min-height: 30vh; font-size: 16px; }
 
-/* ---------------------------------------------------------------- Verräter im Ferienhaus (quer) */
+/* ---------------------------------------------------------------- Verräter in der Villa (quer) */
 .lx.ttt-lx { --lx-l: 40%; --lx-r: 32%; }
 .ttt-top { color: var(--ink); font-size: 9px; }
 .ttt-top .hearts { color: #c0392b; font-size: 14px; letter-spacing: 2px; }
@@ -1246,7 +1246,7 @@ textarea.sp-input {
 .sp-vote:disabled { opacity: 0.4; }
 .sp-input:disabled { opacity: 0.6; }
 
-/* ---------------------------------------------------------------- Urlaubs-Fangen (quer) */
+/* ---------------------------------------------------------------- Phantom-Jagd (quer) */
 .fg-role { text-align: center; color: #fff4d6; }
 .fg-role.runner { background: #c98a10; }
 .fg-role.hunter { background: var(--red); }
@@ -1424,7 +1424,7 @@ body:has(#app .k3) .pl-fab { right: auto; left: calc(50% + 50px); top: calc(var(
 .sq-answer.active:disabled { opacity: 1; }
 .sq-next { min-height: 26vh; background: #e46e98; box-shadow: inset 0 4px 0 #f59ab9, inset 0 -6px 0 #b0306a, 0 3px 0 var(--outline); }
 
-/* ---------------------------------------------------------------- Urlaubs-Minigolf
+/* ---------------------------------------------------------------- Minigolf
    Quer im Querlayout .lx: links die Bahn (= Zugfeld, ganze Fläche), rechts Status, Feedback, Sensor, VIP-Knopf. */
 .lx.gf-lx { --lx-r: 31%; grid-template-areas: "head head" "left right"; grid-template-columns: minmax(0, 1fr) var(--lx-r); }
 .gf-lx .lx-head .gf-sw { width: 12px; height: 12px; border-width: 2px; }
@@ -1495,7 +1495,7 @@ button.gf-vip.armed { background: var(--red); box-shadow: inset 0 3px 0 #e86a5c,
 .gf-row.gf-head { font-size: 8px; color: var(--ink-soft); }
 .gf-row.gf-head b { font-size: 8px; color: var(--ink-soft); }
 
-/* ---------------------------------------------------------------- Werwölfe im Ferienhaus */
+/* ---------------------------------------------------------------- Werwölfe im Dorf */
 .ww-card {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   min-height: 84px; padding: 10px; text-align: center; cursor: pointer;

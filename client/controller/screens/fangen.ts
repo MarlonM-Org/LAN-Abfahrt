@@ -8,7 +8,7 @@ import { stickZone } from '../stick';
 import { haptic } from '../haptic';
 
 const HEAT_CSS = ['#5aa0e8', '#f2e05a', '#f0973a', '#e0402f'];
-const HEAT_TEXT = ['Kalt ... hier ist niemand.', 'Lau – irgendwo in der Nähe?', 'Warm! Er ist ganz nah!', 'HEISS! Direkt neben dir!'];
+const HEAT_TEXT = ['Kalt ... hier ist niemand.', 'Lau – irgendwo in der Nähe?', 'Warm! Es ist ganz nah!', 'HEISS! Direkt neben dir!'];
 
 const cur = () => (store.state?.mini?.kind === 'fangen' ? store.state.mini.state : null);
 const runnersOf = (s: FangenState) => (s.runners?.length ? s.runners : [s.runner]);
@@ -28,11 +28,11 @@ export function pickFangen(s: FangenState): Screen {
     const all = s.outcomes ?? [o];
     if (!isRunner && all.length > 1) {
       const caught = all.filter((x) => x.caught);
-      const mine = caught.some((x) => x.by === id) ? 'Du hast einen Animateur gefangen!' : caught.length === all.length ? 'Beide geschnappt!' : caught.length ? 'Einer ist euch entwischt!' : 'Beide sind euch entwischt!';
+      const mine = caught.some((x) => x.by === id) ? 'Du hast ein Phantom gefangen!' : caught.length === all.length ? 'Beide geschnappt!' : caught.length ? 'Einer ist euch entwischt!' : 'Beide sind euch entwischt!';
       const detail = all.map((x) => (x.caught ? `${nameOf(x.by)} fängt ${nameOf(x.runner)}` : `${nameOf(x.runner)} entkommt`)).join(' · ');
       return [`fg-end-${s.round}`, message(mine, `${detail}. Gleich: nächste Runde.`)];
     }
-    const mine = isRunner ? (o.caught ? 'Du wurdest geschnappt!' : 'Du bist entkommen!') : o.caught ? (o.by === id ? 'Du hast den Animateur gefangen!' : 'Euer Team hat ihn!') : 'Er ist euch entwischt!';
+    const mine = isRunner ? (o.caught ? 'Du wurdest geschnappt!' : 'Du bist entkommen!') : o.caught ? (o.by === id ? 'Du hast das Phantom gefangen!' : 'Euer Team hat es!') : 'Es ist euch entwischt!';
     const detail = o.caught ? `${nameOf(o.by)} hat ${nameOf(o.runner)} nach ${Math.round(o.survivedMs / 1000)}s gefangen.` : `${nameOf(o.runner)} war ${Math.round(o.survivedMs / 1000)}s unsichtbar.`;
     return [`fg-end-${s.round}`, message(mine, `${detail} Gleich: nächste Runde.`)];
   }
@@ -63,7 +63,7 @@ function buildRunner() {
   // Quer: die private Karte bekommt die ganze Mitte (≈ 2× so groß wie hochkant), Stick links, ABLENKUNG rechts
   const root = el(`
     <div class="lx fg-lx fg-run">
-      <div class="lx-head"><span class="lx-tag fg-role runner">ANIMATEUR</span><span class="timer"></span><span class="fg-round"></span><span class="hint fg-hint grow"></span></div>
+      <div class="lx-head"><span class="lx-tag fg-role runner">PHANTOM</span><span class="timer"></span><span class="fg-round"></span><span class="hint fg-hint grow"></span></div>
       <div class="lx-left fg-stick"><span class="st-label">LAUFEN</span></div>
       <div class="lx-mid"><div class="fg-map"><canvas width="480" height="${FANGEN.ROWS * FANGEN.TILE}"></canvas></div></div>
       <div class="lx-right"><button class="big-btn fg-decoy">ABLENKUNG<br/><small>falsche Spur</small></button></div>
@@ -125,7 +125,7 @@ function buildRunner() {
       ctx.stroke();
       if (pl) ctx.drawImage(avatarImg(pl.look), Math.round(h.x - AV_W / 2), Math.round(h.y - oy + 6 - AV_H));
     }
-    // Der andere Animateur (ab 7 Spielern): grauer Ring, durchgestrichen wenn gefangen
+    // Das andere Phantom (ab 7 Spielern): grauer Ring, durchgestrichen wenn gefangen
     if (priv?.mate) {
       const mx = priv.mate.x;
       const my = priv.mate.y - oy;
@@ -173,7 +173,7 @@ function buildHunter() {
       <div class="lx-left fg-stick"><span class="st-label">LAUFEN</span></div>
       <div class="lx-mid">
         <div class="fg-heat"><b></b><small></small></div>
-        <p class="hint">Der Animateur ist auf dem TV unsichtbar! Achtet auf Fußspuren – und ruft euch zu, bei wem es warm wird.</p>
+        <p class="hint">Das Phantom ist auf dem TV unsichtbar! Achtet auf Fußspuren – und ruft euch zu, bei wem es warm wird.</p>
       </div>
       <div class="lx-right"><button class="big-btn dash fg-sprint">SPRINT</button></div>
     </div>

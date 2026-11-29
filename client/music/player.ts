@@ -163,7 +163,7 @@ export interface PlayOptions {
   /** Metronom-Klick auf jeden Schlag */
   click?: boolean;
   /**
-   * Eigene Ausgänge pro Song-Teil statt `musicBus` (z. B. Strand-Band: jede Spur einzeln leiser/dumpfer).
+   * Eigene Ausgänge pro Song-Teil statt `musicBus` (z. B. Garagen-Band: jede Spur einzeln leiser/dumpfer).
    * Fehlende Teile gehen wie bisher auf den Musik-Bus.
    */
   out?: Partial<Record<'lead' | 'bass' | 'harmony' | 'kick' | 'snare' | 'hat', AudioNode>>;

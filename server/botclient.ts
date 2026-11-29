@@ -156,7 +156,7 @@ export class Bot {
   private aim = { x: 200, y: 135 };
   private aimTarget: number | null = null;
   private lastFire = 0;
-  /** Gedächtnis für "Verräter im Ferienhaus" */
+  /** Gedächtnis für "Verräter in der Villa" */
   private ttt = { round: 0, grudges: new Set<string>(), lastAttack: 0, goal: null as { x: number; y: number } | null, stuckX: 0, stuckY: 0, stuckAt: 0, hunt: null as { x: number; y: number; at: number } | null, lightGoal: false };
   /** Versteckspiel: Plan des Verstecker-Bots bzw. Gedächtnis des Sucher-Bots */
   vs = {
@@ -181,7 +181,7 @@ export class Bot {
   private sm: SmashMem = { shieldUntil: 0, lastJump: 0, lastA: 0, lastB: 0, stick: '', stickAt: 0, aUntil: 0, bUntil: 0 };
   /** Smash-Arena: einmal gewählte Figur (bleibt den Abend über wie bei den Menschen) */
   private smashPick: SmashCharId | null = null;
-  /** Urlaubs-Fangen: Gedächtnis des Bots (nur, was auch auf dem TV zu sehen ist) */
+  /** Phantom-Jagd: Gedächtnis des Bots (nur, was auch auf dem TV zu sehen ist) */
   private fg: FangenMemory = { round: 0, seen: new Set(), goal: null, until: 0 };
   /** Sprüche-Duell: bereits erledigte Antworten/Abstimmungen */
   private quipDone = new Set<string>();
@@ -2457,7 +2457,7 @@ export function randomDrawing(): PostDrawing {
   return { s: strokes };
 }
 
-// ---------------------------------------------------------------- Urlaubs-Fangen
+// ---------------------------------------------------------------- Phantom-Jagd
 
 interface FangenMemory {
   round: number;
@@ -3135,7 +3135,7 @@ function tourBot(bot: Bot, st: TourState) {
   }
 }
 
-// ------------------------------------------------------------------ Werwölfe im Ferienhaus
+// ------------------------------------------------------------------ Werwölfe im Dorf
 
 /**
  * Bots können nicht diskutieren: Wölfe wählen ein zufälliges Nicht-Wolf-Opfer (und schließen sich

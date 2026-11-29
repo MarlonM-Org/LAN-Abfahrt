@@ -254,7 +254,7 @@ export class AutoballScene extends Phaser.Scene {
     this.intro.add(panel(this, 50, 64, 380, 140, 'dark'));
     this.intro.add(txt(this, WORLD.W / 2, 74, 'AUTO-FUSSBALL', { size: 16, color: GOLD }));
     const lines = [
-      'Schiebt den Wasserball ins Tor des',
+      'Schiebt den Riesenball ins Tor des',
       'anderen Teams!',
       '',
       `${TEAM_INFO.A.short.toUpperCase()} spielt nach rechts ->`,

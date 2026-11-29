@@ -7,7 +7,7 @@ import {
 import { STEPS_PER_BAR, type Song } from '../shared/music';
 
 /**
- * Tests ohne Browser für die Strand-Band: `npm run test:band`
+ * Tests ohne Browser für die Garagen-Band: `npm run test:band`
  * - jeder Song: Länge, Schlussakkord; jede Instrumentenspur spielbar (Noten, Mindestabstand, Dichte, Bahnen,
  *   Halte-Noten mit Pause danach) und jede Note liegt auf einem Ton/Schlag, der wirklich im Song erklingt
  * - Besetzung (Vorschlag, Obergrenze), kompletter Ablauf mit Wertung, Groove und Band-Bonus

@@ -4,7 +4,7 @@ import { WOLF, WOLF_ROLES, type WolfCause, type WolfPrivate, type WolfRole, type
 import { type MiniCtx, type MiniGame, Timers, asRecord, endsIn, groupByScore, phaseTimer, shuffle, waitLabel } from './minigame';
 
 /**
- * Werwölfe im Ferienhaus – Werwolf ohne Spielleiter.
+ * Werwölfe im Dorf – Werwolf ohne Spielleiter.
  *
  * Nacht: Alle tippen heimlich am Handy (Wölfe ein Opfer, die Seherin einen Blick,
  * alle anderen einen „Verdacht“), danach entscheidet die Hexe. Morgen: Tote werden
@@ -12,7 +12,7 @@ import { type MiniCtx, type MiniGame, Timers, asRecord, endsIn, groupByScore, ph
  * Das Dorf gewinnt, wenn alle Wölfe tot sind; die Wölfe, sobald sie mindestens so viele sind wie der Rest.
  *
  * Wer offline ist, blockiert nichts (seine Stimme fehlt einfach, jede Phase hat einen Timer);
- * wer entfernt wird, verlässt das Ferienhaus (zählt als tot).
+ * wer entfernt wird, verlässt das Dorf (zählt als tot).
  */
 export class WerwolfGame implements MiniGame {
   readonly kind = 'werwolf' as const;
@@ -161,7 +161,7 @@ export class WerwolfGame implements MiniGame {
   playerDisconnected(id: string) {
     const s = this.state;
     if (s.sub === 'over' || !this.roles.has(id)) return;
-    // Entfernt (nicht nur kurz offline) → verlässt das Ferienhaus
+    // Entfernt (nicht nur kurz offline) → verlässt das Dorf
     if (this.ctx.isGone?.(id) && s.alive[id]) {
       this.kill(id, 'left');
       if (s.sub === 'hunter' && s.hunter === id && !s.shotDone) return this.hunterShot(null);
@@ -407,11 +407,11 @@ export class WerwolfGame implements MiniGame {
     const wolves = alive.filter((id) => this.roles.get(id) === 'wolf').length;
     const others = alive.length - wolves;
     if (wolves === 0) {
-      this.end('dorf', this.wolves().length > 1 ? 'Alle Werwölfe sind enttarnt – endlich Ruhe im Ferienhaus!' : 'Der Werwolf ist enttarnt – endlich Ruhe im Ferienhaus!');
+      this.end('dorf', this.wolves().length > 1 ? 'Alle Werwölfe sind enttarnt – endlich Ruhe im Dorf!' : 'Der Werwolf ist enttarnt – endlich Ruhe im Dorf!');
       return true;
     }
     if (wolves >= others) {
-      this.end('wolf', 'Die Werwölfe haben das Ferienhaus übernommen!');
+      this.end('wolf', 'Die Werwölfe haben das Dorf übernommen!');
       return true;
     }
     return false;

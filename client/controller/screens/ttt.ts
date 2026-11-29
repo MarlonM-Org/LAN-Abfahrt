@@ -58,7 +58,7 @@ function buildRoles(s: TttState) {
   const root = el(`
     <div class="ttt-roles">
     <div class="ttt-roles-a">
-      <h1>VERRÄTER IM<br/>FERIENHAUS</h1>
+      <h1>VERRÄTER IN<br/>DER VILLA</h1>
       <h2>Runde ${s.round} von ${s.rounds}</h2>
       <p>Halte den Knopf gedrückt, damit niemand mitliest.</p>
       <div class="slot"></div>

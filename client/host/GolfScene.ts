@@ -22,7 +22,7 @@ const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 const MAX_P = 12;
 
 /**
- * Urlaubs-Minigolf (TV): Loch von oben, alle Bälle gleichzeitig. Der Server simuliert in Echtzeit und
+ * Minigolf (TV): Loch von oben, alle Bälle gleichzeitig. Der Server simuliert in Echtzeit und
  * schickt nur Ballpositionen; Leuchtturm-Flügel und Surfbrett rechnet die Szene aus der Lochzeit `t` aus.
  * Bälle stoßen sich an (Server) – angestoßene Bälle rollen hier einfach mit, die Zielhilfe endet am ersten Ball.
  */
@@ -488,7 +488,7 @@ export class GolfScene extends Phaser.Scene {
     if (!want) return;
     this.bg.setTexture(this.holeTex(0));
     this.intro.add(panel(this, 70, 58, 340, 150));
-    this.intro.add(ink(this, 240, 70, 'URLAUBS-MINIGOLF', { size: 16, color: RED_INK }));
+    this.intro.add(ink(this, 240, 70, 'MINIGOLF', { size: 16, color: RED_INK }));
     this.intro.add(
       ink(
         this,

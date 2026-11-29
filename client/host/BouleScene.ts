@@ -363,7 +363,7 @@ export class BouleScene extends Phaser.Scene {
     this.intro.removeAll(true).setVisible(want);
     if (!want) return;
     this.intro.add(panel(this, 80, 80, 320, 112));
-    this.intro.add(ink(this, 240, 92, 'BOULE AM STRAND', { size: 16, color: RED_INK }));
+    this.intro.add(ink(this, 240, 92, 'BOULE', { size: 16, color: RED_INK }));
     const mode = st.teams ? `${TEAM_INFO.A.name} gegen ${TEAM_INFO.B.name}` : 'Jeder gegen jeden';
     this.intro.add(
       ink(this, 240, 118, `${mode}.\nKugeln ans Schweinchen legen!\nWer NICHT vorn liegt, wirft.\nLegen = Bogen · Schießen = hart\nBis ${st.target} Punkte, max. ${st.maxEnds} Aufnahmen.`),

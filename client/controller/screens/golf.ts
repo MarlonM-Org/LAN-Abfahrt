@@ -10,7 +10,7 @@ import { localPoint } from '../stick';
 import { NEON, golfNeon } from '../../art/golf';
 
 /**
- * Urlaubs-Minigolf am Handy – quer wie die Bahn auf dem TV (Welt-x = Bildschirm-x), damit Ziehen und Schlag
+ * Minigolf am Handy – quer wie die Bahn auf dem TV (Welt-x = Bildschirm-x), damit Ziehen und Schlag
  * dieselbe Richtung haben: links die Bahn als Zugfeld (Schleuder: vom Ziel weg zurückziehen, loslassen),
  * rechts Status, Feedback, Bewegungssensor (Erlaubnis per Tipp) und für den VIP „Nächstes Loch“.
  */
@@ -96,7 +96,7 @@ function buildIntro(s: GolfState) {
   const possible = sensorPossible();
   const root = el(`
     <div class="center gf-intro">
-      <h2>Urlaubs-Minigolf!</h2>
+      <h2>Minigolf!</h2>
       <p>${s.holes} Löcher, alle putten gleichzeitig. Halte das Handy quer: Finger aufs grüne Feld, vom Ziel weg zurückziehen wie eine Schleuder, loslassen – je weiter, desto fester. Bälle stoßen sich an! Wasser kostet einen Schlag, max. ${GOLF.MAX_STROKES} Schläge pro Loch.</p>
       ${possible ? '<button class="gf-ask">📱 Bewegungssensor aktivieren</button><small class="gf-sstat"></small>' : `<small class="gf-sstat">${escapeHtml(sensorStatus().text)}</small>`}
     </div>

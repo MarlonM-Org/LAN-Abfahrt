@@ -24,7 +24,7 @@ interface HunterSprite {
 }
 
 /**
- * TV-Ansicht von Urlaubs-Fangen: Die Fänger sind sichtbar, der Flüchtling NICHT.
+ * TV-Ansicht der Phantom-Jagd: Die Fänger sind sichtbar, der Flüchtling NICHT.
  * Hinweise: kurz sichtbare Fußspuren und ein farbiger "warm/kalt"-Ring unter jedem Fänger.
  */
 export class FangenScene extends Phaser.Scene {
@@ -135,7 +135,7 @@ export class FangenScene extends Phaser.Scene {
     }
   }
 
-  /** Gefangene (schon während der Jagd) bzw. am Rundenende alle Animateure zeigen */
+  /** Gefangene (schon während der Jagd) bzw. am Rundenende alle Phantome zeigen */
   private syncReveals(st: FangenState) {
     const list = st.outcomes ?? (st.outcome ? [st.outcome] : []);
     for (const o of list) {
@@ -204,7 +204,7 @@ export class FangenScene extends Phaser.Scene {
       const big = txt(this, WORLD.W / 2, 106, runnerName, { size: 16, color: GOLD });
       if (big.width > 340) big.setScale(340 / big.width);
       this.overlay.add(big);
-      this.overlay.add(txt(this, WORLD.W / 2, 128, ids.length > 1 ? 'sind die Animateure und verstecken sich!' : 'ist der Animateur und versteckt sich!', { color: '#fff4d6' }));
+      this.overlay.add(txt(this, WORLD.W / 2, 128, ids.length > 1 ? 'sind die Phantome und verstecken sich!' : 'ist das Phantom und versteckt sich!', { color: '#fff4d6' }));
       this.overlay.add(txt(this, WORLD.W / 2, 146, `Fänger: Augen zu ... ${Math.max(1, Math.ceil(st.endsIn / 1000))}`, { color: '#ffb867' }));
     } else if ((st.sub === 'roundEnd' || st.sub === 'over') && st.outcome) {
       const list = st.outcomes?.length ? st.outcomes : [st.outcome];
@@ -232,7 +232,7 @@ export class FangenScene extends Phaser.Scene {
     const ids = st.runners?.length ? st.runners : [st.runner];
     const runnerName = ids.map((id) => tagName(playerById(id)?.name ?? '?')).join(' + ');
     this.hud.add(txt(this, 4, 3, `Runde ${st.round}/${st.rounds}`, { origin: [0, 0], color: '#fff4d6' }));
-    const head = txt(this, WORLD.W / 2, 3, `${ids.length > 1 ? 'Animateure' : 'Animateur'}: ${runnerName}`, { color: GOLD });
+    const head = txt(this, WORLD.W / 2, 3, `${ids.length > 1 ? 'Phantome' : 'Phantom'}: ${runnerName}`, { color: GOLD });
     if (head.width > 240) head.setScale(240 / head.width);
     this.hud.add(head);
     if (st.sub === 'chase') {

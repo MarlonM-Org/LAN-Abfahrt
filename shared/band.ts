@@ -1,5 +1,5 @@
 /**
- * Strand-Band (`band`): Rhythmus-Party für viele. Ein eingebauter Song läuft am TV, jedes Handy ist ein Instrument
+ * Garagen-Band (`band`): Rhythmus-Party für viele. Ein eingebauter Song läuft am TV, jedes Handy ist ein Instrument
  * mit eigener Notenspur. Hier liegt alles, was Server, TV, Handy und Bots gleich sehen müssen – vor allem die
  * Notenspuren: Sie werden deterministisch aus den Kanälen des Songs (Song-Format v2) erzeugt, deshalb stehen sie
  * nicht im Zustand (12 Spuren à ~150 Noten wären bei jedem Treffer ~30 KB) – jeder rechnet seine Spur selbst aus.
@@ -85,7 +85,7 @@ export const BAND = {
   BONUS_BARS: [[16, 3], [10, 2], [6, 1]] as [number, number][],
 };
 
-/** Songs der Strand-Band (eingebaut, damit jedes Gerät die Spuren selbst ausrechnen kann) */
+/** Songs der Garagen-Band (eingebaut, damit jedes Gerät die Spuren selbst ausrechnen kann) */
 export const BAND_SONGS = ['sport', 'wasser', 'western', 'igelkrieg', 'poolparty', 'strandpromenade'];
 
 export interface BandNote {
@@ -138,7 +138,7 @@ export interface BandState {
   /** Groove: Takte am Stück, in denen die Band genau genug war (aktuell + beste Serie) */
   groove: number;
   bestGroove: number;
-  /** Stimmung am Strand (0–100), folgt jedem Treffer */
+  /** Stimmung im Publikum (0–100), folgt jedem Treffer */
   energy: number;
   /** Zuletzt ausgewerteter Takt (für Effekte am TV), `acc` = Trefferquote in % */
   lastBar: { bar: number; ok: boolean; acc: number } | null;

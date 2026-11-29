@@ -348,7 +348,7 @@ export class BowlingGame implements MiniGame {
             return [id, `${this.total(id)} Pins${n ? ` · ${n}× Strike` : ''}`];
           }),
         ),
-        subtitle: `${this.ctx.nameOf(best)} ist König der Strandbahn! (${this.frames} Frames)`,
+        subtitle: `${this.ctx.nameOf(best)} ist König der Bahn! (${this.frames} Frames)`,
       }),
     );
   }

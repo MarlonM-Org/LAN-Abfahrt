@@ -229,7 +229,7 @@ export interface SprintState {
   points: Record<string, number>;
 }
 
-// ------------------------------------------------------------------ Mord im Ferienhaus
+// ------------------------------------------------------------------ Mord im Herrenhaus
 
 export type MurderSub = 'roles' | 'tasks' | 'meeting' | 'vote' | 'ejected' | 'over';
 
@@ -810,7 +810,7 @@ export interface EntenState {
   laughSeq: number;
 }
 
-// ------------------------------------------------------------------ Verräter im Ferienhaus
+// ------------------------------------------------------------------ Verräter in der Villa
 
 export type TttRole = 'innocent' | 'traitor' | 'detective';
 export type TttWeapon = 'pistol' | 'coconut';
@@ -1685,7 +1685,7 @@ export interface PixelPrivate {
   myVote: number | null;
 }
 
-// ------------------------------------------------------------------ Controller-Spiele: Urlaubs-Fangen
+// ------------------------------------------------------------------ Controller-Spiele: Phantom-Jagd
 
 export interface FangenHunter {
   x: number;
@@ -1724,16 +1724,16 @@ export interface FangenState {
   endsIn: number;
   round: number;
   rounds: number;
-  /** Wer gerade Flüchtling ist (die Position bleibt geheim!); bei zwei Animateuren der erste */
+  /** Wer gerade Flüchtling ist (die Position bleibt geheim!); bei zwei Phantomen das erste */
   runner: string;
-  /** Alle Animateure der Runde (ab 7 Spielern zwei) */
+  /** Alle Phantome der Runde (ab 7 Spielern zwei) */
   runners: string[];
   hunters: Record<string, FangenHunter>;
   prints: FangenPrint[];
   points: Record<string, number>;
-  /** Nur in "roundEnd" / "over" (der erste Animateur) */
+  /** Nur in "roundEnd" / "over" (das erste Phantom) */
   outcome: FangenOutcome | null;
-  /** Ergebnisse pro Animateur – Gefangene erscheinen schon während der Jagd (dann ist die Position egal) */
+  /** Ergebnisse pro Phantom – Gefangene erscheinen schon während der Jagd (dann ist die Position egal) */
   outcomes: FangenOutcome[];
 }
 
@@ -1745,9 +1745,9 @@ export interface FangenPrivate {
   dir: 1 | -1;
   decoyLeft: number;
   decoyActive: boolean;
-  /** Schon gefangen (bei zwei Animateuren läuft die Runde weiter) */
+  /** Schon gefangen (bei zwei Phantomen läuft die Runde weiter) */
   caught?: boolean;
-  /** Der andere Animateur (ab 7 Spielern) */
+  /** Das andere Phantom (ab 7 Spielern) */
   mate?: { x: number; y: number; caught: boolean } | null;
 }
 
@@ -2770,7 +2770,7 @@ export interface LiederPrivate {
   botAnswer?: number;
 }
 
-// ------------------------------------------------------------------ Mäxchen am Pool (Würfel-Bluff)
+// ------------------------------------------------------------------ Mäxchen (Würfel-Bluff)
 
 /** Eine Ansage: wer, welcher Wert (Rangfolge in `shared/maexchen.ts`) */
 export interface MaexClaim {

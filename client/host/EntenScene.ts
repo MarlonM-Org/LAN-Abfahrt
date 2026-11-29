@@ -295,7 +295,7 @@ export class EntenScene extends Phaser.Scene {
     let sub = '';
     if (st.sub === 'intro') {
       title = 'ENTENTEICH';
-      sub = 'Zielen & abdrücken!\nNicht auf die Badegäste!';
+      sub = 'Zielen & abdrücken!\nNicht auf die Leute!';
     } else if (st.sub === 'banner') {
       title = `WELLE ${st.wave}`;
       sub = st.waveName;
