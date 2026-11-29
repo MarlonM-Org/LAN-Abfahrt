@@ -14,7 +14,7 @@ import { FLUNKY_THROWERS, flunkyBotThrow } from '../shared/flunky';
 import { ARCADE_GROUPS, ITEM_INFO, KURVE, ROOMS, TTT, TURM, turmCellOffsets, turmSnapX } from '../shared/games';
 import { type TrailCursor, ingestTrail, walkLine } from '../shared/kurve';
 import { lightSwitch, lineFree, nextWaypoint, roomAt, roomInner } from '../shared/house';
-import { SMASH_STAGES, mainPlatform } from '../shared/smash';
+import { SMASH_STAGES, isGun, mainPlatform } from '../shared/smash';
 import { GEIST, inCone, navTarget, roomCenter } from '../shared/geist';
 import { CONSTELLATIONS, DESCENT, DESCENT_OBSTACLES, WRAP_DISTRACTORS, WRAP_RECIPE } from '../shared/dategames';
 import { PROPS, VS, type PropType, baseRect, canStand, judgeSpot, nextWaypoint as verstWaypoint, overlap, pickTarget, zoneAt } from '../shared/verstecken';
@@ -174,7 +174,7 @@ export class Bot {
   private kartItemAt = 0;
   private kartDrift = false;
   /** Kurzzeitgedächtnis für die Smash-Arena */
-  private sm = { shieldUntil: 0, lastJump: 0, lastA: 0, lastB: 0, stick: '', stickAt: 0 };
+  private sm: SmashMem = { shieldUntil: 0, lastJump: 0, lastA: 0, lastB: 0, stick: '', stickAt: 0, aUntil: 0 };
   /** Urlaubs-Fangen: Gedächtnis des Bots (nur, was auch auf dem TV zu sehen ist) */
   private fg: FangenMemory = { round: 0, seen: new Set(), goal: null, until: 0 };
   /** Sprüche-Duell: bereits erledigte Antworten/Abstimmungen */
@@ -2152,8 +2152,19 @@ export interface SmashBrainHost {
   send(action: string, payload?: unknown): void;
 }
 
-/** Smash-Arena-Bot: hinlaufen, hauen, manchmal blocken – und vor allem zurück auf die Bühne kommen */
-export function smashThink(bot: SmashBrainHost & { id: string }, mem: { shieldUntil: number; lastJump: number; lastA: number; lastB: number; stick: string; stickAt: number }, st: SmashState, me: SmashFighter) {
+export interface SmashMem {
+  shieldUntil: number;
+  lastJump: number;
+  lastA: number;
+  lastB: number;
+  stick: string;
+  stickAt: number;
+  /** SCHLAG gedrückt bis (Aufladen) – so lange nichts anderes drücken */
+  aUntil: number;
+}
+
+/** Smash-Arena-Bot: hinlaufen, hauen, manchmal blocken (oder aufladen, schießen) – und vor allem zurück auf die Bühne kommen */
+export function smashThink(bot: SmashBrainHost & { id: string }, mem: SmashMem, st: SmashState, me: SmashFighter) {
   const now = Date.now();
   const stage = SMASH_STAGES.find((x) => x.id === st.stage)!;
   const main = mainPlatform(stage);
@@ -2167,7 +2178,17 @@ export function smashThink(bot: SmashBrainHost & { id: string }, mem: { shieldUn
     mem.stickAt = now;
     bot.send('stick', { x, y });
   };
-  const btn = (b: string, x = 0, y = 0) => bot.send('btn', { b, down: true, x, y });
+  const btn = (b: string, x = 0, y = 0) => {
+    bot.send('btn', { b, down: true, x, y });
+    // SCHLAG wieder loslassen wie ein Mensch beim Tippen (sonst lädt jeder Seit-/Hoch-/Tiefschlag auf)
+    if (b === 'a') releaseA(30 + Math.random() * 40);
+  };
+  const releaseA = (ms: number) => {
+    mem.aUntil = now + ms;
+    setTimeout(() => bot.send('btn', { b: 'a', down: false }), ms);
+  };
+  // Lädt gerade einen Schlag auf: bis zum Loslassen nichts anderes drücken
+  if (now < mem.aUntil) return;
   if (me.anim === 'hurt' || me.anim === 'stun' || me.anim === 'dizzy') {
     stick(me.x < (left + right) / 2 ? 1 : -1, 0);
     return;
@@ -2209,11 +2230,11 @@ export function smashThink(bot: SmashBrainHost & { id: string }, mem: { shieldUn
   const dy = t.y - me.y;
   const sgn = dx >= 0 ? 1 : -1;
 
-  // Gegenstände
+  // Gegenstände: Waffen aufheben, Medikit nur mitnehmen, wenn es sich lohnt
   if (!me.hold) {
-    const it = st.items.find((i) => Math.abs(i.x - me.x) < 70 && Math.abs(i.y - me.y) < 30);
+    const it = st.items.find((i) => Math.abs(i.x - me.x) < 70 && Math.abs(i.y - me.y) < 30 && (i.type !== 'medikit' || me.pct > 25));
     if (it && Math.abs(dx) > 30) {
-      if (it.type !== 'ananas' && Math.abs(it.x - me.x) < 12 && now - mem.lastA > 250) {
+      if (it.type !== 'medikit' && Math.abs(it.x - me.x) < 12 && now - mem.lastA > 250) {
         mem.lastA = now;
         btn('a');
         return;
@@ -2221,7 +2242,17 @@ export function smashThink(bot: SmashBrainHost & { id: string }, mem: { shieldUn
       stick(it.x > me.x ? 1 : -1, 0);
       return;
     }
+  } else if (isGun(me.hold) && me.ammo) {
+    // Blaster/Raketenwerfer: schießen, wenn das Ziel ungefähr auf gleicher Höhe vor einem steht
+    const range = me.hold === 'blaster' ? 260 : 210;
+    const every = me.hold === 'blaster' ? 230 : 600;
+    if (Math.abs(dy) < 16 && Math.abs(dx) > 18 && Math.abs(dx) < range && now - mem.lastA > every) {
+      mem.lastA = now;
+      btn('a', sgn, 0);
+      return;
+    }
   } else if (Math.abs(dx) < 150 && Math.abs(dy) < 30 && now - mem.lastA > 300) {
+    // Granate oder leere Waffe: werfen
     mem.lastA = now;
     btn('a', sgn, 0);
     return;
@@ -2254,7 +2285,11 @@ export function smashThink(bot: SmashBrainHost & { id: string }, mem: { shieldUn
     else if (!me.ground && dy > 10) btn('a', 0, 1);
     else {
       const r = Math.random();
-      if (t.pct > 80 || r < 0.45) btn('a', sgn, 0);
+      if (me.ground && t.pct > 80 && r < 0.3) {
+        // Hohe Prozente: Seitwärtsschlag kurz aufladen
+        bot.send('btn', { b: 'a', down: true, x: sgn, y: 0 });
+        releaseA(300 + Math.random() * 300);
+      } else if (t.pct > 80 || r < 0.45) btn('a', sgn, 0);
       else if (r < 0.7) btn('a', 0, me.ground ? 1 : 0);
       else btn('a', 0, 0);
     }
