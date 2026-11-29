@@ -2,8 +2,11 @@ import Phaser from 'phaser';
 import type { GameState } from '../../shared/types';
 import { WORLD } from '../../shared/flunky';
 import { BAND, BAND_INFO, BAND_INSTS, type BandInst, type BandPart, type BandState, bandBarMs, bandBeatMs, bandSong, bandStepMs } from '../../shared/band';
-import { BAND_PROPS, BAND_PROP_AT, BAND_STAGE, lightCone, noteGlyph, paintBandStage, readyBadge } from '../art/band';
-import { palm } from '../art/objects';
+import {
+  BAND_FOG, BAND_HANGING, BAND_LAMP, BAND_LAVA, BAND_NEIGHBORS, BAND_PROPS, BAND_PROP_AT, BAND_STAGE, BAND_WINDOWS, BAND_WORKLIGHTS,
+  bandBulbSpots, fogPuff, glowDot, hangingBulbPix, lavaBlob, lightCone, noteGlyph, paintBandGarage, readyBadge, shutterPix,
+} from '../art/band';
+import { type BgLayer, Pix } from '../art/pix';
 import { SongPlayer, midiHz } from '../music/player';
 import { toLocalPerf } from '../timesync';
 import { bus, getState, playerById } from './store';
@@ -14,14 +17,16 @@ import { sfx } from './sfx';
 import { say } from './speech';
 import { pcol } from './playerColor';
 import { audioReady, audioSynth, duckMusic, getMusicVolume, onMusicChange } from './music';
-import { sway } from './ambient';
 import { randomLook } from '../../shared/avatar';
 
 const S = BAND_STAGE;
 const PARTS: BandPart[] = ['lead', 'bass', 'harmony', 'kick', 'snare', 'hat'];
 /** Reihenfolge auf der Bühne: Rhythmusgruppe hinten, Melodie + Shaker vorne */
 const STAGE_RANK: BandInst[] = ['drums', 'bass', 'chords', 'melody', 'shaker'];
-const LIGHT_COLORS = [0xff7ab0, 0xffd25e, 0x5fd0ff, 0x9ad65a, 0xc58cff];
+/** Proberaum-Licht: Magenta, Gelb, Lila, Orange, Warmweiß */
+const LIGHT_COLORS = [0xff4fae, 0xffd25e, 0xa77bff, 0xff8a3c, 0xfff1c8];
+const HANG_COLORS = [0xff4fae, 0xffd25e, 0xa77bff, 0xff4fae];
+const WORK_LIGHT = 0xfff0c8;
 
 interface Member {
   id: string;
@@ -64,7 +69,11 @@ function perfToAudio(ctx: AudioContext, perf: number): number {
   return naive - Math.min(0.3, Math.max(0, lat));
 }
 
-/** Garagen-Band am TV: Bühne bei Sonnenuntergang, bis zu 12 wippende Musiker, Groove der Band, Stimmung im Publikum */
+/**
+ * Garagen-Band am TV: Proberaum in der Garage mit offenem Rolltor, bis zu 12 wippende Musiker, Groove der Band,
+ * Stimmung bei den Freunden vorne und bei den Nachbarn draußen (wippen am Zaun mit oder lassen den Rollladen runter).
+ * Lichtshow aus hängenden Glühbirnen, Lichterkette und zwei Baustrahlern – je besser der Groove, desto wilder.
+ */
 export class BandScene extends Phaser.Scene {
   private juice!: Juice;
   private tags!: NameTags;
@@ -80,8 +89,14 @@ export class BandScene extends Phaser.Scene {
   private grooveText!: Phaser.GameObjects.Text;
   private bigText!: Phaser.GameObjects.Text;
   private hint!: Phaser.GameObjects.Text;
-  private cones: Phaser.GameObjects.Image[] = [];
-  private bulbs: Phaser.GameObjects.Rectangle[] = [];
+  private bulbs: { b: Phaser.GameObjects.Rectangle; g: Phaser.GameObjects.Image }[] = [];
+  private hanging: { bulb: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; cone: Phaser.GameObjects.Image; x: number; y: number; len: number; ph: number }[] = [];
+  private work: { cone: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; base: number }[] = [];
+  private wash!: Phaser.GameObjects.Rectangle;
+  private neighbors: { s: Phaser.GameObjects.Sprite; up: boolean; lift: number }[] = [];
+  private shutters: { img: Phaser.GameObjects.Image; closed: boolean }[] = [];
+  private hype = 0;
+  private hangShift = 0;
   private crowd: { s: Phaser.GameObjects.Sprite; y: number; ph: number }[] = [];
   private lastBar = -1;
   private energyShown = 60;
@@ -104,8 +119,13 @@ export class BandScene extends Phaser.Scene {
     this.playStart = 0;
     this.audio = null;
     this.hudKey = '';
-    this.cones = [];
     this.bulbs = [];
+    this.hanging = [];
+    this.work = [];
+    this.neighbors = [];
+    this.shutters = [];
+    this.hype = 0;
+    this.hangShift = 0;
     this.crowd = [];
     this.lastBar = -1;
     this.energyShown = 60;
@@ -117,28 +137,7 @@ export class BandScene extends Phaser.Scene {
     this.juice = new Juice(this, { depth: 3000 });
     this.tags = new NameTags(this, 1500);
 
-    background(this, 'band_stage', WORLD.W, WORLD.H, (p) => paintBandStage(p, WORLD.W, WORLD.H));
-    const palmL = this.add.image(26, S.SAND + 6, ensureTex(this, 'bd_palmL', () => palm(4))).setOrigin(0.5, 1).setDepth(-900);
-    const palmR = this.add.image(458, S.SAND + 8, ensureTex(this, 'bd_palmR', () => palm(9))).setOrigin(0.5, 1).setDepth(-900).setFlipX(true);
-    sway(this, [palmL, palmR], { angle: 1.6 });
-    // Banner-Schrift + Fackelflammen
-    ink(this, 240, S.BEAM + 10, 'GARAGEN-BAND', { color: RED_INK }).setDepth(-500);
-    for (const x of [13, WORLD.W - 11]) {
-      const f = this.add.ellipse(x, S.FLOOR - 58, 6, 9, 0xffa040).setDepth(-500);
-      this.tweens.add({ targets: f, scaleY: 1.35, scaleX: 0.8, duration: 160, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    }
-    // Lichterkette am Balken
-    for (let i = 0; i < 24; i++) {
-      const bulb = this.add.rectangle(S.LEFT + 4 + i * 16, S.BEAM + 8 + (i % 2), 3, 3, LIGHT_COLORS[i % LIGHT_COLORS.length]).setDepth(-400);
-      this.bulbs.push(bulb);
-    }
-    // Scheinwerfer (additiv, Stärke folgt der Stimmung)
-    const coneKey = ensureTex(this, 'bd_cone', lightCone);
-    [118, 196, 284, 362].forEach((x, i) => {
-      const c = this.add.image(x, S.BEAM + 6, coneKey).setOrigin(0.5, 0).setDepth(900).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.15).setTint(LIGHT_COLORS[i]);
-      this.tweens.add({ targets: c, angle: { from: i % 2 ? 14 : -14, to: i % 2 ? -14 : 14 }, duration: 2600 + i * 300, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-      this.cones.push(c);
-    });
+    this.buildGarage();
     // Publikum: Silhouetten vorne im Bild
     for (let i = 0; i < 13; i++) {
       const x = 12 + i * 38 + (i % 2 ? 6 : -4);
@@ -168,6 +167,97 @@ export class BandScene extends Phaser.Scene {
     });
     const s = getState();
     if (s) this.onState(s);
+  }
+
+  // ---------------------------------------------------------------- Kulisse
+
+  /**
+   * Proberaum in Ebenen: draußen (Abendhimmel, Vorstadt, Laterne) → Rollläden und Nachbarn → Zaun → Garage mit
+   * offenem Rolltor. Dazu alles, was sich bewegt: Lavalampe, Lichterkette, hängende Glühbirnen, Baustrahler, Nebel.
+   */
+  private buildGarage() {
+    const ADD = Phaser.BlendModes.ADD;
+    const layer = (l: BgLayer) => () => {
+      const p = new Pix(WORLD.W, WORLD.H);
+      paintBandGarage(p, l, WORLD.W, WORLD.H);
+      return p;
+    };
+    const glowKey = ensureTex(this, 'bd_glow', glowDot);
+    background(this, 'band_far', WORLD.W, WORLD.H, (p) => paintBandGarage(p, 'far', WORLD.W, WORLD.H));
+    this.shutters = BAND_WINDOWS.map(([x, y, w, h]) => ({
+      img: this.add.image(x - 1, y - 1, ensureTex(this, `bd_shutter_${w}x${h}`, () => shutterPix(w, h))).setOrigin(0, 0).setDepth(-995).setScale(1, 0.12),
+      closed: false,
+    }));
+    const lamp = this.add.image(BAND_LAMP.x, BAND_LAMP.y + 2, glowKey).setDepth(-990).setBlendMode(ADD).setTint(0xffe2a0).setAlpha(0.6).setScale(1.2, 0.9);
+    this.tweens.add({ targets: lamp, alpha: 0.45, duration: 1700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    this.neighbors = BAND_NEIGHBORS.map((x, i) => ({
+      s: avatarSprite(this, randomLook(), x, S.FENCE_FOOT).setDepth(-970).setTint(0xbcaedb).setFlipX(i === 1),
+      up: true,
+      lift: 1,
+    }));
+    this.add.image(0, 0, ensureTex(this, 'bg_band_mid', layer('mid'))).setOrigin(0, 0).setDepth(-960);
+    this.add.image(0, 0, ensureTex(this, 'bg_band_near', layer('near'))).setOrigin(0, 0).setDepth(-950);
+    // Bettlaken-Banner, mit Sprühfarbe beschriftet
+    ink(this, 240, S.BEAM + 10, 'GARAGEN-BAND', { color: '#a81d68' }).setDepth(-500);
+
+    // Lavalampe: Blasen steigen und sinken im Glas
+    const L = BAND_LAVA;
+    const blobKey = ensureTex(this, 'bd_lava', lavaBlob);
+    for (let i = 0; i < 3; i++) {
+      const b = this.add.image(L.x + 3.5 + (i - 1) * 0.6, L.y + L.h - 4, blobKey).setDepth(-940).setTint(i === 1 ? 0xff9a4a : 0xff4fae).setScale(i === 2 ? 0.7 : 1, 1);
+      this.tweens.add({ targets: b, y: L.y + 4, duration: 2600 + i * 900, delay: i * 800, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      this.tweens.add({ targets: b, scaleY: 1.3, duration: 900 + i * 230, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    }
+    const lava = this.add.image(L.x + 3.5, L.y + L.h / 2, glowKey).setDepth(-935).setBlendMode(ADD).setTint(0xff4fae).setAlpha(0.3).setScale(0.9, 1.2);
+    this.tweens.add({ targets: lava, alpha: 0.18, duration: 2200, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+
+    // Lichterkette unter der Decke
+    this.bulbs = bandBulbSpots().map(([x, y], i) => ({
+      b: this.add.rectangle(x, y, 3, 3, LIGHT_COLORS[i % LIGHT_COLORS.length]).setDepth(-400),
+      g: this.add.image(x, y, glowKey).setDepth(-399).setBlendMode(ADD).setTint(LIGHT_COLORS[i % LIGHT_COLORS.length]).setAlpha(0.35).setScale(0.4),
+    }));
+    // Hängende bunte Glühbirnen mit Lichtkegel (pendeln, Stärke folgt der Stimmung)
+    const coneKey = ensureTex(this, 'bd_cone', lightCone);
+    this.hanging = BAND_HANGING.map((h, i) => ({
+      bulb: this.add.image(h.x + 0.5, h.y, ensureTex(this, `bd_hang_${h.len}`, () => hangingBulbPix(h.len))).setOrigin(0.5, 0).setDepth(-380).setTint(HANG_COLORS[i]),
+      glow: this.add.image(h.x, h.y + h.len + 5, glowKey).setDepth(-370).setBlendMode(ADD).setTint(HANG_COLORS[i]).setAlpha(0.5).setScale(0.8),
+      cone: this.add.image(h.x, h.y + h.len + 8, coneKey).setOrigin(0.5, 0).setDepth(900).setBlendMode(ADD).setAlpha(0.12).setTint(HANG_COLORS[i]),
+      ...h,
+      ph: i * 1.7,
+    }));
+    // Baustrahler links und rechts: leuchten schräg auf die Band
+    this.work = BAND_WORKLIGHTS.map((l) => {
+      const dir = l.flip ? -1 : 1;
+      const base = Math.atan2(64, 140 * dir) - Math.PI / 2;
+      return {
+        cone: this.add.image(l.x, l.y, coneKey).setOrigin(0.5, 0).setDepth(900).setBlendMode(ADD).setTint(WORK_LIGHT).setAlpha(0.1).setRotation(base).setScale(1.6, 1.3),
+        glow: this.add.image(l.x, l.y, glowKey).setDepth(-930).setBlendMode(ADD).setTint(WORK_LIGHT).setAlpha(0.6).setScale(1.1),
+        base,
+      };
+    });
+    // Farbschimmer über allem, wenn die Band im Groove ist
+    this.wash = this.add.rectangle(0, 0, WORLD.W, WORLD.H, LIGHT_COLORS[0]).setOrigin(0, 0).setDepth(950).setBlendMode(ADD).setAlpha(0);
+    // Nebelmaschine pustet regelmäßig über den Boden
+    this.time.addEvent({ delay: 1100, loop: true, callback: () => this.fog(1) });
+    for (let i = 0; i < 4; i++) this.time.delayedCall(i * 250, () => this.fog(0.8));
+  }
+
+  /** Eine Nebelschwade aus der Nebelmaschine – zieht nach links über den Boden vor der Band */
+  private fog(strength: number) {
+    const e = this.energyShown / 100;
+    const k = Phaser.Math.Between(0, 3);
+    const key = ensureTex(this, `bd_fog${k}`, () => fogPuff(31 + k));
+    const f = this.add.image(BAND_FOG.x - 4, BAND_FOG.y + Phaser.Math.Between(-2, 2), key).setDepth(345).setTint(0xcdb8f0).setAlpha(0).setScale(0.5, 0.6);
+    const dur = Phaser.Math.Between(6500, 9500);
+    const peak = Math.min(0.32, (0.1 + 0.1 * e) * strength);
+    this.tweens.add({ targets: f, x: f.x - Phaser.Math.Between(150, 280), y: f.y + Phaser.Math.Between(-12, 6), scaleX: 2.8, scaleY: 1.9, duration: dur, ease: 'Sine.out', onComplete: () => f.destroy() });
+    this.tweens.add({ targets: f, alpha: peak, duration: dur * 0.3, hold: dur * 0.3, yoyo: true, ease: 'Sine.inOut' });
+  }
+
+  /** Großer Nebelstoß (Groove-Meilenstein, Schlussakkord) */
+  private fogBurst() {
+    this.juice.burst(BAND_FOG.x - 2, BAND_FOG.y, 'smoke', 8);
+    for (let i = 0; i < 4; i++) this.time.delayedCall(i * 120, () => this.fog(1.8));
   }
 
   // ---------------------------------------------------------------- Zustand
@@ -300,6 +390,7 @@ export class BandScene extends Phaser.Scene {
         this.juice.burst(240, S.BEAM + 30, 'confetti', 26);
         this.juice.float(240, 96, `${st.groove} Takte im Groove!`, 'gold');
         this.crowdCheer();
+        this.fogBurst();
       }
     } else if (st.groove === 0) {
       this.juice.float(240, 96, 'Groove verloren …', '#ff8a7a');
@@ -330,10 +421,82 @@ export class BandScene extends Phaser.Scene {
   }
 
   private crowdCheer() {
-    for (const c of this.crowd) {
-      playAvatar(c.s, 'cheer');
-      this.time.delayedCall(900, () => c.s.active && playAvatar(c.s, 'idle'));
+    for (const s of [...this.crowd.map((c) => c.s), ...this.neighbors.filter((n) => n.up).map((n) => n.s)]) {
+      playAvatar(s, 'cheer');
+      this.time.delayedCall(900, () => s.active && playAvatar(s, 'idle'));
     }
+  }
+
+  /**
+   * Licht, Nachbarn und Rollläden folgen der Stimmung (`e`, 0–1); der Groove (`hype`) macht die Lichtshow wilder:
+   * Glühbirnen pendeln stärker und wechseln jeden Takt die Farbe, Baustrahler blitzen im Takt und schwenken.
+   */
+  private lightShow(st: BandState, playing: boolean, now: number, beat: number, phase: number, e: number) {
+    const live = playing && now >= 0;
+    const hypeTo = st.sub === 'play' ? Math.min(1, st.groove / 8) : st.sub === 'over' && st.bandAcc >= 70 ? 0.5 : 0;
+    this.hype += (hypeTo - this.hype) * 0.04;
+    const h = this.hype;
+    const hit = live ? Math.max(0, 1 - phase * 3) : 0;
+    const t = this.time.now / 1000;
+    if (playing && beat !== this.lastBeat) {
+      this.lastBeat = beat;
+      this.bulbs.forEach(({ b, g }, i) => {
+        const c = LIGHT_COLORS[(i + beat) % LIGHT_COLORS.length];
+        b.setFillStyle(c);
+        g.setTint(c);
+      });
+      if (live && beat % 4 === 0 && st.groove >= 4) {
+        this.hangShift++;
+        this.hanging.forEach((b, i) => {
+          const c = HANG_COLORS[(i + this.hangShift) % HANG_COLORS.length];
+          b.bulb.setTint(c);
+          b.glow.setTint(c);
+          b.cone.setTint(c);
+        });
+        this.wash.setFillStyle(LIGHT_COLORS[this.hangShift % 3]);
+      }
+    }
+    const dim = st.sub === 'over' && st.bandAcc < 70 ? 0.5 : 1;
+    for (const { b, g } of this.bulbs) {
+      b.setAlpha((0.55 + 0.45 * e) * dim);
+      g.setAlpha((0.15 + 0.3 * e + 0.25 * hit * h) * dim);
+    }
+    // Hängende Birnen: pendeln (bei Groove weiter ausholend), Kegel hängt am Glas
+    const swing = 0.05 + 0.13 * h;
+    this.hanging.forEach((b, i) => {
+      const th = swing * Math.sin(t * (1.5 + i * 0.17) + b.ph);
+      b.bulb.setRotation(th);
+      const g = b.len + 5;
+      b.glow.setPosition(b.x - Math.sin(th) * g, b.y + Math.cos(th) * g).setAlpha((0.35 + 0.35 * e + 0.3 * hit * h) * dim);
+      const c = b.len + 8;
+      b.cone.setPosition(b.x - Math.sin(th) * c, b.y + Math.cos(th) * c).setRotation(th);
+      b.cone.setAlpha(st.sub === 'pick' ? 0.12 : (0.06 + 0.26 * e + 0.14 * hit * e) * dim);
+    });
+    // Baustrahler: Grundlicht nach Stimmung, im Groove Blitze auf den Schlag (abwechselnd) und Schwenk
+    this.work.forEach((w, i) => {
+      w.cone.setRotation(w.base + Math.sin(t * 1.2 + i * Math.PI) * 0.16 * h);
+      const flash = live && st.groove >= 4 ? hit * h * ((beat + i) % 2 === 0 ? 1 : 0.3) : 0;
+      w.cone.setAlpha((st.sub === 'pick' ? 0.1 : 0.05 + 0.12 * e) * dim + 0.24 * flash);
+      w.glow.setAlpha(0.45 + 0.25 * e + 0.3 * flash);
+    });
+    this.wash.setAlpha(live ? h * (0.02 + 0.05 * hit) : 0);
+
+    // Nachbarn: bei guter Stimmung am Zaun (wippen mit), bei schlechter weg; Rollläden gehen nacheinander runter
+    const good = st.sub === 'over' ? st.bandAcc >= 70 : st.sub === 'pick';
+    this.neighbors.forEach((n, i) => {
+      n.up = st.sub === 'play' ? e >= (n.up ? 0.4 : 0.5) : good;
+      n.lift += ((n.up ? 1 : 0) - n.lift) * 0.06;
+      const bob = live && n.up && e >= 0.6 && phase < 0.2 && (e > 0.8 || (beat + i) % 2 === 0) ? 1 + Math.round(h) : 0;
+      n.s.setY(Math.round(S.FENCE_FOOT + (1 - n.lift) * 12 - bob)).setAlpha(Math.min(1, n.lift * 1.4));
+    });
+    this.shutters.forEach((w, i) => {
+      const limit = [0.42, 0.34, 0.27][i] ?? 0.3;
+      const close = st.sub === 'play' ? e < (w.closed ? limit + 0.1 : limit) : st.sub === 'over' && st.bandAcc < 70 && i < 2;
+      if (close === w.closed) return;
+      w.closed = close;
+      this.tweens.killTweensOf(w.img);
+      this.tweens.add({ targets: w.img, scaleY: close ? 1 : 0.12, duration: close ? 650 : 900, delay: close ? i * 180 : 0, ease: close ? 'Bounce.out' : 'Sine.inOut' });
+    });
   }
 
   private onOver(st: BandState) {
@@ -345,6 +508,7 @@ export class BandScene extends Phaser.Scene {
     sfx('cheer');
     say('Applaus für die Garagen-Band!');
     this.crowdCheer();
+    if (st.bandAcc >= 70) this.fogBurst();
     // Ausklingen lassen, dann leise abräumen
     this.time.delayedCall(1200, () => {
       this.stopAudio(false);
@@ -455,13 +619,8 @@ export class BandScene extends Phaser.Scene {
       [...this.members.values()].map((m) => ({ id: m.id, x: m.x, y: m.y + 2, name: playerById(m.id)?.name ?? '?', color: pcol(m.id).hex, alpha: 1 })),
     );
 
-    // Licht + Publikum folgen der Stimmung
-    if (playing && beat !== this.lastBeat) {
-      this.lastBeat = beat;
-      this.bulbs.forEach((b, i) => b.setFillStyle(LIGHT_COLORS[(i + beat) % LIGHT_COLORS.length]));
-    }
-    const pulse = playing && now >= 0 && onBeat ? 0.12 : 0;
-    for (const c of this.cones) c.setAlpha(st.sub === 'pick' ? 0.12 : 0.06 + 0.32 * e + pulse * e);
+    // Licht, Nachbarn, Rollläden und Freunde vorne folgen der Stimmung
+    this.lightShow(st, playing, now, beat, phase, e);
     this.crowd.forEach((c, i) => {
       const jump = playing && now >= 0 && e > 0.55 && (e > 0.8 || (beat + i) % 2 === 0);
       const k = jump ? Math.max(0, Math.sin(Math.min(1, (phase + c.ph * 0.15) * 2) * Math.PI)) : 0;
@@ -475,6 +634,7 @@ export class BandScene extends Phaser.Scene {
       this.juice.flash(0xfff4d6, 220);
       this.juice.shake(2);
       this.juice.burst(240, S.BEAM + 40, 'confetti', 30);
+      this.fogBurst();
     }
 
     // HUD: Fortschritt, Groove, Stimmung
