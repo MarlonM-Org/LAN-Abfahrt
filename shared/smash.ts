@@ -55,7 +55,28 @@ export const SMASH = {
 
 // ------------------------------------------------------------------ Bühnen
 
-export type PlatformKind = 'deck' | 'plank' | 'surf' | 'pooldeck' | 'board' | 'flamingo';
+/** Plattform-Arten = Grafik am TV (Physik hängt nur an `solid`/`move`) – je Bühne eine eigene Hauptplattform + Ebenen */
+export type PlatformKind =
+  // Strandbar
+  | 'deck'
+  | 'plank'
+  | 'surf'
+  // Gewitterburg
+  | 'zinne'
+  | 'balken'
+  | 'lift'
+  // Raumstation
+  | 'modul'
+  | 'steg'
+  | 'drohne'
+  // Expresszug
+  | 'waggon'
+  | 'abnehmer'
+  | 'flieger'
+  // Vulkanschmiede
+  | 'basalt'
+  | 'gitter'
+  | 'tiegel';
 
 export interface SmashPlatform {
   x: number;
@@ -70,16 +91,26 @@ export interface SmashPlatform {
   move?: { ax: number; ay: number; period: number };
 }
 
+export type SmashStageId = 'beach' | 'burg' | 'orbit' | 'zug' | 'schmiede';
+
 export interface SmashStage {
-  id: 'beach' | 'pool';
+  id: SmashStageId;
   name: string;
+  /** Mit Artikel im Akkusativ – „Lena beherrscht die Gewitterburg!“ */
+  acc: string;
+  /** Genau eine feste Hauptplattform (Spawn, Items, Bots), dazu 2–3 durchspringbare Ebenen */
   platforms: SmashPlatform[];
 }
 
+/**
+ * Bühnen: jede mit eigenem Stil (Grafik + Ambient in `client/host/smashStages.ts`) und eigenem Grundriss.
+ * Die Strandbar ist die erste (Tests rechnen mit ihr); gewählt wird reihum gemischt (`nextSmashStage()` im Server).
+ */
 export const SMASH_STAGES: SmashStage[] = [
   {
     id: 'beach',
     name: 'Strandbar',
+    acc: 'die Strandbar',
     platforms: [
       { x: 100, y: 196, w: 280, h: 30, solid: true, kind: 'deck' },
       { x: 118, y: 146, w: 72, h: 6, solid: false, kind: 'plank' },
@@ -88,16 +119,59 @@ export const SMASH_STAGES: SmashStage[] = [
     ],
   },
   {
-    id: 'pool',
-    name: 'Pool-Party',
+    // Burgzinnen im Gewitter: Wehrgang-Balken ragen über die Kanten, in der Mitte fährt ein Lastenaufzug auf und ab
+    id: 'burg',
+    name: 'Gewitterburg',
+    acc: 'die Gewitterburg',
     platforms: [
-      { x: 92, y: 198, w: 296, h: 28, solid: true, kind: 'pooldeck' },
-      { x: 62, y: 150, w: 66, h: 5, solid: false, kind: 'board' },
-      { x: 352, y: 150, w: 66, h: 5, solid: false, kind: 'board' },
-      { x: 206, y: 108, w: 68, h: 6, solid: false, kind: 'flamingo', move: { ax: 14, ay: 10, period: 2600 } },
+      { x: 96, y: 194, w: 288, h: 32, solid: true, kind: 'zinne' },
+      { x: 64, y: 148, w: 68, h: 6, solid: false, kind: 'balken' },
+      { x: 348, y: 148, w: 68, h: 6, solid: false, kind: 'balken' },
+      { x: 206, y: 104, w: 68, h: 6, solid: false, kind: 'lift', move: { ax: 0, ay: 22, period: 5200 } },
+    ],
+  },
+  {
+    // Aussichtsdeck einer Raumstation vor dem Erd-Fenster: klassisches Dreieck, oben schwebt eine Drohne
+    id: 'orbit',
+    name: 'Raumstation',
+    acc: 'die Raumstation',
+    platforms: [
+      { x: 108, y: 190, w: 264, h: 30, solid: true, kind: 'modul' },
+      { x: 128, y: 142, w: 64, h: 5, solid: false, kind: 'steg' },
+      { x: 288, y: 142, w: 64, h: 5, solid: false, kind: 'steg' },
+      { x: 208, y: 96, w: 64, h: 6, solid: false, kind: 'drohne', move: { ax: 0, ay: 5, period: 2600 } },
+    ],
+  },
+  {
+    // Dach eines fahrenden Zugs: zwei Stromabnehmer, daneben fliegt ein Doppeldecker mit (die Tragfläche trägt)
+    id: 'zug',
+    name: 'Expresszug',
+    acc: 'den Expresszug',
+    platforms: [
+      { x: 84, y: 192, w: 312, h: 34, solid: true, kind: 'waggon' },
+      { x: 116, y: 146, w: 60, h: 5, solid: false, kind: 'abnehmer' },
+      { x: 304, y: 146, w: 60, h: 5, solid: false, kind: 'abnehmer' },
+      { x: 206, y: 92, w: 68, h: 5, solid: false, kind: 'flieger', move: { ax: 86, ay: 10, period: 7000 } },
+    ],
+  },
+  {
+    // Schmiede im Vulkan: Basaltblock über dem Lavasee, Gitter an Ketten, oben fährt die Gießpfanne am Kran
+    id: 'schmiede',
+    name: 'Vulkanschmiede',
+    acc: 'die Vulkanschmiede',
+    platforms: [
+      { x: 104, y: 198, w: 272, h: 28, solid: true, kind: 'basalt' },
+      { x: 72, y: 152, w: 62, h: 5, solid: false, kind: 'gitter' },
+      { x: 346, y: 152, w: 62, h: 5, solid: false, kind: 'gitter' },
+      { x: 210, y: 100, w: 60, h: 6, solid: false, kind: 'tiegel', move: { ax: 96, ay: 3, period: 8400 } },
     ],
   },
 ];
+
+export const SMASH_STAGE_IDS = SMASH_STAGES.map((st) => st.id);
+export const isSmashStage = (id: unknown): id is SmashStageId => typeof id === 'string' && SMASH_STAGES.some((st) => st.id === id);
+/** Bühne zur id (unbekannt → Strandbar) */
+export const smashStage = (id: string | undefined) => SMASH_STAGES.find((st) => st.id === id) ?? SMASH_STAGES[0];
 
 /** Aktuelle Position einer (evtl. beweglichen) Plattform zum Zeitpunkt t (ms seit Kampfbeginn) */
 export function platformPos(p: SmashPlatform, t: number): { x: number; y: number } {

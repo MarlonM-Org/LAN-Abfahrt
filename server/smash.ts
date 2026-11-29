@@ -16,9 +16,11 @@ import {
   type ItemKind,
   SMASH,
   SMASH_BODY,
-  SMASH_STAGES,
+  SMASH_STAGE_IDS,
   type SmashBody,
   type SmashCharId,
+  type SmashStage,
+  type SmashStageId,
   SPECIALS,
   SPECIAL_HITS,
   SPECIAL_IDS,
@@ -29,9 +31,11 @@ import {
   chargedHit,
   fuerstMoveFor,
   isGun,
+  isSmashStage,
   knockback,
   mainPlatform,
   platformPos,
+  smashStage,
 } from '../shared/smash';
 import { type MiniCtx, type MiniGame, Timers, asRecord, groupByScore, shuffle } from './minigame';
 import { BetBook } from './spectator';
@@ -192,13 +196,40 @@ const SPECIAL_MOVES = {
 } satisfies Record<string, MoveDef>;
 
 /**
+ * Bühnenwahl: zufällig, aber erst jede Bühne einmal, bevor sich eine wiederholt – und nie zweimal dieselbe
+ * hintereinander (auch bei „Nochmal“). Die Aufwärmrunde zieht schon die Bühne des folgenden Kampfs: Übung(en) und
+ * echtes Spiel stehen auf derselben Bühne. Gilt für den ganzen Server-Lauf (ein Raum).
+ * Zum Testen eine feste Bühne: SMASH_STAGE=burg npx tsx server/index.ts
+ */
+let stageBag: SmashStageId[] = [];
+let lastStage: SmashStageId | null = null;
+/** Von der Aufwärmrunde gezogen – gilt, bis der echte Kampf sie übernimmt */
+let warmStage: SmashStageId | null = null;
+export function nextSmashStage(practice = false): SmashStageId {
+  const forced = process.env.SMASH_STAGE;
+  if (isSmashStage(forced)) return forced;
+  if (warmStage) {
+    const id = warmStage;
+    if (!practice) warmStage = null;
+    return id;
+  }
+  if (!stageBag.length) {
+    stageBag = shuffle(SMASH_STAGE_IDS);
+    if (stageBag[0] === lastStage && stageBag.length > 1) stageBag.push(stageBag.shift()!);
+  }
+  lastStage = stageBag.shift()!;
+  if (practice) warmStage = lastStage;
+  return lastStage;
+}
+
+/**
  * Smash-Arena: 2D-Plattform-Prügelei mit Prozent-System.
  * Treffer erhöhen die Prozente, je höher, desto weiter fliegt man.
  * Wer über die Bildschirmränder fliegt, verliert ein Leben.
  */
 export class SmashGame implements MiniGame {
   readonly kind = 'smash' as const;
-  private stage = SMASH_STAGES[Math.floor(Math.random() * SMASH_STAGES.length)];
+  private stage: SmashStage;
   private fighters = new Map<string, Fighter>();
   private items: Item[] = [];
   private projectiles: Projectile[] = [];
@@ -225,6 +256,7 @@ export class SmashGame implements MiniGame {
     private ctx: MiniCtx,
     private picks: Map<string, SmashCharId> = new Map(),
   ) {
+    this.stage = smashStage(nextSmashStage(!!ctx.practice));
     const stocks = ids.length >= SMASH.FEW_STOCKS_FROM ? 2 : 3;
     // Spezialmoves möglichst gleichmäßig verteilen
     let pool: SpecialId[] = [];
@@ -1372,7 +1404,7 @@ export class SmashGame implements MiniGame {
           all.map((f) => [f.id, (f.state === 'out' ? `raus · ${ko(f.kos)}` : `${f.stocks} Leben, ${Math.round(f.pct)}% · ${ko(f.kos)}`) + this.bets.detail(f.id)]),
         ),
         subtitle: this.winner
-          ? `${this.ctx.nameOf(this.winner)} beherrscht die ${this.stage.name}!`
+          ? `${this.ctx.nameOf(this.winner)} beherrscht ${this.stage.acc}!`
           : timeUp
             ? 'Zeit um! Die meisten Leben gewinnen.'
             : 'Unentschieden!',
