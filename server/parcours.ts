@@ -1,31 +1,32 @@
 import type { MiniSnapshot, ParcoursBuilder, ParcoursGain, ParcoursRunner, ParcoursState } from '../shared/types';
 import {
-  BASE_SOLIDS,
   COURSE,
   DIRS,
-  GOAL,
   PARCOURS as P,
+  PARCOURS_MAP_IDS,
   PART_DEFS,
+  type ParcoursMap,
+  type ParcoursMapId,
   type ParcoursPart,
   type PartType,
   type Rect,
-  SPAWN_Y,
   WATER_Y,
   canPlace,
   fanZone,
   ghostStart,
+  isParcoursMap,
   overlaps,
+  parcoursMap,
   partRect,
   runnerRect,
   snap,
-  spawnX,
+  spawnPos,
 } from '../shared/parcours';
 import { type MiniCtx, type MiniGame, OFFLINE_OUT_MS, Timers, asRecord, groupByScore, shuffle } from './minigame';
 
 const TICK_MS = 50;
 const SUBSTEPS = 4;
-/** Ein Sprung gilt mindestens so lange als „gehalten“ – auch ein kurzer Tipp reicht auf die nächste Felsstufe */
-const MIN_HOLD_MS = 90;
+const MIN_HOLD_MS = P.MIN_HOLD_MS;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 interface Runner extends ParcoursRunner {
@@ -58,15 +59,36 @@ interface Solid {
   id: number;
   type: PartType | 'base';
   oneway: boolean;
+  /** Feste Eiskante der Karte (rutscht wie die Eisfläche) */
+  ice?: boolean;
+}
+
+/**
+ * Kartenwahl: zufällig, aber erst alle Karten einmal, bevor sich eine wiederholt – und nie zweimal dieselbe
+ * hintereinander (auch bei „Nochmal“). Gilt für den ganzen Server-Lauf (ein Raum).
+ * Zum Testen eine feste Karte: PARCOURS_MAP=baustelle npx tsx server/index.ts
+ */
+let mapBag: ParcoursMapId[] = [];
+let lastMap: ParcoursMapId | null = null;
+export function nextParcoursMap(): ParcoursMapId {
+  const forced = process.env.PARCOURS_MAP;
+  if (isParcoursMap(forced)) return (lastMap = forced);
+  if (!mapBag.length) {
+    mapBag = shuffle(PARCOURS_MAP_IDS);
+    if (mapBag[0] === lastMap && mapBag.length > 1) mapBag.push(mapBag.shift()!);
+  }
+  return (lastMap = mapBag.shift()!);
 }
 
 /**
  * Fallen-Parcours (à la Ultimate Chicken Horse): Jede Runde baut jeder ein Teil
- * in die Strecke, dann laufen alle gleichzeitig vom Handtuch zur Cocktailbar.
- * Punkte gibt es nur, wenn manche – aber nicht alle – ankommen.
+ * in die Strecke, dann laufen alle gleichzeitig vom Start zum Ziel der Karte (Strand, Baustelle, Eishöhle …).
+ * Punkte gibt es nur, wenn manche – aber nicht alle – ankommen; die Wertung merkt sich jede Runde nach Art
+ * (Ziel, Erster, Falle) für die Balken-Tabelle.
  */
 export class ParcoursGame implements MiniGame {
   readonly kind = 'parcours' as const;
+  readonly map: ParcoursMap;
   private sub: ParcoursState['sub'] = 'intro';
   private deadline = Date.now() + P.INTRO_MS;
   private round = 0;
@@ -77,6 +99,8 @@ export class ParcoursGame implements MiniGame {
   private builders = new Map<string, Builder>();
   private colors: Record<string, number> = {};
   private points: Record<string, number> = {};
+  /** Punkte pro Spieler und Runde nach Art (Index = Runde − 1) */
+  private history: Record<string, ParcoursGain[]> = {};
   private last: ParcoursState['last'] = null;
   private fx: ParcoursState['fx'] = [];
   private fxSeq = 0;
@@ -93,10 +117,13 @@ export class ParcoursGame implements MiniGame {
   constructor(
     private ids: string[],
     private ctx: MiniCtx,
+    map?: ParcoursMapId,
   ) {
+    this.map = parcoursMap(map ?? nextParcoursMap());
     ids.forEach((id, i) => {
       this.colors[id] = ctx.colorOf?.(id) ?? i % P.COLORS.length;
       this.points[id] = 0;
+      this.history[id] = [];
     });
     let last = Date.now();
     this.timers.every(TICK_MS, () => {
@@ -150,9 +177,10 @@ export class ParcoursGame implements MiniGame {
     this.active()
       .slice(0, P.MAX_RUNNERS)
       .forEach((id, i) => {
+        const sp = spawnPos(this.map, i);
         this.runners.set(id, {
-          x: spawnX(i),
-          y: SPAWN_Y,
+          x: sp.x,
+          y: sp.y,
           face: 1,
           st: 'run',
           ground: true,
@@ -211,6 +239,12 @@ export class ParcoursGame implements MiniGame {
       for (const [id, n] of Object.entries(this.kills)) if (gains[id]) gains[id].traps = Math.min(P.TRAP_MAX, n) * P.TRAP_PTS;
       for (const id of this.ids) this.points[id] += gains[id].goal + gains[id].first + gains[id].traps;
     }
+    // Auch Runden ohne Punkte (zu leicht/zu schwer, nicht dabei) kommen in die Tabelle – Index = Runde − 1
+    for (const id of this.ids) {
+      const h = this.history[id];
+      while (h.length < this.round - 1) h.push({ goal: 0, first: 0, traps: 0 });
+      h[this.round - 1] = gains[id];
+    }
     this.last = { verdict, gains };
     this.sub = 'score';
     this.deadline = Date.now() + P.SCORE_MS;
@@ -236,8 +270,8 @@ export class ParcoursGame implements MiniGame {
         details: Object.fromEntries(this.ids.map((id) => [id, `${this.points[id]} Punkte`])),
         subtitle:
           winner.length === 1
-            ? `${this.ctx.nameOf(winner[0])} ist Parcours-König(in) nach ${this.round} Runden!`
-            : `Gleichstand nach ${this.round} Runden!`,
+            ? `${this.ctx.nameOf(winner[0])} ist Parcours-König(in) nach ${this.round} Runden (${this.map.name})!`
+            : `Gleichstand nach ${this.round} Runden (${this.map.name})!`,
       }),
     );
   }
@@ -332,12 +366,12 @@ export class ParcoursGame implements MiniGame {
         b.gx = clamp(b.gx + (b.sx / Math.max(1, len)) * P.GHOST_SPEED * dt * Math.min(1, len), 8, COURSE.w - 8);
         b.gy = clamp(b.gy + (b.sy / Math.max(1, len)) * P.GHOST_SPEED * dt * Math.min(1, len), COURSE.y + 8, WATER_Y - 4);
       }
-      b.ok = canPlace(b.pick, snap(b.gx), snap(b.gy), b.rot, this.parts);
+      b.ok = canPlace(b.pick, snap(b.gx), snap(b.gy), b.rot, this.parts, this.map);
     }
   }
 
   private solidsAt(t: number): Solid[] {
-    const list: Solid[] = BASE_SOLIDS.map((r) => ({ r, id: -1, type: 'base' as const, oneway: false }));
+    const list: Solid[] = this.map.solids.map((r) => ({ r, id: -1, type: 'base' as const, oneway: !!r.oneway, ice: !!r.ice }));
     for (const p of this.parts) {
       const k = PART_DEFS[p.type].kind;
       if (k === 'solid' || k === 'oneway') list.push({ r: partRect(p, t), id: p.id, type: p.type, oneway: k === 'oneway' });
@@ -443,7 +477,7 @@ export class ParcoursGame implements MiniGame {
             r.vy = 0;
             r.ground = true;
             r.groundId = s.id;
-            r.onIce = s.type === 'ice';
+            r.onIce = s.type === 'ice' || !!s.ice;
           }
         } else if (r.vy < 0) {
           r.y = s.r.y + s.r.h + P.PH + 0.01;
@@ -454,6 +488,7 @@ export class ParcoursGame implements MiniGame {
           r.vy = 0;
           r.ground = true;
           r.groundId = s.id;
+          r.onIce = s.type === 'ice' || !!s.ice;
         }
       }
       if (wasGround && !r.ground && r.vy >= 0) r.coyoteUntil = now + P.COYOTE_MS;
@@ -468,7 +503,7 @@ export class ParcoursGame implements MiniGame {
       const hit = urchins.find((u) => overlaps(box, shrink(partRect(u), 2)));
       if (hit) this.knockOut(id, r, hit.owner);
       else if (r.y > WATER_Y + 6) this.knockOut(id, r, null);
-      else if (overlaps(box, GOAL)) {
+      else if (overlaps(box, this.map.goal)) {
         r.st = 'goal';
         r.place = ++this.goalCount;
         r.vx = r.vy = 0;
@@ -528,7 +563,7 @@ export class ParcoursGame implements MiniGame {
     if (!b.pick) return;
     const x = snap(b.gx);
     const y = snap(b.gy);
-    if (!canPlace(b.pick, x, y, b.rot, this.parts)) return;
+    if (!canPlace(b.pick, x, y, b.rot, this.parts, this.map)) return;
     if (b.pick === 'bomb') {
       const before = this.parts.length;
       this.parts = this.parts.filter((p) => {
@@ -616,6 +651,7 @@ export class ParcoursGame implements MiniGame {
       kind: 'parcours',
       state: {
         sub: this.sub,
+        map: this.map.id,
         endsIn: this.sub === 'build' || this.sub === 'run' ? 0 : Math.max(0, this.deadline - Date.now()),
         round: this.round,
         rounds: P.ROUNDS,
@@ -632,6 +668,7 @@ export class ParcoursGame implements MiniGame {
         ),
         colors: this.colors,
         points: this.points,
+        history: this.sub === 'score' || this.sub === 'over' ? this.history : {},
         last: this.last,
         fx: this.fx,
       },

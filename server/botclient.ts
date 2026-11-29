@@ -5,7 +5,7 @@
 import { io, type Socket } from 'socket.io-client';
 import type { ArenaState, GameLive, GameMeta, GameState, IgelState, IgelWeapon, KurveState, ParcoursState, PrivateState, SmashFighter, SmashState, TttState, TurmLane } from '../shared/types';
 import { ARENA, type ArenaCell, DIRS, arenaGeo, blastCells } from '../shared/arena';
-import { BASE_SOLIDS, PARCOURS, PART_DEFS, type Rect, canPlace, overlaps, partRect, snap } from '../shared/parcours';
+import { PARCOURS, PART_DEFS, canPlace, jumpPlan, parcoursMap, snap } from '../shared/parcours';
 import { BAZOOKA, GRENADE, IGEL, IGEL_TAUNTS, PUNCH, type Mask, applyOp, buildTerrain, isTool, ropeAnchor, sameSide, simulateBazooka, surfaceY } from '../shared/igel';
 import { randomLook } from '../shared/avatar';
 import { BOULE, bouleAim, bouleDist, boulePowerFor } from '../shared/boule';
@@ -623,6 +623,7 @@ export class Bot {
   /** Bauen: zufälliges Teil an eine freie Stelle; Laufen: rennen und über Lücken/Fallen springen */
   private parcours(st: ParcoursState) {
     const now = Date.now();
+    const map = parcoursMap(st.map);
     if (st.sub === 'build') {
       const b = st.builders[this.id];
       if (!b || b.stage === 'done') return;
@@ -648,7 +649,7 @@ export class Bot {
           const x = snap(rand(100, 390));
           // gemein, aber schaffbar: meist knapp über der Laufhöhe
           const y = snap(Math.random() < 0.4 ? rand(165, 240) : rand(70, 165));
-          if (canPlace(type, x, y, rot, st.parts)) spot = { x, y };
+          if (canPlace(type, x, y, rot, st.parts, map)) spot = { x, y };
         }
         this.pc.target = { round: st.round, x: spot?.x ?? b.gx, y: spot?.y ?? b.gy, rot };
       }
@@ -679,27 +680,21 @@ export class Bot {
     if (st.sub === 'countdown') return this.stickTo(0, 0);
     this.stickTo(1, 0);
     if (this.pc.jumping || !r.ground) return;
-    const solids: Rect[] = [...BASE_SOLIDS];
-    for (const p of st.parts) if (PART_DEFS[p.type].kind !== 'hazard' && p.type !== 'bomb') solids.push(partRect(p, st.t));
-    const hit = (rc: Rect) => solids.some((s) => overlaps(rc, s));
-    // Vorausschauen um die eigene Reaktionszeit (wie ein Mensch, der die Lücke kommen sieht)
-    const lead = (PARCOURS.RUN * this.reactMs) / 1000;
-    const gapAhead = !hit({ x: r.x + 3 + lead, y: r.y + 1, w: 6, h: 40 });
-    const wallAhead = hit({ x: r.x + 4, y: r.y - PARCOURS.PH + 2, w: 10, h: PARCOURS.PH - 4 });
-    const danger =
-      st.parts.some((p) => p.type === 'urchin' && overlaps(partRect(p), { x: r.x + 2, y: r.y - 40, w: 26, h: 44 })) ||
-      st.nuts.some((n) => Math.abs(n.x - r.x) < 34 && Math.abs(n.y - (r.y - 6)) < 14);
-    if ((gapAhead || wallAhead || danger) && Math.random() > this.pc.sloppy) {
-      // Sprungstärke nach Augenmaß: breite Lücke = lange drücken, schmale = kurz
-      let land = 0;
-      for (let dx = 12; dx <= 96 && !land; dx += 4) if (hit({ x: r.x + dx, y: r.y - 24, w: 4, h: 60 })) land = dx;
-      const hold = gapAhead && (!land || land > 52) ? rand(400, 520) : rand(200, 340);
+    // Wann und wie lange springen, rechnet jumpPlan() mit der eigenen (schwankenden) Reaktionszeit aus –
+    // Eingaben kommen der Reihe nach an, also frühestens nach der zuletzt abgeschickten
+    const wait = Math.max(0, this.sendAt - now);
+    const lag: [number, number] = this.reactMs ? [Math.max(this.human.lag[0], wait), Math.max(this.human.lag[1], wait)] : [0, 0];
+    const plan = jumpPlan(map, st.parts, st.t, st.nuts, r, lag);
+    if (plan !== null && Math.random() > this.pc.sloppy) {
+      const hold = Math.max(60, plan + rand(-25, 25));
       this.pc.jumping = true;
       this.send('jump', { down: true });
-      setTimeout(() => {
-        this.send('jump', { down: false });
-        this.pc.jumping = false;
-      }, hold);
+      // Loslassen wie ein Mensch: die Reaktionszeit verschiebt es genauso wie das Drücken, die Haltedauer stimmt
+      const up = Math.max(this.sendAt, now) + hold;
+      this.sendAt = up;
+      setTimeout(() => this.socket.connected && this.socket.emit('mini:input', { action: 'jump', payload: { down: false } }), up - now);
+      // Erst neu planen, wenn der Sprung sicher angekommen ist – sonst springt er doppelt
+      setTimeout(() => (this.pc.jumping = false), hold + lag[1] + 80);
     }
   }
 
