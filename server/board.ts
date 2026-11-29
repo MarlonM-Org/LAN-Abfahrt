@@ -6,6 +6,7 @@ import {
   BAR_FIELDS, BOARD_FIELDS, BOARD_KINDS, BOARD_TEAM_CHANCE, BOARD_TIMING, DOUBLE_ROUNDS, DUEL_PENALTY, DUEL_POT, FIELD_COINS, FINALE_COCKTAILS, FINALE_KINDS,
   FIELD_TYPES, ITEM_INFO, ITEM_KINDS, ITEM_MIN_PRICE, KLAU_COINS, LONG_WAY_FIELDS, MINI_INFO, MINI_LENGTH, TEAM_KINDS, UNEVEN_TEAM_KINDS, cocktailPrice, fitsPlayers, miniLabel, teamLabel,
 } from '../shared/games';
+import { TEAM_INFO } from '../shared/flunky';
 import { Timers, shuffle } from './minigame';
 
 const {
@@ -818,7 +819,7 @@ export class Board {
       isFinale
         ? `FINALE: ${miniLabel(kind)}! Die Sieger bekommen ${FINALE_COCKTAILS} Cocktails.`
         : teams
-          ? `${teams.label} nach Feldfarbe – Rot (Team Sonne) gegen Blau (Team Meer): ${miniLabel(kind)}!`
+          ? `${teams.label} nach Feldfarbe – rote Felder als ${TEAM_INFO.A.name}, blaue als ${TEAM_INFO.B.name}: ${miniLabel(kind)}!`
           : `Minispiel: ${miniLabel(kind)}!`,
     );
     this.ctx.onChange();
@@ -826,7 +827,7 @@ export class Board {
   }
 
   /**
-   * Teams nach Feldfarbe (Mario-Party-Prinzip): Rot = Team Sonne (A), Blau/Start = Team Meer (B), auf einem neutralen (Ereignis, Laden, Duell)
+   * Teams nach Feldfarbe (Mario-Party-Prinzip): Rot = Team Gelb (A), Blau/Start = Team Blau (B), auf einem neutralen (Ereignis, Laden, Duell)
    * Ereignisfeld kommt man in die kleinere Seite (bei Gleichstand per Los). Null, wenn weniger als 4 Spieler
    * auf dem Brett stehen oder eine Seite leer bliebe – dann wie bisher Jeder gegen jeden.
    */

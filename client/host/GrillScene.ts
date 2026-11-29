@@ -257,7 +257,7 @@ export class GrillScene extends Phaser.Scene {
     if (st.sub === 'countdown') {
       this.banner.setText(String(Math.max(1, Math.ceil(st.endsIn / 1000)))).setY(100);
       this.help.setText(
-        `${st.teams ? 'Team Sonne gegen Team Meer – wer serviert mehr?' : 'Kocht zusammen für die Grillparty!'}\n` +
+        `${st.teams ? `${TEAM_INFO.A.name} gegen ${TEAM_INFO.B.name} – wer serviert mehr?` : 'Kocht zusammen für die Grillparty!'}\n` +
           'Joystick: laufen · NEHMEN: aufheben/ablegen\nAKTION halten: schneiden / löschen\n' +
           'Zettel oben = Bestellungen. Nicht anbrennen lassen!',
       );
@@ -274,9 +274,9 @@ export class GrillScene extends Phaser.Scene {
     this.hud.removeAll(true);
     this.hud.add(panel(this, 120, 1, 240, 26));
     if (st.teams) {
-      this.hud.add(ink(this, 132, 10, `Sonne ${st.kitchens[0].score}`, { color: SUN_INK, origin: [0, 0] }));
+      this.hud.add(ink(this, 132, 10, `${TEAM_INFO.A.short} ${st.kitchens[0].score}`, { color: SUN_INK, origin: [0, 0] }));
       this.hud.add(ink(this, WORLD.W / 2, 10, mmss(st.endsIn)));
-      this.hud.add(ink(this, 348, 10, `${st.kitchens[1].score} Meer`, { color: BLUE_INK, origin: [1, 0] }));
+      this.hud.add(ink(this, 348, 10, `${st.kitchens[1].score} ${TEAM_INFO.B.short}`, { color: BLUE_INK, origin: [1, 0] }));
     } else {
       const sc = st.kitchens[0].score;
       this.hud.add(ink(this, 132, 10, `${sc} Pkt`, { origin: [0, 0] }));
@@ -355,7 +355,7 @@ export class GrillScene extends Phaser.Scene {
       const [A, B] = st.kitchens;
       const w = st.winner;
       L.add(ink(this, WORLD.W / 2, 104, w ? `${TEAM_INFO[w].name} gewinnt!` : 'Unentschieden!', { color: w === 'A' ? SUN_INK : w === 'B' ? BLUE_INK : INK }));
-      L.add(ink(this, WORLD.W / 2, 128, `Sonne ${A.score} : ${B.score} Meer`, { size: 8 }));
+      L.add(ink(this, WORLD.W / 2, 128, `${TEAM_INFO.A.short} ${A.score} : ${B.score} ${TEAM_INFO.B.short}`, { size: 8 }));
       L.add(ink(this, WORLD.W / 2, 150, `${A.served} : ${B.served} Gerichte serviert`, { color: '#7a5a3a' }));
     }
   }

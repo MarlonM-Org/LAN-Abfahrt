@@ -224,7 +224,7 @@ export class FunkScene extends Phaser.Scene {
     switch (f.sub) {
       case 'intro':
         sfx('select');
-        this.juice.banner(`${f.active === 'A' ? 'SONNE' : 'MEER'} FUNKT!`, `Runde ${f.round}/${f.rounds} · Funker: ${tagName(playerById(f.funker)?.name ?? '?')}`, 2600);
+        this.juice.banner(`${TEAM_INFO[f.active].short.toUpperCase()} FUNKT!`, `Runde ${f.round}/${f.rounds} · Funker: ${tagName(playerById(f.funker)?.name ?? '?')}`, 2600);
         say(`Runde ${f.round}. ${team} funkt! Funker ist ${funker}.`, { interrupt: true });
         break;
       case 'clue':
@@ -305,7 +305,7 @@ export class FunkScene extends Phaser.Scene {
       g.fillStyle(TEAM_INFO[t].colorNum).fillRect(left + 2, 9, w - 4, 18);
       if (f.active === t && f.sub !== 'over') g.lineStyle(2, 0xffffff).strokeRect(left + 1, 8, w - 2, 20);
       L.add(g);
-      L.add(txt(this, left + 6, 10, t === 'A' ? 'SONNE' : 'MEER', { origin: [0, 0], color: '#3d2414', shadow: false }));
+      L.add(txt(this, left + 6, 10, TEAM_INFO[t].short.toUpperCase(), { origin: [0, 0], color: '#3d2414', shadow: false }));
       L.add(txt(this, left + w - 6, 11, String(f.score[t]), { size: 16, origin: [1, 0], color: '#3d2414', shadow: false }));
       L.add(txt(this, left + 6, 20, `${f.teams[t].length} Spieler`, { origin: [0, 0], color: '#5e3518', shadow: false }).setScale(0.75));
     };
@@ -375,7 +375,7 @@ export class FunkScene extends Phaser.Scene {
         const t = line(DISP.y + 8, head, r.points === 4 ? 8 : 16, r.points ? GOLD : '#e6c88a');
         t.setAlpha(0);
         this.tweens.add({ targets: t, alpha: 1, delay: 1750, duration: 200 });
-        const other = funkOther(f.active) === 'A' ? 'Sonne' : 'Meer';
+        const other = TEAM_INFO[funkOther(f.active)].short;
         const bet = r.bet === null ? `${other}: keine Wette` : `${other} ${r.bet === 'left' ? 'links' : 'rechts'}: ${r.betRight ? '+1!' : 'falsch'}`;
         const b = line(DISP.y + 34, `Ziel ${Math.round(r.target)} · Zeiger ${Math.round(r.dial)}\n${bet}`);
         b.setAlpha(0);
@@ -385,7 +385,7 @@ export class FunkScene extends Phaser.Scene {
       case 'over': {
         const { A, B } = f.score;
         line(DISP.y + 8, 'FUNKSTILLE', 16);
-        line(DISP.y + 32, `SONNE ${A} : ${B} MEER`);
+        line(DISP.y + 32, `${TEAM_INFO.A.short.toUpperCase()} ${A} : ${B} ${TEAM_INFO.B.short.toUpperCase()}`);
         line(DISP.y + 46, A === B ? 'Unentschieden!' : `${TEAM_INFO[A > B ? 'A' : 'B'].name} gewinnt!`, 8, '#fff4d6');
         break;
       }

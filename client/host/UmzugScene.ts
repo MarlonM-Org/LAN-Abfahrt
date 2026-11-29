@@ -179,7 +179,7 @@ export class UmzugScene extends Phaser.Scene {
     if (st.sub === 'countdown') {
       this.banner.setText(String(Math.max(1, Math.ceil(st.endsIn / 1000)))).setY(98);
       this.help.setText(
-        `${st.teams ? 'Team Sonne gegen Team Meer – wer hat zuerst leer?' : 'Räumt das Ferienhaus aus, bevor der Vermieter kommt!'}\n` +
+        `${st.teams ? `${TEAM_INFO.A.name} gegen ${TEAM_INFO.B.name} – wer hat zuerst leer?` : 'Räumt das Ferienhaus aus, bevor der Vermieter kommt!'}\n` +
           'Joystick: laufen · GREIFEN halten: tragen\nWERFEN: werfen (auch durchs Fenster!)\n' +
           'Schweres packt ihr zu zweit an den Enden an.\nZerbrechliches lieber nicht werfen …',
       );
@@ -197,9 +197,9 @@ export class UmzugScene extends Phaser.Scene {
     this.hud.add(panel(this, 100, 1, 280, 26));
     if (st.teams) {
       const [A, B] = st.houses;
-      this.hud.add(ink(this, 112, 10, `Sonne ${A.score} (${A.left})`, { color: SUN_INK, origin: [0, 0] }));
+      this.hud.add(ink(this, 112, 10, `${TEAM_INFO.A.short} ${A.score} (${A.left})`, { color: SUN_INK, origin: [0, 0] }));
       this.hud.add(ink(this, WORLD.W / 2, 10, mmss(st.endsIn)));
-      this.hud.add(ink(this, 368, 10, `(${B.left}) ${B.score} Meer`, { color: BLUE_INK, origin: [1, 0] }));
+      this.hud.add(ink(this, 368, 10, `(${B.left}) ${B.score} ${TEAM_INFO.B.short}`, { color: BLUE_INK, origin: [1, 0] }));
     } else {
       const h = st.houses[0];
       const goals = umzugGoals(h.max);
@@ -288,7 +288,7 @@ export class UmzugScene extends Phaser.Scene {
       const [A, B] = st.houses;
       const w = st.winner;
       L.add(ink(this, WORLD.W / 2, 118, w ? `${TEAM_INFO[w].name} gewinnt!` : 'Unentschieden!', { color: w === 'A' ? SUN_INK : w === 'B' ? BLUE_INK : INK }));
-      L.add(ink(this, WORLD.W / 2, 140, `Sonne ${A.score} : ${B.score} Meer`, { size: 8 }));
+      L.add(ink(this, WORLD.W / 2, 140, `${TEAM_INFO.A.short} ${A.score} : ${B.score} ${TEAM_INFO.B.short}`, { size: 8 }));
       L.add(ink(this, WORLD.W / 2, 160, `${A.delivered.length} : ${B.delivered.length} Sachen im Laster`, { color: '#7a5a3a' }));
     }
     // Der Vermieter kommt die Straße entlang und bleibt vorm Haus stehen

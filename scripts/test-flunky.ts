@@ -136,8 +136,8 @@ function swipe(v: number, len = 260, slant = 0): SwipePoint[] {
   const slanted = flunkySwipe(swipe(1.6, 260, 15), pad);
   check(straight.ok && flunkyDev('A', straight.t.slantDeg ?? 0) === 0, 'fast gerade gewischt (3°) → keine Abweichung');
   const dev = slanted.ok ? flunkyDev('A', slanted.t.slantDeg ?? 0) : 0;
-  check(dev > 0 && dev < 0.04, `15° schräg nach rechts → Team Sonne zieht ${((dev * 180) / Math.PI).toFixed(1)}° nach unten (klein)`);
-  check(slanted.ok && flunkyDev('B', slanted.t.slantDeg ?? 0) === -dev, 'Team Meer: rechts aus Werfersicht = am TV oben');
+  check(dev > 0 && dev < 0.04, `15° schräg nach rechts → Team Gelb zieht ${((dev * 180) / Math.PI).toFixed(1)}° nach unten (klein)`);
+  check(slanted.ok && flunkyDev('B', slanted.t.slantDeg ?? 0) === -dev, 'Team Blau: rechts aus Werfersicht = am TV oben');
 }
 
 // ------------------------------------------------------------------ Geometrie
@@ -161,9 +161,9 @@ console.log('Geometrie:');
   check(perfect === n && maxErr < 0.01, `perfekter Wurf (Pfeil + Kraft + Wind vorgehalten) trifft immer (${perfect}/${n})`);
   const from = THROW_SPOT.A;
   const straight = computeLanding('A', from, 0, flunkyPowerFor(dist(from, BOTTLE)), 0, BOTTLE);
-  check(straight.hit && Math.abs(straight.to.x - BOTTLE.x) < 0.01, 'Team Sonne, geradeaus, richtige Kraft → Treffer');
+  check(straight.hit && Math.abs(straight.to.x - BOTTLE.x) < 0.01, 'Team Gelb, geradeaus, richtige Kraft → Treffer');
   const mirror = computeLanding('B', THROW_SPOT.B, 0, flunkyPowerFor(dist(THROW_SPOT.B, BOTTLE)), 0, BOTTLE);
-  check(mirror.hit && Math.abs(mirror.to.x - BOTTLE.x) < 0.01, 'Team Meer gespiegelt → Treffer');
+  check(mirror.hit && Math.abs(mirror.to.x - BOTTLE.x) < 0.01, 'Team Blau gespiegelt → Treffer');
   const down = computeLanding('A', from, 0.1, flunkyPowerFor(148), 0, BOTTLE);
   const downB = computeLanding('B', THROW_SPOT.B, 0.1, flunkyPowerFor(148), 0, BOTTLE);
   check(down.to.y > BOTTLE.y && downB.to.y > BOTTLE.y && down.lat > 0 && downB.lat > 0, 'Pfeil nach unten (+) → Ball am TV unten, für beide Teams');

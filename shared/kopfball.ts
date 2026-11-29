@@ -4,7 +4,7 @@
  * Seitenansicht in Weltpixeln (480 × 270), y nach unten. Spieler-Positionen sind die Füße.
  *
  * Figuren: großer Kopf (Kreis `HEAD_R` um `HEAD_Y` über den Füßen) auf einem kleinen Körper (Kreis `BODY_R`).
- * Team Sonne (A) verteidigt links und spielt nach rechts, Team Meer (B) umgekehrt.
+ * Team Gelb (A) verteidigt links und spielt nach rechts, Team Blau (B) umgekehrt.
  * Das Feld wächst mit der Teamgröße (1 gegen 1: 300 px, 4 gegen 4: 420 px) – der TV zoomt passend darauf,
  * damit die Köpfe immer groß sind (`kbField().zoom`).
  */
@@ -148,7 +148,7 @@ export interface KbField {
   hoops: Record<Team, KbHoop>;
 }
 
-/** Spielrichtung: Team Sonne (A) spielt nach rechts, Team Meer (B) nach links */
+/** Spielrichtung: Team Gelb (A) spielt nach rechts, Team Blau (B) nach links */
 export const kbDir = (t: Team) => (t === 'A' ? 1 : -1);
 
 /** Feld für den Modus und die Teamgröße (Spieler im größeren Team) */

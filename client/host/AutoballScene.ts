@@ -94,8 +94,8 @@ export class AutoballScene extends Phaser.Scene {
 
     // Anzeigetafel
     panel(this, 160, 2, 160, 38, 'dark').setDepth(1000);
-    txt(this, 170, 8, 'SONNE', { color: TEAM_INFO.A.color, origin: [0, 0] }).setDepth(1001);
-    txt(this, 310, 8, 'MEER', { color: TEAM_INFO.B.color, origin: [1, 0] }).setDepth(1001);
+    txt(this, 170, 8, TEAM_INFO.A.short.toUpperCase(), { color: TEAM_INFO.A.color, origin: [0, 0] }).setDepth(1001);
+    txt(this, 310, 8, TEAM_INFO.B.short.toUpperCase(), { color: TEAM_INFO.B.color, origin: [1, 0] }).setDepth(1001);
     this.score = txt(this, 240, 6, '0:0', { size: 16 }).setDepth(1001);
     this.clock = txt(this, 240, 26, '3:00', { color: GOLD }).setDepth(1001);
 
@@ -126,8 +126,8 @@ export class AutoballScene extends Phaser.Scene {
     for (const t of this.goalLabels) t.destroy();
     const y = AFB_CY - st.goalHalf - 14;
     this.goalLabels = [
-      txt(this, AFB.X0 - 9, y, 'SONNE', { color: TEAM_INFO.A.color }).setDepth(5),
-      txt(this, AFB.X1 + 11, y, 'MEER', { color: TEAM_INFO.B.color }).setDepth(5),
+      txt(this, AFB.X0 - 9, y, TEAM_INFO.A.short.toUpperCase(), { color: TEAM_INFO.A.color }).setDepth(5),
+      txt(this, AFB.X1 + 11, y, TEAM_INFO.B.short.toUpperCase(), { color: TEAM_INFO.B.color }).setDepth(5),
     ];
   }
 
@@ -257,15 +257,15 @@ export class AutoballScene extends Phaser.Scene {
       'Schiebt den Wasserball ins Tor des',
       'anderen Teams!',
       '',
-      'SONNE spielt nach rechts ->',
-      '<- MEER spielt nach links',
+      `${TEAM_INFO.A.short.toUpperCase()} spielt nach rechts ->`,
+      `<- ${TEAM_INFO.B.short.toUpperCase()} spielt nach links`,
       '',
       'Handy quer: Stick = Richtung wie hier,',
       'dazu GAS, BREMSE und BOOST',
       '3 Minuten – bei Gleichstand Golden Goal',
     ];
     lines.forEach((l, i) => {
-      const color = l.startsWith('SONNE') ? TEAM_INFO.A.color : l.startsWith('<-') ? TEAM_INFO.B.color : LIGHT;
+      const color = l.endsWith('->') ? TEAM_INFO.A.color : l.startsWith('<-') ? TEAM_INFO.B.color : LIGHT;
       this.intro.add(txt(this, WORLD.W / 2, 98 + i * 11, l, { color }));
     });
   }

@@ -56,7 +56,7 @@ export function holidayHouse(): Pix {
 
 /**
  * Hintergrund (480 × 270): Strand, Ferienhaus, Palmen, Meer – und der Sandplatz mit Kreidelinien,
- * Holzbande und Toren (links Team Sonne, rechts Team Meer).
+ * Holzbande und Toren (links Team Gelb, rechts Team Blau).
  */
 export function paintAutoballPitch(p: Pix, goalHalf: number) {
   const W = p.w;

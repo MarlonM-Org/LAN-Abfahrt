@@ -432,7 +432,7 @@ export class TidyScene extends Phaser.Scene {
     this.hud.removeAll(true);
     this.hud.add(panel(this, 120, 2, 240, 30));
     const time = secs >= 0 ? `  ·  ${secs}s  ·  ` : '  ·  ';
-    const text = t.baskets.length > 1 ? `Sonne ${t.score.A}${time}${t.score.B} Meer` : `${t.score.A} Teile${secs >= 0 ? `  ·  ${secs}s` : ''}`;
+    const text = t.baskets.length > 1 ? `${TEAM_INFO.A.short} ${t.score.A}${time}${t.score.B} ${TEAM_INFO.B.short}` : `${t.score.A} Teile${secs >= 0 ? `  ·  ${secs}s` : ''}`;
     this.hud.add(ink(this, WORLD.W / 2, 13, text, { color: t.score.A >= t.score.B ? RED_INK : BLUE_INK }));
   }
 }
