@@ -395,10 +395,10 @@ canvas.sky { width: 100%; image-rendering: auto; border: 3px solid var(--wood-da
 .big-btn.arena-bomb:disabled { opacity: 0.5; }
 .td-lx .big-btn.dash { font-size: 15px; }
 
-/* ---------------------------------------------------------------- Sumo-Steg */
+/* ---------------------------------------------------------------- Sumo-Steg (Koi-Teich: Lackrot wie Brücke und Torbogen) */
 .big-btn.su-dash {
-  position: relative; overflow: hidden; font-size: 15px; background: #3f8fe0;
-  box-shadow: inset 0 4px 0 #7fbcf0, inset 0 -6px 0 #2d64a8, 0 3px 0 var(--outline);
+  position: relative; overflow: hidden; font-size: 15px; background: #c23b2f;
+  box-shadow: inset 0 4px 0 #e2634c, inset 0 -6px 0 #8a271f, 0 3px 0 var(--outline);
 }
 .big-btn.su-dash:disabled { filter: saturate(0.4) brightness(0.9); }
 .su-cd { position: absolute; left: 0; right: 0; bottom: 0; height: 100%; background: rgba(45, 27, 18, 0.45); transform-origin: bottom; transform: scaleY(0); pointer-events: none; }
@@ -2123,9 +2123,9 @@ button.spec-emote canvas.spec-fried { display: block; width: 1.2em; height: 1.2e
 :where(html.land-short) #app > .spec-bar button.spec-av canvas { height: 20px; }
 :where(html.land-short) #app:has(> .spec-bar) .center { gap: 6px; }
 
-/* Sumo-Steg: Ausgeschiedene schicken Wellen (WELLE-Knopf) */
+/* Sumo-Steg: Ausgeschiedene schicken Wellen (WELLE-Knopf, Teichgrün) */
 .lx.su-ghost { --lx-l: 38%; --lx-r: 30%; }
-.lx .big-btn.ghost-wave { position: relative; overflow: hidden; font-size: 13px; background: #3f8fe0; box-shadow: inset 0 4px 0 #7fbcf0, inset 0 -6px 0 #2d64a8, 0 3px 0 var(--outline); }
+.lx .big-btn.ghost-wave { position: relative; overflow: hidden; font-size: 13px; background: #2f7d62; box-shadow: inset 0 4px 0 #57a888, inset 0 -6px 0 #1d5543, 0 3px 0 var(--outline); }
 .big-btn.ghost-wave .cd { position: absolute; inset: 0; background: rgba(45, 27, 18, 0.45); transform-origin: bottom; transform: scaleY(0); pointer-events: none; }
 .big-btn.ghost-wave:disabled { opacity: 0.7; }
 .lx-left.su-ghost-info { display: flex; flex-direction: column; justify-content: center; gap: 6px; }
