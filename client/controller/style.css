@@ -403,6 +403,40 @@ canvas.sky { width: 100%; image-rendering: auto; border: 3px solid var(--wood-da
 .big-btn.su-dash:disabled { filter: saturate(0.4) brightness(0.9); }
 .su-cd { position: absolute; left: 0; right: 0; bottom: 0; height: 100%; background: rgba(45, 27, 18, 0.45); transform-origin: bottom; transform: scaleY(0); pointer-events: none; }
 
+/* ---------------------------------------------------------------- U-Boot-Jagd (quer: Stick links = Kurs, Mitte Sonar-Schirm, rechts TORPEDO + PING) */
+.lx.ub-lx { --lx-l: 27%; --lx-r: 21%; gap: 4px 8px; background: #10261c; background-image: radial-gradient(circle at 30% 20%, rgba(120, 255, 170, 0.08) 0 1px, transparent 2px); color: #bff5d0; }
+.ub-lx .lx-head { color: #bff5d0; }
+.ub-lx .arena-av canvas { display: block; height: 22px; width: auto; }
+.ub-lx .ub-hull b { font-weight: normal; color: #3d5a48; margin-left: 2px; }
+.ub-lx .ub-hull b.on { color: #3fd07a; }
+.ub-lx .meter.ub-noise { width: 60px; height: 10px; background: #0a1a12; border-color: #2c7a4a; }
+.ub-lx .meter.ub-noise > div { background: #3fd07a; transition: width 120ms linear; }
+.ub-lx .meter.ub-noise.loud > div { background: #f0973a; }
+.ub-lx .lx-head .timer { color: #ffd25e; }
+.ub-lx .st-zone { background: repeating-linear-gradient(45deg, rgba(90, 240, 150, 0.06) 0 8px, transparent 8px 16px), #0b1d14; border-color: #2c7a4a; }
+.ub-lx .st-label { color: #6fbf8c; }
+.ub-lx .lx-mid { justify-content: stretch; }
+.ub-scope { position: relative; flex: 1; min-height: 0; }
+/* Tablet/Laptop hochkant (Querlayout gestapelt): dem Schirm eine feste Höhe geben */
+:where(html:not(.land)) .ub-scope { min-height: 40vh; }
+.ub-canvas { position: absolute; left: 0; top: 0; display: block; touch-action: none; }
+.ub-flash { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%) scale(0.8); padding: 6px 10px; font-size: 13px; line-height: 1.4; white-space: nowrap; border: 3px solid #04140a; opacity: 0; pointer-events: none; transition: opacity 0.15s, transform 0.15s; }
+.ub-flash.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.ub-flash.bad { background: #c0392b; color: #fff4d6; animation: shake 0.25s 3; }
+.ub-flash.good { background: #46b04a; color: #fff4d6; }
+.ub-flash.gold { background: #ffd25e; color: #2d1b12; }
+.ub-flash.dim { background: rgba(10, 30, 20, 0.85); color: #9fc9ad; font-size: 10px; }
+.ub-flash.info { background: #ffd25e; color: #2d1b12; font-size: 10px; }
+.ub-flash.warn { background: #f0973a; color: #2d1b12; font-size: 10px; }
+.ub-msg { position: absolute; left: 0; right: 0; bottom: 18%; text-align: center; font-size: 9px; color: #ffd25e; text-shadow: 1px 1px 0 #04140a; pointer-events: none; }
+.ub-lx .lx-right { grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr); }
+.big-btn.ub-btn { position: relative; overflow: hidden; touch-action: none; }
+.big-btn.ub-torp { font-size: 15px; background: #c0392b; box-shadow: inset 0 4px 0 #e86a5c, inset 0 -6px 0 #8a2419, 0 3px 0 var(--outline); }
+.big-btn.ub-ping { font-size: 12px; background: #1f8a8a; box-shadow: inset 0 4px 0 #4fc4c4, inset 0 -6px 0 #145e5e, 0 3px 0 var(--outline); }
+.big-btn.ub-btn:disabled { filter: saturate(0.4) brightness(0.85); opacity: 1; }
+.ub-cd { position: absolute; left: 0; right: 0; bottom: 0; height: 100%; background: rgba(4, 20, 10, 0.5); transform-origin: bottom; transform: scaleY(0); pointer-events: none; }
+.ub-sunk h2 { color: #c0392b; }
+
 /* ---------------------------------------------------------------- Kopfball-Duell + Kopf-Korb (quer: Stick links, SPRUNG + SCHUSS rechts) */
 .lx.kb-lx { --lx-l: 38%; --lx-r: 38%; }
 .lx.kb-A { box-shadow: inset 0 5px 0 #f4c542, inset 0 0 0 2px var(--wood); }

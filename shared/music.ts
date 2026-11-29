@@ -202,7 +202,8 @@ export function defaultSongForScene(scene: string): string {
       return 'bar';
     case 'geist': case 'fangen': case 'werwolf': case 'wolfrunde':
       return 'spooky';
-    case 'murder': case 'ttt': case 'tourist': case 'verstecken': case 'suess': case 'spion':
+    // U-Boot-Jagd: Schleichfahrt im Dunkeln – leise Spannung statt Arena-Krach
+    case 'murder': case 'ttt': case 'tourist': case 'verstecken': case 'suess': case 'spion': case 'uboot':
       return 'krimi';
     case 'zauber':
       return 'zauber';
