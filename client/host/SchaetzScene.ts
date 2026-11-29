@@ -2,13 +2,12 @@ import Phaser from 'phaser';
 import type { GameState, PlayerPublic, SchaetzState } from '../../shared/types';
 import { WORLD } from '../../shared/flunky';
 import { SCHAETZ, fmtNum, fmtShort } from '../../shared/schaetz';
-import { C } from '../art/palette';
 import * as O from '../art/objects';
-import { paintSand, paintSky } from '../art/ground';
 import { Pix } from '../art/pix';
+import { STUDIO, applausSign, audiencePix, hostDesk, paintStudio, showPanelPix, signGlow, spotCone, studioCamera, tripodCamera } from '../art/schaetz';
 import { bus, getState, playerById } from './store';
 import { ensurePortrait, figure } from './textures';
-import { GOLD, GREEN_INK, INK, RED_INK, Countdown, background, ensureTex, ink, nameTag, panel, prop, tagName, txt } from './ui';
+import { GOLD, GREEN_INK, INK, LIGHT, RED_INK, Countdown, background, ensureTex, ink, nameTag, tagName, txt } from './ui';
 import { Juice } from './juice';
 import { sfx } from './sfx';
 import { say, spokenName } from './speech';
@@ -16,6 +15,24 @@ import { pcol } from './playerColor';
 
 const LINE_Y = 164;
 const SOFT = '#7a5a3a';
+/** Überschriften auf den Show-Tafeln */
+const SHOW_INK = '#6a2a9a';
+/** Studio-Farben: Lila/Gold */
+const NIGHT = 0x2a1240;
+const GOLD_DARK = 0xd99a2b;
+const PIN = 0xb48ae0;
+const BULB_ON = 0xfff6c0;
+const BULB_OFF = 0x8a5a1c;
+
+/** Ein Zuschauer im Halbdunkel */
+interface Fan {
+  img: Phaser.GameObjects.Image;
+  y: number;
+  ph: number;
+  kind: number;
+  /** reißt beim Applaus die Arme hoch */
+  arms: boolean;
+}
 
 /** Ein Platz auf dem Zahlenstrahl: −1 = „Alle zu hoch“, sonst Kartenindex */
 interface Slot {
@@ -26,7 +43,10 @@ interface Slot {
   up: boolean;
 }
 
-/** Schätzkönig: Quiz-Show am Strand bei Sonnenuntergang, Karten auf einem Zahlenstrahl */
+/**
+ * Schätzkönig: TV-Quizshow-Studio im Stil der 80er (Lila/Gold) – Fragetafel mit Lauflicht,
+ * Strahlenwand, Drehbühne, Kameras, Moderationspult, Publikum und APPLAUS-Schild; Karten auf einem Zahlenstrahl
+ */
 export class SchaetzScene extends Phaser.Scene {
   private layer!: Phaser.GameObjects.Container;
   private timerBar!: Phaser.GameObjects.Graphics;
@@ -40,6 +60,23 @@ export class SchaetzScene extends Phaser.Scene {
   private chipSeen = new Map<number, number>();
   private guessedN = 0;
   private spokenRound = '';
+  /** Lauflicht: Birnen in den Säulen (fest) und im Rahmen der aktuellen Tafel (bei jedem Neuzeichnen neu) */
+  private pillarBulbs: Phaser.GameObjects.Rectangle[] = [];
+  private boardBulbs: Phaser.GameObjects.Rectangle[] = [];
+  private chase = 0;
+  private chaseStep = Number.NaN;
+  /** bis dahin blinken alle Birnen im Takt */
+  private flashUntil = 0;
+  private sub = '';
+  private fans: Fan[] = [];
+  private cheerUntil = 0;
+  private cheering = false;
+  private sign!: Phaser.GameObjects.Image;
+  private glow!: Phaser.GameObjects.Image;
+  private signFrom = 0;
+  private signUntil = 0;
+  /** Spotlight auf die Gewinnerkarte */
+  private spot!: Phaser.GameObjects.Image;
 
   constructor() {
     super('schaetz');
@@ -52,27 +89,20 @@ export class SchaetzScene extends Phaser.Scene {
     this.chipSeen = new Map();
     this.guessedN = 0;
     this.spokenRound = '';
+    this.pillarBulbs = [];
+    this.boardBulbs = [];
+    this.chase = 0;
+    this.chaseStep = Number.NaN;
+    this.flashUntil = 0;
+    this.sub = '';
+    this.fans = [];
+    this.cheerUntil = 0;
+    this.cheering = false;
+    this.signFrom = 0;
+    this.signUntil = 0;
     this.juice = new Juice(this, { depth: 900 });
-    background(this, 'schaetz', WORLD.W, WORLD.H, (p) => {
-      paintSky(p, 0, 0, WORLD.W, 128, ['#2c2a6b', '#6a3f86', '#c25b7a', '#f39a5b', '#ffd27a']);
-      // Sonne am Horizont
-      p.disc(240, 128, 26, '#ffe39a');
-      p.disc(240, 128, 20, '#fff1c4');
-      for (let i = 0; i < 30; i++) p.px((i * 89) % WORLD.W, (i * 41) % 60, i % 4 ? '#e9d7ff' : C.white);
-      // Meer mit Sonnenglitzern
-      p.rect(0, 128, WORLD.W, 24, '#3d4f8f');
-      for (let y = 131; y < 152; y += 4) for (let x = (y * 7) % 13; x < WORLD.W; x += 13) p.hline(x, y, 5, Math.abs(x - 240) < 40 ? '#ffd27a' : '#5b6fb0');
-      paintSand(p, 0, 152, WORLD.W, WORLD.H - 152, 23);
-      p.hline(0, 152, WORLD.W, '#fbe7bd');
-    });
-    prop(this, 'sz_palmL', () => O.palm(4), 18, 160).setDepth(-800);
-    prop(this, 'sz_palmR', () => O.palm(9), 462, 160).setDepth(-800).setFlipX(true);
-    prop(this, 'sz_umb', () => O.umbrella(C.blue, C.white), 452, 266).setDepth(-700);
-    // Glühbirnen der Show-Bühne
-    for (let i = 0; i < 20; i++) {
-      const bulb = this.add.rectangle(16 + i * 23.5, 3, 3, 3, i % 2 ? 0xffd25e : 0xf07aa8).setDepth(-600);
-      this.tweens.add({ targets: bulb, alpha: 0.3, duration: 380 + (i % 3) * 120, yoyo: true, repeat: -1 });
-    }
+    background(this, 'schaetz', WORLD.W, WORLD.H, (p) => paintStudio(p, WORLD.W, WORLD.H));
+    this.buildStudio();
     this.layer = this.add.container(0, 0).setDepth(500);
     this.timerBar = this.add.graphics().setDepth(1000);
 
@@ -86,17 +116,158 @@ export class SchaetzScene extends Phaser.Scene {
     if (s) this.render(s);
   }
 
-  update() {
+  update(time: number, delta: number) {
+    this.animateStudio(time, delta);
     this.timerBar.clear();
     const frac = this.countdown.remaining / this.total;
     if (frac <= 0 || !this.timerY) return;
-    this.timerBar.fillStyle(0x2d1b12).fillRect(99, this.timerY - 1, 282, 6);
+    this.timerBar.fillStyle(0x1a0b2e).fillRect(99, this.timerY - 1, 282, 6);
     this.timerBar.fillStyle(frac < 0.2 ? 0xe04a3f : 0xf0b13a).fillRect(100, this.timerY, 280 * frac, 4);
+  }
+
+  // ---------------------------------------------------------------- Studio
+
+  /** Feste Kulisse: Lauflicht in den Säulen, Kamera, Pult, Publikum, APPLAUS-Schild, Spotlight */
+  private buildStudio() {
+    const W = WORLD.W;
+    // Säulen-Birnen als eine Kette: links von unten nach oben, rechts von oben nach unten
+    const ys: number[] = [];
+    for (let y = 12; y < STUDIO.WALL - 4; y += 12) ys.push(y);
+    for (const y of [...ys].reverse()) this.pillarBulbs.push(this.add.rectangle(6, y, 3, 3, BULB_OFF).setOrigin(0, 0).setDepth(-900));
+    for (const y of ys) this.pillarBulbs.push(this.add.rectangle(W - STUDIO.PILLAR + 5, y, 3, 3, BULB_OFF).setOrigin(0, 0).setDepth(-900));
+
+    // Kamera 2 hinten links an der Bühnenkante
+    this.add.image(30, STUDIO.WALL + 3, ensureTex(this, 'sz_cam2', tripodCamera)).setOrigin(0.5, 1).setDepth(-800);
+    // Moderationspult rechts auf der Bühne
+    this.add.image(458, 248, ensureTex(this, 'sz_desk', hostDesk)).setOrigin(0.5, 1).setDepth(-620);
+    // Kamera 1 vorne links (angeschnitten), Rotlicht = auf Sendung
+    const cam = this.add.image(-6, WORLD.H + 4, ensureTex(this, 'sz_cam1', () => studioCamera(1))).setOrigin(0, 1).setDepth(-560);
+    const tally = this.add.rectangle(cam.x + 31, cam.y - cam.height + 9, 4, 2, 0xff3b3b).setOrigin(0, 0).setDepth(-559);
+    this.tweens.add({ targets: tally, alpha: 0.45, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+
+    // Publikum: zwei Reihen Silhouetten am unteren Rand
+    const rows = [
+      { n: 20, y: 270, x0: 6, dx: 25, depth: -550 },
+      { n: 19, y: 280, x0: 17, dx: 26, depth: -540 },
+    ];
+    rows.forEach((r, ri) => {
+      for (let i = 0; i < r.n; i++) {
+        const kind = (i * 7 + ri * 3) % 6;
+        const x = r.x0 + i * r.dx + ((i * 13 + ri * 5) % 7) - 3;
+        const img = this.add.image(x, r.y, this.fanTex(kind, false)).setOrigin(0.5, 1).setDepth(r.depth).setFlipX((i + ri) % 2 === 1);
+        this.fans.push({ img, y: r.y, ph: (i * 0.37 + ri * 0.21) % 1, kind, arms: (i * 5 + ri) % 3 !== 0 });
+      }
+    });
+
+    // APPLAUS-Schild oben auf der Fragetafel (verdeckt nur deren Rahmen)
+    ensureTex(this, 'sz_sign_1', () => applausSign(true));
+    const off = ensureTex(this, 'sz_sign_0', () => applausSign(false));
+    const sw = this.textures.get(off).getSourceImage().width;
+    this.glow = this.add.image(240, 7, ensureTex(this, 'sz_glow', () => signGlow(120, 44))).setBlendMode(Phaser.BlendModes.ADD).setDepth(599).setAlpha(0);
+    this.sign = this.add.image(240 - Math.floor(sw / 2), 0, off).setOrigin(0, 0).setDepth(600);
+
+    const coneKey = ensureTex(this, 'sz_spot', () => spotCone(64, 150));
+    // Zwei Studio-Scheinwerfer aus den oberen Ecken auf die Drehbühne, schwenken kaum merklich
+    for (const [x, tx, tint] of [
+      [22, 190, 0xffe0a0],
+      [WORLD.W - 22, 290, 0xf0a0ff],
+    ] as const) {
+      const dx = tx - x;
+      const dy = STUDIO.STAGE_Y - 6;
+      const beam = this.add
+        .image(x, 6, coneKey)
+        .setOrigin(0.5, 0)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setDepth(-450)
+        .setTint(tint)
+        .setAlpha(0.12)
+        .setScale(1.7, Math.hypot(dx, dy) / 150);
+      const angle = Phaser.Math.RadToDeg(-Math.atan2(dx, dy));
+      beam.setAngle(angle);
+      this.tweens.add({ targets: beam, angle: { from: angle - 2.5, to: angle + 2.5 }, duration: 3800 + (x > 240 ? 700 : 0), yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    }
+    this.spot = this.add.image(240, 0, coneKey).setOrigin(0.5, 0).setBlendMode(Phaser.BlendModes.ADD).setDepth(450).setAlpha(0);
+  }
+
+  private fanTex(kind: number, cheer: boolean) {
+    return ensureTex(this, `sz_fan_${kind}_${cheer ? 1 : 0}`, () => audiencePix(kind, cheer));
+  }
+
+  /** Lauflicht, wippendes Publikum, APPLAUS-Schild */
+  private animateStudio(time: number, delta: number) {
+    // Lauflicht: im Trommelwirbel schneller, bei Auflösung/neuer Frage blinken alle Birnen im Takt
+    const flash = time < this.flashUntil;
+    this.chase += delta / (this.sub === 'drum' ? 55 : 170);
+    const step = flash ? -1 - (Math.floor(time / 160) % 2) : Math.floor(this.chase);
+    if (step !== this.chaseStep) {
+      this.chaseStep = step;
+      const paint = (list: Phaser.GameObjects.Rectangle[]) =>
+        list.forEach((b, i) => b.setFillStyle((flash ? step === -1 : (i - step) % 3 === 0) ? BULB_ON : BULB_OFF));
+      paint(this.pillarBulbs);
+      paint(this.boardBulbs);
+    }
+    // Publikum: wippt leicht, beim Applaus Arme hoch und hüpfen
+    const cheer = time < this.cheerUntil;
+    if (cheer !== this.cheering) {
+      this.cheering = cheer;
+      for (const f of this.fans) f.img.setTexture(this.fanTex(f.kind, cheer && f.arms));
+    }
+    for (const f of this.fans) {
+      const t = time / 1000 + f.ph * 7;
+      f.img.y = f.y + Math.round(cheer ? -Math.abs(Math.sin(t * 8)) * 3 : Math.sin(t * 1.7) * 0.9);
+    }
+    // APPLAUS: erst blinken, dann ruhig leuchten
+    const since = time - this.signFrom;
+    const lit = time < this.signUntil && (since > 1400 || Math.floor(since / 220) % 2 === 0);
+    const key = lit ? 'sz_sign_1' : 'sz_sign_0';
+    if (this.sign.texture.key !== key) this.sign.setTexture(key);
+    this.glow.setAlpha(lit ? 0.7 + Math.sin(time / 80) * 0.2 : 0);
+  }
+
+  /** Applaus! Schild an, Publikum jubelt, Birnen blinken */
+  private applause(ms: number) {
+    const now = this.game.loop.time;
+    this.signFrom = now;
+    this.signUntil = now + ms;
+    this.cheerUntil = now + ms - 300;
+    this.flashUntil = now + Math.min(ms, 2200);
+  }
+
+  /** Show-Karte im Lila/Gold-Rahmen (gleiche Maße und Innenfläche wie `panel()`) */
+  private showPanel(x: number, y: number, w: number, h: number, variant: 'paper' | 'dark' = 'paper') {
+    return this.add.image(x, y, ensureTex(this, `szpanel_${w}_${h}_${variant}`, () => showPanelPix(w, h, variant))).setOrigin(0, 0);
+  }
+
+  /** Große Show-Tafel mit Lauflicht im Rahmen – kommt direkt in die Ebene */
+  private showBoard(x: number, y: number, w: number, h: number) {
+    const img = this.showPanel(x, y, w, h);
+    this.layer.add(img);
+    // Birnen auf dem lila Rand, im Uhrzeigersinn
+    const pts: [number, number][] = [];
+    for (let i = 6; i <= w - 8; i += 8) pts.push([x + i, y + 1]);
+    for (let j = 6; j <= h - 8; j += 8) pts.push([x + w - 3, y + j]);
+    for (let i = w - 8 - ((w - 14) % 8); i >= 6; i -= 8) pts.push([x + i, y + h - 3]);
+    for (let j = h - 8 - ((h - 14) % 8); j >= 6; j -= 8) pts.push([x + 1, y + j]);
+    for (const [bx, by] of pts) {
+      const b = this.add.rectangle(bx, by, 2, 2, BULB_OFF).setOrigin(0, 0);
+      this.layer.add(b);
+      this.boardBulbs.push(b);
+    }
+    this.chaseStep = Number.NaN;
+  }
+
+  /** Bauchbinde unten: Lila mit Goldkante, helle Schrift */
+  private bar(text: string, color = LIGHT) {
+    const t = txt(this, WORLD.W / 2, 254, text, { color });
+    const w = Math.ceil(t.width / 2) * 2 + 10;
+    this.layer.add(this.add.rectangle(WORLD.W / 2, 258, w, 14, NIGHT).setStrokeStyle(1, GOLD_DARK));
+    this.layer.add(t);
   }
 
   private render(s: GameState) {
     if (s.mini?.kind !== 'schaetz') return;
     const st = s.mini.state;
+    this.sub = st.sub;
     const tKey = `${st.sub}-${st.round}`;
     const fresh = tKey !== this.timerKey;
     if (fresh) {
@@ -114,21 +285,27 @@ export class SchaetzScene extends Phaser.Scene {
     this.sounds(st, fresh);
 
     this.layer.removeAll(true);
+    this.boardBulbs = [];
+    this.tweens.killTweensOf(this.spot);
+    this.spot.setAlpha(0);
     this.timerY = 0;
     if (st.sub === 'guess') this.renderGuess(s, st);
     else if (st.sub === 'scores') this.renderScores(st);
     else if (st.sub === 'over') {
-      this.layer.add(panel(this, 120, 100, 240, 50));
-      this.layer.add(ink(this, WORLD.W / 2, 112, 'Das war Schätzkönig!', { color: RED_INK }));
+      this.showBoard(120, 100, 240, 50);
+      this.layer.add(ink(this, WORLD.W / 2, 112, 'Das war Schätzkönig!', { color: SHOW_INK }));
       this.layer.add(ink(this, WORLD.W / 2, 130, 'Gleich gibt’s die Auswertung ...'));
     } else this.renderLine(s, st, fresh);
   }
 
-  /** Neue Frage: Auswahl-Ton · Schätzung: Tick · Karten: Wusch · Chips: Münze · Trommelwirbel · Auflösung: Jubel */
+  /** Neue Frage: Auswahl-Ton + Birnen blinken · Schätzung: Tick · Karten: Wusch · Chips: Münze · Trommelwirbel · Auflösung: Jubel + APPLAUS */
   private sounds(st: SchaetzState, fresh: boolean) {
     const guessed = st.guessed.length;
     if (fresh) {
-      if (st.sub === 'guess') sfx('select');
+      if (st.sub === 'guess') {
+        sfx('select');
+        this.flashUntil = this.game.loop.time + 700;
+      }
       if (st.sub === 'line') for (let i = 0; i <= Math.min(8, st.cards?.length ?? 0); i++) sfx('whoosh', { delay: i * 0.12, vol: 0.5, pitch: 0.9 + i * 0.05 });
       if (st.sub === 'bet') sfx('pop', { pitch: 0.9 });
       if (st.sub === 'truth') sfx('tick', { pitch: 0.8 });
@@ -137,7 +314,10 @@ export class SchaetzScene extends Phaser.Scene {
         this.juice.shake(1);
       }
       if (st.sub === 'scores') sfx('coin', { pitch: 1.3 });
-      if (st.sub === 'over') sfx('fanfare');
+      if (st.sub === 'over') {
+        sfx('fanfare');
+        this.applause(3000);
+      }
       if (st.sub === 'reveal') this.revealFx(st);
     } else if (st.sub === 'guess' && guessed > this.guessedN) sfx('tick', { pitch: 1 + guessed * 0.05 });
     this.guessedN = guessed;
@@ -147,6 +327,7 @@ export class SchaetzScene extends Phaser.Scene {
     const key = `${st.round}`;
     sfx('coin', { pitch: 1.1 });
     sfx('cheer', { delay: 0.15, vol: 0.75 });
+    this.applause(4000);
     const slots = this.slots(st);
     const w = slots.find((sl) => sl.k === st.winner);
     this.time.delayedCall(250, () => this.juice.burst(w?.x ?? WORLD.W / 2, (w?.y ?? 120) - 10, 'confetti', 44));
@@ -179,7 +360,7 @@ export class SchaetzScene extends Phaser.Scene {
       const ans = ink(this, WORLD.W / 2, 15 + qt.height + 4, `${st.answerByMedian ? 'Median' : 'Richtig'}: ${fmtNum(st.answer)}${st.unit ? ` ${st.unit}` : ''}`, { size: 16, color: RED_INK }).setOrigin(0.5, 0);
       if (ans.width > 424) ans.setScale(424 / ans.width);
       const ph = Math.min(70, Math.ceil((ans.y + 16 + 7 - 8) / 2) * 2);
-      this.layer.add(panel(this, 16, 8, 448, ph));
+      this.showBoard(16, 8, 448, ph);
       this.layer.add([qt, ans]);
       if (revealFresh) {
         const sc = ans.scale;
@@ -188,10 +369,10 @@ export class SchaetzScene extends Phaser.Scene {
       }
       return 8 + ph;
     }
-    this.layer.add(panel(this, 16, 8, 448, h));
+    this.showBoard(16, 8, 448, h);
     const subj = st.subject ? playerById(st.subject) : null;
     const label = `${st.rounds > 1 ? `Frage ${st.round}/${st.rounds}` : 'Schätzkönig'}${subj ? ` · GRUPPENFRAGE über ${tagName(subj.name)}` : ''}`;
-    this.layer.add(ink(this, WORLD.W / 2, 15, label, { color: RED_INK }));
+    this.layer.add(ink(this, WORLD.W / 2, 15, label, { color: SHOW_INK }));
     const size = q.length <= 26 ? 16 : 8;
     this.layer.add(ink(this, WORLD.W / 2, 8 + (h + 14) / 2, q, { size, wrap: 424 }).setOrigin(0.5, 0.5));
     return 8 + h;
@@ -203,7 +384,7 @@ export class SchaetzScene extends Phaser.Scene {
     const bottom = this.header(st);
     this.timerY = bottom + 4;
     const tip = this.add.container(WORLD.W / 2, 100);
-    tip.add(this.add.rectangle(0, 0, 300, 30, 0x2d1b12, 0.75).setStrokeStyle(2, 0xffd25e));
+    tip.add(this.add.rectangle(0, 0, 300, 30, NIGHT, 0.9).setStrokeStyle(2, 0xffd25e));
     tip.add(txt(this, 0, -8, 'Zahl am Handy eintippen!', { size: 8, color: GOLD }));
     tip.add(txt(this, 0, 4, st.unit ? `Antwort in ${st.unit}` : 'Antwort als Jahreszahl', { size: 8 }));
     this.layer.add(tip);
@@ -225,7 +406,7 @@ export class SchaetzScene extends Phaser.Scene {
       const by = y - 64;
       if (done) {
         const card = this.add.container(x, by);
-        card.add(this.add.rectangle(0, 0, 22, 16, 0xf7e4b5).setStrokeStyle(2, 0x5e3518));
+        card.add(this.add.rectangle(0, 0, 22, 16, 0xfff3dc).setStrokeStyle(2, 0x5b2b8f));
         card.add(ink(this, 0, -4, '✓', { color: GREEN_INK }));
         this.layer.add(card);
       } else if (p.connected) {
@@ -236,7 +417,7 @@ export class SchaetzScene extends Phaser.Scene {
     });
     if (st.subject) {
       const subj = playerById(st.subject);
-      this.layer.add(ink(this, WORLD.W / 2, 130, `${tagName(subj?.name ?? '?')} darf mitschätzen – und bluffen!`, { color: '#fff4d6' }));
+      this.layer.add(txt(this, WORLD.W / 2, 130, `${tagName(subj?.name ?? '?')} darf mitschätzen – und bluffen!`, { color: LIGHT }));
     }
   }
 
@@ -296,13 +477,13 @@ export class SchaetzScene extends Phaser.Scene {
       const lost = reveal && !won;
       // Stecknadel zum Strahl
       const pin = this.add.graphics();
-      pin.fillStyle(won ? 0xffd25e : 0x5e3518).fillRect(sl.x - 1, sl.up ? sl.y + ch / 2 : LINE_Y, 2, sl.up ? LINE_Y - sl.y - ch / 2 : sl.y - ch / 2 - LINE_Y);
+      pin.fillStyle(won ? 0xffd25e : PIN).fillRect(sl.x - 1, sl.up ? sl.y + ch / 2 : LINE_Y, 2, sl.up ? LINE_Y - sl.y - ch / 2 : sl.y - ch / 2 - LINE_Y);
       pin.fillStyle(0x2d1b12).fillRect(sl.x - 3, LINE_Y - 3, 6, 6);
       pin.fillStyle(won ? 0xffd25e : 0xf7e4b5).fillRect(sl.x - 2, LINE_Y - 2, 4, 4);
       this.layer.add(pin);
 
       const c = this.add.container(sl.x, sl.y);
-      c.add(panel(this, -cw / 2, -ch / 2, cw, ch, low ? 'dark' : 'paper'));
+      c.add(this.showPanel(-cw / 2, -ch / 2, cw, ch, low ? 'dark' : 'paper'));
       if (low) {
         c.add(txt(this, 0, -12, 'ALLE', { size: 8, color: '#ffb3a8' }));
         c.add(txt(this, 0, -2, 'ZU HOCH', { size: 8, color: '#ffb3a8' }));
@@ -359,6 +540,13 @@ export class SchaetzScene extends Phaser.Scene {
         this.tweens.add({ targets: mark, y: LINE_Y, alpha: 1, duration: 380, ease: 'Bounce.Out' });
       }
     }
+    // Spotlight von oben auf die Gewinnerkarte
+    const ws = reveal ? slots.find((sl) => sl.k === st.winner) : undefined;
+    if (ws) {
+      this.spot.setPosition(ws.x, 0).setScale((cw + 16) / 64, (ws.y + ch / 2 + 8) / 150);
+      if (fresh) this.tweens.add({ targets: this.spot, alpha: 0.55, duration: 420, delay: 180 });
+      else this.spot.setAlpha(0.55);
+    }
     this.footer(s, st);
   }
 
@@ -386,17 +574,18 @@ export class SchaetzScene extends Phaser.Scene {
   }
 
   private footer(s: GameState, st: SchaetzState) {
-    const bar = (text: string, color = INK) =>
-      this.layer.add(ink(this, WORLD.W / 2, 252, text, { color }).setBackgroundColor('#f7e4b5').setPadding(4, 2, 4, 2).setOrigin(0.5, 0));
+    const bar = (text: string, color = LIGHT) => this.bar(text, color);
     if (st.sub === 'line') bar('Die Schätzungen – von klein nach groß');
     else if (st.sub === 'bet') bar(`${SCHAETZ.CHIPS} Chips setzen: nächste Karte ohne drüber! (${st.betDone.length}/${st.players.length})`);
     else if (st.sub === 'truth') {
       const vip = s.players.find((p) => p.isVip);
       const subj = st.subject ? playerById(st.subject) : null;
       const own = !!vip && vip.id === st.subject;
-      bar(own ? `${tagName(vip.name)}: tipp ehrlich die echte Zahl ein!` : `${tagName(vip?.name ?? 'VIP')}: frag ${tagName(subj?.name ?? '?')} und tipp die Zahl ein!`, RED_INK);
+      bar(own ? `${tagName(vip.name)}: tipp ehrlich die echte Zahl ein!` : `${tagName(vip?.name ?? 'VIP')}: frag ${tagName(subj?.name ?? '?')} und tipp die Zahl ein!`, GOLD);
     } else if (st.sub === 'drum') {
       const t = txt(this, WORLD.W / 2, 250, 'Und die richtige Antwort ist ...', { size: 8, color: GOLD });
+      // dunkle Bauchbinde, damit die Schrift vor dem Publikum ruhig steht (Platz für das Pulsieren)
+      this.layer.add(this.add.rectangle(WORLD.W / 2, 255, Math.ceil((t.width * 1.12) / 2) * 2 + 12, 16, NIGHT, 0.92).setStrokeStyle(1, GOLD_DARK));
       this.layer.add(t);
       this.tweens.add({ targets: t, scale: 1.12, duration: 240, yoyo: true, repeat: -1 });
     } else if (st.sub === 'reveal') this.renderGains(st);
@@ -408,13 +597,13 @@ export class SchaetzScene extends Phaser.Scene {
       .filter(([, v]) => v > 0)
       .sort((a, b) => b[1] - a[1]);
     if (!winners.length) {
-      this.layer.add(ink(this, WORLD.W / 2, 252, 'Keine Chips auf der richtigen Karte!').setBackgroundColor('#f7e4b5').setPadding(4, 2, 4, 2).setOrigin(0.5, 0));
+      this.bar('Keine Chips auf der richtigen Karte!');
       return;
     }
     const shown = winners.slice(0, 10);
     const w = 44;
     const x0 = WORLD.W / 2 - ((shown.length - 1) * w) / 2;
-    const plate = this.add.rectangle(WORLD.W / 2, 258, shown.length * w + 8, 20, 0x2d1b12, 0.8).setStrokeStyle(2, 0x5e3518);
+    const plate = this.add.rectangle(WORLD.W / 2, 258, shown.length * w + 8, 20, NIGHT, 0.92).setStrokeStyle(2, GOLD_DARK);
     this.layer.add(plate);
     shown.forEach(([id, v], i) => {
       const p = playerById(id);
@@ -434,8 +623,8 @@ export class SchaetzScene extends Phaser.Scene {
     const rowH = ranked.length > 8 ? 15 : 18;
     const h = 44 + ranked.length * rowH;
     const top = Math.round((WORLD.H - h) / 2);
-    this.layer.add(panel(this, 110, top, 260, h + (h % 2)));
-    this.layer.add(ink(this, WORLD.W / 2, top + 10, `Zwischenstand nach Frage ${st.round}/${st.rounds}`, { color: RED_INK }));
+    this.showBoard(110, top, 260, h + (h % 2));
+    this.layer.add(ink(this, WORLD.W / 2, top + 10, `Zwischenstand nach Frage ${st.round}/${st.rounds}`, { color: SHOW_INK }));
     let place = 0;
     let prev = -1;
     ranked.forEach((id, i) => {
