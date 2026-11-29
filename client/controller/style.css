@@ -1635,6 +1635,54 @@ button.fav-star:active { transform: scale(1.2); box-shadow: none; }
 .bf-result.out h1 { color: var(--ink-soft); }
 .bf-result b { color: var(--ink); font-weight: normal; }
 .bf-total { font-size: 9px; }
+/* Busfahrer: Pyramide + Handkarten */
+.bf-pyr { display: flex; flex-direction: column; align-items: center; }
+.bf-prow { display: grid; grid-template-columns: 34px auto 34px; align-items: start; }
+.bf-prow + .bf-prow { margin-top: -12px; }
+.bf-prow > b { font-weight: normal; font-size: 8px; color: var(--ink-soft); padding-top: 6px; }
+.bf-pcards { display: flex; justify-content: center; gap: 4px; }
+.bf-pslot { position: relative; }
+.bf-card.mini { width: 30px; height: 40px; border-width: 2px; box-shadow: 0 2px 0 var(--wood-darker); justify-content: flex-start; padding-top: 3px; }
+.bf-card.mini span { font-size: 9px; }
+.bf-card.mini small { font-size: 13px; }
+.bf-card.mini.back { background-size: 6px 6px; padding-top: 10px; }
+.bf-card.mini.back span { font-size: 8px; }
+.bf-card.mini.done { filter: saturate(0.6) brightness(0.92); }
+.bf-card.mini.cur { outline-width: 2px; outline-offset: 1px; z-index: 2; position: relative; }
+.bf-laid { position: absolute; right: -4px; bottom: -4px; z-index: 3; font-style: normal; font-size: 7px; background: var(--red); color: #fff4d6; border: 2px solid var(--outline); padding: 2px 3px; }
+.bf-hand { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.bf-hand.empty { font-size: 18px; color: var(--ink-soft); }
+.bf-card.hand { width: 62px; height: 88px; }
+.bf-card.hand span { font-size: 22px; }
+.bf-card.hand small { font-size: 26px; }
+.bf-card.hand.match { outline: 4px solid var(--gold); outline-offset: 2px; animation: bf-bob 0.9s ease-in-out infinite; }
+.bf-hand.dim .bf-card { opacity: 0.55; }
+.bf-hand.deal .bf-card { animation: bf-deal 0.45s ease-out backwards; }
+.bf-hand.deal .bf-card:nth-child(2) { animation-delay: 0.12s; }
+.bf-hand.deal .bf-card:nth-child(3) { animation-delay: 0.24s; }
+.bf-hand.deal .bf-card:nth-child(4) { animation-delay: 0.36s; }
+@keyframes bf-deal { from { transform: translateY(-40px) rotate(-12deg) scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+.bf-rule { font-size: 10px; line-height: 1.7; }
+.bf-yes { color: #2f7d32; }
+.bf-lay-btns { flex: 1; display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
+.big-btn.bf-drop { min-height: 22vh; font-size: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: var(--green); box-shadow: inset 0 4px 0 #7fd47f, inset 0 -6px 0 #2f7d32, 0 3px 0 var(--outline); }
+.bf-lay-btns small { font-size: 8px; display: block; }
+.bf-pass { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 11px; }
+.bf-layer { display: contents; }
+.bf-pickcard { background: none; border: none; box-shadow: none; padding: 4px; }
+.bf-pickcard .bf-card.hand { width: 92px; height: 128px; }
+.bf-pickcard .bf-card.hand span { font-size: 30px; }
+.bf-pickcard .bf-card.hand small { font-size: 34px; }
+.bf-target { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.bf-target h2 { margin: 0; line-height: 1.6; }
+.bf-target h2 b { color: var(--red); font-weight: normal; }
+.bf-lays { display: flex; flex-direction: column; gap: 6px; }
+.bf-lay { font-size: 9px; margin: 0; }
+.bf-lay b { color: var(--red); font-weight: normal; }
+.bf-lay.me { color: var(--red); }
+.bf-sign { width: 46px; height: 46px; margin: 0 auto; border-radius: 50%; background: #f2c33a; border: 4px solid #2f7d32; color: #2f7d32; font-size: 20px; line-height: 38px; text-align: center; text-indent: 2px; box-shadow: 0 3px 0 var(--outline); }
+.bf-over.driver h2:first-of-type { color: var(--red); }
+.bf-big-sips { font-size: 26px; color: var(--red); margin: 6px 0; }
 .big-btn.kc-race.wait { background: #6e6a62; box-shadow: inset 0 -6px 0 #4a4740, 0 3px 0 var(--outline); }
 .big-btn.kc-race.go { background: #46b04a; box-shadow: inset 0 4px 0 #7fd47f, inset 0 -6px 0 #2f7d32, 0 3px 0 var(--outline); animation: kc-pulse 0.3s ease-in-out infinite alternate; }
 .big-btn.kc-race.done { background: var(--wood); }

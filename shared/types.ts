@@ -2473,6 +2473,7 @@ export type PrivateState =
   | { kind: 'werwars'; state: WerwarsPrivate }
   | { kind: 'maler'; state: MalerPrivate }
   | { kind: 'lexikon'; state: LexPrivate }
+  | { kind: 'hilo'; state: import('./busfahrer').BusPrivate }
   | { kind: 'board'; state: BoardPrivate }
   | null;
 
