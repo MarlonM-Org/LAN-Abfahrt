@@ -39,7 +39,7 @@ export const MINI_INFO: Record<MiniKind, MiniInfo> = {
   kingscup: { title: 'Kings Cup', icon: '👑', tagline: 'Karte ziehen, Regel befolgen – auf den König!', minPlayers: 2 , orientation: 'portrait' },
   sup: { title: 'SUP-Rennen', icon: '🏄', tagline: 'Zu zweit auf dem Board: einer links, einer rechts!', minPlayers: 1 , orientation: 'portrait' },
   tidy: { title: 'Aufräumen!', icon: '🧺', tagline: 'Fegt das Chaos mit dem Besen in euren Korb!', minPlayers: 1 , orientation: 'landscape' },
-  flieger: { title: 'Chaos-Cockpit', icon: '✈️', inspiredBy: 'Spaceteam', tagline: 'Ruft euch die Anweisungen zu – sonst geht der Sprit aus!', minPlayers: 2 , orientation: 'portrait' },
+  flieger: { title: 'Chaos-Cockpit', icon: '🚀', inspiredBy: 'Spaceteam', tagline: 'Ruft euch die Anweisungen zu – sonst geht der Sprit aus!', minPlayers: 2 , orientation: 'portrait' },
   kurve: { title: 'Kurven-Duell', icon: '🌀', inspiredBy: '„Achtung, die Kurve!“', tagline: 'Links, rechts – und bloß keine Spur rammen!', minPlayers: 2 , orientation: 'landscape' },
   arena: { title: 'Bomben-Arena', icon: '💣', inspiredBy: 'Bomberman', tagline: 'Bomben legen, Kisten sprengen – wer steht als Letzte(r)?', minPlayers: 2 , orientation: 'landscape' },
   bowling: { title: 'Bowling', icon: '🎳', tagline: 'Handy schwingen wie eine Bowlingkugel – Strike!', minPlayers: 2 , orientation: 'portrait' },
