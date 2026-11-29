@@ -173,7 +173,8 @@ button:disabled { opacity: 0.45; filter: grayscale(0.4); }
 .fk-aimhint { margin: 0; font-size: 7px; line-height: 1.6; color: var(--ink-soft); text-align: center; }
 .fk-aim.fk-thrown .fk-aimrow, .fk-aim.fk-thrown .fk-aimhint { opacity: 0.4; pointer-events: none; }
 .fk-aim .big-btn.bw-swing { min-height: 30vh; }
-.fk-aim .bw-pad.fk-pad { min-height: 32vh; }
+.fk-aim .bw-pad.fk-pad { min-height: 32vh; background: repeating-linear-gradient(0deg, #5a9e35 0 18px, #4f9231 18px 36px); }
+.fk-pad .bw-ball { background: radial-gradient(circle at 35% 35%, #ffffff 0 5px, #e8e4da 7px, #b9b3a6); }
 .fk-meter { position: relative; }
 .fk-floor { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1px; background: var(--outline); box-shadow: 0 0 0 1px var(--paper-light); }
 .center.fk-watch { flex: 0 0 auto; min-height: 18vh; }

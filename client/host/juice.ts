@@ -17,7 +17,7 @@ import Phaser from 'phaser';
 import { ensureTex, txt } from './ui';
 import { type SfxName, type SfxOpts, sfx } from './sfx';
 
-export type BurstPreset = 'puff' | 'sand' | 'splash' | 'confetti' | 'spark' | 'smoke' | 'wood' | 'fire' | 'foam' | 'shadow';
+export type BurstPreset = 'puff' | 'sand' | 'turf' | 'splash' | 'confetti' | 'spark' | 'smoke' | 'wood' | 'fire' | 'foam' | 'shadow';
 export type FloatStyle = 'dmg' | 'heal' | 'gold' | 'info' | 'water';
 
 export interface JuiceOpts {
@@ -50,6 +50,11 @@ const PRESETS: Record<BurstPreset, { tex: string; n: number; cfg: Cfg }> = {
   sand: {
     tex: 'jx_px', n: 10,
     cfg: { speed: { min: 30, max: 90 }, angle: { min: 200, max: 340 }, lifespan: { min: 350, max: 600 }, gravityY: 260, alpha: { start: 1, end: 0.2 }, tint: [0xf1d49a, 0xdfb878, 0xc99b5a] },
+  },
+  /** Rasen: Grasbüschel und Erdbrocken fliegen auf (Flunkyball auf dem Zeltplatz) */
+  turf: {
+    tex: 'jx_dot', n: 12,
+    cfg: { speed: { min: 40, max: 115 }, angle: { min: 205, max: 335 }, lifespan: { min: 480, max: 800 }, gravityY: 340, scale: { start: 1, end: 0.5 }, alpha: { start: 1, end: 0.4 }, tint: [0x6b4a26, 0x9a7444, 0xc99a5e, 0x9ad65a, 0xc9de7a, 0x4a8a2c] },
   },
   splash: {
     tex: 'jx_dot', n: 14,

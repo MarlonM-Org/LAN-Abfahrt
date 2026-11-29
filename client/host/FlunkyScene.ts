@@ -6,7 +6,6 @@ import {
   FLUNKY,
   RUN_TAPS,
   TEAM_INFO,
-  THROW_SPOT,
   WIND_WORD,
   WORLD,
   aimDir,
@@ -20,15 +19,14 @@ import {
   windLevel,
 } from '../../shared/flunky';
 import { C } from '../art/palette';
-import * as O from '../art/objects';
-import { paintSand, paintShore, paintWater } from '../art/ground';
+import { PARK_FLAG, PARK_FLAG_H, PARK_SUN, bulbPix, flagPix, glowPix, paintFlunkyPark, parkBunting, parkLights, pennantPix, sunGlowPix } from '../art/flunky';
 import { FONT, bus, getState, playerById } from './store';
 import { ensureBall, ensureBottle, figure } from './textures';
-import { BLUE_INK, INK, background, ink, panel, prop, txt } from './ui';
+import { BLUE_INK, INK, background, ensureTex, ink, panel, txt } from './ui';
 import { Juice } from './juice';
 import { sfx } from './sfx';
 import { say } from './speech';
-import { crowd, daylight, foam, gulls, sway } from './ambient';
+import { crowd, daylight } from './ambient';
 
 interface Actor {
   root: Phaser.GameObjects.Container;
@@ -42,6 +40,15 @@ interface Speck {
   r: Phaser.GameObjects.Rectangle;
   vx: number;
 }
+
+/** Wimpel an der Bauzaun-Schnur: wehen je nach Windstärke */
+interface Pennant {
+  img: Phaser.GameObjects.Image;
+  phase: number;
+}
+
+/** Farben der Glühbirnen in der Lichterkette */
+const BULB_COLS = ['#ffe9a8', '#ffd27a', '#ffb0a0', '#fff4d0'];
 
 const BAR_W = 16;
 const TEAM_INK: Record<Team, string> = { A: '#b9770e', B: BLUE_INK };
@@ -73,6 +80,9 @@ export class FlunkyScene extends Phaser.Scene {
   private fans: ReturnType<typeof crowd> | null = null;
   private runTaps = 0;
   private specks: Speck[] = [];
+  private pennants: Pennant[] = [];
+  private flag!: Phaser.GameObjects.Image;
+  private flagPhase = 0;
   private wind = 0;
   private lastSub = '';
 
@@ -86,6 +96,8 @@ export class FlunkyScene extends Phaser.Scene {
     this.flying = false;
     this.runTaps = 0;
     this.specks = [];
+    this.pennants = [];
+    this.flagPhase = 0;
     this.wind = 0;
     this.lastSub = '';
     this.teamText = {};
@@ -95,41 +107,15 @@ export class FlunkyScene extends Phaser.Scene {
     this.lastSeq = f0?.lastThrow?.seq ?? 0;
     this.bottlePos = { ...(f0?.bottle ?? BOTTLE) };
 
-    background(this, 'beach-flunky', WORLD.W, WORLD.H, (p) => {
-      paintWater(p, 0, 0, WORLD.W, 104, 21);
-      paintSand(p, 0, 104, WORLD.W, WORLD.H - 104, 22);
-      paintShore(p, 0, 104, WORLD.W, 23);
-      // Wurfzonen: vorne eine Muschel-Linie, dahinter ein heller Streifen – der Werfer steht jedes Mal woanders darin
-      for (const team of ['A', 'B'] as Team[]) {
-        const s = THROW_SPOT[team];
-        const front = s.x + fwd(team) * (FLUNKY.SPOT_DEPTH + 7);
-        const x0 = Math.min(s.x - FLUNKY.SPOT_DEPTH - 4, s.x + FLUNKY.SPOT_DEPTH + 4);
-        const y0 = s.y - FLUNKY.SPOT_LAT - 8;
-        const y1 = s.y + FLUNKY.SPOT_LAT + 8;
-        for (let y = y0; y < y1; y += 2) for (let x = x0; x < x0 + 2 * FLUNKY.SPOT_DEPTH + 8; x += 2) if ((x + y) % 6 === 0) p.px(x, y, C.sandDark);
-        for (let y = y0; y < y1; y += 7) p.rect(front, y, 2, 2, C.white).px(front + 1, y + 1, C.sandDark);
-      }
-    });
-    // Glitzern auf dem Wasser
-    for (let i = 0; i < 10; i++) {
-      const s = this.add.rectangle(Phaser.Math.Between(0, WORLD.W), Phaser.Math.Between(36, 98), 3, 1, 0xffffff).setAlpha(0);
-      this.tweens.add({ targets: s, alpha: 0.9, duration: 600, yoyo: true, repeat: -1, delay: i * 230, repeatDelay: 1200 });
-    }
-
-    // Leerer Strand: Möwen, Wellenschaum an der Wasserkante, Zuschauer am Handtuch
-    gulls(this, { n: 3, y: [40, 96], depth: 900 });
-    foam(this, { y: 104, n: 16, depth: -900, spread: 2 });
+    // Festival-Zeltplatz bei Abendsonne: Himmel, Bühne, Bauzaun, Zelte, Pavillon, Bäume, Bierzeltgarnitur
+    background(this, 'flunky-park', WORLD.W, WORLD.H, paintFlunkyPark);
+    this.ambience();
+    // Tageszeit färbt die Kulisse nur leicht – die Abendsonne bleibt (Figuren, Lichterkette und HUD nicht)
+    daylight(this, { depth: -950, strength: 0.3 });
     this.juice = new Juice(this, { depth: 4000 });
     this.fans = crowd(this, [[150, 266], [168, 268], [312, 268], [330, 266]], { depth: 262 });
 
-    // Palmen wehen leicht, Tageszeit färbt den Strand (Figuren und HUD nicht)
-    sway(this, [prop(this, 'palm', () => O.palm(6), 18, 150), prop(this, 'palm2', () => O.palm(9), 464, 160).setFlipX(true)]);
-    daylight(this, { depth: -950 });
-    prop(this, 'umbrella', () => O.umbrella(), 240, 262).setDepth(262);
-    prop(this, 'towelR', () => O.towel(C.red), 214, 268);
-    prop(this, 'towelB', () => O.towel(C.blue), 266, 268);
-
-    // Sandkörner, die mit dem Wind treiben (zeigen Richtung und Stärke)
+    // Pusteblumen-Samen, die mit dem Wind treiben (zeigen Richtung und Stärke)
     for (let i = 0; i < 18; i++) {
       const r = this.add.rectangle(Phaser.Math.Between(0, WORLD.W), Phaser.Math.Between(110, 264), Phaser.Math.Between(1, 2), 1, 0xfff4d6).setAlpha(0.7).setDepth(5);
       this.specks.push({ r, vx: Phaser.Math.FloatBetween(-4, 4) });
@@ -137,7 +123,7 @@ export class FlunkyScene extends Phaser.Scene {
 
     this.markGfx = this.add.graphics().setDepth(2);
     this.aimGfx = this.add.graphics().setDepth(3);
-    this.distText = ink(this, 0, 0, '', { color: '#5a3a1a', origin: [0.5, 0] }).setDepth(4).setAlpha(0.9);
+    this.distText = txt(this, 0, 0, '', { origin: [0.5, 0] }).setDepth(4);
     this.bottle = this.add.image(this.bottlePos.x, this.bottlePos.y, ensureBottle(this)).setOrigin(0.5, 1);
 
     // HUD: Bier-Pegel beider Teams, Runde, Wind
@@ -169,8 +155,13 @@ export class FlunkyScene extends Phaser.Scene {
       a.root.setDepth(a.root.y);
     }
     this.bottle.setDepth(this.bottle.y);
-    // Wind: Sandkörner treiben am TV nach oben/unten (Stärke = Tempo)
+    // Wind: Samen treiben am TV nach oben/unten (Stärke = Tempo), Wimpel und Fahne flattern stärker
     const dt = Math.min(0.05, dtMs / 1000);
+    const gust = Math.abs(this.wind);
+    const t = this.time.now / 1000;
+    for (const w of this.pennants) w.img.setAngle(Math.sin(t * (2.2 + gust * 5) + w.phase) * (5 + gust * 20));
+    this.flagPhase += dt * (3 + gust * 9);
+    this.flag.setTexture(`fk_flag${Math.floor(this.flagPhase) % 3}`);
     for (const s of this.specks) {
       s.r.x += s.vx * dt;
       s.r.y += this.wind * 46 * dt;
@@ -180,6 +171,37 @@ export class FlunkyScene extends Phaser.Scene {
       if (s.r.x > WORLD.W) s.r.x = 0;
       s.r.setAlpha(Math.abs(this.wind) < 0.12 ? 0.25 : 0.75);
     }
+  }
+
+  /** Bewegte Kulisse: Sonnenschein, Wimpel am Bauzaun, Camp-Fahne, flackernde Lichterkette */
+  private ambience() {
+    const sun = this.add.image(PARK_SUN.x, PARK_SUN.y, ensureTex(this, 'fk_sunglow', sunGlowPix)).setDepth(-990).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: sun, alpha: { from: 0.75, to: 1 }, scale: { from: 0.97, to: 1.04 }, duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+
+    // Wimpel (unter dem Tageszeit-Overlay, gehören zur Kulisse)
+    parkBunting().forEach((b, i) => {
+      const key = ensureTex(this, `fk_pennant_${b.c}`, () => pennantPix(b.c));
+      const img = this.add.image(b.x, b.y - 1, key).setOrigin(3 / 7, 0).setDepth(-970);
+      this.pennants.push({ img, phase: i * 0.9 + Math.random() });
+    });
+    for (let k = 0; k < 3; k++) ensureTex(this, `fk_flag${k}`, () => flagPix(k));
+    this.flag = this.add.image(PARK_FLAG.x + 1, PARK_FLAG.y - PARK_FLAG_H - 3, 'fk_flag0').setOrigin(0, 0).setDepth(-970);
+
+    // Lichterkette: leuchtet über dem Overlay; ab und zu flackert eine Birne
+    const glowKey = ensureTex(this, 'fk_glow', glowPix);
+    parkLights().forEach((l, i) => {
+      const col = BULB_COLS[i % BULB_COLS.length];
+      const glow = this.add.image(l.x + 0.5, l.y + 3.5, glowKey).setDepth(-941).setBlendMode(Phaser.BlendModes.ADD);
+      const bulb = this.add.image(l.x - 2, l.y - 1, ensureTex(this, `fk_bulb_${col}`, () => bulbPix(col))).setOrigin(0).setDepth(-940);
+      this.tweens.add({ targets: glow, scale: { from: 0.85, to: 1.1 }, duration: Phaser.Math.Between(900, 1600), yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: i * 70 });
+      const flicker = () => {
+        this.time.delayedCall(Phaser.Math.Between(2500, 14000), () => {
+          const n = Phaser.Math.Between(1, 3);
+          this.tweens.add({ targets: [bulb, glow], alpha: 0.3, duration: 50, yoyo: true, repeat: n - 1, hold: Phaser.Math.Between(40, 120), onComplete: () => (bulb.setAlpha(1), glow.setAlpha(1), flicker()) });
+        });
+      };
+      flicker();
+    });
   }
 
   private homePos(team: Team, index: number, count: number): Point {
@@ -423,10 +445,10 @@ export class FlunkyScene extends Phaser.Scene {
         shadow.destroy();
         if (t.hit) {
           this.setBottleDown(true, t.team);
-          // Treffer: Klirren, kurzer Stopp, Sandwolke, Jubel; der Ball prallt ab
+          // Treffer: Klirren, kurzer Stopp, Grasbrocken, Jubel; der Ball prallt ab
           this.juice.shake(2);
           this.juice.hitStop(80);
-          this.juice.burst(t.bottle.x, t.bottle.y - 4, 'sand', 14);
+          this.juice.burst(t.bottle.x, t.bottle.y - 4, 'turf', 14);
           this.juice.burst(t.bottle.x, t.bottle.y - 10, 'spark', 8);
           sfx('crack', { x: t.bottle.x });
           sfx('hitHard', { x: t.bottle.x, delay: 0.03 });
@@ -436,7 +458,7 @@ export class FlunkyScene extends Phaser.Scene {
           this.popText(t.bottle.x, t.bottle.y - 40, 'TREFFER!', C.gold, '16px');
           this.tweens.add({ targets: ball, x: ball.x - fwd(t.team) * 14, y: ball.y + 8, duration: 380, ease: 'Quad.out' });
         } else {
-          this.juice.burst(t.to.x, t.to.y, 'sand', 6);
+          this.juice.burst(t.to.x, t.to.y, 'turf', 6);
           sfx('bonk', { x: t.to.x, pitch: 0.7, vol: 0.5 });
           sfx('lose', { x: t.to.x, vol: 0.4, delay: 0.1 });
           this.popText(t.to.x, t.to.y - 16, missHint(t.along, t.lat), '#ff6b5e', '8px');
