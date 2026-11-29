@@ -765,7 +765,7 @@ export interface EntenTarget {
   y: number;
   vx: number;
   vy: number;
-  /** fly = unterwegs, down = getroffen (fällt), escape = fliegt davon, hit = Badegast wurde getroffen (kurz) */
+  /** fly = unterwegs, down = getroffen (fällt), escape = fliegt davon, hit = Angler wurde getroffen (kurz) */
   st: 'fly' | 'down' | 'escape' | 'hit';
 }
 
@@ -806,7 +806,7 @@ export interface EntenState {
   players: Record<string, EntenPlayer>;
   /** Die letzten Schüsse (für Mündungsfeuer, Federn, Punkte-Popups) */
   shots: EntenShot[];
-  /** Zählt hoch, wenn die Strandkrabbe lacht (Vogel entkommen / Badegast getroffen) */
+  /** Zählt hoch, wenn der Frosch im Schilf lacht (Vogel entkommen / Angler getroffen) */
   laughSeq: number;
 }
 
