@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-29T10:30+00:00",
+  "updated": "2026-11-29T10:45+00:00",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
@@ -41,8 +41,8 @@
     {
       "type": "in Arbeit · Claude",
       "kind": "arena",
-      "title": "Bomben-Arena: Ausgeschiedene spielen nicht mehr mit",
-      "detail": "Geister-Wasserbomben raus.",
+      "title": "Bomben-Arena: Ausgeschiedene spielen nicht mehr mit, echte Bomben, eigener Look",
+      "detail": "Geister-Wasserbomben raus; Wasserbomben werden Comic-Bomben mit Feuer und Rauch, Arena bekommt einen eigenen Stil statt Strand.",
       "branch": "claude/magical-faraday-f881v6",
       "since": "2026-11-29"
     },
@@ -58,7 +58,7 @@
       "type": "in Arbeit · Claude",
       "kind": null,
       "title": "Neues Spiel: U-Boot-Duell",
-      "detail": "U-Boote steuern, Torpedos, 2–8 Spieler, Aufwärmrunde.",
+      "detail": "Sehr träge U-Boote, Gegner nur übers Sonar am Handy sichtbar, Torpedos „Schiffe versenken“-mäßig ins Ungewisse; TV zeigt nur den Ozean mit Wellenringen, wo sich jemand zu viel bewegt – versenkte U-Boote tauchen kaputt auf.",
       "branch": "claude/magical-faraday-f881v6",
       "since": "2026-11-29"
     },
@@ -255,9 +255,10 @@
       "size": "S",
       "kind": "arena",
       "title": "Bomben-Arena: Ausgeschiedene spielen nicht mehr mit",
-      "detail": "Marlon (29.11.): „Bei Bomberman kann man, wenn man tot ist, noch unsichtbar mitspielen – das soll nicht.“ Ursache: Ausgeschiedene werden zu Geistern mit Zielkreuz und werfen weiter Wasserbomben (#63). Weg damit – wer raus ist, schaut zu (Emotes, Wetten).",
+      "detail": "Marlon (29.11.): „Bei Bomberman kann man, wenn man tot ist, noch unsichtbar mitspielen – das soll nicht.“ Ursache: Ausgeschiedene werden zu Geistern mit Zielkreuz und werfen weiter Wasserbomben (#63). Weg damit – wer raus ist, schaut zu (Emotes, Wetten). Ergänzt: „Die Wasserbomben können gerne auch einfach Bomben sein, auch da gerne weg vom Strand-Look.“",
       "steps": [
-        "Stufe 1 · Geister-Bomben in der Bomben-Arena entfernen, Zuschauer nur noch mit Emotes/Wetten ← Claude"
+        "Stufe 1 · Geister-Bomben in der Bomben-Arena entfernen, Zuschauer nur noch mit Emotes/Wetten ← Claude",
+        "Stufe 2 · Echte Bomben statt Wasserbomben, eigener Arena-Look statt Strand ← Claude"
       ]
     },
     {
@@ -277,9 +278,9 @@
       "size": "M",
       "kind": null,
       "title": "Neues Spiel: U-Boot-Duell",
-      "detail": "Marlon (29.11.): „Neues U-Boot-Spiel, wo man rumfährt und sich mit Torpedos abschießt.“ Echtzeit, Handy quer mit Stick + TORPEDO, Aufwärmrunde, 2–8 Spieler.",
+      "detail": "Marlon (29.11.): „Neues U-Boot-Spiel, wo man rumfährt und sich mit Torpedos abschießt.“ Echtzeit, Handy quer mit Stick + TORPEDO, Aufwärmrunde, 2–8 Spieler. Ergänzt (29.11.): „Sehr träge Bewegung, man sieht andere nicht, nur über Sonar – Radar auf dem Handy. Man schießt Schiffe-versenken-mäßig in eine Richtung und hofft zu treffen. Auf dem Laptop oben ein Ozean mit Schwingungen hier und da, wenn sich jemand zu viel bewegt. Wenn wer stirbt, taucht das U-Boot kaputt auf.“",
       "steps": [
-        "Stufe 1 · Spiel bauen: U-Boote unter Wasser steuern, Torpedos, Treffer/Leben, Unterwasser-Karte mit Felsen, TV-Szene, Handy, Bots, Test ← Claude"
+        "Stufe 1 · Spiel bauen: träge U-Boote, Sonar-Schirm am Handy (passive Blips + aktiver Ping), Torpedos ins Ungewisse, TV-Ozean mit Wellenringen und auftauchenden Wracks, Bots, Test ← Claude"
       ]
     },
     {
@@ -292,6 +293,20 @@
       "steps": [
         "Stufe 1 · Mehrere neue Karten, davon mehrere ohne Strand (z. B. Baustelle, Eishöhle, Dachgarten bei Nacht) ← Claude",
         "Stufe 2 · Punkte zwischen den Runden als Tabelle mit wachsenden, farbigen Balken (Punktarten einzeln sichtbar) ← Claude"
+      ]
+    },
+    {
+      "area": "Alle Spiele / Look",
+      "prio": 21,
+      "size": "L",
+      "kind": null,
+      "title": "Eigener Stil pro Spiel statt Strand-Thema überall",
+      "detail": "Marlon (29.11.): „Das Strand-Theme finde ich overall eher nervig. Alle Maps und Spiele sollten den eigenen Stil haben – das Strand-Thema muss nicht übergreifend sein.“",
+      "steps": [
+        "Stufe 1 · Bomben-Arena: echte Bomben statt Wasserbomben, eigener Arena-Look ← Claude",
+        "Stufe 2 · Fallen-Parcours: neue Karten ohne Strand (siehe eigene Karte) ← Claude",
+        "Stufe 3 · Smash-Arena: neue Bühnen mit eigenem Stil statt Strandbar/Pool-Party, Spezialmoves der normalen Figuren ohne Urlaubs-Items",
+        "Stufe 4 · Bestandsaufnahme aller Spiele mit Screenshots, wo Strand/Urlaub nur Deko ist (u. a. Sumo-Steg, Wackel-Prügelei „Steg überm Meer“, Kopfball/Kopf-Korb, Wackelturm „Urlaubsgepäck“, Minigolf, Urlaubs-Fangen, Urlaubsflieger, Mäxchen am Pool, Strand-Band, Verräter „Poolnudeln“), dann pro Spiel einen eigenen Stil festlegen und umsetzen – Titel mit Urlaubs-Vorsilbe (Karte „Neues Framing“, Stufe 3) gleich mit"
       ]
     }
   ],
@@ -1060,6 +1075,10 @@
     },
     {
       "title": "Reaktions-Emojis ohne Abklingzeit, dazu deep-fried 😂, 💩, 🍆, 🍑",
+      "status": "in Arbeit"
+    },
+    {
+      "title": "Strand-Thema nicht mehr übergreifend – jedes Spiel und jede Karte mit eigenem Stil",
       "status": "in Arbeit"
     }
   ]
