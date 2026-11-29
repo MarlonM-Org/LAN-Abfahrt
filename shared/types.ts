@@ -20,6 +20,7 @@ import type { SuessState } from './suess';
 import type { UmzugState } from './umzug';
 import type { SektState } from './sekt';
 import type { MalerPrivate, MalerState } from './maler';
+import type { UbootPrivate, UbootState } from './uboot';
 
 export interface Look {
   skin: number;
@@ -104,7 +105,8 @@ export type MiniKind =
   | 'teppich'
   | 'kugel'
   | 'band'
-  | 'maler';
+  | 'maler'
+  | 'uboot';
 
 export type GameMode = 'party' | 'date' | 'drink' | 'arcade' | 'turnier';
 
@@ -2285,7 +2287,8 @@ export type MiniSnapshot =
   | { kind: 'teppich'; state: TepState }
   | { kind: 'kugel'; state: KugelState }
   | { kind: 'band'; state: BandState }
-  | { kind: 'maler'; state: MalerState };
+  | { kind: 'maler'; state: MalerState }
+  | { kind: 'uboot'; state: UbootState };
 
 /**
  * Selten wechselnde Daten (Spielerliste, Leaderboards, Beitritts-Link, Zähler).
@@ -2473,6 +2476,7 @@ export type PrivateState =
   | { kind: 'werwars'; state: WerwarsPrivate }
   | { kind: 'maler'; state: MalerPrivate }
   | { kind: 'lexikon'; state: LexPrivate }
+  | { kind: 'uboot'; state: UbootPrivate }
   | { kind: 'board'; state: BoardPrivate }
   | null;
 
