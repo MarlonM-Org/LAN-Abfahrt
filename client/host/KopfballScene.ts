@@ -2,18 +2,17 @@ import Phaser from 'phaser';
 import type { GameState, Team } from '../../shared/types';
 import { WORLD, TEAM_INFO } from '../../shared/flunky';
 import { KB, KB_WORDS, type KbField, type KbKind, type KbState, kbDir, kbField, kbMode } from '../../shared/kopfball';
-import { kopfBall, kopfBody, kopfGoal, kopfHoop, kopfLeg, kopfLines, kopfMarker, kopfWall, paintKopfBackdrop } from '../art/kopfball';
-import { Pix } from '../art/pix';
+import { kopfBall, kopfBody, kopfGoal, kopfHoop, kopfHudPix, kopfLeg, kopfLines, kopfLinesTop, kopfMarker, kopfWall } from '../art/kopfball';
 import { bus, getState, playerById } from './store';
 import { ensurePortrait } from './textures';
 import { pcol } from './playerColor';
-import { Countdown, GOLD, backPlate, ensureTex, ink, panel, tagName, txt } from './ui';
+import { Countdown, GOLD, backPlate, ensureTex, ink, tagName, txt } from './ui';
 import { Juice } from './juice';
 import { SnapBuffer, lerpJump } from './interp';
 import { sfx } from './sfx';
 import { say, spokenName } from './speech';
 import { CameraRig } from './camera';
-import { clouds, daylight, gulls, waves } from './ambient';
+import { type KopfKulisse, buildKopfKulisse } from './kopfKulisse';
 
 interface Fig {
   root: Phaser.GameObjects.Container;
@@ -41,12 +40,18 @@ const fmtClock = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 const hexNum = (h: string) => parseInt(h.slice(1), 16);
+/** Farben der Anzeigetafel (dunkle Tafel statt Pergament): Schrift, Uhr, Verlängerung, Plakette hinter Bannern */
+const HUD_INK = {
+  fuss: { text: '#dfe6f5', clock: '#ffcf5a', over: '#ff6a5a', plate: 0x0b1024, plateLine: 0x3a4468 },
+  korb: { text: '#f4e8dc', clock: '#ff9a3c', over: '#ff5a5a', plate: 0x1a1520, plateLine: 0xa4502e },
+};
 
 /**
  * Kopfball-Duell / Kopf-Korb auf dem TV (eine Szene, zwei Schlüssel): Seitenansicht, Figuren mit Riesenköpfen
  * (Avatar-Porträt 3×) auf kleinen Körpern. Die Kamera steht und zoomt aufs Feld (`kbField().zoom` – je kleiner
  * das Team, desto größer). Tafel, Banner und Ansagen liegen auf der HUD-Kamera (`rig.hud`).
  * Figuren und Ball laufen über den SnapBuffer (60 ms hinter dem Server), Effekte über `buf.after`.
+ * Kulisse je Spiel (`kopfKulisse.ts`): Flutlicht-Stadion bei Nacht bzw. Streetball-Court unter der Hochbahn.
  */
 export class KopfballScene extends Phaser.Scene {
   private readonly kind: KbKind;
@@ -75,6 +80,7 @@ export class KopfballScene extends Phaser.Scene {
   private trailAt = 0;
   private cd = new Countdown();
   private clockCd = new Countdown();
+  private kulisse!: KopfKulisse;
 
   constructor(kind: KbKind = 'kopfball') {
     super(kind);
@@ -102,15 +108,8 @@ export class KopfballScene extends Phaser.Scene {
     this.rig = new CameraRig(this, { w: WORLD.W, h: WORLD.H });
     this.juice = new Juice(this, { depth: 1700, clock: this.buf });
 
-    this.add.image(0, 0, ensureTex(this, `kb_bg_${mode}`, () => {
-      const p = new Pix(WORLD.W, WORLD.H);
-      paintKopfBackdrop(p, mode);
-      return p;
-    })).setOrigin(0, 0).setDepth(-1000);
-    clouds(this, { n: 3, y: [30, 120], depth: -995, alpha: 0.6, tint: mode === 'korb' ? 0xf6a07a : 0xffffff });
-    daylight(this, { depth: -960, strength: 0.4 });
-    waves(this, { y: [170, 186], n: 10, depth: -900, color: mode === 'korb' ? 0xffe7b0 : 0xeaf8ff });
-    gulls(this, { n: 2, y: [40, 120], depth: -900 });
+    // Feste Tageszeit je Kulisse (Nacht bzw. Abend) – deshalb ohne daylight()
+    this.kulisse = buildKopfKulisse(this, mode);
 
     this.ballShadow = this.add.ellipse(240, KB.GROUND + 1, KB.BALL_R * 2, 3, 0x000000, 0.25).setDepth(40);
     this.ball = this.add.image(240, 200, ensureTex(this, `kb_ball_${mode}`, () => kopfBall(mode))).setDepth(400);
@@ -120,8 +119,9 @@ export class KopfballScene extends Phaser.Scene {
       this.banner = txt(this, WORLD.W / 2, 64, '', { size: 16, color: GOLD }).setDepth(2001);
       this.sub = txt(this, WORLD.W / 2, 90, '', { size: 8, wrap: 360 }).setDepth(2001);
       // Dunkle Plakette folgt den Texten (wächst mit mehrzeiligen Untertiteln)
-      backPlate(this, [this.banner, this.sub], 2000, 8);
-      this.clockText = ink(this, 240, 21, '', {}).setDepth(2002);
+      const hi = HUD_INK[mode];
+      backPlate(this, [this.banner, this.sub], 2000, 8).setFillStyle(hi.plate, 0.92).setStrokeStyle(2, hi.plateLine, 0.9);
+      this.clockText = ink(this, 240, 21, '', { color: hi.clock }).setDepth(2002);
     });
     const fn = (s: GameState) => this.onState(s);
     bus.on('state', fn);
@@ -143,12 +143,12 @@ export class KopfballScene extends Phaser.Scene {
     this.rig.follow({ x: 240, y: f.camY }, f.zoom, { cut: true });
     const G = KB.GROUND;
     const keep = <T extends Phaser.GameObjects.GameObject>(o: T) => (this.fieldObjs.push(o), o);
-    keep(this.add.image(0, G, ensureTex(this, `kb_lines_${key}`, () => kopfLines(f))).setOrigin(0, 0).setDepth(-890));
-    // Banden bis unter die Decke
+    keep(this.add.image(0, kopfLinesTop(st.mode), ensureTex(this, `kb_lines_${key}`, () => kopfLines(f))).setOrigin(0, 0).setDepth(-890));
+    // Banden bis unter die Decke (Pfosten mit Netz bzw. Maschendraht nach außen)
     const wallH = G - f.ceil + 4;
-    const wall = ensureTex(this, `kb_wall_${wallH}`, () => kopfWall(wallH));
+    const wall = ensureTex(this, `kb_wall_${st.mode}_${wallH}`, () => kopfWall(wallH, st.mode));
     keep(this.add.image(f.x0, G + 2, wall).setOrigin(1, 1).setDepth(30));
-    keep(this.add.image(f.x1, G + 2, wall).setOrigin(0, 1).setDepth(30));
+    keep(this.add.image(f.x1, G + 2, wall).setOrigin(0, 1).setFlipX(true).setDepth(30));
     if (st.mode === 'fuss') {
       const top = G - KB.GOAL_H - KB.BAR_T;
       this.nets.push(keep(this.add.image(f.x0 - 1, top, ensureTex(this, 'kb_goal_l', () => kopfGoal(false))).setOrigin(0, 0).setDepth(450)));
@@ -216,7 +216,7 @@ export class KopfballScene extends Phaser.Scene {
     const speed = Math.hypot(b.ball.vx, b.ball.vy);
     if ((b.sub === 'play' || b.sub === 'goal') && speed > 330 && now - this.trailAt > 28) {
       this.trailAt = now;
-      const d = this.add.circle(this.shown.x, this.shown.y, KB.BALL_R - 2, korb ? 0xffc38a : 0xfff4d6, 0.6).setDepth(390);
+      const d = this.add.circle(this.shown.x, this.shown.y, KB.BALL_R - 2, korb ? 0xffb070 : 0xf4f8ff, korb ? 0.6 : 0.5).setDepth(390);
       this.tweens.add({ targets: d, scale: 0.2, alpha: 0, duration: 240, onComplete: () => d.destroy() });
     }
 
@@ -260,11 +260,20 @@ export class KopfballScene extends Phaser.Scene {
     if (st.sub === 'countdown') this.banner.setText(String(Math.max(1, this.cd.seconds)));
   }
 
+  /** Landung/Schuss am Boden: Kunstrasen spritzt Halme und Gummikrümel, Asphalt staubt grau */
   private puff(x: number, y: number, n: number) {
-    const col = this.latest?.mode === 'korb' ? 0xd0a080 : 0xf1d49a;
-    for (let i = 0; i < n; i++) {
-      const d = this.add.circle(x + (i - 1) * 5, y, 2, col, 0.9).setDepth(305);
-      this.tweens.add({ targets: d, y: y - 3, x: d.x + (i - 1) * 3, scale: 1.8, alpha: 0, duration: 300, onComplete: () => d.destroy() });
+    if (this.latest?.mode === 'korb') {
+      for (let i = 0; i < n; i++) {
+        const d = this.add.circle(x + (i - 1) * 5, y, 2, i % 2 ? 0x8a8496 : 0x726c80, 0.85).setDepth(305);
+        this.tweens.add({ targets: d, y: y - 3, x: d.x + (i - 1) * 3, scale: 1.8, alpha: 0, duration: 320, onComplete: () => d.destroy() });
+      }
+      return;
+    }
+    const cols = [0x1c2a1c, 0x5cb050, 0x3f8f3c, 0x8ad07a];
+    for (let i = 0; i < n * 3; i++) {
+      const dx = (Math.random() - 0.5) * 12;
+      const d = this.add.rectangle(x + dx * 0.5, y - 1, 1, 2, cols[i % cols.length], 1).setDepth(305);
+      this.tweens.add({ targets: d, x: x + dx * 1.4, y: y - 3 - Math.random() * 5, angle: dx * 20, alpha: 0, duration: 260 + Math.random() * 120, ease: 'Quad.Out', onComplete: () => d.destroy() });
     }
   }
 
@@ -281,6 +290,7 @@ export class KopfballScene extends Phaser.Scene {
       this.shown = { x: st.ball.x, y: st.ball.y };
     }
     this.latest = st;
+    this.kulisse.state(st);
     this.buildField(st);
     this.buf.push(st.t, st);
 
@@ -376,6 +386,7 @@ export class KopfballScene extends Phaser.Scene {
         this.juice.shake(1);
         this.juice.burst(x, y, 'spark', 8);
       }
+      if (st.mode === 'fuss' && y > KB.GROUND - 14) this.puff(x, KB.GROUND, 2);
     } else if (how === 'kopf') {
       sfx('bonk', { x, vol: 0.7, pitch: 0.9 + Math.min(0.5, power / 800) });
     } else sfx('bonk', { x, vol: 0.4, pitch: 0.7 });
@@ -397,6 +408,7 @@ export class KopfballScene extends Phaser.Scene {
     this.juice.burst(g.x, g.y, 'confetti', 26);
     sfx('goal', { x: g.x });
     sfx(g.own ? 'lose' : 'cheer', { x: g.x, delay: 0.2 });
+    this.kulisse.goal(g.team);
     const short = tagName(name);
     const who = g.own ? `Eigentor von ${short} – ` : short ? `${short} trifft${korb ? ` (+${g.pts})` : ''} – ` : '';
     if (korb) say(`${head.replace('!', '')}${name && !g.own ? ` – ${spokenName(name)}` : ''}! ${g.pts} Punkte für ${info.name}.`, { interrupt: true });
@@ -431,19 +443,20 @@ export class KopfballScene extends Phaser.Scene {
 
   private buildHud(st: KbState, ids: string[]) {
     this.hud.removeAll(true);
-    this.hud.add(panel(this, 2, 1, 476, HUD_H));
-    this.hud.add(ink(this, 222, 4, String(st.score.A), { size: 16, origin: [1, 0], color: '#b07a10' }));
-    this.hud.add(ink(this, 240, 4, ':', { size: 16 }));
-    this.hud.add(ink(this, 258, 4, String(st.score.B), { size: 16, origin: [0, 0], color: '#2d64a8' }));
+    const hi = HUD_INK[st.mode];
+    this.hud.add(this.add.image(2, 1, ensureTex(this, `kb_hud_${st.mode}`, () => kopfHudPix(st.mode, 476, HUD_H))).setOrigin(0, 0));
+    this.hud.add(ink(this, 222, 4, String(st.score.A), { size: 16, origin: [1, 0], color: TEAM_INFO.A.color }));
+    this.hud.add(ink(this, 240, 4, ':', { size: 16, color: hi.text }));
+    this.hud.add(ink(this, 258, 4, String(st.score.B), { size: 16, origin: [0, 0], color: TEAM_INFO.B.color }));
     const korb = st.mode === 'korb';
     const clock = st.practice ? 'AUFWÄRMEN' : st.sub === 'play' ? '' : `${st.overtime ? (korb ? 'GOLDEN BASKET ' : 'GOLDEN GOAL ') : ''}${fmtClock(st.clock)}`;
-    this.clockText.setText(clock).setColor(st.overtime ? '#a8342a' : '#3d2414');
+    this.clockText.setText(clock).setColor(st.overtime ? hi.over : hi.clock);
     for (const t of TEAMS) {
       const info = TEAM_INFO[t];
       const mine = ids.filter((id) => st.players[id].t === t);
       const left = t === 'A';
-      this.hud.add(this.add.rectangle(left ? 8 : 472, 5, 4, 22, info.colorNum).setOrigin(left ? 0 : 1, 0).setStrokeStyle(1, 0x2d1b12));
-      this.hud.add(ink(this, left ? 16 : 464, 21, info.name.toUpperCase(), { origin: [left ? 0 : 1, 0] }));
+      this.hud.add(this.add.rectangle(left ? 8 : 472, 5, 4, 22, info.colorNum).setOrigin(left ? 0 : 1, 0).setStrokeStyle(1, 0x070912));
+      this.hud.add(ink(this, left ? 16 : 464, 21, info.name.toUpperCase(), { origin: [left ? 0 : 1, 0], color: hi.text }));
       mine.forEach((id, i) => {
         const pl = playerById(id);
         if (!pl) return;
