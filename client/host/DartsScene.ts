@@ -15,11 +15,25 @@ import {
   dartsPhase,
   dartsRank,
 } from '../../shared/darts';
-import { DART_COLORS, DART_TV, dartPix, dartboardPix, paintDartsBar } from '../art/darts';
+import {
+  CHALK,
+  DART_COLORS,
+  DART_TV,
+  PINT_Y,
+  PUB,
+  chalkboardPix,
+  dartPix,
+  dartboardPix,
+  lampGlowPix,
+  paintDartsPub,
+  pintRows,
+  rainTilePix,
+  windowBarsPix,
+} from '../art/darts';
 import { crown } from '../art/objects';
 import { serverNow } from '../timesync';
 import { bus, getState, playerById } from './store';
-import { GOLD, LIGHT, RED_INK, background, ensureTex, ink, panel, txt } from './ui';
+import { GOLD, LIGHT, background, ensureTex, txt } from './ui';
 import { Juice } from './juice';
 import { sfx } from './sfx';
 import { say } from './speech';
@@ -31,7 +45,15 @@ const wy = (y: number) => CY + y * S;
 const shortName = (id: string, n = 7) => (playerById(id)?.name ?? '?').replace(/^Bot\s+/, '').slice(0, n);
 const BAD = '#ff7a5e';
 /** Checkout-Weg auf der Tafel */
-const HINT = '#2f7a3f';
+const HINT = CHALK.blue;
+/** Hervorgehobenes auf der Kreidetafel (Überschrift, Rundenzahl, Checkout/Überworfen) */
+const CHALK_HI = CHALK.yellow;
+const CHALK_BAD = CHALK.red;
+/** Messing/Mahagoni für die Banner-Tafel */
+const BRASS = 0xd9a441;
+const MAHOGANY = 0x2a120b;
+/** Grundhelligkeit des Lampenlichts (additiv über der Scheibe – dezent, damit die Felder gut lesbar bleiben) */
+const GLOW = 0.36;
 
 interface Special {
   text: string;
@@ -51,9 +73,26 @@ interface AimView {
   key: string;
 }
 
+/** Kreideschrift (Text ohne Schatten auf der Schiefertafel) */
+function chalk(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  text: string,
+  opts: { size?: 8 | 16 | 24; color?: string; origin?: [number, number] } = {},
+) {
+  return txt(scene, x, y, text, { ...opts, color: opts.color ?? CHALK.white, shadow: false }).setAlpha(0.96);
+}
+
+/** Kreidetafel (Mahagonirahmen) in der Größe eines Panels */
+function chalkboard(scene: Phaser.Scene, x: number, y: number, w: number, h: number) {
+  return scene.add.image(x, y, ensureTex(scene, `darts_chalk_${w}_${h}`, () => chalkboardPix(w, h))).setOrigin(0, 0);
+}
+
 /**
- * Darts, 301 Single Out (TV): große Scheibe an der Bambuswand, alle Darts der Runde in Spielerfarben, die
- * Fadenkreuze aller Spieler live (mit demselben Atmen wie am Handy), rechts die Tafel mit Reststand, links die Runde.
+ * Darts, 301 Single Out (TV): große Scheibe im englischen Pub, alle Darts der Runde in Spielerfarben, die
+ * Fadenkreuze aller Spieler live (mit demselben Atmen wie am Handy), rechts die Kreidetafel mit Reststand, links die Runde.
+ * Dezentes Ambiente: Regen am Fenster, eine Messinglampe flackert ab und zu, im Pint steigen Bläschen.
  */
 export class DartsScene extends Phaser.Scene {
   private latest: GameState | null = null;
@@ -90,7 +129,8 @@ export class DartsScene extends Phaser.Scene {
     this.bannerUntil = 0;
     this.phaseKey = '';
 
-    background(this, 'darts', WORLD.W, WORLD.H, (p) => paintDartsBar(p, WORLD.W, WORLD.H));
+    background(this, 'darts_pub', WORLD.W, WORLD.H, (p) => paintDartsPub(p, WORLD.W, WORLD.H));
+    this.ambient();
     const boardKey = ensureTex(this, 'darts_board', () => dartboardPix());
     this.add.image(CX, CY, boardKey).setDepth(1);
     // Zahlen im schwarzen Ring
@@ -107,7 +147,7 @@ export class DartsScene extends Phaser.Scene {
     this.side = this.add.container(0, 0).setDepth(2000);
     this.board = this.add.container(0, 0).setDepth(2000);
     this.intro = this.add.container(0, 0).setDepth(2005);
-    this.plate = this.add.rectangle(CX, 104, 10, 10, 0x2d1b12, 0.8).setStrokeStyle(2, 0xffd25e, 0.9).setDepth(2009).setVisible(false);
+    this.plate = this.add.rectangle(CX, 104, 10, 10, MAHOGANY, 0.88).setStrokeStyle(2, BRASS, 0.95).setDepth(2009).setVisible(false);
     this.banner = txt(this, CX, 104, '', { size: 24, color: GOLD }).setOrigin(0.5).setDepth(2010);
     this.bannerSub = txt(this, CX, 126, '', { size: 8, color: LIGHT }).setDepth(2010);
 
@@ -116,6 +156,114 @@ export class DartsScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => bus.off('state', fn));
     const s = getState();
     if (s) this.onState(s);
+  }
+
+  // ---------------------------------------------------------------- Pub-Ambiente
+
+  /** Regen am Fenster, Schriftzug im Spiegel, Licht der Messinglampen (eine flackert ab und zu), Bläschen im Pint */
+  private ambient() {
+    const wn = PUB.window;
+    // Regen in zwei Ebenen – Kachel 32 × 48: zwei Kacheln runter, eine nach links = nahtlose Schleife
+    for (const near of [false, true]) {
+      const key = ensureTex(this, `darts_rain_${near ? 'near' : 'far'}`, () => rainTilePix(near));
+      const ts = this.add.tileSprite(wn.x, wn.y, wn.w, wn.h, key).setOrigin(0, 0).setDepth(-960);
+      this.tweens.add({ targets: ts, tilePositionY: -96, tilePositionX: 32, duration: near ? 650 : 1250, repeat: -1 });
+    }
+    for (let i = 0; i < 4; i++) this.droplet(300 + i * 1100);
+    this.add.image(wn.x, wn.y, ensureTex(this, `darts_bars_${wn.w}_${wn.h}`, () => windowBarsPix(wn.w, wn.h))).setOrigin(0, 0).setDepth(-940);
+
+    // Brauerei-Schriftzug, vergoldet auf dem Spiegel
+    const mi = PUB.mirror;
+    const mx = mi.x + mi.w / 2;
+    txt(this, mx, mi.y + mi.h - 50, 'EST. 1887', { color: '#a8843a', shadow: false }).setDepth(-930).setAlpha(0.9);
+    txt(this, mx, mi.y + mi.h - 35, 'BULL & ARROW', { color: '#e8c25a' }).setDepth(-930);
+    txt(this, mx, mi.y + mi.h - 13, 'FINE ALES', { color: '#c99f45', shadow: false }).setDepth(-930).setAlpha(0.92);
+
+    // Licht unter den Lampen (warm, additiv) + Glühbirne in der Schirmöffnung
+    const glowKey = ensureTex(this, 'darts_lampglow', () => lampGlowPix(90, 112));
+    PUB.lamps.forEach((l, i) => {
+      const glow = this.add.image(l.x + 0.5, l.y + 1, glowKey).setOrigin(0.5, 0).setBlendMode(Phaser.BlendModes.ADD).setAlpha(GLOW).setDepth(3);
+      const bulb = this.add.rectangle(l.x - 4, l.y, 9, 1, 0xfff3c8).setOrigin(0, 0).setDepth(4);
+      // die rechte Lampe hat einen Wackelkontakt
+      if (i === 1) this.flicker((k) => (glow.setAlpha(GLOW * k), bulb.setAlpha(0.35 + 0.65 * k)));
+    });
+
+    // Bläschen steigen im Bier auf, verschwinden unter der Schaumkrone und platzen ab und zu oben auf dem Schaum
+    for (const pt of PUB.pints) {
+      const rows = pintRows(pt.kind);
+      const color = pt.kind === 'stout' ? 0xcbb08a : 0xffe4a0;
+      for (let i = 0; i < (pt.kind === 'stout' ? 2 : 3); i++) this.bubble(pt.x + 4, PINT_Y + rows.beer, PINT_Y + rows.bottom, color, 200 + i * 700 + Math.random() * 600);
+      this.foamPop(pt.x + 3, PINT_Y + rows.foam, 500 + Math.random() * 2000);
+    }
+  }
+
+  /** Wackelkontakt: meist ruhig, alle paar Sekunden ein kurzes Flackern (hart an/aus, keine Überblendung) */
+  private flicker(set: (k: number) => void) {
+    let left = 0;
+    const tick = () => {
+      if (left > 0) {
+        left--;
+        set(left % 2 ? 0.25 + Math.random() * 0.45 : 1);
+        this.time.delayedCall(35 + Math.random() * 80, tick);
+      } else {
+        set(1);
+        left = 2 * (1 + Math.floor(Math.random() * 3));
+        this.time.delayedCall(4500 + Math.random() * 7000, tick);
+      }
+    };
+    this.time.delayedCall(1500 + Math.random() * 2500, tick);
+  }
+
+  /** Regentropfen außen am Fenster: taucht auf, hängt kurz, rinnt nach unten */
+  private droplet(delay: number) {
+    const wn = PUB.window;
+    const d = this.add.rectangle(0, 0, 1, 2, 0xd4e6f7, 1).setOrigin(0, 0).setDepth(-950).setAlpha(0);
+    const run = () => {
+      if (!d.active) return;
+      d.setPosition(wn.x + 1 + Math.floor(Math.random() * (wn.w - 3)), wn.y + 1 + Math.floor(Math.random() * wn.h * 0.5)).setAlpha(0);
+      this.tweens.add({ targets: d, alpha: 0.8, duration: 250 });
+      this.tweens.add({
+        targets: d,
+        y: wn.y + wn.h - 4,
+        delay: 600 + Math.random() * 1800,
+        duration: 1400 + Math.random() * 2200,
+        ease: 'Quad.In',
+        onComplete: () => this.tweens.add({ targets: d, alpha: 0, duration: 200, onComplete: () => this.time.delayedCall(200 + Math.random() * 1600, run) }),
+      });
+    };
+    this.time.delayedCall(delay, run);
+  }
+
+  /** Schaumkrone: ab und zu platzt oben ein Bläschen (kurz ein dunklerer Punkt in den obersten zwei Schaumzeilen) */
+  private foamPop(x0: number, y: number, delay: number) {
+    const f = this.add.rectangle(x0, y, 1, 1, 0xd6c49a, 1).setOrigin(0, 0).setDepth(-930).setVisible(false);
+    const run = () => {
+      if (!f.active) return;
+      f.setPosition(x0 + Math.floor(Math.random() * 5), y + (Math.random() < 0.5 ? 0 : 1)).setVisible(true);
+      this.time.delayedCall(160, () => f.active && f.setVisible(false));
+      this.time.delayedCall(1200 + Math.random() * 3200, run);
+    };
+    this.time.delayedCall(delay, run);
+  }
+
+  /** Ein Bläschen im Pint: steigt von `bottom` bis `top` (Unterkante der Schaumkrone) */
+  private bubble(x0: number, top: number, bottom: number, color: number, delay: number) {
+    const b = this.add.rectangle(x0, bottom, 1, 1, color, 1).setOrigin(0, 0).setDepth(-930).setAlpha(0);
+    const run = () => {
+      if (!b.active) return;
+      b.setPosition(x0 + Math.floor(Math.random() * 3), bottom).setAlpha(0.85);
+      this.tweens.add({
+        targets: b,
+        y: top,
+        duration: 1500 + Math.random() * 1500,
+        ease: 'Sine.In',
+        onComplete: () => {
+          b.setAlpha(0);
+          this.time.delayedCall(300 + Math.random() * 2200, run);
+        },
+      });
+    };
+    this.time.delayedCall(delay, run);
   }
 
   private get st(): DartsState | null {
@@ -359,10 +507,10 @@ export class DartsScene extends Phaser.Scene {
     if (want === this.intro.visible && this.intro.length) return;
     this.intro.removeAll(true).setVisible(want);
     if (!want) return;
-    this.intro.add(panel(this, 66, 54, 348, 160));
-    this.intro.add(ink(this, 240, 66, `DARTS · ${st.start} SINGLE OUT`, { size: 16, color: RED_INK }));
+    this.intro.add(chalkboard(this, 34, 52, 412, 166));
+    this.intro.add(chalk(this, 240, 66, `DARTS · ${st.start} SINGLE OUT`, { size: 16, color: CHALK_HI }));
     this.intro.add(
-      ink(
+      chalk(
         this,
         240,
         92,
@@ -379,26 +527,26 @@ export class DartsScene extends Phaser.Scene {
     this.side.removeAll(true);
     if (st.sub === 'intro') return;
     const last = st.round >= st.rounds;
-    this.side.add(panel(this, 3, 30, 76, last ? 92 : 80));
-    this.side.add(ink(this, 41, 37, 'RUNDE'));
-    this.side.add(ink(this, 41, 47, String(Math.max(1, st.round)), { size: 24, color: RED_INK }));
-    this.side.add(ink(this, 41, 74, `von ${st.rounds}`));
-    if (st.sub === 'throw') this.side.add(ink(this, 41, 92, waiting ? `${waiting} dran` : 'fertig!'));
-    else if (st.sub === 'tally') this.side.add(ink(this, 41, 92, 'Wertung'));
-    else this.side.add(ink(this, 41, 92, 'Ende'));
-    if (last) this.side.add(ink(this, 41, 105, 'LETZTE!', { color: RED_INK }));
+    this.side.add(chalkboard(this, 3, 30, 76, last ? 92 : 80));
+    this.side.add(chalk(this, 41, 37, 'RUNDE', { color: CHALK.dim }));
+    this.side.add(chalk(this, 41, 47, String(Math.max(1, st.round)), { size: 24, color: CHALK_HI }));
+    this.side.add(chalk(this, 41, 74, `von ${st.rounds}`));
+    if (st.sub === 'throw') this.side.add(chalk(this, 41, 92, waiting ? `${waiting} dran` : 'fertig!'));
+    else if (st.sub === 'tally') this.side.add(chalk(this, 41, 92, 'Wertung'));
+    else this.side.add(chalk(this, 41, 92, 'Ende'));
+    if (last) this.side.add(chalk(this, 41, 105, 'LETZTE!', { color: CHALK_BAD }));
   }
 
   /** Zweite Zeile der Tafel: ausgecheckt/überworfen, sonst der Checkout-Weg („Aus: 20·17“) oder die Punkte dieser Runde */
   private statusOf(st: DartsState, p: DartsPlayer): { text: string; color?: string } {
-    if (p.out) return { text: st.sub === 'over' ? `${p.out} Darts` : 'CHECKOUT!', color: RED_INK };
-    if (p.bust) return { text: 'ÜBERWORFEN', color: RED_INK };
+    if (p.out) return { text: st.sub === 'over' ? `${p.out} Darts` : 'CHECKOUT!', color: CHALK_HI };
+    if (p.bust) return { text: 'ÜBERWORFEN', color: CHALK_BAD };
     if (st.sub === 'over') return { text: '' };
     if (p.skipped) return { text: 'verfallen' };
     const left = st.sub === 'throw' ? dartsLeft(p) : DARTS.DARTS_PER_ROUND;
     const co = left ? dartsCheckoutText(p.rest, left) : null;
     if (co) return { text: `Aus: ${co.replace(/ · /g, '·')}`.slice(0, 11), color: HINT };
-    return { text: p.thrown > 0 ? `-${p.scored}` : '' };
+    return { text: p.thrown > 0 ? `-${p.scored}` : '', color: CHALK.dim };
   }
 
   private renderBoard(st: DartsState) {
@@ -414,30 +562,30 @@ export class DartsScene extends Phaser.Scene {
     const rowH = compact ? 17 : 25;
     const top = compact ? 24 : 30;
     const h = 22 + rows.length * rowH;
-    this.board.add(panel(this, x0, top, w, h));
-    this.board.add(ink(this, x0 + 8, top + 7, 'SINGLE OUT', { origin: [0, 0], color: RED_INK }));
-    this.board.add(ink(this, x0 + w - 6, top + 7, 'REST', { origin: [1, 0] }));
+    this.board.add(chalkboard(this, x0, top, w, h));
+    this.board.add(chalk(this, x0 + 8, top + 7, 'SINGLE OUT', { origin: [0, 0], color: CHALK_HI }));
+    this.board.add(chalk(this, x0 + w - 6, top + 7, 'REST', { origin: [1, 0], color: CHALK.dim }));
     rows.forEach((p, i) => {
       const y = Math.round(top + 20 + i * rowH + rowH / 2);
       const y1 = compact ? y : y - 5;
       const status = this.statusOf(st, p);
-      this.board.add(this.add.circle(x0 + 8, y1, 3.5, p.color).setStrokeStyle(1, 0x2d1b12));
-      this.board.add(ink(this, x0 + 14, y1, shortName(p.id, compact ? 6 : 7), { origin: [0, 0.5], color: p.bust ? RED_INK : undefined }));
+      this.board.add(this.add.circle(x0 + 8, y1, 3.5, p.color).setStrokeStyle(1, 0x141a17));
+      this.board.add(chalk(this, x0 + 14, y1, shortName(p.id, compact ? 6 : 7), { origin: [0, 0.5], color: p.bust ? CHALK_BAD : undefined }));
       // übrige Darts dieser Runde
       const pips = st.sub === 'throw' && !dartsDone(p);
       const px = x0 + (compact ? 66 : 76);
       if (pips) {
         for (let k = 0; k < DARTS.DARTS_PER_ROUND; k++) {
           const left = k >= p.thrown;
-          this.board.add(this.add.rectangle(px + 2 + k * 5, y1, 3, 7, left ? p.color : 0xb9a37a).setStrokeStyle(1, left ? 0x2d1b12 : 0xb9a37a));
+          this.board.add(this.add.rectangle(px + 2 + k * 5, y1, 3, 7, left ? p.color : CHALK.used).setStrokeStyle(1, left ? 0x141a17 : CHALK.used));
         }
       }
       if (compact) {
         // eine Zeile: Status kurz statt der Pfeile, sobald fertig
         const short = p.out ? 'AUS' : p.bust ? 'ÜBER' : !pips && (st.sub === 'throw' || st.sub === 'tally') && p.thrown > 0 ? `-${p.scored}` : '';
-        if (short) this.board.add(ink(this, px, y, short, { origin: [0, 0.5], color: p.out || p.bust ? RED_INK : undefined }));
-      } else if (status.text) this.board.add(ink(this, x0 + 14, y + 6, status.text, { origin: [0, 0.5], color: status.color }));
-      this.board.add(txt(this, x0 + w - 6, y + 1, String(p.rest), { size: 16, color: RED_INK, origin: [1, 0.5], shadow: false }));
+        if (short) this.board.add(chalk(this, px, y, short, { origin: [0, 0.5], color: p.out ? CHALK_HI : p.bust ? CHALK_BAD : CHALK.dim }));
+      } else if (status.text) this.board.add(chalk(this, x0 + 14, y + 6, status.text, { origin: [0, 0.5], color: status.color }));
+      this.board.add(chalk(this, x0 + w - 6, y + 1, String(p.rest), { size: 16, color: p.bust ? CHALK_BAD : CHALK.white, origin: [1, 0.5] }));
       if (st.sub === 'over' && st.winners.includes(p.id)) this.board.add(this.add.image(x0 + 8, y1 - 3, ensureTex(this, 'crown', crown)).setOrigin(0.5, 1));
     });
   }

@@ -524,43 +524,81 @@ canvas.sky { width: 100%; image-rendering: auto; border: 3px solid var(--wood-da
 .bo-sw { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--outline); }
 .bo-dots { font-size: 10px; letter-spacing: 1px; text-shadow: 0 0 1px #2d1b12; }
 
-/* ---------------------------------------------------------------- Darts (301 Single Out) */
+/* ---------------------------------------------------------------- Darts (301 Single Out) – Pub: Mahagoni, Kreidetafel, Messing */
 #app:has(.da-play) { gap: 0; padding-left: 12px; padding-right: 12px; padding-bottom: 10px; }
+#app:has(.da-play), #app:has(.da-intro), #app:has(.da-list) {
+  background-color: #4a1d11;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.22) 0 2px, rgba(255, 190, 140, 0.06) 2px 3px, transparent 3px 42px),
+    linear-gradient(#55220f, #36140a);
+  background-size: auto;
+  box-shadow: 0 0 0 2px var(--outline), inset 0 0 0 3px #7d3a22, inset 0 0 0 5px #250d07, 0 6px 0 2px rgba(0, 0, 0, 0.25);
+}
 .da-play { flex: 1; display: flex; flex-direction: column; gap: 6px; min-height: 0; user-select: none; -webkit-user-select: none; }
-.da-rest { color: var(--red); font-size: 14px; }
+.da-play .top-row { color: #e2cfa6; }
+.da-rest { color: #f3d977; font-size: 14px; }
 .da-board-wrap { display: flex; justify-content: center; }
-.da-board { border: 3px solid var(--wood-darker); box-shadow: 0 3px 0 var(--outline); touch-action: none; }
+.da-board { border: 3px solid #250d07; box-shadow: 0 0 0 2px #d9a441, 0 4px 0 2px var(--outline); touch-action: none; }
 .da-quick { display: flex; gap: 6px; }
-.da-quick button { flex: 1; padding: 7px 4px; }
-.da-result { margin: 0; min-height: 1.7em; text-align: center; color: var(--ink-soft); font-size: 10px; }
-.da-result.big { color: var(--red); font-size: 12px; }
+/* Schnellwahl = Messingschilder, Werkzeuge (Sensor/Mitte) = Mahagoni */
+.da-quick button {
+  flex: 1; padding: 7px 4px;
+  background: #d9a441; color: #2a160c; text-shadow: 0 1px 0 #f7da8a; border-color: #5e3c12;
+  box-shadow: inset 0 3px 0 #f7da8a, inset 0 -3px 0 #9c6b22, 0 3px 0 var(--outline);
+}
+.da-quick button:active { box-shadow: inset 0 3px 0 #9c6b22, 0 1px 0 var(--outline); }
+.da-tools button {
+  flex: 1; padding: 7px 4px;
+  background: #7d3a22; color: #f3e6c8; text-shadow: 1px 1px 0 #250d07; border-color: #250d07;
+  box-shadow: inset 0 3px 0 #a0573a, inset 0 -3px 0 #5c2617, 0 3px 0 var(--outline);
+}
+.da-tools button:active { box-shadow: inset 0 3px 0 #5c2617, 0 1px 0 var(--outline); }
+.da-result { margin: 0; min-height: 1.7em; text-align: center; color: #e9dcc0; font-size: 10px; }
+.da-result.big { color: #f3d977; font-size: 12px; }
 .da-result.bad { color: #fff4d6; background: var(--red); padding: 3px 4px; }
 .da-result.win { color: var(--outline); background: #ffd25e; padding: 3px 4px; }
 .da-result.flash { animation: da-flash 0.5s ease-out; }
 @keyframes da-flash { from { transform: scale(1.4); } to { transform: scale(1); } }
-.da-hint { margin: 0; min-height: 1.4em; text-align: center; color: var(--ink); font-size: 10px; }
+.da-hint { margin: 0; min-height: 1.4em; text-align: center; color: #a6d6f4; font-size: 10px; }
+/* Wurffeld = Kreidetafel im Mahagonirahmen; die gestrichelte Kreidelinie zeigt „hier drauf“ */
 .da-pad {
   flex: 1; min-height: 20vh; touch-action: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-  padding: 8px; text-align: center; border: 3px dashed var(--wood-dark); -webkit-touch-callout: none;
-  background: repeating-linear-gradient(90deg, #c9a35a 0 12px, #b88f48 12px 14px);
+  padding: 8px; text-align: center; -webkit-touch-callout: none;
+  border: 4px solid #6b2d1a; box-shadow: inset 0 0 0 2px #1a120c, 0 0 0 2px #250d07, 0 3px 0 2px var(--outline);
+  outline: 2px dashed rgba(239, 238, 228, 0.32); outline-offset: -12px;
+  background-color: #25322c;
+  background-image:
+    radial-gradient(ellipse 60% 22% at 32% 34%, rgba(239, 238, 228, 0.05), transparent 70%),
+    radial-gradient(ellipse 55% 20% at 68% 72%, rgba(239, 238, 228, 0.04), transparent 70%),
+    radial-gradient(circle at 20% 80%, rgba(239, 238, 228, 0.07) 0 1px, transparent 2px),
+    radial-gradient(circle at 60% 30%, rgba(239, 238, 228, 0.06) 0 1px, transparent 2px);
+  background-size: 100% 100%, 100% 100%, 13px 13px, 17px 17px;
 }
-.da-pad b { font-size: 15px; color: var(--ink); background: rgba(255, 244, 214, 0.88); padding: 6px 8px; pointer-events: none; }
-.da-pad span { font-size: 8px; line-height: 1.6; color: var(--ink); background: rgba(255, 244, 214, 0.8); padding: 4px 6px; pointer-events: none; }
+.da-pad b { font-size: 15px; color: #efeee4; text-shadow: 0 0 3px rgba(239, 238, 228, 0.35); padding: 6px 8px; pointer-events: none; }
+.da-pad span { font-size: 8px; line-height: 1.6; color: #b4bfb7; padding: 4px 6px; pointer-events: none; }
 .da-pad span:empty { display: none; }
-.da-pad.hold { border-style: solid; border-color: var(--red); background: repeating-linear-gradient(90deg, #e0b86a 0 12px, #cfa257 12px 14px); }
-.da-pad.hold b { color: var(--red); }
-.da-pad.sensor { border-style: solid; }
-.da-pad.sensor:active { background: #e0b86a; }
-.da-pad.out b { background: #ffd25e; }
-.da-pad.bust b { color: #fff4d6; background: var(--red); }
-.da-pad.done, .da-pad.skip, .da-pad.out, .da-pad.bust, .da-pad.fly { border-style: dotted; opacity: 0.9; }
+.da-pad.hold { border-color: #d9a441; outline: 2px solid rgba(243, 217, 119, 0.6); }
+.da-pad.hold b { color: #f3d977; }
+.da-pad.sensor { outline-style: solid; }
+.da-pad.sensor:active { background-color: #2d3c35; }
+.da-pad.out b { color: #2a160c; background: #f3d977; text-shadow: none; }
+.da-pad.bust b { color: #fff4d6; background: var(--red); text-shadow: none; }
+.da-pad.done, .da-pad.skip, .da-pad.out, .da-pad.bust, .da-pad.fly { outline-style: dotted; opacity: 0.9; }
 .da-tools { display: flex; gap: 6px; justify-content: center; }
-.da-tools button { flex: 1; padding: 7px 4px; }
-.da-note { font-size: 8px; }
-.da-intro p { line-height: 1.7; }
-.da-list { gap: 4px; padding: 8px; }
-.da-rd { color: var(--ink-soft); }
-.da-rd.bad { color: var(--red); }
+.da-note { font-size: 8px; color: #e2cfa6; }
+.da-intro h2 { color: #f3d977; }
+.da-intro p { line-height: 1.7; color: #e9dcc0; }
+.da-intro b { color: #fff4d6; }
+#app:has(.da-list) .bw-watch h2 { color: #f3d977; }
+#app:has(.da-list) .bw-watch .sub { color: #e9dcc0; }
+/* Zwischenstand als Kreidetafel */
+.da-list { gap: 4px; padding: 8px; background: #25322c; border: 4px solid #6b2d1a; box-shadow: inset 0 0 0 2px #1a120c, 0 0 0 2px #250d07; }
+.da-list .bo-row { color: #efeee4; }
+.da-list .bo-row b { color: #efeee4; }
+.da-list .bo-row.me { background: rgba(243, 217, 119, 0.16); }
+.da-list .bo-sw { border-color: #141a17; }
+.da-rd { color: #a9b5ad; }
+.da-rd.bad { color: #f7a08b; }
 
 /* ---------------------------------------------------------------- Ententeich */
 .en-status { display: flex; align-items: center; gap: 10px; min-height: 26px; }
