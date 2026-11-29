@@ -58,7 +58,7 @@ interface Item {
 /**
  * Verräter im Ferienhaus – "Trouble in Terrorist Town" in kinderfreundlich:
  * Alle laufen per Joystick durchs Ferienhaus. Ein paar Verräter (geheim) wollen
- * alle mit Poolnudel, Wasserpistole und Kokosnuss ausknocken. Der Detektiv ist bekannt
+ * alle mit Nudelholz, Korkenpistole und Kerzenleuchter ausknocken. Der Detektiv ist bekannt
  * und kann an Ausgeknockten Spuren finden. Mehrere Runden mit neuen Rollen, Punkte pro Runde.
  *
  * Stromausfall: Jeder Raum hat Licht oder nicht. Der Fernseher zeigt nur beleuchtete Räume genau;
@@ -342,7 +342,7 @@ export class TttGame implements MiniGame {
         p.nextAttack = now + TTT.PISTOL_COOLDOWN;
         if (p.ammo <= 0) {
           p.weapon = null;
-          this.tell(p, 'Wasserpistole leer!');
+          this.tell(p, 'Korkenpistole leer!');
         }
       } else {
         p.weapon = null;
@@ -495,7 +495,7 @@ export class TttGame implements MiniGame {
         }
         p.weapon = it.kind;
         p.ammo = it.ammo;
-        this.tell(p, it.kind === 'pistol' ? `Wasserpistole! ${p.ammo} Schuss.` : 'Kokosnuss! Einmal werfen, 2 Schaden.');
+        this.tell(p, it.kind === 'pistol' ? `Korkenpistole! ${p.ammo} Schuss.` : 'Kerzenleuchter! Einmal werfen, 2 Schaden.');
       }
       this.items = this.items.filter((i) => i !== it);
       return;

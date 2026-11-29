@@ -20,14 +20,13 @@ export function bouleBall(color: string): Pix {
   return p;
 }
 
-/** Schweinchen: kleine Kokosnuss, 7 × 7 */
+/** Schweinchen: kleine bemalte Holzkugel, 7 × 7 */
 export function cochonnet(): Pix {
   const p = new Pix(7, 7);
-  p.disc(3.5, 3.5, 2.7, '#7a4a26');
+  p.disc(3.5, 3.5, 2.7, '#f0973a');
   p.overlayOn(() => {
-    p.disc(4.2, 4.3, 2, '#5a3418');
-    p.px(2, 2, '#b07a48').px(3, 2, '#b07a48');
-    p.px(3, 4, '#2d1b12').px(4, 3, '#2d1b12');
+    p.disc(4.2, 4.3, 2, '#c96a22');
+    p.px(2, 2, '#ffd2a0').px(3, 2, '#ffd2a0');
   });
   p.outline(C.outline);
   return p;

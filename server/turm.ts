@@ -52,7 +52,7 @@ interface Active {
   /** Letztes Aufsetzen */
   groundedAt: number;
   lockAt: number;
-  /** Landehöhe (Physik-y) für die Fall-Vorschau am TV; null = fällt ins Meer */
+  /** Landehöhe (Physik-y) für die Fall-Vorschau am TV; null = fällt in den See */
   ghost: number | null;
 }
 
@@ -132,7 +132,7 @@ function makeBody(shape: number, x: number, y: number, angle: number, size: numb
 }
 
 /**
- * Wackelturm: Jeder stapelt seinen eigenen Turm aus fallenden Urlaubs-Teilen.
+ * Wackelturm: Jeder stapelt seinen eigenen Turm aus fallenden Bau-Teilen (Holzbalken, Heuballen, Alphorn …).
  * Das fallende Teil wird gesteuert (verschieben, drehen, schneller fallen) und wird zum
  * echten Physik-Körper, sobald es etwas berührt. Wer zuerst das Gipfelkreuz erreicht
  * (und den Turm kurz hält), gewinnt; sonst zählt nach Ablauf der Zeit die Höhe.
@@ -158,7 +158,7 @@ export class TurmGame implements MiniGame {
     for (const id of ids) {
       const engine = Engine.create({ enableSleeping: true, positionIterations: 10, velocityIterations: 8 });
       engine.gravity.scale = 0.0006;
-      // Plattform (Steg im Meer); Oberkante bei y = 0
+      // Plattform (Steg im See); Oberkante bei y = 0
       const platform = Bodies.rectangle(0, B, TURM.PLATFORM_W * B, 2 * B, { isStatic: true, friction: 1, frictionStatic: 1.5 });
       Composite.add(engine.world, platform);
       const lane: Lane = {
@@ -389,7 +389,7 @@ export class TurmGame implements MiniGame {
         if (now >= lockAt) return this.land(lane, 0);
       }
     }
-    // Neben der Plattform ins Meer gefallen
+    // Neben der Plattform in den See gefallen
     if (a.y > LOST_Y) {
       lane.active = null;
       this.lose(lane);
@@ -611,7 +611,7 @@ export class TurmGame implements MiniGame {
         ? `${this.ctx.nameOf(winner.id)} hat das Gipfelkreuz erreicht!`
         : winner.height > 0
           ? `${this.ctx.nameOf(winner.id)} baut den höchsten Turm!`
-          : 'Alles ist ins Meer gefallen ...';
+          : 'Alles ist in den See gefallen ...';
     this.timers.later(3000, () =>
       this.ctx.finish({
         groups: groupByScore(this.ids, score),

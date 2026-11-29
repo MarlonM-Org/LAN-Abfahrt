@@ -2,7 +2,7 @@ import { C } from './palette';
 import { Pix, rng, shade } from './pix';
 import { paintSand, paintShore, paintSky } from './ground';
 
-/** Ententeich: Lagune mit Schilf, Vögel, Badegäste, Strandkrabbe (alles prozedural) */
+/** Ententeich: Lagune mit Schilf, Vögel, Angler im Boot, Krabbe (alles prozedural) */
 
 export const LAGOON = { HORIZON: 112, SHORE: 230 };
 
@@ -159,69 +159,67 @@ export function gull(frame: 0 | 1): Pix {
   return p;
 }
 
-export function flamingo(frame: 0 | 1): Pix {
+/** Graureiher im Flug: Hals eingezogen, Dolchschnabel vorn, Beine nach hinten */
+export function heron(frame: 0 | 1): Pix {
   const p = new Pix(40, 20);
-  const pink = '#f07aa8';
-  // lange Beine gerade nach hinten
-  p.hline(1, 10, 11, '#e0607e').rect(0, 9, 2, 3, '#e0607e');
-  p.ellipse(16, 10, 5.5, 3, pink);
-  // langer, dünner Hals nach vorn
-  for (let i = 0; i < 13; i++) p.rect(20 + i, 9 - Math.round(Math.sin((i / 12) * Math.PI) * 1.5), 1, 2, pink);
-  p.disc(34, 8.5, 2.3, pink);
-  // geknickter Schnabel mit schwarzer Spitze
-  p.rect(36, 8, 2, 2, C.white).px(38, 9, C.outline).px(38, 10, C.outline).px(37, 10, C.outline);
-  p.px(34, 7, C.outline);
+  const grey = '#a9b4c0';
+  // Beine gerade nach hinten
+  p.hline(1, 11, 11, '#c9a24a').rect(0, 10, 2, 3, '#c9a24a');
+  p.ellipse(16, 10, 6, 3.2, grey);
+  p.overlayOn(() => p.hline(11, 12, 10, '#8a96a4'));
+  // S-Hals, Kopf weiß mit schwarzem Schopf
+  p.rect(21, 8, 3, 3, '#dfe4ea').rect(23, 6, 3, 3, '#dfe4ea');
+  p.disc(27, 6.5, 2.3, '#eef0f2');
+  p.px(25, 5, '#2b2b35').px(24, 5, '#2b2b35').px(23, 4, '#2b2b35');
+  p.px(28, 6, C.outline);
+  // langer gelber Schnabel
+  p.rect(29, 6, 6, 1, '#e8b13a').rect(29, 7, 5, 1, '#c9902a');
   if (frame === 0) {
-    p.ellipse(15, 4.5, 6, 3.5, '#e05a8a');
-    p.rect(9, 2, 3, 2, C.outline);
+    p.ellipse(15, 4.5, 7, 3.5, '#7d8896');
+    p.rect(8, 2, 4, 2, '#3a3f4a');
   } else {
-    p.ellipse(15, 15.5, 6, 3.5, '#e05a8a');
-    p.rect(9, 16, 3, 2, C.outline);
+    p.ellipse(15, 15.5, 7, 3.5, '#7d8896');
+    p.rect(8, 16, 4, 2, '#3a3f4a');
   }
-  p.outline('#7e2553');
+  p.outline('#2d3440');
   return p;
 }
 
-// ------------------------------------------------------------------ Badegäste
+// ------------------------------------------------------------------ Angler im Boot (nicht treffen!)
 
 const SKINS = ['#f1c7a0', '#d39a6a', '#8d5a3a'];
+const JACKETS = ['#5a7a3a', '#f2c33a', '#c0392b'];
 
 export function floater(look: number): Pix {
   const p = new Pix(32, 22);
   const skin = SKINS[look % SKINS.length];
-  // Person (Kopf + Arme), sitzt im Ring
-  p.rect(9, 9, 12, 4, skin);
-  p.disc(15, 7, 3.6, skin);
+  const jacket = JACKETS[look % JACKETS.length];
+  // Angler sitzt im Boot
+  p.rect(9, 9, 8, 6, jacket).rect(17, 10, 3, 2, jacket);
+  p.disc(13, 6, 3.2, skin);
+  p.px(14, 6, C.outline);
   if (look === 0) {
-    p.hline(12, 6, 7, C.outline).rect(12, 6, 3, 2, C.outline).rect(16, 6, 3, 2, C.outline); // Sonnenbrille
-    p.rect(12, 2, 7, 2, '#7a4a26');
+    p.ellipse(13, 3.5, 4.6, 1.3, '#6b7a3a').rect(10, 1, 6, 3, '#6b7a3a'); // Fischerhut
   } else if (look === 1) {
-    p.rect(11, 2, 9, 3, '#3f8fe0').rect(18, 4, 4, 1, '#3f8fe0'); // Cap
-    p.px(14, 7, C.outline).px(17, 7, C.outline);
+    p.rect(9, 2, 9, 3, '#3f8fe0').rect(16, 4, 4, 1, '#3f8fe0'); // Cap
   } else {
-    p.ellipse(15, 4, 7, 1.5, '#f2d27a').rect(12, 1, 7, 3, '#f2d27a'); // Sonnenhut
-    p.px(14, 7, C.outline).px(17, 7, C.outline);
+    p.ellipse(13, 3.5, 5.5, 1.5, '#f2c33a').rect(10, 1, 6, 3, '#f2c33a'); // Südwester
   }
-  // Schwimmring
-  const ring = look === 0 ? '#ffd23f' : look === 1 ? '#e04a3f' : '#3fa7e0';
-  p.ellipse(15, 15, 13, 4.5, ring);
-  p.overlayOn(() => {
-    if (look !== 0) for (let x = 2; x < 30; x += 7) p.rect(x, 10, 3, 10, C.white);
-    p.hline(4, 13, 22, shade(ring, 1.3));
-  });
-  p.ellipse(15, 14, 6, 1.6, '#45bccd');
-  p.rect(9, 12, 12, 2, skin);
-  if (look === 0) {
-    // Quietscheenten-Kopf vorne dran
-    p.disc(27, 9, 3.6, '#ffd23f');
-    p.rect(29, 9, 3, 2, '#f0973a');
-    p.px(28, 8, C.outline);
-  }
+  // Angelrute + Schnur mit Pose
+  for (let i = 0; i < 10; i++) p.px(19 + i, 10 - i, '#5e3518');
+  p.vline(29, 1, 16, '#d8d8e0');
+  p.rect(29, 16, 2, 1, C.red).rect(29, 17, 2, 1, C.white);
+  // Ruderboot
+  p.rect(2, 14, 26, 2, C.woodLight);
+  p.rect(3, 16, 24, 3, C.wood);
+  p.rect(5, 19, 20, 1, C.woodDark);
+  p.hline(4, 17, 22, C.woodDark);
+  p.px(2, 13, C.woodDark).px(27, 13, C.woodDark);
   p.outline(C.outline);
   return p;
 }
 
-// ------------------------------------------------------------------ Strandkrabbe
+// ------------------------------------------------------------------ Krabbe
 
 export function crab(frame: 0 | 1): Pix {
   const p = new Pix(30, 22);

@@ -94,10 +94,10 @@ console.log('Raster (Zellkanten auf Halbblöcken – auch bei L/J/gedrehtem T):'
 
 console.log('Bündig heranschieben:');
 for (const [shapeA, rotA, shapeB, rotB, label] of [
-  [3, 0, 2, 1, 'Liegestuhl (gedreht) an Koffer'],
-  [4, 0, 3, 0, 'Koffer an Reisetasche'],
-  [1, 0, 2, 3, 'Liegestuhl (gedreht) an Kühlbox'],
-  [0, 1, 5, 0, 'Cocktailkiste an Surfbrett (hochkant)'],
+  [3, 0, 2, 1, 'Melkschemel (gedreht) an Bergstiefel'],
+  [4, 0, 3, 0, 'Bergstiefel an Alphorn'],
+  [1, 0, 2, 3, 'Melkschemel (gedreht) an Heuballen'],
+  [0, 1, 5, 0, 'Felsbrocken an Holzbalken (hochkant)'],
 ] as const) {
   const { game, t } = newGame();
   const p = comFor(shapeA, rotA, -3 * B, 0);
@@ -122,7 +122,7 @@ for (const [shapeA, rotA, shapeB, rotB, label] of [
   pushAll(t, -1);
   const a = t.lane(0).active!;
   const gap = horizGap(a, body);
-  check(gap <= 1 && gap >= -t.SKIN, `Kühlbox an verschobene, leicht schräge Kühlbox: Abstand ${gap.toFixed(2)}`);
+  check(gap <= 1 && gap >= -t.SKIN, `Heuballen an verschobenen, leicht schrägen Heuballen: Abstand ${gap.toFixed(2)}`);
   game.dispose();
 }
 
@@ -145,7 +145,7 @@ console.log('Seitlicher Kontakt ist kein Aufsetzen:');
     const a = t.lane(0).active;
     if (a?.grounded && Number.isNaN(restY)) restY = bottomEdge(a);
   }
-  check(gap <= 1, `Kühlbox liegt bündig an der schrägen Wand (Abstand ${gap.toFixed(2)})`);
+  check(gap <= 1, `Heuballen liegt bündig an der schrägen Wand (Abstand ${gap.toFixed(2)})`);
   check(Math.abs(restY) < 1, `rutscht bis auf die Plattform statt an der Wand hängenzubleiben (Unterkante ${restY.toFixed(2)})`);
   game.dispose();
 }
@@ -162,7 +162,7 @@ console.log('Schacht, genau 1 Block breit (Wände nicht im Raster):');
   const a = t.activate(0, 0, s.x, s.y, 1);
   for (let i = 0; i < 600 && t.lane(0).active?.id === a.id; i++) t.step();
   const body = t.lane(0).bodies.at(-1)!;
-  check(body.position.y > -2.5 * B && Math.abs(body.position.x - (B / 2 + off)) < 1, `Surfbrett rutscht in den Schacht (Schwerpunkt ${body.position.x.toFixed(1)}/${body.position.y.toFixed(1)})`);
+  check(body.position.y > -2.5 * B && Math.abs(body.position.x - (B / 2 + off)) < 1, `Holzbalken rutscht in den Schacht (Schwerpunkt ${body.position.x.toFixed(1)}/${body.position.y.toFixed(1)})`);
   game.dispose();
 }
 

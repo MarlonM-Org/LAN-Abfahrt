@@ -1114,7 +1114,7 @@ canvas.vs-prop { width: 40px; height: 44px; image-rendering: pixelated; }
   background: linear-gradient(to bottom, #e0503f 0 6px, #d39a5c 6px 23px, #f4efe2 23px 25px, #e0503f 25px);
   border: 2px solid var(--outline); border-radius: 2px 2px 0 0;
 }
-.bg-arrow.bomb { background: linear-gradient(to bottom, #3f8fe0 0 8px, #d39a5c 8px 23px, #f4efe2 23px 25px, #e0503f 25px); border-radius: 5px 5px 0 0; }
+.bg-arrow.bomb { background: linear-gradient(to bottom, #e0559e 0 5px, #ffd25e 5px 8px, #d39a5c 8px 23px, #f4efe2 23px 25px, #e0503f 25px); border-radius: 5px 5px 0 0; }
 .bg-count { font-weight: normal; font-size: 14px; color: var(--ink); margin-right: 4px; }
 .bg-empty { color: var(--red); font-size: 10px; }
 .bg-wins { display: flex; align-items: center; gap: 4px; color: var(--ink-soft); font-size: 9px; }

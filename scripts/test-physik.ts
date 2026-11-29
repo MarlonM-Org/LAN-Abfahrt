@@ -232,18 +232,18 @@ console.log('Wackelturm – Einzelfälle:');
   const y = -(Math.max(...offs.map((p) => p.y)) + TB / 2);
   const b = t.place(0, 0, x, y, 1, false);
   t.step(1200);
-  check(Math.abs(b.angle - Math.PI / 2) < 0.05 && Math.abs(b.position.x - x) < 2, `Surfbrett hochkant bleibt stehen (Winkel ${(((b.angle - Math.PI / 2) * 180) / Math.PI).toFixed(1)}°)`);
+  check(Math.abs(b.angle - Math.PI / 2) < 0.05 && Math.abs(b.position.x - x) < 2, `Holzbalken hochkant bleibt stehen (Winkel ${(((b.angle - Math.PI / 2) * 180) / Math.PI).toFixed(1)}°)`);
   game.dispose();
 }
 {
   const game = new TurmGame(['a'], turmCtx);
   const t = game.testApi();
   t.begin();
-  // Surfbrett (4 × 1) ragt 2,5 Blöcke über den Plattformrand → Schwerpunkt draußen → ins Meer
+  // Holzbalken (4 × 1) ragt 2,5 Blöcke über den Plattformrand → Schwerpunkt draußen → in den See
   const x = half + 0.5 * TB;
   t.place(0, 0, x, -TB / 2, 0, false);
   t.step(600);
-  check(t.lane(0).bodies.length === 0, `Surfbrett mit Schwerpunkt über dem Rand kippt ins Meer (${t.lane(0).bodies.length} Teile auf der Plattform)`);
+  check(t.lane(0).bodies.length === 0, `Holzbalken mit Schwerpunkt über dem Rand kippt in den See (${t.lane(0).bodies.length} Teile auf der Plattform)`);
   game.dispose();
 }
 

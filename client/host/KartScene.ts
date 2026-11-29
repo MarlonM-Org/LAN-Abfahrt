@@ -3,7 +3,7 @@ import type { GameState, KartState } from '../../shared/types';
 import { WORLD } from '../../shared/flunky';
 import { getTrack, wrapAngle } from '../../shared/kart';
 import { paintKartTrack } from '../art/kart';
-import { bananaPeel, coconut, itemBox, itemIcon, kartSprite, seagull } from '../art/kartsprites';
+import { bananaPeel, crow, itemBox, itemIcon, kartBomb, kartSprite } from '../art/kartsprites';
 import { Mode7Renderer } from '../kart3d/render';
 import { KartWorld } from '../kart3d/world';
 import { bus, getState, playerById } from './store';
@@ -146,10 +146,10 @@ export class KartScene extends Phaser.Scene {
     ensureTex(this, 'kbox1', () => itemBox(2));
     this.boxes = st.boxes.map((b) => this.add.image(b.x, b.y, 'kbox0').setDepth(2));
     this.topdown.add(this.boxes);
-    ensureTex(this, 'kcoco', coconut);
+    ensureTex(this, 'kbomb', kartBomb);
     ensureTex(this, 'kbanana', bananaPeel);
-    ensureTex(this, 'kgull0', () => seagull(0));
-    ensureTex(this, 'kgull1', () => seagull(1));
+    ensureTex(this, 'kcrow0', () => crow(0));
+    ensureTex(this, 'kcrow1', () => crow(1));
     this.world = new KartWorld(st.track);
   }
 
@@ -321,13 +321,13 @@ export class KartScene extends Phaser.Scene {
         } else if (car.offroad && !car.finished) this.puff(bx, by, 0xdfb878, 2, 300);
       }
     }
-    for (const g of this.gulls.values()) g.img.setTexture(Math.floor(now / 120) % 2 ? 'kgull1' : 'kgull0');
+    for (const g of this.gulls.values()) g.img.setTexture(Math.floor(now / 120) % 2 ? 'kcrow1' : 'kcrow0');
     this.boxes.forEach((b, i) => {
       if (!b.visible) return;
       b.setTexture(Math.floor(now / 250 + i) % 2 ? 'kbox1' : 'kbox0');
       b.setY(st.boxes[i].y + Math.sin(now / 300 + i) * 1);
     });
-    for (const h of this.hazards.values()) if (h.texture.key === 'kcoco') h.rotation += dms * 0.02;
+    for (const h of this.hazards.values()) if (h.texture.key === 'kbomb') h.rotation += dms * 0.02;
   }
 
   private countdownBanner(st: KartState) {
@@ -349,7 +349,7 @@ export class KartScene extends Phaser.Scene {
   /** Töne + Partikel zu Ereignissen, Item-Boxen und Turbo (Partikel nur in der Draufsicht) */
   private soundFx(st: KartState, top: boolean) {
     const at = (id: string) => st.karts[id];
-    // Ereignisse (Item, Treffer, Möwe, Zieleinlauf)
+    // Ereignisse (Item, Treffer, Krähe, Zieleinlauf)
     const maxSeq = st.events.reduce((m, e) => Math.max(m, e.seq), 0);
     if (this.evSeen < 0) this.evSeen = maxSeq;
     for (const ev of st.events) {
@@ -441,7 +441,7 @@ export class KartScene extends Phaser.Scene {
     const top = st.view === 'phone';
     this.direct(st);
 
-    // Boxen, Hindernisse, Möwen (Draufsicht)
+    // Boxen, Hindernisse, Krähen (Draufsicht)
     st.boxes.forEach((b, i) => this.boxes[i]?.setVisible(b.on && top));
     this.soundFx(st, top);
     const alive = new Set(st.hazards.map((h) => h.id));
@@ -453,7 +453,7 @@ export class KartScene extends Phaser.Scene {
     for (const h of st.hazards) {
       let img = this.hazards.get(h.id);
       if (!img) {
-        img = this.add.image(h.x, h.y, h.kind === 'coconut' ? 'kcoco' : 'kbanana').setVisible(top);
+        img = this.add.image(h.x, h.y, h.kind === 'coconut' ? 'kbomb' : 'kbanana').setVisible(top);
         this.hazards.set(h.id, img);
       }
       img.setPosition(h.x, h.y).setDepth(5 + h.y);
@@ -467,7 +467,7 @@ export class KartScene extends Phaser.Scene {
     for (const g of st.gulls) {
       let v = this.gulls.get(g.id);
       if (!v) {
-        v = { img: this.add.image(g.x, g.y, 'kgull0').setDepth(900).setVisible(top), x: g.x };
+        v = { img: this.add.image(g.x, g.y, 'kcrow0').setDepth(900).setVisible(top), x: g.x };
         this.gulls.set(g.id, v);
       }
       v.img.setFlipX(g.x < v.x);
@@ -545,7 +545,7 @@ export class KartScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- Regie-Kamera (Draufsicht)
 
-  /** Treffer/Möwe: kurz zum Opfer schwenken, die Regie wartet so lange */
+  /** Treffer/Krähe: kurz zum Opfer schwenken, die Regie wartet so lange */
   private eventShot(id: string, top: boolean) {
     const v = this.karts.get(id);
     if (!top || !v || this.rig.holding) return;

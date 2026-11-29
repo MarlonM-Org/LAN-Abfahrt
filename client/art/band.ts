@@ -178,16 +178,20 @@ export function trumpet(): Pix {
   return p;
 }
 
-export function coconutShaker(): Pix {
+/** Rassel-Shaker (Maraca): bunter Kopf mit Zickzack-Band am Holzgriff */
+export function shakerPix(): Pix {
   const p = new Pix(6, 8);
   p.vline(3, 5, 3, '#8d5629');
-  p.disc(3, 3, 2.6, '#7a4a26');
-  p.px(2, 2, '#a97a43').px(3, 1, '#a97a43');
+  p.disc(3, 3, 2.6, '#e0503f');
+  p.overlayOn(() => {
+    p.px(1, 3, C.gold).px(2, 2, C.gold).px(3, 3, C.gold).px(4, 2, C.gold).px(5, 3, C.gold);
+    p.px(2, 1, '#f08a7e');
+  });
   p.outline(C.outline);
   return p;
 }
 
-export const BAND_PROPS: Record<string, () => Pix> = { drums: drumKit, bass: bassGuitar, chords: ukulele, melody: trumpet, shaker: coconutShaker };
+export const BAND_PROPS: Record<string, () => Pix> = { drums: drumKit, bass: bassGuitar, chords: ukulele, melody: trumpet, shaker: shakerPix };
 
 /** Grünes „bereit“-Abzeichen mit Haken (über dem Kopf, solange die Instrumente gewählt werden) */
 export function readyBadge(): Pix {

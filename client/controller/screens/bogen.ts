@@ -4,7 +4,7 @@ import { haptic } from '../haptic';
 import { type Screen, app, avatarCanvas, colorOfId, el, me, message, nameOf, q, send, store } from '../core';
 import { floatingStick, holdButton } from './smash';
 
-/** Pfeile als kleine Symbole (Wasserbomben-Pfeile blau) */
+/** Pfeile als kleine Symbole (Farbbeutel-Pfeile pink) */
 function quiverHtml(arrows: number, bombs: number) {
   if (!arrows) return '<span class="bg-empty">leer!</span>';
   let s = `<b class="bg-count">${arrows}×</b>`;

@@ -2,7 +2,7 @@ import type { KartState, Look } from '../../shared/types';
 import { KART, KART_TRACKS, type TrackDef, getTrack, wrapAngle } from '../../shared/kart';
 import { AV_H, AV_W, SHIRTS, drawAvatar } from '../../shared/avatar';
 import { type KartProp, paintKartOutside, paintKartScene } from '../art/kart';
-import { bananaPeel, coconut, itemBox, seagull } from '../art/kartsprites';
+import { bananaPeel, crow, itemBox, kartBomb } from '../art/kartsprites';
 import { C } from '../art/palette';
 import { Pix, rng, shade } from '../art/pix';
 import type { KartPose } from './world';
@@ -12,7 +12,7 @@ import type { KartPose } from './world';
  *
  * Der Boden ist die vorhandene Draufsicht-Textur der Strecke (480 × 270), die zeilenweise perspektivisch
  * abgetastet wird (pro Bildzeile eine feste Entfernung, pro Pixel ein Schritt nach rechts). Alles, was steht
- * (Karts, Item-Boxen, Palmen, Möwen …), wird als Billboard-Sprite mit Tiefensortierung darübergezeichnet.
+ * (Karts, Item-Boxen, Palmen, Krähen …), wird als Billboard-Sprite mit Tiefensortierung darübergezeichnet.
  * Gerendert wird in kleiner Auflösung (z. B. 320 × 148) und vom Browser pixelig hochskaliert.
  */
 
@@ -200,9 +200,9 @@ function portrait(look: Look, back = false): Pix {
 
 const sprites = {
   box: [() => cached('box0', () => itemBox(0)), () => cached('box1', () => itemBox(2))],
-  coconut: () => cached('coco', coconut),
+  coconut: () => cached('bomb', kartBomb),
   banana: () => cached('banana', bananaPeel),
-  gull: [() => cached('gull0', () => seagull(0)), () => cached('gull1', () => seagull(1))],
+  gull: [() => cached('crow0', () => crow(0)), () => cached('crow1', () => crow(1))],
 };
 
 // ------------------------------------------------------------------ Renderer

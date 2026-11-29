@@ -37,7 +37,7 @@ export const KART = {
   /** Item-Boxen */
   BOX_R: 6,
   BOX_RESPAWN_MS: 1200,
-  /** Wurfgeschoss Kokosnuss */
+  /** Wurfgeschoss Bombe (ID `coconut`) */
   COCONUT_SPEED: 175,
   COCONUT_MS: 1900,
   BANANA_MS: 30000,

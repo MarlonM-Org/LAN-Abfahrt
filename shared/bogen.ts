@@ -90,8 +90,8 @@ export type BogenPower = 'doppel' | 'schild' | 'bombe';
 
 export const BOGEN_POWERS: Record<BogenPower, { name: string; text: string }> = {
   doppel: { name: 'Doppelpfeil', text: 'Die nächsten 3 Schüsse fliegen doppelt!' },
-  schild: { name: 'Schwimmring-Schild', text: 'Hält einen Treffer aus.' },
-  bombe: { name: 'Wasserbomben-Pfeil', text: 'Die nächsten 2 Pfeile machen PLATSCH – Abstand halten!' },
+  schild: { name: 'Holzschild', text: 'Hält einen Treffer aus.' },
+  bombe: { name: 'Farbbeutel-Pfeil', text: 'Die nächsten 2 Pfeile machen KLECKS – Abstand halten!' },
 };
 
 // ------------------------------------------------------------------ Arenen

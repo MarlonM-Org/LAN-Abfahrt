@@ -22,7 +22,7 @@ import { haptic } from '../haptic';
  */
 
 const OFFROAD = { beach: 'Sand bremst!', harbor: 'Pflaster bremst!', pool: 'Rasen bremst!' };
-const ITEM_LABEL: Record<KartItem, string> = { coconut: 'Kokosnuss', banana: 'Banane', ice: 'Turbo-Eis', gull: 'Möwe' };
+const ITEM_LABEL: Record<KartItem, string> = { coconut: 'Bombe', banana: 'Banane', ice: 'Turbo-Eis', gull: 'Krähe' };
 const LS_TILT = 'lanabfahrt.kartTilt';
 
 /** Kipp-Lenkung bleibt über Bildschirmwechsel hinweg aktiv (auch für Auto-Fußball) */

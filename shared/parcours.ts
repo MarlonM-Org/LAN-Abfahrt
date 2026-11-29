@@ -64,7 +64,7 @@ export const PARCOURS = {
   /** Spieler-Hitbox (Ursprung = Füße, Mitte) */
   PW: 8,
   PH: 13,
-  /** Kokosnüsse */
+  /** Kanonenkugeln */
   NUT_SPEED: 120,
   NUT_R: 3,
   NUT_EVERY_MS: 2400,
@@ -288,7 +288,7 @@ export const PART_DEFS: Record<PartType, PartDef> = {
   plank: { name: 'Planke', desc: 'Von unten durchspringbar', w: 48, h: 4, rots: 1, kind: 'oneway' },
   spring: { name: 'Trampolin', desc: 'Schleudert hoch hinaus', w: 16, h: 8, rots: 1, kind: 'solid' },
   urchin: { name: 'Seeigel', desc: 'Stachelig – Berührung = raus', w: 12, h: 10, rots: 1, kind: 'hazard' },
-  cannon: { name: 'Kokosnuss-Kanone', desc: 'Schießt regelmäßig Kokosnüsse', w: 16, h: 12, rots: 4, kind: 'solid' },
+  cannon: { name: 'Kanone', desc: 'Schießt regelmäßig Kanonenkugeln', w: 16, h: 12, rots: 4, kind: 'solid' },
   fan: { name: 'Ventilator', desc: 'Pustet alle weg', w: 14, h: 14, rots: 4, kind: 'solid' },
   ice: { name: 'Eisfläche', desc: 'Rutschig wie ein Eis am Stiel', w: 40, h: 8, rots: 1, kind: 'solid' },
   bomb: { name: 'Bombe', desc: 'Sprengt ein Teil weg', w: 16, h: 16, rots: 1, kind: 'bomb' },

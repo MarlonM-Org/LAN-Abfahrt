@@ -35,14 +35,18 @@ export function itemBox(frame = 0): Pix {
   return p;
 }
 
-export function coconut(): Pix {
+/** Bombe mit brennender Lunte (Wurfgeschoss nach vorn) */
+export function kartBomb(): Pix {
   const p = new Pix(9, 9);
-  p.disc(4.5, 4.5, 4, '#7a4a26');
+  p.disc(4, 5, 3.6, '#2b2b35');
   p.overlayOn(() => {
-    p.disc(3, 3, 1.6, '#a8703e');
-    p.px(5, 5, '#3d2414').px(6, 4, '#3d2414').px(5, 6, '#3d2414');
+    p.disc(3, 4, 1.4, '#55556a');
+    p.px(2, 3, '#9a9ab0');
   });
+  // Lunte + Funke
+  p.px(5, 1, '#8d5629').px(6, 1, '#8d5629');
   p.outline(C.outline);
+  p.px(7, 0, '#ffd25e').px(8, 0, '#f0973a').px(7, 1, '#f0973a');
   return p;
 }
 
@@ -64,29 +68,30 @@ export function bananaPeel(): Pix {
   return p;
 }
 
-/** Möwe von oben, zwei Flügelschläge */
-export function seagull(frame: number): Pix {
+/** Krähe von oben, zwei Flügelschläge */
+export function crow(frame: number): Pix {
   const p = new Pix(15, 9);
+  const pal = { '#': '#34323e', w: '#4c4a5c', o: '#8a8494' };
   if (frame === 0) {
     p.map(0, 0, [
       '##...........##',
-      '.###.......###.',
-      '..####.#.####..',
+      '.#w#.......#w#.',
+      '..##w#.#.#w##..',
       '....#######....',
       '......###o.....',
-      '.......#.......',
-    ], { '#': C.white, o: '#f0973a' });
-    p.px(0, 0, '#7f7b73').px(14, 0, '#7f7b73');
+      '......###......',
+    ], pal);
+    p.px(0, 0, '#1e1c26').px(14, 0, '#1e1c26');
   } else {
     p.map(0, 2, [
       '.......#.......',
-      '.###########...',
+      '.##w##w###w##..',
       '###...###o.###.',
-      '.......#.......',
-    ], { '#': C.white, o: '#f0973a' });
-    p.px(0, 4, '#7f7b73').px(14, 4, '#7f7b73');
+      '......###......',
+    ], pal);
+    p.px(0, 4, '#1e1c26').px(14, 4, '#1e1c26');
   }
-  p.outline('#3a3a44');
+  p.outline(C.outline);
   return p;
 }
 
@@ -108,7 +113,7 @@ export function itemIcon(item: KartItem | null): Pix {
     p.rect(2, 2, 12, 12, 'rgba(61,36,20,0.12)');
     return p;
   }
-  const src = item === 'coconut' ? coconut() : item === 'banana' ? bananaPeel() : item === 'ice' ? iceCone() : seagull(0);
+  const src = item === 'coconut' ? kartBomb() : item === 'banana' ? bananaPeel() : item === 'ice' ? iceCone() : crow(0);
   p.draw(src, Math.floor((16 - src.w) / 2), Math.floor((16 - src.h) / 2));
   return p;
 }

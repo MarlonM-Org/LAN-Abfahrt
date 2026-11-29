@@ -4,7 +4,7 @@ import { WORLD } from '../../shared/flunky';
 import { ENTEN } from '../../shared/games';
 import { C } from '../art/palette';
 import * as O from '../art/objects';
-import { LAGOON, crab, crosshair, duck, feather, flamingo, floater, gull, paintLagoon, reeds } from '../art/lagoon';
+import { LAGOON, crab, crosshair, duck, feather, floater, gull, heron, paintLagoon, reeds } from '../art/lagoon';
 import { bus, getState, playerById } from './store';
 import { GOLD, LIGHT, background, ensureTex, ink, panel, prop, txt } from './ui';
 import { Juice } from './juice';
@@ -17,7 +17,7 @@ const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 const FEATHER_TINT: Record<EntenKind, number[]> = {
   duck: [0xcfcac0, 0x2f8a4a, 0x9a968c],
   gull: [0xffffff, 0xb9c2cc],
-  flamingo: [0xf07aa8, 0xe05a8a],
+  flamingo: [0xa9b4c0, 0x7d8896, 0xeef0f2],
   float: [0xffffff],
 };
 
@@ -72,7 +72,7 @@ export class EntenScene extends Phaser.Scene {
       ensureTex(this, `en_duck_${k}`, () => duck(k));
       ensureTex(this, `en_hen_${k}`, () => duck(k, true));
       ensureTex(this, `en_gull_${k}`, () => gull(k));
-      ensureTex(this, `en_flamingo_${k}`, () => flamingo(k));
+      ensureTex(this, `en_flamingo_${k}`, () => heron(k));
       ensureTex(this, `en_crab_${k}`, () => crab(k));
     }
     for (let i = 0; i < 3; i++) ensureTex(this, `en_float_${i}`, () => floater(i));
@@ -232,7 +232,7 @@ export class EntenScene extends Phaser.Scene {
       const sp = this.add.ellipse(fx, fy + 4, 10, 3).setStrokeStyle(1, 0xeaf8ff).setDepth(25);
       this.tweens.add({ targets: sp, scaleX: 3, scaleY: 2, alpha: 0, duration: 500, onComplete: () => sp.destroy() });
       this.cameras.main.shake(120, 0.004);
-      // Fehlschuss auf den Badegast: Buzzer + Platsch
+      // Fehlschuss auf den Angler: Buzzer + Platsch
       sfx('error', { x: fx });
       sfx('bonk', { x: fx, delay: 0.03 });
       this.juice.burst(fx, fy, 'splash', 10);
@@ -295,7 +295,7 @@ export class EntenScene extends Phaser.Scene {
     let sub = '';
     if (st.sub === 'intro') {
       title = 'ENTENTEICH';
-      sub = 'Zielen & abdrücken!\nNicht auf die Leute!';
+      sub = 'Zielen & abdrücken!\nNicht auf die Angler!';
     } else if (st.sub === 'banner') {
       title = `WELLE ${st.wave}`;
       sub = st.waveName;
