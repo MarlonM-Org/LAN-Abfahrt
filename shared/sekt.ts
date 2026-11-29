@@ -1,7 +1,7 @@
 /**
  * Sektkorken: gemeinsame Konstanten, Formeln und Typen (Server, TV, Handy, Bots).
  *
- * Jeder hat eine Sektflasche an der Strandbar. Daumen auf dem Korken = Korken drin; Schütteln (bzw. Reiben)
+ * Jeder hat eine Sektflasche an der Dachbar. Daumen auf dem Korken = Korken drin; Schütteln (bzw. Reiben)
  * baut Druck auf, der langsam wieder sinkt. Loslassen = PLOPP – der Korken fliegt so weit, wie Druck da ist.
  * Wer zu lange im roten Bereich bleibt (die Zone wackelt und sinkt im Lauf des Durchgangs), dem platzt die
  * Flasche: 0 m. Drei Durchgänge, der beste Wurf zählt.
@@ -17,7 +17,7 @@ export const SEKT = {
   SHAKE_MS: 8000,
   /** Sind alle fertig, endet der Durchgang nach dieser kurzen Pause früher */
   ALL_DONE_MS: 900,
-  /** Weiten-Schau am Strand nach jedem Durchgang */
+  /** Weiten-Schau über den Dächern nach jedem Durchgang */
   SHOW_MS: 4200,
   OVER_MS: 5500,
   ROUNDS: 3,
