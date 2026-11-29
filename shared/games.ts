@@ -505,18 +505,18 @@ export const MURDER = {
 export const WWE = { ROUNDS: 5, QUESTION_MS: null as number | null, REVEAL_MS: 15000 };
 
 export const DEFAULT_QUESTIONS = [
-  '... am Pool einschlafen und Sonnenbrand bekommen?',
+  '... auf der Couch einschlafen, während alle noch reden?',
   '... den Haustürschlüssel verlieren?',
   '... als Erstes den Kühlschrank leer essen?',
-  '... sich im Urlaubsort verlaufen?',
+  '... sich trotz Navi verfahren?',
   '... um 4 Uhr morgens noch tanzen?',
   '... das Frühstück verschlafen?',
-  '... mit Einheimischen Freundschaft schließen?',
-  '... ein komplett unnötiges Souvenir kaufen?',
-  '... den Flug verpassen?',
+  '... mit der Kassiererin Freundschaft schließen?',
+  '... nachts um 3 etwas völlig Unnötiges bestellen?',
+  '... den letzten Zug nach Hause verpassen?',
   '... beim Flunkyball schummeln?',
   '... heimlich die letzte Pizza essen?',
-  '... im Urlaub trotzdem Mails checken?',
+  '... am Sonntag trotzdem Arbeitsmails checken?',
   '... die meisten Fotos machen?',
   '... spontan auswandern?',
   '... beim Karaoke das Mikro nicht mehr hergeben?',
@@ -524,7 +524,17 @@ export const DEFAULT_QUESTIONS = [
   '... als Erstes ins kalte Wasser springen?',
   '... den Grill anzünden – mit zu viel Spiritus?',
   '... die Gruppen-Kasse vergessen?',
-  '... im Ferienhaus etwas kaputt machen?',
+  '... auf einer Hausparty etwas kaputt machen?',
+  '... eine Sprachnachricht über fünf Minuten schicken?',
+  '... im Kino laut mitreden?',
+  '... den Geburtstag der besten Freundin vergessen?',
+  '... beim Spieleabend beleidigt den Tisch verlassen?',
+  '... aus Versehen „Allen antworten“ klicken?',
+  '... die Zimmerpflanze verdursten lassen?',
+  '... im Supermarkt immer an der langsamsten Kasse stehen?',
+  '... beim Horrorfilm die Augen zuhalten?',
+  '... beim Umzug erst kommen, wenn alles oben ist?',
+  '... die Bedienungsanleitung wirklich lesen?',
 ];
 
 // ------------------------------------------------------------------ Liegestuhl-Sprint
