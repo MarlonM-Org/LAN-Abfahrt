@@ -16,8 +16,9 @@ const BAR_X = 88;
 const BAR_W = 190;
 
 /**
- * Urlaubsflieger auf dem TV: Flieger über Meer und Wolken, Strecke + Treibstoff,
- * Etappen-Route und Laufschrift. Anweisungen werden hier NIE gezeigt – die stehen nur auf den Handys.
+ * Chaos-Cockpit auf dem TV: Strecke + Treibstoff, Etappen-Route (Stationen des Raumfrachters) und Laufschrift.
+ * Die Grafik zeigt vorerst noch den alten Flieger über Meer und Wolken.
+ * Anweisungen werden hier NIE gezeigt – die stehen nur auf den Handys.
  */
 export class FliegerScene extends Phaser.Scene {
   private plane!: Phaser.GameObjects.Image;
@@ -122,7 +123,7 @@ export class FliegerScene extends Phaser.Scene {
       }
     }
 
-    // Insel bei Zwischenlandung/Ankunft heranholen, sonst wegscrollen
+    // Insel beim Andocken/bei der Ankunft heranholen, sonst wegscrollen
     const isleTarget = s.sub === 'cleared' || s.sub === 'arrived' ? PLANE_X + 90 : -120;
     if (s.sub === 'cleared' || s.sub === 'arrived') this.isle.x += (isleTarget - this.isle.x) * Math.min(1, dt * 1.2);
     else if (this.isle.x > -120) this.isle.x -= speed * dt;
@@ -233,10 +234,10 @@ export class FliegerScene extends Phaser.Scene {
         this.plane.setVisible(true);
         if (s.stage === 0) {
           this.banner.setText('ANSCHNALLEN!');
-          this.sub.setText('Jedes Handy ist ein Cockpit. Eure Anweisung betrifft meist ein ANDERES Handy – also laut rufen!');
+          this.sub.setText('Jedes Handy ist ein Cockpit unseres klapprigen Frachters. Eure Anweisung betrifft meist ein ANDERES Handy – also laut rufen!');
         } else {
           this.banner.setText(`ETAPPE ${s.stage + 1}`);
-          this.sub.setText(`Weiter nach ${R[s.stage + 1]}! Neue Cockpits – die Zeit wird knapper.`);
+          this.sub.setText(`Nächster Halt: ${R[s.stage + 1]}! Neue Cockpits – die Zeit wird knapper.`);
         }
         this.pulse(this.banner);
         break;
@@ -244,19 +245,19 @@ export class FliegerScene extends Phaser.Scene {
         break;
       case 'cleared':
         this.banner.setText('ETAPPE GESCHAFFT!');
-        this.sub.setText(`Zwischenlandung: ${R[s.stage + 1]}  ·  +Treibstoff`);
+        this.sub.setText(`Angedockt: ${R[s.stage + 1]}  ·  +Treibstoff`);
         this.pulse(this.banner);
         this.isle.x = WORLD.W + 80;
         break;
       case 'crash':
         this.banner.setText('ABSTURZ!').setColor('#ff7a6a');
-        this.sub.setText(s.stage === 0 ? 'Nicht mal Mallorca ...' : `Irgendwo zwischen ${R[s.stage]} und ${R[s.stage + 1]}.`);
+        this.sub.setText(s.stage === 0 ? 'Nicht mal aus der Umlaufbahn raus ...' : `Irgendwo im All zwischen ${R[s.stage]} und ${R[s.stage + 1]}.`);
         this.pulse(this.banner);
         this.crashT = 0;
         break;
       case 'arrived':
         this.banner.setText('GELANDET!');
-        this.sub.setText(`Willkommen auf ${R[R.length - 1]}! Applaus für die Crew!`);
+        this.sub.setText(`Ziel erreicht: ${R[R.length - 1]}! Applaus für die Crew!`);
         this.pulse(this.banner);
         this.isle.x = WORLD.W + 80;
         for (let i = 0; i < 24; i++) this.time.delayedCall(i * 60, () => this.confetti());

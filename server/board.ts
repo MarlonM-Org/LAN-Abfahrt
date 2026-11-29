@@ -31,13 +31,13 @@ export interface BoardCtx {
 interface PartyEvent {
   text: (name: string) => string;
   apply: (board: Board, id: string) => void;
-  /** Pech-Ereignis: das Sonnencreme-Schild hält es ab */
+  /** Pech-Ereignis: das Schutzschild (Item `schild`) hält es ab */
   bad?: boolean;
 }
 
 const EVENTS: PartyEvent[] = [
-  { text: (n) => `Pool-Party! ${n} bekommt 5 Münzen.`, apply: (b, id) => b.addCoins(id, 5) },
-  { text: (n) => `${n} hat Sonnenbrand und kauft teure After-Sun: −4`, apply: (b, id) => b.addCoins(id, -4), bad: true },
+  { text: (n) => `Tombola-Gewinn! ${n} bekommt 5 Münzen.`, apply: (b, id) => b.addCoins(id, 5) },
+  { text: (n) => `${n} wird von einer Wespe gestochen und kauft teure Salbe: −4`, apply: (b, id) => b.addCoins(id, -4), bad: true },
   { text: (n) => `Der Nachbar beschwert sich über ${n}: −3`, apply: (b, id) => b.addCoins(id, -3), bad: true },
   { text: (n) => `${n} bringt das Pfand weg: +4`, apply: (b, id) => b.addCoins(id, 4) },
   {
@@ -54,7 +54,7 @@ const EVENTS: PartyEvent[] = [
     },
   },
   {
-    text: (n) => `Zimmertausch! ${n} tauscht den Platz mit jemand anderem.`,
+    text: (n) => `Stühlerücken! ${n} tauscht den Platz mit jemand anderem.`,
     apply: (b, id) => {
       const others = b.active.filter((o) => o !== id);
       if (!others.length) return;
@@ -257,7 +257,7 @@ export class Board {
       stats: each((id) => ({ ...freshStats(), ...from?.stats[id] })),
       bonus: null,
       joined: [],
-      message: from ? `Weiter geht's – Runde ${from.round} von ${from.maxRounds}!` : 'Willkommen im Ferienhaus! Alle starten mit 10 Münzen.',
+      message: from ? `Weiter geht's – Runde ${from.round} von ${from.maxRounds}!` : 'Willkommen zum Gartenfest! Alle starten mit 10 Münzen.',
       messageSeq: 1,
       nextMini: null,
     };
@@ -604,7 +604,7 @@ export class Board {
       this.say(`${name} steht an der Bar – Cocktail für ${a.price} Münzen?`);
     } else if (kind === 'shop') {
       a.offer = ITEM_KINDS.filter((k) => ITEM_INFO[k].price <= s.coins[m.id]);
-      this.say(`${name} stöbert im Strandladen …`);
+      this.say(`${name} stöbert am Kiosk …`);
     } else {
       a.barOnLong = LONG_WAY_FIELDS.includes(s.barField);
       this.say(`${name} an der Gabelung: Abkürzung oder langer Weg?`);
@@ -684,7 +684,7 @@ export class Board {
     } else if (field.type === 'red') {
       if (shield) {
         s.items[id] = null;
-        msgs.push(`${name} ist eingecremt – das rote Feld prallt ab!`);
+        msgs.push(`${name} ist geschützt – das rote Feld prallt ab!`);
         slow = true;
       } else {
         this.addCoins(id, FIELD_COINS.red * mult);
@@ -696,7 +696,7 @@ export class Board {
       const ev = EVENTS[Math.floor(Math.random() * EVENTS.length)];
       if (ev.bad && shield) {
         s.items[id] = null;
-        msgs.push(`Pech-Ereignis – aber ${name} ist eingecremt. Nichts passiert!`);
+        msgs.push(`Pech-Ereignis – aber ${name} ist geschützt. Nichts passiert!`);
       } else {
         ev.apply(this, id);
         msgs.push(ev.text(name));

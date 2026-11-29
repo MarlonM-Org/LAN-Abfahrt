@@ -62,7 +62,7 @@ export type StyleId = 'party' | 'action' | 'chill' | 'romantisch' | 'grusel' | '
 export const STYLES: { id: StyleId; name: string; color: string }[] = [
   { id: 'party', name: 'Party', color: '#e8613c' },
   { id: 'action', name: 'Action', color: '#d8a03c' },
-  { id: 'chill', name: 'Chill/Strand', color: '#3fa7b5' },
+  { id: 'chill', name: 'Chill', color: '#3fa7b5' },
   { id: 'romantisch', name: 'Romantisch', color: '#d66a9a' },
   { id: 'grusel', name: 'Grusel', color: '#7a5aa8' },
   { id: 'bar', name: 'Bar', color: '#a0703c' },
@@ -164,7 +164,7 @@ export type Assignment = Record<string, string>;
 
 export const SONG_ID_RE = /^[a-z0-9][a-z0-9_-]{0,47}$/;
 
-/** Dateiname-taugliche ID aus einem Titel („Strand-Party!“ → „strand-party“) */
+/** Dateiname-taugliche ID aus einem Titel („Party-Abfahrt!“ → „party-abfahrt“) */
 export function slugId(title: string): string {
   const s = title
     .toLowerCase()
@@ -182,23 +182,26 @@ export function slugId(title: string): string {
  */
 export function defaultSongForScene(scene: string): string {
   switch (scene) {
-    case 'lobby': case 'board': case 'results':
+    case 'lobby': case 'board': case 'results': case 'sekt': case 'lexikon':
       return 'party';
+    // Wer war's?/Montagsmaler: Party-Stil, aber nicht derselbe Loop wie Lobby und Spielbrett
+    case 'werwars': case 'maler':
+      return 'poolparty';
     case 'story': case 'stars': case 'rhythm':
       return 'romantic';
-    case 'flunky': case 'grill':
-      return 'poolparty';
-    case 'schaetz':
-    case 'lexikon':
-    case 'pixel':
-    // Strand-Band: nur bei der Instrument-Wahl – im Song spielt die Szene selbst (Hintergrundmusik geduckt)
+    // Stille Post: in Ruhe malen und raten
+    case 'stillepost':
+    // Band: nur bei der Instrument-Wahl – im Song spielt die Szene selbst (Hintergrundmusik geduckt)
     case 'band':
       return 'strandpromenade';
-    case 'sprint': case 'tidy': case 'kurve': case 'koffer': case 'umzug':
+    case 'sprint': case 'tidy': case 'kurve': case 'koffer': case 'umzug': case 'pixel': case 'schaetz':
       return 'pixel-arcade';
+    case 'grill':
+      return 'action';
     case 'flieger': case 'turm':
       return 'gipfelsturm';
-    case 'wwe': case 'nhie': case 'hilo': case 'bomb': case 'kingscup': case 'stillepost': case 'sprueche':
+    // Trinkspiele (DRINK_KINDS) samt Mäxchen und Sprüche-Duell
+    case 'wwe': case 'nhie': case 'hilo': case 'bomb': case 'kingscup': case 'maexchen': case 'sprueche':
       return 'bar';
     case 'geist': case 'fangen': case 'werwolf': case 'wolfrunde':
       return 'spooky';
@@ -219,18 +222,10 @@ export function defaultSongForScene(scene: string): string {
       return 'zauber';
     case 'wpistole': case 'enten':
       return 'western';
-    case 'kopfball': case 'kopfkorb': case 'bowling': case 'darts': case 'golf': case 'boule':
+    case 'kopfball': case 'kopfkorb': case 'bowling': case 'darts': case 'golf': case 'boule': case 'flunky':
       return 'sport';
     case 'angeln': case 'sup':
       return 'wasser';
-    case 'sekt':
-      return 'poolparty';
-    case 'maexchen':
-      return 'poolparty';
-    case 'werwars':
-      return 'party';
-    case 'maler':
-      return 'party';
     // Guess the Song: läuft nur bei der Genre-Wahl – in den Runden spielt die Szene selbst (Hintergrundmusik geduckt)
     case 'lieder':
       return 'strandpromenade';

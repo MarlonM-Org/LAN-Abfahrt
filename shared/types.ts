@@ -451,7 +451,7 @@ export interface TidyState {
   lastScore: { team: Team; type: string; seq: number } | null;
 }
 
-// ------------------------------------------------------------------ Urlaubsflieger
+// ------------------------------------------------------------------ Chaos-Cockpit (flieger)
 
 export type FliegerControlType = 'button' | 'toggle' | 'switch' | 'tap';
 
@@ -460,14 +460,14 @@ export interface FliegerControl {
   id: string;
   name: string;
   type: FliegerControlType;
-  /** Beschriftung der Stellungen (Schalter: z. B. Aus / Mild / Tropisch, Kippschalter: AUS / AN) */
+  /** Beschriftung der Stellungen (Schalter: z. B. Aus / Mild / Galaktisch, Kippschalter: AUS / AN) */
   labels: string[];
   /** Aktuelle Stellung (Kippschalter 0/1, Schalter Index) */
   value: number;
 }
 
 export interface FliegerState {
-  /** intro = neues Cockpit ansehen, fly = Anweisungen, cleared = Zwischenlandung */
+  /** intro = neues Cockpit ansehen, fly = Anweisungen, cleared = Etappe geschafft (an der Station angedockt) */
   sub: 'intro' | 'fly' | 'cleared' | 'crash' | 'arrived';
   endsIn: number;
   /** Aktuelle Etappe (0-basiert): von route[stage] nach route[stage + 1] */
@@ -2089,7 +2089,7 @@ export interface DateRunState {
 // ------------------------------------------------------------------ Spielbrett
 
 export type FieldType = 'start' | 'blue' | 'red' | 'event' | 'shop' | 'duel';
-/** Items aus dem Laden: Doppelwürfel, Cocktail-Klau, Taxi zur Bar, Sonnencreme-Schild (siehe ITEM_INFO) */
+/** Items aus dem Laden: Doppelwürfel, Cocktail-Klau, Taxi zur Bar, Schutzschild (siehe ITEM_INFO) */
 export type ItemKind = 'dice2' | 'klau' | 'taxi' | 'schild';
 
 export interface BoardRoll {
