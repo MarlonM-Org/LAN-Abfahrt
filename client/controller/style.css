@@ -1663,6 +1663,22 @@ button.nochmal-other { font-size: 12px; padding: 16px 12px; }
 table.lb-session td:nth-child(2) { text-align: left; }
 table.lb tr.lb-head td { color: var(--ink-soft); font-size: 8px; }
 table.lb tr.off td { opacity: 0.55; }
+
+/* ---------------------------------------------------------------- Siegerbühne (Ergebnis): HOCKE-Knopf für die Sieger */
+.stage-slot { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 8px; }
+.stage-slot:empty { display: none; }
+.stage-me { color: var(--ink); font-size: 9px; }
+.stage-hint { font-size: 8px; color: var(--ink-soft); line-height: 1.8; }
+button.hocke-btn {
+  width: min(56vw, 210px, 46vh); aspect-ratio: 1 / 1; border-radius: 50%; padding: 0; touch-action: none;
+  font-size: 18px; background: var(--gold); border-width: 4px;
+  box-shadow: inset 0 6px 0 #ffd98a, inset 0 -9px 0 #c07f1c, 0 4px 0 var(--outline);
+  transition: transform 40ms linear;
+}
+button.hocke-btn.pressed, button.hocke-btn:active {
+  transform: translateY(3px) scale(1.04, 0.9);
+  box-shadow: inset 0 3px 0 #c07f1c, inset 0 -3px 0 #ffd98a, 0 1px 0 var(--outline);
+}
 .lb-up { color: var(--green); }
 .lb-down { color: var(--red); }
 .lb-same { color: var(--ink-soft); }

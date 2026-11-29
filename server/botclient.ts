@@ -132,6 +132,8 @@ export class Bot {
   private resultCount = 0;
   private nochmalCount = 0;
   private resultsEntered = 0;
+  /** Siegerbühne: für welches Ergebnis schon posiert wurde */
+  private posedFor = '';
   private lastPhase = '';
   /** Stille Post: bereits erledigte Schritte/Abstimmungen */
   private postDone = new Set<string>();
@@ -218,6 +220,40 @@ export class Bot {
       live = l;
       if (meta) onState({ ...meta, ...l });
     });
+  }
+
+  /**
+   * Siegerbühne: Ein siegender Bot wippt ab und zu ein paar Mal schnell in die Hocke (zum Testen des HOCKE-Knopfs) –
+   * zwei, drei kurze Serien pro Ergebnis, manchmal einmal kurz unten bleiben, aber kein Dauerfeuer.
+   */
+  private stagePose(s: GameState) {
+    const key = `${this.resultsEntered}|${s.results!.title}|${s.results!.final}`;
+    if (this.posedFor === key) return;
+    this.posedFor = key;
+    const still = () => {
+      const cur = this.state;
+      return cur?.phase === 'results' && `${this.resultsEntered}|${cur.results?.title}|${cur.results?.final}` === key && !!cur.winnerStage?.ids.includes(this.id);
+    };
+    const pose = (down: boolean) => this.socket.connected && this.socket.emit('results:pose', { down });
+    void (async () => {
+      // erst nach dem Trommelwirbel am TV, dann 2–3 Serien mit Pausen
+      await sleep(rand(1800, 2600));
+      for (let burst = 0; burst < 3 && still(); burst++) {
+        if (burst) await sleep(rand(1500, 3500));
+        const taps = Math.round(rand(2, 6));
+        for (let i = 0; i < taps && still(); i++) {
+          pose(true);
+          await sleep(rand(60, 150));
+          pose(false);
+          await sleep(rand(70, 160));
+        }
+        if (Math.random() < 0.35 && still()) {
+          pose(true);
+          await sleep(rand(350, 600));
+          pose(false);
+        }
+      }
+    })();
   }
 
   /** Darts: Zielpunkt (mm) des Bots – bleibt wie am Handy von Dart zu Dart stehen */
@@ -786,6 +822,7 @@ export class Bot {
         this.socket.emit('vip:continue', drink && this.resultCount >= 4 ? 'end' : undefined);
       });
     }
+    if (s.phase === 'results' && s.results && s.winnerStage?.ids.includes(this.id)) this.stagePose(s);
     if (s.phase === 'story' && this.leader && s.date?.card) {
       const card = s.date.card;
       this.once(`story-${card.title}`, async () => {

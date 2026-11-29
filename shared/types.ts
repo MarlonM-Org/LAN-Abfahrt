@@ -2195,6 +2195,20 @@ export interface ResultsState {
   maxHearts?: number;
 }
 
+/**
+ * Siegerbühne im Ergebnis (`GameLive.winnerStage`): Die Sieger stehen am TV groß im Spotlight, bis das nächste Spiel
+ * startet, und gehen per HOCKE-Knopf am Handy in die Hocke (Event `results:pose` mit `{ down }`, halten = unten bleiben,
+ * das Handy wiederholt „unten“ alle 250 ms). Keine Bühne ohne echten Sieger (Date Night, Gemeinschaftsspiel, Trinkrunde).
+ */
+export interface WinnerStageState {
+  /** Auf der Bühne: Platz 1 (Gleichstand: alle), höchstens 4 – verbundene Menschen zuerst */
+  ids: string[];
+  /** Wer gerade in der Hocke ist */
+  down: string[];
+  /** Wie oft jeder schon runtergegangen ist – der TV spielt auch Tipps nach, die zwischen zwei Sendungen schon vorbei waren */
+  squats: Record<string, number>;
+}
+
 // ------------------------------------------------------------------ Gesamtzustand
 
 /** `intro` = Regelkarte vor einem Minispiel (Ziel, Steuerung, „Bereit!“) – bei `WARMUP_KINDS` als Aufwärmrunde */
@@ -2347,6 +2361,8 @@ export interface GameLive {
    */
   miniSeq?: number;
   results: ResultsState | null;
+  /** Siegerbühne (nur in Phase `results`, wenn es einen Sieger gibt) – wer oben steht und wer gerade hockt */
+  winnerStage?: WinnerStageState | null;
   /** Wer im laufenden Minispiel (bzw. in der Aufwärmrunde) mitspielt (wer später zurückkommt, schaut zu) */
   inGame?: string[] | null;
   /** Arcade: „Alle dürfen wählen“ – Stimmen der Spieler für das nächste Spiel (null = aus) */

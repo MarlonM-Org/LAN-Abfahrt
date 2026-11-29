@@ -104,6 +104,7 @@ import { MalerGame } from './maler';
 import { KickList, OFFLINE_REMOVE_MS } from './players';
 import { EmoteFeed } from './spectator';
 import { FxLog } from './fx';
+import { WinnerStage, stageWinners } from './winnerStage';
 
 const MAX_PLAYERS = 12;
 const BOT_NAMES = ['Bot Lena', 'Bot Tobi', 'Bot Jule', 'Bot Ben', 'Bot Mia', 'Bot Finn', 'Bot Ida', 'Bot Max', 'Bot Ela', 'Bot Jan', 'Bot Pia', 'Bot Ole'];
@@ -201,6 +202,8 @@ export class Room {
   private drinkRun: { totals: Record<string, number>; last: MiniKind | null; rounds: number } | null = null;
   private nhie = new QuestionStore('nhie.json', 'nhie');
   private results: ResultsState | null = null;
+  /** Siegerbühne im Ergebnis: Sieger-Figuren am TV, Hocke per Handy (`results:pose`) */
+  private stage = new WinnerStage();
   private questions = new QuestionStore();
   private posts = new QuestionStore('stillepost.json', 'post');
   private quips = new QuestionStore('sprueche.json', 'quip');
@@ -564,6 +567,13 @@ export class Room {
       game.input(playerId, action, payload);
     });
 
+    // Siegerbühne: Sieger gehen am Handy in die Hocke (halten = unten, loslassen = aufstehen) – sofort weiter an den TV
+    socket.on('results:pose', (msg: unknown) => {
+      if (!playerId || this.phase !== 'results') return;
+      this.syncStage();
+      if (this.stage.pose(playerId, asRecord(msg).down === true)) this.changed();
+    });
+
     // Zuschauer-Emotes: generisch für alle Spiele (das Minispiel merkt davon nichts), 2 s Abklingzeit pro Spieler
     socket.on('emote', (i: unknown) => {
       if (playerId && this.players.has(playerId) && this.emotes.add(playerId, i)) this.changed();
@@ -598,6 +608,8 @@ export class Room {
       p.connected = false;
       p.socketId = null;
       p.disconnectedAt = Date.now();
+      // Handy weg, während es auf HOCKE lag → Figur steht wieder auf
+      this.stage.release(playerId);
       if (this.phase === 'lobby') {
         // Menschen bleiben eine Weile (grau, „offline seit …“) in der Lobby – aufgeräumt wird in tick()
         if (p.isBot) this.players.delete(playerId);
@@ -1827,6 +1839,8 @@ export class Room {
 
   /** 700 ms kein neuer Stick → (0,0) an das Spiel (z. B. Handy gesperrt, während der Daumen draufblieb). */
   private releaseStaleHolds() {
+    // Siegerbühne: Hocke ohne Nachschub (Handy gesperrt) → aufstehen
+    if (this.stage.sweep()) this.changed();
     if (!this.holds.size) return;
     const now = Date.now();
     for (const [key, h] of this.holds) {
@@ -1886,6 +1900,20 @@ export class Room {
     };
   }
 
+  /**
+   * Siegerbühne zum aktuellen Ergebnis: neues Ergebnis → neu besetzen (Platz 1, siehe `stageWinners`),
+   * außerhalb der Ergebnis-Phase leer. Liefert den Zustand für `GameLive.winnerStage`.
+   */
+  private syncStage() {
+    if (this.phase !== 'results' || !this.results) {
+      this.stage.clear();
+      return null;
+    }
+    const r = this.results;
+    this.stage.sync(r, () => stageWinners(r, this.players, { drinkRun: !!this.drinkRun }));
+    return this.stage.state();
+  }
+
   /** Laufender Zustand – geht bei jeder Änderung als `state` raus. */
   private live(): GameLive {
     return {
@@ -1899,6 +1927,7 @@ export class Room {
       mini: this.liveGame()?.snapshot() ?? null,
       miniSeq: this.miniSeq,
       results: this.results,
+      winnerStage: this.syncStage(),
       inGame: this.phase === 'mini' ? this.miniIds : this.phase === 'intro' && this.intro?.game ? this.intro.ids : null,
       arcadeVote: this.arcadeVotes ? { votes: Object.fromEntries(this.currentVotes()) } : null,
       skippable: this.skippable(),
