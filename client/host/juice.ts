@@ -17,7 +17,7 @@ import Phaser from 'phaser';
 import { ensureTex, txt } from './ui';
 import { type SfxName, type SfxOpts, sfx } from './sfx';
 
-export type BurstPreset = 'puff' | 'sand' | 'splash' | 'confetti' | 'spark' | 'smoke' | 'wood' | 'fire' | 'foam' | 'shadow';
+export type BurstPreset = 'puff' | 'sand' | 'gravel' | 'splash' | 'confetti' | 'spark' | 'smoke' | 'wood' | 'fire' | 'foam' | 'shadow';
 export type FloatStyle = 'dmg' | 'heal' | 'gold' | 'info' | 'water';
 
 export interface JuiceOpts {
@@ -50,6 +50,11 @@ const PRESETS: Record<BurstPreset, { tex: string; n: number; cfg: Cfg }> = {
   sand: {
     tex: 'jx_px', n: 10,
     cfg: { speed: { min: 30, max: 90 }, angle: { min: 200, max: 340 }, lifespan: { min: 350, max: 600 }, gravityY: 260, alpha: { start: 1, end: 0.2 }, tint: [0xf1d49a, 0xdfb878, 0xc99b5a] },
+  },
+  /** Kies/Splitt (Boule auf dem Dorfplatz): helle und graue Steinchen springen flach weg */
+  gravel: {
+    tex: 'jx_px', n: 10,
+    cfg: { speed: { min: 25, max: 85 }, angle: { min: 195, max: 345 }, lifespan: { min: 300, max: 520 }, gravityY: 340, alpha: { start: 1, end: 0.35 }, tint: [0xf1ebdf, 0xbfb39b, 0x8f877c, 0xb98f62, 0x6f685e] },
   },
   splash: {
     tex: 'jx_dot', n: 14,

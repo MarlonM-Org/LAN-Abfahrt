@@ -513,7 +513,7 @@ canvas.sky { width: 100%; image-rendering: auto; border: 3px solid var(--wood-da
 .bo-style button.on { opacity: 1; outline: 3px solid var(--outline); }
 .bo-schiessen { background: #d8473c; }
 .bo-style-hint { font-size: 8px; }
-.bo-area .bw-pad { min-height: 34vh; background: repeating-linear-gradient(0deg, #f1d49a 0 9px, #e6c47f 9px 10px); }
+.bo-area .bw-pad { min-height: 34vh; background: radial-gradient(circle, #9f968a 0 1px, transparent 1.5px) 0 0 / 11px 9px, radial-gradient(circle, #f1ebdf 0 1px, transparent 1.5px) 5px 4px / 13px 11px, radial-gradient(circle, #cba982 0 1px, transparent 1.5px) 3px 7px / 17px 14px, #d9cfbb; }
 .bo-area .big-btn.bw-swing { min-height: 34vh; }
 .bo-area .bw-ball { background: radial-gradient(circle at 35% 35%, #ffffff 0 4px, #b9bcc4 6px, #6c707a 18px); }
 .bo-board { gap: 4px; padding: 8px; }
