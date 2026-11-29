@@ -1,11 +1,36 @@
 {
-  "updated": "2026-11-29T14:00+00:00",
+  "updated": "2026-11-29T15:20+00:00",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [],
+  "inProgress": [
+    {
+      "type": "in Arbeit · Claude",
+      "kind": "smash",
+      "title": "Smash-Arena: Figurenauswahl wie bei Smash",
+      "detail": "Mehrere eigene Figuren mit eigenen Werten, Spezialmoves und Pixelgrafik, Auswahl am Handy in der Aufwärmrunde, Spezialmoves der eigenen Figur ohne Urlaubs-Items.",
+      "branch": "claude/magical-faraday-f881v6",
+      "since": "2026-11-29"
+    },
+    {
+      "type": "in Arbeit · Claude",
+      "kind": "smash",
+      "title": "Smash-Arena: neue Bühnen mit eigenem Stil",
+      "detail": "Neue Bühnen statt Strand/Pool, Strandbar bleibt höchstens als eine von mehreren.",
+      "branch": "claude/magical-faraday-f881v6",
+      "since": "2026-11-29"
+    },
+    {
+      "type": "in Arbeit · Claude",
+      "kind": null,
+      "title": "Bestandsaufnahme: wo steckt noch Strand/Urlaub drin?",
+      "detail": "Alle Spiele mit Screenshots durchgehen, Strand-/Urlaubs-Elemente auflisten und pro Spiel einen eigenen Stil vorschlagen – als eigene Seite zum Entscheiden.",
+      "branch": "claude/magical-faraday-f881v6",
+      "since": "2026-11-29"
+    }
+  ],
   "queue": [
     {
       "area": "Lobby / Framing",
@@ -144,7 +169,7 @@
       "title": "Smash-Arena: Figurenauswahl wie bei Smash",
       "detail": "Marlon (29.11.): „Bei Smash soll der Sprung auch ausgeführt werden, wenn man nach oben lenkt. Normale Attacken soll man aufladen können. Die Items können aus dem Strand-Thema raus, lieber Knarren oder so. Ausbaustufe: paar Charaktere zur Auswahl wie bei Smash.“ Stufen 1–3 (Stick hoch = Sprung, Aufladen, Knarren) in #127 umgesetzt.",
       "steps": [
-        "Figurenauswahl wie bei Smash: mehrere Figuren (neben eigenem Avatar und Finsterfürst) mit eigenen Werten, Spezialmoves und Pixelgrafik, Auswahl-Bildschirm in der Aufwärmrunde (Ausbaustufe)"
+        "Figurenauswahl wie bei Smash: mehrere Figuren (neben eigenem Avatar und Finsterfürst) mit eigenen Werten, Spezialmoves und Pixelgrafik, Auswahl-Bildschirm in der Aufwärmrunde (Ausbaustufe) ← Claude"
       ]
     },
     {
@@ -155,8 +180,8 @@
       "title": "Eigener Stil pro Spiel statt Strand-Thema überall",
       "detail": "Marlon (29.11.): „Das Strand-Theme finde ich overall eher nervig. Alle Maps und Spiele sollten den eigenen Stil haben – das Strand-Thema muss nicht übergreifend sein.“ Bomben-Arena („Bomben-Werk“) und Fallen-Parcours (vier neue Karten) in #127 umgesetzt.",
       "steps": [
-        "Stufe 3 · Smash-Arena: neue Bühnen mit eigenem Stil statt Strandbar/Pool-Party, Spezialmoves der normalen Figuren ohne Urlaubs-Items",
-        "Stufe 4 · Bestandsaufnahme aller Spiele mit Screenshots, wo Strand/Urlaub nur Deko ist (u. a. Sumo-Steg, Wackel-Prügelei „Steg überm Meer“, Kopfball/Kopf-Korb, Wackelturm „Urlaubsgepäck“, Minigolf, Urlaubs-Fangen, Urlaubsflieger, Mäxchen am Pool, Strand-Band, Verräter „Poolnudeln“), dann pro Spiel einen eigenen Stil festlegen und umsetzen – Titel mit Urlaubs-Vorsilbe (Karte „Neues Framing“, Stufe 3) gleich mit"
+        "Stufe 3 · Smash-Arena: neue Bühnen mit eigenem Stil statt Strandbar/Pool-Party, Spezialmoves der normalen Figuren ohne Urlaubs-Items ← Claude",
+        "Stufe 4 · Bestandsaufnahme aller Spiele mit Screenshots, wo Strand/Urlaub nur Deko ist (u. a. Sumo-Steg, Wackel-Prügelei „Steg überm Meer“, Kopfball/Kopf-Korb, Wackelturm „Urlaubsgepäck“, Minigolf, Urlaubs-Fangen, Urlaubsflieger, Mäxchen am Pool, Strand-Band, Verräter „Poolnudeln“), dann pro Spiel einen eigenen Stil festlegen und umsetzen – Titel mit Urlaubs-Vorsilbe (Karte „Neues Framing“, Stufe 3) gleich mit ← Claude"
       ]
     }
   ],
