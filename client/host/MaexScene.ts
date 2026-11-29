@@ -3,7 +3,8 @@ import type { GameState, MaexState } from '../../shared/types';
 import { WORLD } from '../../shared/flunky';
 import { MAEXCHEN, maexLabel, maexSpoken } from '../../shared/maexchen';
 import { C } from '../art/palette';
-import { Pix, rng } from '../art/pix';
+import { Pix } from '../art/pix';
+import { ASH_TIP, LAMP, SLOT, lampPix, lightConePix, lightPoolPix, paintStammtisch, puffPix, smokePix, tensionPix } from '../art/stammtisch';
 import { bus, getState, playerById } from './store';
 import { ensurePortrait } from './textures';
 import { Countdown, GOLD, INK, RED_INK, background, ensureTex, fitText, ink, nameTag, panel, tagName, txt } from './ui';
@@ -11,7 +12,7 @@ import { Juice } from './juice';
 import { sfx } from './sfx';
 import { say, spokenName } from './speech';
 
-// Runder Tisch am Pool, Spieler im Kreis darum (oben beginnend, im Uhrzeigersinn)
+// Stammtisch im Hinterzimmer: Spieler im Kreis um den Würfeltisch (oben beginnend, im Uhrzeigersinn)
 const TX = 240;
 const TY = 150;
 const SEAT_RX = 186;
@@ -26,69 +27,6 @@ const seatPos = (i: number, n: number) => {
 };
 
 // ------------------------------------------------------------------ Pixel-Art
-
-/** Pool-Terrasse am Abend: Abendhimmel, Pool mit Unterwasserlicht, Steinplatten, Holztisch mit Würfelfilz */
-function paintPool(p: Pix) {
-  const r = rng(4711);
-  const sky = ['#2b2350', '#3a2b62', '#55336f', '#7a3b74', '#a8476e', '#d0605f', '#ec8b5a'];
-  sky.forEach((c, i) => p.rect(0, i * 5, WORLD.W, 5, c));
-  p.disc(404, 36, 13, '#ffd27a');
-  p.disc(404, 36, 10, '#ffe7a8');
-  for (let i = 0; i < 26; i++) p.px(Math.floor(r() * WORLD.W), Math.floor(r() * 14), '#e8dcff');
-  // Hecke + Palmen als Silhouette
-  p.rect(0, 30, WORLD.W, 8, '#2a1a2e');
-  for (let x = 0; x < WORLD.W; x += 6) p.rect(x, 27 + Math.floor(r() * 3), 6, 4, '#2a1a2e');
-  for (const [px, h] of [[26, 30], [70, 22], [446, 28]] as const) {
-    for (let y = 0; y < h; y++) p.rect(px + Math.round(Math.sin(y / 6) * 2), 34 - y, 2, 1, '#1f1430');
-    const ty = 34 - h;
-    for (let k = -9; k <= 9; k++) {
-      p.px(px + k, ty + Math.abs(k) * 0.45, '#1f1430').px(px + k, ty + 1 + Math.abs(k) * 0.5, '#1f1430');
-    }
-  }
-  // Lichterkette
-  for (let x = 0; x < WORLD.W; x += 2) {
-    const y = 6 + Math.sin((x / WORLD.W) * Math.PI * 3) * 4 + 4;
-    p.px(x, y, '#1a1024');
-    if (x % 20 === 0) p.rect(x - 1, y + 1, 3, 3, [C.gold, C.pink, '#8fd3ff', C.green][(x / 20) % 4]);
-  }
-  // Pool
-  p.rect(0, 38, WORLD.W, 4, '#e8dcc2');
-  p.rect(0, 42, WORLD.W, 50, '#2a74b8');
-  p.rect(0, 42, WORLD.W, 3, '#1f5a94');
-  for (let i = 0; i < 70; i++) {
-    const x = Math.floor(r() * WORLD.W);
-    const y = 46 + Math.floor(r() * 44);
-    p.rect(x, y, 4 + Math.floor(r() * 8), 1, r() < 0.5 ? '#4aa2dc' : '#6fc0ee');
-  }
-  for (const lx of [60, 180, 300, 420]) {
-    p.ellipse(lx, 80, 14, 6, '#4fb0e8');
-    p.ellipse(lx, 80, 7, 3, '#9fe3ff');
-  }
-  p.rect(0, 92, WORLD.W, 4, '#e8dcc2');
-  p.rect(0, 96, WORLD.W, 1, '#b89a70');
-  // Steinplatten
-  p.rect(0, 97, WORLD.W, WORLD.H - 97, '#d4b386');
-  for (let y = 97; y < WORLD.H; y += 16) p.rect(0, y, WORLD.W, 1, '#bf9d6f');
-  for (let y = 97; y < WORLD.H; y += 16) for (let x = (y / 16) % 2 ? 0 : 12; x < WORLD.W; x += 24) p.rect(x, y, 1, 16, '#bf9d6f');
-  p.overlayOn(() => p.speckle(0, 97, WORLD.W, WORLD.H - 97, '#dcc096', 500, r));
-  // Tisch: Schatten, Holzrand, Platte, Würfelfilz
-  p.ellipse(TX + 4, TY + 12, 104, 56, '#b8976a');
-  p.ellipse(TX, TY + 5, 102, 56, C.woodDarker);
-  p.ellipse(TX, TY, 102, 56, C.woodDark);
-  p.ellipse(TX, TY - 1, 98, 53, C.wood);
-  p.overlayOn(() => {
-    for (let y = TY - 54; y < TY + 54; y += 7) p.rect(TX - 100, y, 200, 1, '#a5683a');
-  });
-  p.ellipse(TX, TY + 6, 58, 30, '#3a1f10');
-  p.ellipse(TX, TY + 5, 56, 28, '#1f5a2e');
-  p.ellipse(TX, TY + 5, 53, 26, '#2a7a3c');
-  p.overlayOn(() => p.speckle(TX - 53, TY - 21, 106, 52, '#2f8a44', 160, r));
-  // Cocktailgläser am Rand
-  for (const [gx, gy, col] of [[TX - 82, TY - 10, C.pink], [TX + 78, TY - 18, C.gold], [TX + 70, TY + 24, '#8fd3ff']] as const) {
-    p.rect(gx - 3, gy - 6, 7, 5, col).rect(gx, gy - 1, 1, 4, '#e8f4ff').rect(gx - 2, gy + 3, 5, 1, '#e8f4ff');
-    p.px(gx + 2, gy - 8, C.green).px(gx + 3, gy - 9, C.green);
-  }
-}
 
 function cupPix(): Pix {
   const p = new Pix(26, 30);
@@ -156,6 +94,14 @@ export class MaexScene extends Phaser.Scene {
   private keys = { seat: '', table: '', hud: '' };
   /** Zuletzt gesehener Zustand (für Übergänge: Ton, Sprecher, Juice) */
   private prev: MaexState | null = null;
+  // Kulisse: Hängelampe (pendelt leicht), Lichtkegel + Lichtfleck, Abdunkeln beim Aufdecken
+  private lamp!: Phaser.GameObjects.Image;
+  private cone!: Phaser.GameObjects.Image;
+  private pool!: Phaser.GameObjects.Image;
+  private tension!: Phaser.GameObjects.Image;
+  private swingT = 0;
+  /** Stoß gegen den Tisch (Aufdecken, Mäxchen): zusätzliches, abklingendes Pendeln */
+  private jolt = { at: -1e9, amp: 0 };
 
   constructor() {
     super('maexchen');
@@ -166,7 +112,10 @@ export class MaexScene extends Phaser.Scene {
     this.prev = null;
     this.dice = [];
     this.timer = new Countdown();
-    background(this, 'maexchen', WORLD.W, WORLD.H, paintPool);
+    this.swingT = 0;
+    this.jolt = { at: -1e9, amp: 0 };
+    background(this, 'maex_stammtisch', WORLD.W, WORLD.H, paintStammtisch);
+    this.ambience();
     this.tableLayer = this.add.container(0, 0);
     this.dice = [0, 1].map((i) => this.add.image(TX - 11 + i * 22, CUP_Y - 6, ensureTex(this, 'mx_die_1', () => diePix(1))).setScale(2).setVisible(false));
     this.cup = this.add.image(TX, CUP_Y, ensureTex(this, 'mx_cup', cupPix)).setScale(2).setOrigin(0.5, 1);
@@ -182,12 +131,98 @@ export class MaexScene extends Phaser.Scene {
     if (s) this.onState(s);
   }
 
-  update() {
+  update(_time: number, delta: number) {
+    this.swingLamp(delta);
     const secs = this.timer.none ? 0 : this.timer.seconds;
     const s = getState()?.mini;
     const show = s?.kind === 'maexchen' && (s.state.sub === 'roll' || s.state.sub === 'announce') && secs > 0;
     this.clock.setText(show ? `⏱ ${secs}` : '');
     this.clock.setColor(secs <= 5 ? '#ff8a7a' : GOLD);
+  }
+
+  // ---------------------------------------------------------------- Kulisse: Lampe, Rauch, Automat
+
+  /** Bewegte Teile der Kneipen-Kulisse – liegen alle unter Tisch-Texten, Bechern und Spielern */
+  private ambience() {
+    const add = Phaser.BlendModes.ADD;
+    this.pool = this.add.image(LAMP.x, LAMP.poolY, ensureTex(this, 'mx_pool', lightPoolPix)).setBlendMode(add).setDepth(-990);
+    // Rauchschwaden ziehen langsam durchs Lampenlicht
+    for (let k = 0; k < 5; k++) {
+      const w = this.add.image(0, 0, ensureTex(this, `mx_smoke_${k % 3}`, () => smokePix(31 + k * 17))).setDepth(-980);
+      this.smokeWisp(w, true);
+    }
+    // Zigarette im Aschenbecher: Glut und aufsteigende Wölkchen
+    const ember = this.add.circle(ASH_TIP.x, ASH_TIP.y, 2.5, 0xff9a3a, 0.5).setBlendMode(add).setDepth(-950);
+    this.add.rectangle(ASH_TIP.x, ASH_TIP.y, 2, 2, 0xff7a2a).setDepth(-950);
+    this.tweens.add({ targets: ember, alpha: 0.15, scale: 0.7, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    this.time.addEvent({ delay: 850, loop: true, callback: () => this.ashPuff() });
+    this.cone = this.add.image(LAMP.x, LAMP.pivotY, ensureTex(this, 'mx_cone', lightConePix)).setOrigin(0.5, 0).setBlendMode(add).setDepth(-970);
+    // Staub tanzt im Lichtkegel
+    for (let k = 0; k < 7; k++) this.mote(this.add.rectangle(0, 0, 1, 1, 0xffe6a8).setBlendMode(add).setDepth(-965), true);
+    this.tension = this.add.image(0, 0, ensureTex(this, 'mx_tension', tensionPix)).setOrigin(0).setAlpha(0).setDepth(-960);
+    this.lamp = this.add.image(LAMP.x, LAMP.pivotY, ensureTex(this, 'mx_lamp', lampPix)).setOrigin(0.5, 0).setDepth(-950);
+    // Spielautomat im Halbdunkel: Lauflicht, Leuchtkasten, blinkender Startknopf
+    const cols = [0xffd060, 0xff6a3a, 0x8ae070];
+    for (let k = 0; k < 6; k++) {
+      const l = this.add.rectangle(SLOT.x + 6 + k * 6, SLOT.y + 41, 3, 2, cols[k % 3]).setOrigin(0).setAlpha(0.15).setDepth(-950);
+      this.tweens.add({ targets: l, alpha: 1, duration: 220, hold: 140, yoyo: true, repeat: -1, repeatDelay: 1040, delay: k * 200 });
+    }
+    const box = this.add.rectangle(SLOT.x + 4, SLOT.y + 3, SLOT.w - 8, 12, 0xffb040, 0).setOrigin(0).setBlendMode(add).setDepth(-950);
+    this.tweens.add({ targets: box, fillAlpha: 0.3, duration: 1700, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    const btn = this.add.circle(SLOT.x + 19, SLOT.y + 49, 2, 0xffd060).setDepth(-950);
+    this.tweens.add({ targets: btn, alpha: 0.2, duration: 500, yoyo: true, repeat: -1, hold: 300 });
+  }
+
+  private smokeWisp(img: Phaser.GameObjects.Image, first: boolean) {
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    const x0 = first ? Phaser.Math.Between(60, 420) : dir > 0 ? Phaser.Math.Between(20, 170) : Phaser.Math.Between(310, 460);
+    const y0 = Phaser.Math.Between(10, 104);
+    const dur = Phaser.Math.Between(15000, 24000);
+    const sc = Phaser.Math.FloatBetween(1, 1.6);
+    img.setPosition(x0, y0).setAlpha(0).setScale(sc).setFlipX(dir < 0).setFlipY(Math.random() < 0.5);
+    this.tweens.add({ targets: img, x: x0 + dir * Phaser.Math.Between(60, 120), y: y0 - Phaser.Math.Between(6, 18), scale: sc * 1.5, duration: dur, ease: 'Sine.InOut' });
+    this.tweens.add({
+      targets: img,
+      alpha: Phaser.Math.FloatBetween(0.12, 0.22),
+      duration: dur * 0.35,
+      hold: dur * 0.3,
+      yoyo: true,
+      ease: 'Sine.InOut',
+      onComplete: () => this.smokeWisp(img, false),
+    });
+  }
+
+  private mote(m: Phaser.GameObjects.Rectangle, first: boolean) {
+    const y0 = Phaser.Math.Between(22, 118);
+    const spread = 14 + (y0 - 22) * 0.9;
+    const dur = Phaser.Math.Between(3500, 7000);
+    m.setPosition(LAMP.x + Phaser.Math.FloatBetween(-spread, spread), y0).setAlpha(0);
+    this.tweens.add({ targets: m, x: m.x + Phaser.Math.Between(-8, 8), y: y0 + Phaser.Math.Between(-6, 14), duration: dur, ease: 'Sine.InOut' });
+    this.tweens.add({ targets: m, alpha: Phaser.Math.FloatBetween(0.4, 0.8), duration: dur / 2, yoyo: true, delay: first ? Phaser.Math.Between(0, 3000) : 0, onComplete: () => this.mote(m, false) });
+  }
+
+  private ashPuff() {
+    const puff = this.add.image(ASH_TIP.x + Phaser.Math.Between(-1, 1), ASH_TIP.y - 2, ensureTex(this, 'mx_puff', puffPix)).setDepth(-975).setAlpha(0.5).setScale(0.6);
+    const dur = Phaser.Math.Between(2600, 3600);
+    const drift = Phaser.Math.Between(-10, 10);
+    this.tweens.add({ targets: puff, y: puff.y - Phaser.Math.Between(34, 52), scale: Phaser.Math.FloatBetween(2, 2.8), alpha: 0, duration: dur, ease: 'Sine.Out', onComplete: () => puff.destroy() });
+    this.tweens.add({ targets: puff, x: puff.x + drift, duration: dur / 2, yoyo: true, ease: 'Sine.InOut' });
+  }
+
+  /** Lampe pendelt ruhig; nach einem Stoß gegen den Tisch kurz stärker (abklingend, ohne Sprung) */
+  private swingLamp(delta: number) {
+    if (!this.lamp) return;
+    this.swingT += delta;
+    const since = this.swingT - this.jolt.at;
+    const kick = since < 5000 ? this.jolt.amp * Math.exp(-since / 1300) * Math.sin((since / 1400) * Math.PI * 2) : 0;
+    const a = Math.sin((this.swingT / 3800) * Math.PI * 2) * 0.016 + kick;
+    this.lamp.setRotation(a);
+    this.cone.setRotation(a);
+    this.pool.x = LAMP.x - Math.sin(a) * (LAMP.poolY - LAMP.pivotY);
+  }
+
+  private joltLamp(amp: number) {
+    this.jolt = { at: this.swingT, amp };
   }
 
   private clear(layer: Phaser.GameObjects.Container) {
@@ -343,6 +378,10 @@ export class MaexScene extends Phaser.Scene {
     });
     if (showDice) this.cup.setPosition(CUP_LIFT.x, CUP_LIFT.y).setAngle(CUP_LIFT.angle);
     this.cup.setVisible(s.sub !== 'over');
+    // Beim Aufdecken wird es im Raum dunkel – nur der Tisch bleibt im Licht
+    const dark = s.sub === 'lift';
+    this.tweens.killTweensOf(this.tension);
+    this.tweens.add({ targets: this.tension, alpha: dark ? 1 : 0, duration: dark ? 700 : 350, ease: 'Sine.Out' });
     const L = this.tableLayer;
     // Zwei Zeilen auf dem Tisch unter dem Becher (auf Filzbreite verkleinert statt umbrochen)
     const line = (t: string, color = '#fff4d6', row = 0) => L.add(fitText(txt(this, TX, TY + 22 + row * 15, t, { color }), 196, 0.55));
@@ -402,6 +441,7 @@ export class MaexScene extends Phaser.Scene {
       this.tweens.add({ targets: this.cup, angle: { from: -14, to: 14 }, duration: 70, yoyo: true, repeat: 4, onComplete: () => this.cup.setAngle(0) });
       this.tweens.add({ targets: this.cup, y: CUP_Y - 6, duration: 90, yoyo: true, repeat: 2 });
       this.juice.burst(TX, CUP_Y, 'puff', 6);
+      this.joltLamp(0.012);
     }
     // Neue Ansage
     if (s.claim && s.claim !== prev.claim && (!prev.claim || prev.claim.by !== s.claim.by || prev.claim.value !== s.claim.value)) {
@@ -411,6 +451,7 @@ export class MaexScene extends Phaser.Scene {
         sfx('fanfare');
         this.juice.banner('MÄXCHEN?!', `${tagName(playerById(s.claim.by)?.name ?? '?')} behauptet es …`, 1300);
         this.juice.zoomPunch(0.06);
+        this.joltLamp(0.03);
       } else sfx('pop', { pitch: 0.9 + Math.min(0.6, s.chain.length * 0.08) });
     }
     if (s.sub === 'lift' && prev.sub !== 'lift' && s.reveal) {
@@ -431,6 +472,7 @@ export class MaexScene extends Phaser.Scene {
     const floatText = s.drink ? `+${r.cost} SCHLUCK` : `−${r.cost} ♥`;
     if (r.accepted) {
       sfx('bonk');
+      this.joltLamp(0.02);
       say(`${loser} glaubt das Mäxchen und ${costWord}.`);
       this.juice.float(at.x, at.y - 36, floatText, 'dmg');
       return;
@@ -450,11 +492,13 @@ export class MaexScene extends Phaser.Scene {
         this.juice.flash(0xe0503f, 220);
         this.juice.burst(TX, CUP_Y - 8, 'spark', 16);
         this.juice.banner('GELOGEN!', '', 900);
+        this.joltLamp(0.07);
       } else {
         sfx('cheer');
         this.juice.flash(0xa8f0a0, 160);
         this.juice.burst(TX, CUP_Y - 8, 'confetti', 30);
         this.juice.banner('STIMMT!', '', 900);
+        this.joltLamp(0.035);
       }
       this.juice.float(at.x, at.y - 36, floatText, 'dmg');
       if (r.out) {

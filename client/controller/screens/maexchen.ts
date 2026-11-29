@@ -6,7 +6,7 @@ import { haptic } from '../haptic';
 import { unlockAudio } from '../audio';
 
 /**
- * Mäxchen am Handy (hochkant): schütteln (oder Becher antippen) = glauben & würfeln,
+ * Mäxchen am Handy (hochkant, Würfelfilz wie am Stammtisch): schütteln (oder Becher antippen) = glauben & würfeln,
  * AUFDECKEN!, unter dem Becher heimlich die Würfel ansehen (gedrückt halten) und einen Wert ansagen.
  */
 
@@ -295,7 +295,10 @@ function ensureStyle() {
 @keyframes mx-pulse { from { transform: scale(1); } to { transform: scale(1.08); } }
 .mx-hint { font-size: 9px; }
 .mx-next { color: var(--red); }
-.mx-cupwrap { position: relative; height: 170px; display: flex; justify-content: center; align-items: flex-end; touch-action: none; filter: drop-shadow(0 4px 0 var(--outline)); cursor: pointer; }
+.mx-cupwrap { position: relative; height: 170px; display: flex; justify-content: center; align-items: flex-end; padding-bottom: 12px; touch-action: none; filter: drop-shadow(0 4px 0 var(--outline)); cursor: pointer; }
+/* Würfelfilz vom Stammtisch: grüner Filz im Lampenlicht mit Lederrand */
+.mx-cupwrap, .mx-dice.open { background: radial-gradient(ellipse at 50% 40%, #2c7a48 0%, #1f6238 55%, #164a2a 100%);
+  border: 3px solid var(--outline); border-radius: 14px; box-shadow: inset 0 0 0 4px #6e3a1c, inset 0 0 0 6px #3e200e; }
 .mx-tap { flex: 1; min-height: 170px; align-items: center; }
 .mx-cup { position: relative; z-index: 1; width: 118px; height: 112px; clip-path: polygon(20% 0, 80% 0, 100% 100%, 0 100%);
   background: linear-gradient(90deg, #a5502e 0 14%, #7a3b2e 14% 78%, #4a2018 78%), #7a3b2e;
@@ -304,8 +307,8 @@ function ensureStyle() {
 .mx-cup.shake { animation: mx-shake 0.28s ease-in-out; }
 @keyframes mx-shake { 0% { transform: rotate(0); } 25% { transform: rotate(-14deg) translateY(-6px); } 75% { transform: rotate(14deg) translateY(-6px); } 100% { transform: rotate(0); } }
 .mx.peek .mx-cup { transform: translate(64px, -46px) rotate(24deg); }
-.mx-dice { position: absolute; bottom: 10px; display: flex; gap: 12px; z-index: 0; }
-.mx-dice.open { position: static; justify-content: center; }
+.mx-dice { position: absolute; bottom: 22px; display: flex; gap: 12px; z-index: 0; }
+.mx-dice.open { position: static; justify-content: center; align-self: center; padding: 16px 22px; }
 .mx-die { width: 48px; height: 48px; padding: 5px; background: #fbf6ea; border: 3px solid var(--outline); border-radius: 9px;
   box-shadow: inset -3px -3px 0 #d9cdb4; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); }
 .mx-die i { margin: 2px; border-radius: 50%; }
