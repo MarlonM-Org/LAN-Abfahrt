@@ -1,10 +1,13 @@
 import Phaser from 'phaser';
 import type { GameState, SmashFighter, SmashFx, SmashProjectile, SmashState } from '../../shared/types';
 import { WORLD } from '../../shared/flunky';
-import { FUERST, SMASH, SMASH_BODY, SMASH_STAGES, type SmashPlatform, pctColor, platformPos } from '../../shared/smash';
+import { SMASH, SMASH_BODY, SMASH_STAGES, type SmashCharId, type SmashPlatform, pctColor, platformPos } from '../../shared/smash';
+import { SMASH_CHARS } from '../../shared/smashChars';
 import * as A from '../art/smash';
+import * as F from '../art/smashFiguren';
 import { bus, getState, playerById } from './store';
-import { avatarSprite, ensureAvatarSheet, ensureFuerstPortrait, ensureFuerstSheet, ensurePortrait, playAvatar, swapSheet } from './textures';
+import { avatarSprite, ensureAvatarSheet, ensureFigurePortrait, ensureFigureSheet, ensurePortrait, playAvatar, swapSheet } from './textures';
+import { type MoveScene, charMoveSound, drawBeam, drawCharMove, drawGadget } from './smashMoves';
 import { pcol } from './playerColor';
 import { ensureTex, txt } from './ui';
 import { Juice } from './juice';
@@ -19,8 +22,8 @@ type C = Phaser.GameObjects.Container;
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 const ATTACK_ANIMS = new Set(['jab', 'side', 'up', 'down', 'nair', 'dair']);
 const HUD_Y = 236;
-/** Hurtbox-Höhe der Figur (Finsterfürst ist größer) – Schild, Namensschild, Effekte richten sich danach */
-const bodyH = (f: SmashFighter) => (f.char === 'fuerst' ? SMASH_BODY.fuerst.h : SMASH.H);
+/** Hurtbox-Höhe der Figur – Schild, Namensschild, Effekte richten sich danach */
+const bodyH = (f: SmashFighter) => SMASH_BODY[f.char ?? 'self'].h;
 
 interface Fig {
   root: C;
@@ -40,7 +43,7 @@ interface Fig {
   color: number;
   visible: boolean;
   /** Figur, die das Sprite gerade zeigt */
-  char: 'self' | 'fuerst';
+  char: SmashCharId;
   /** Finsterfaust: holt gerade aus / wann zugeschlagen wurde */
   charging: boolean;
   releaseAt: number;
@@ -86,8 +89,12 @@ export class SmashScene extends Phaser.Scene {
   private flash!: Phaser.GameObjects.Rectangle;
   private fxSeen = -1;
   private lastSub = '';
+  /** Letzter Wurf-Ton (Kartenfächer: drei Karten, ein Ton) */
+  private cardSfxAt = 0;
   private cam = { x: 240, y: 135, z: 1 };
   private juice!: Juice;
+  /** Für die Spezialmove-Grafik der Figuren (smashMoves.ts) */
+  private moveScene!: MoveScene;
 
   constructor() {
     super('smash');
@@ -115,6 +122,7 @@ export class SmashScene extends Phaser.Scene {
     this.beamG = this.add.graphics();
     this.fxL.add(this.beamG);
     this.juice = new Juice(this, { layer: this.fxL, hud: this.hud, manualZoom: true, clock: this.buf });
+    this.moveScene = { scene: this, juice: this.juice, fxL: this.fxL };
 
     const main = this.cameras.main;
     main.setBounds(0, 0, WORLD.W, WORLD.H).setZoom(1).centerOn(240, 135);
@@ -207,18 +215,18 @@ export class SmashScene extends Phaser.Scene {
     return f;
   }
 
-  /** Sprite auf die gewählte Figur umstellen (Finsterfürst mit Umhang in der Spielerfarbe bzw. eigener Avatar) */
-  private applyChar(id: string, g: Fig, char: 'self' | 'fuerst') {
+  /** Sprite auf die gewählte Figur umstellen (Farbelement in der Spielerfarbe bzw. eigener Avatar) */
+  private applyChar(id: string, g: Fig, char: SmashCharId) {
     if (g.char === char) return;
     g.char = char;
     const pl = playerById(id);
-    const key = char === 'fuerst' ? ensureFuerstSheet(this, hex(g.color)) : pl ? ensureAvatarSheet(this, pl.look) : null;
+    const key = char !== 'self' ? ensureFigureSheet(this, char, hex(g.color)) : pl ? ensureAvatarSheet(this, pl.look) : null;
     if (key) swapSheet(g.img, key);
   }
 
   /** Porträt für HUD-Karte und Randmarker */
-  private portraitKey(id: string, char: 'self' | 'fuerst' | undefined, color: number): string | null {
-    if (char === 'fuerst') return ensureFuerstPortrait(this, hex(color));
+  private portraitKey(id: string, char: SmashCharId | undefined, color: number): string | null {
+    if (char && char !== 'self') return ensureFigurePortrait(this, char, hex(color));
     const pl = playerById(id);
     return pl ? ensurePortrait(this, pl.look) : null;
   }
@@ -287,7 +295,8 @@ export class SmashScene extends Phaser.Scene {
     for (const [id, img] of this.projs) if (!projIds.has(id)) (img.destroy(), this.projs.delete(id), this.trailAt.delete(id));
     for (const p of st.projectiles) {
       if (this.projs.has(p.id)) continue;
-      const img = this.add.image(p.x, p.y, this.projTex(p.type)).setFlipX(p.vx < 0);
+      const img = this.add.image(p.x, p.y, this.projTex(p)).setFlipX(p.vx < 0);
+      if (p.type === 'stern') img.setScale(0.55 + (p.p ?? 0) * 0.9);
       this.actL.add(img);
       this.projs.set(p.id, img);
       this.launchFx(p);
@@ -361,16 +370,74 @@ export class SmashScene extends Phaser.Scene {
     return ensureTex(this, 'sm_medikit', A.medikitPix);
   }
 
-  private projTex(type: SmashProjectile['type']) {
-    if (type === 'flipflop') return ensureTex(this, 'sm_flipflop', A.flipflopPix);
-    if (type === 'laser') return ensureTex(this, 'sm_laser', A.laserPix);
-    if (type === 'rakete') return ensureTex(this, 'sm_rakete', A.raketePix);
-    return this.itemTex(type);
+  private projTex(p: SmashProjectile) {
+    const { type } = p;
+    // Geschosse der Figuren in der Spielerfarbe ihres Besitzers
+    const col = hex((p.own ? this.figs.get(p.own)?.color : undefined) ?? 0xf4efe2);
+    switch (type) {
+      case 'bumerang':
+        return ensureTex(this, 'smf_bumerang', F.bumerangPix);
+      case 'laser':
+        return ensureTex(this, 'sm_laser', A.laserPix);
+      case 'rakete':
+        return ensureTex(this, 'sm_rakete', A.raketePix);
+      case 'shuriken':
+        return ensureTex(this, `smf_shuriken_${col}`, () => F.shurikenPix(col));
+      case 'stern':
+        return ensureTex(this, 'smf_stern', F.sternkugelPix);
+      case 'funke':
+        return ensureTex(this, 'smf_funke', F.funkePix);
+      case 'faust':
+        return ensureTex(this, `smf_faust_${col}`, () => F.faustPix(col));
+      case 'welle':
+        return ensureTex(this, 'smf_welle', F.wellePix);
+      case 'karte':
+        return ensureTex(this, `smf_karte_${col}`, () => F.kartePix(col));
+      case 'falle':
+        return ensureTex(this, `smf_falle_${col}`, () => F.fallePix(col));
+      default:
+        return this.itemTex(type);
+    }
   }
 
   /** Neues Geschoss: Mündungsfeuer + Ton */
   private launchFx(p: SmashProjectile) {
     const dir = Math.sign(p.vx) || 1;
+    const now = this.time.now;
+    if (p.type === 'stern') {
+      // Sternkugel: je voller geladen, desto tiefer und lauter
+      const k = p.p ?? 0;
+      sfx('shoot', { x: p.x, pitch: 1.5 - k * 0.6, vol: 0.5 + k * 0.4 });
+      this.muzzle(p.x - dir * 4, p.y, 0xffd25e, 4 + k * 5);
+      if (k > 0.6) {
+        sfx('powerup', { x: p.x, pitch: 0.8, vol: 0.5 });
+        this.juice.burst(p.x, p.y, 'spark', 10);
+        this.cameras.main.shake(90, 0.004);
+      }
+      return;
+    }
+    if (p.type === 'faust') {
+      sfx('shoot', { x: p.x, pitch: 0.5, vol: 0.85 });
+      sfx('whoosh', { x: p.x, pitch: 0.6, delay: 0.04 });
+      this.muzzle(p.x - dir * 8, p.y, 0xf0973a, 6);
+      this.juice.burst(p.x - dir * 10, p.y, 'smoke', 4);
+      return;
+    }
+    if (p.type === 'welle') return;
+    if (p.type === 'karte' || p.type === 'shuriken') {
+      // Drei Karten fliegen auf einmal: nur ein Ton
+      if (now - this.cardSfxAt < 60) return;
+      this.cardSfxAt = now;
+      sfx('throw', { x: p.x, pitch: p.type === 'karte' ? 1.6 : 1.9, vol: 0.5 });
+      return;
+    }
+    if (p.type === 'bumerang') {
+      sfx('throw', { x: p.x, pitch: 1.15 });
+      sfx('whoosh', { x: p.x, pitch: 1.3, delay: 0.1 });
+      return;
+    }
+    if (p.type === 'funke') return void sfx('throw', { x: p.x, pitch: 1.45, vol: 0.7 });
+    if (p.type === 'falle') return void sfx('throw', { x: p.x, pitch: 0.9, vol: 0.7 });
     if (p.type === 'laser') {
       sfx('shoot', { x: p.x, pitch: 1.9, vol: 0.45 });
       this.muzzle(p.x - dir * 4, p.y, 0xff3d6e, 4);
@@ -379,7 +446,7 @@ export class SmashScene extends Phaser.Scene {
       sfx('whoosh', { x: p.x, pitch: 0.7, delay: 0.05 });
       this.muzzle(p.x - dir * 6, p.y, 0xffd25e, 7);
       this.juice.burst(p.x - dir * 18, p.y, 'smoke', 5);
-    } else if (p.type !== 'flipflop') sfx('throw', { x: p.x, pitch: p.type === 'granate' ? 1.1 : 0.85 });
+    } else sfx('throw', { x: p.x, pitch: p.type === 'granate' ? 1.1 : 0.85 });
   }
 
   /** Kurzer Mündungsblitz */
@@ -460,11 +527,70 @@ export class SmashScene extends Phaser.Scene {
         else sfx('whoosh', { x: fx.x, pitch: 0.6, vol: 0.6 });
         break;
       case 'morph': {
+        // Verwandlung: Wolke + Funken in der Art der Figur, ihr Name schwebt hoch
         const f = fx.id ? st.fighters[fx.id] : undefined;
-        this.juice.burst(fx.x, fx.y, 'shadow', 26);
+        const char = f?.char ?? 'self';
+        const info = SMASH_CHARS[char];
+        const burst = { self: 'puff', fuerst: 'shadow', flitz: 'puff', mira: 'spark', bolzen: 'smoke', kniff: 'confetti' } as const;
+        this.juice.burst(fx.x, fx.y, burst[char], 26);
         this.juice.burst(fx.x, fx.y, 'smoke', 8);
-        sfx('powerup', { x: fx.x, pitch: f?.char === 'fuerst' ? 0.6 : 1.1 });
-        if (f?.char === 'fuerst') this.floatText(fx.x, fx.y - 30, FUERST.name, '#c495e0');
+        const ring = this.add.circle(fx.x, fx.y, 10, 0xffffff, 0).setStrokeStyle(3, Phaser.Display.Color.HexStringToColor(info.accent).color, 1);
+        this.fxL.add(ring);
+        this.tweens.add({ targets: ring, scale: 3, alpha: 0, duration: 420, ease: 'Cubic.Out', onComplete: () => ring.destroy() });
+        sfx('powerup', { x: fx.x, pitch: { self: 1.1, fuerst: 0.6, flitz: 1.5, mira: 1.25, bolzen: 0.5, kniff: 1.35 }[char] });
+        const name = char === 'self' ? (fx.id ? (playerById(fx.id)?.name ?? info.name) : info.name) : info.name;
+        this.floatText(fx.x, fx.y - 30, name, char === 'fuerst' ? '#c495e0' : info.accent);
+        break;
+      }
+      case 'blink': {
+        // Windsprung: Wirbel aus Luft beim Verschwinden und Auftauchen
+        this.juice.burst(fx.x, fx.y, 'puff', fx.p >= 1 ? 10 : 6);
+        const r = this.add.ellipse(fx.x, fx.y, 18, 26, 0xffffff, 0).setStrokeStyle(2, 0xdff6ff, 1);
+        this.fxL.add(r);
+        this.tweens.add({ targets: r, scaleX: 1.8, scaleY: 1.5, alpha: 0, duration: 260, onComplete: () => r.destroy() });
+        sfx('whoosh', { x: fx.x, pitch: fx.p >= 1 ? 1.9 : 1.5, vol: 0.6 });
+        break;
+      }
+      case 'pop': {
+        // Funke/Ballon zerplatzt: bunter Sternenknall
+        this.star(fx.x, fx.y, 0.7 + fx.p * 0.5, 0xff8ac8);
+        this.juice.burst(fx.x, fx.y, 'confetti', 12);
+        this.juice.burst(fx.x, fx.y, 'spark', 8);
+        const ring = this.add.circle(fx.x, fx.y, 6, 0xffffff, 0).setStrokeStyle(2, 0xffd0ea, 1);
+        this.fxL.add(ring);
+        this.tweens.add({ targets: ring, scale: 4, alpha: 0, duration: 260, onComplete: () => ring.destroy() });
+        sfx('pop', { x: fx.x, pitch: 1.1, vol: 0.9 });
+        sfx('crack', { x: fx.x, pitch: 1.6, vol: 0.4 });
+        break;
+      }
+      case 'counter':
+        // Konter: Blitz, Stern, Schriftzug – kurz anhalten
+        this.star(fx.x, fx.y, 1.5, 0xffd0ea);
+        this.juice.burst(fx.x, fx.y, 'spark', 14);
+        this.floatText(fx.x, fx.y - 24, 'KONTER!', '#f07aa8');
+        this.juice.hitStop(90);
+        this.juice.zoomPunch(0.04, 220);
+        sfx('select', { x: fx.x, pitch: 1.6 });
+        sfx('hitHard', { x: fx.x, pitch: 1.2, delay: 0.04 });
+        break;
+      case 'spring':
+        // Springfalle schnappt zu
+        this.juice.burst(fx.x, fx.y, 'wood', 8);
+        this.juice.burst(fx.x, fx.y, 'spark', 6);
+        this.floatText(fx.x, fx.y - 14, 'BOING!', '#ffd25e');
+        sfx('jump', { x: fx.x, pitch: 1.5 });
+        sfx('bonk', { x: fx.x, delay: 0.03 });
+        break;
+      case 'stomp': {
+        // Bodenwelle/Sturzstampfer: Staub zu beiden Seiten, Beben
+        for (const dir of [-1, 1]) {
+          const e = this.add.ellipse(fx.x + dir * 6, fx.y - 2, 14, 6, 0xf4efe2, 0.85);
+          this.fxL.add(e);
+          this.tweens.add({ targets: e, x: fx.x + dir * 34, scaleX: 2, alpha: 0, duration: 300, onComplete: () => e.destroy() });
+        }
+        this.juice.burst(fx.x, fx.y - 2, 'smoke', 8);
+        this.cameras.main.shake(160, 0.01);
+        sfx('boom', { x: fx.x, pitch: 0.55, vol: 0.8 });
         break;
       }
       case 'heal':
@@ -483,14 +609,17 @@ export class SmashScene extends Phaser.Scene {
         break;
       }
       case 'wave':
+        // Amboss schlägt auf: Druckwelle, Funken, Krach
         for (const dir of [-1, 1]) {
           const e = this.add.ellipse(fx.x, fx.y - 2, 16, 6, 0xf4efe2, 0.9);
           this.fxL.add(e);
           this.tweens.add({ targets: e, x: fx.x + dir * 40, scaleX: 2.2, alpha: 0, duration: 320, onComplete: () => e.destroy() });
         }
         this.cameras.main.shake(140, 0.008);
-        this.juice.burst(fx.x, fx.y - 2, 'splash', 12);
-        sfx('splash', { x: fx.x });
+        this.juice.burst(fx.x, fx.y - 2, 'spark', 10);
+        this.juice.burst(fx.x, fx.y - 2, 'smoke', 6);
+        sfx('boom', { x: fx.x, pitch: 0.8, vol: 0.7 });
+        sfx('crack', { x: fx.x, pitch: 0.7, vol: 0.6, delay: 0.02 });
         break;
       case 'boom': {
         // Explosion (Rakete/Granate): Feuerball, Druckring, Funken und Rauch
@@ -598,7 +727,37 @@ export class SmashScene extends Phaser.Scene {
       const x = lerp(pa.x, p.x, f);
       const y = lerp(pa.y, p.y, f);
       img.setPosition(x, y);
-      if (p.type === 'flipflop') img.rotation += spin * 0.025 * Math.sign(p.vx || 1);
+      if (p.type === 'bumerang') img.rotation += spin * 0.03 * Math.sign(p.vx || 1);
+      else if (p.type === 'shuriken') img.rotation += spin * 0.045 * Math.sign(p.vx || 1);
+      else if (p.type === 'karte') img.rotation += spin * 0.02 * Math.sign(p.vx || 1);
+      else if (p.type === 'stern' || p.type === 'funke') {
+        // Sternkugel pulsiert und zieht Funken hinter sich her
+        const base = p.type === 'stern' ? 0.55 + (p.p ?? 0) * 0.9 : 1;
+        img.setScale(base * (1 + Math.sin(time / 55) * 0.08));
+        if (p.type === 'funke') img.rotation += spin * 0.01;
+        const last = this.trailAt.get(p.id) ?? 0;
+        if (time - last > 50) {
+          this.trailAt.set(p.id, time);
+          this.juice.burst(x, y, 'spark', 1);
+        }
+      } else if (p.type === 'faust') {
+        // Raketenfaust: Flamme und Rauch am Ende
+        img.setFlipX(p.vx < 0);
+        const last = this.trailAt.get(p.id) ?? 0;
+        if (time - last > 40) {
+          this.trailAt.set(p.id, time);
+          const back = x - Math.sign(p.vx || 1) * 9;
+          this.juice.burst(back, y, 'fire', 2);
+          this.juice.burst(back, y, 'smoke', 1);
+        }
+      } else if (p.type === 'welle') {
+        img.setFlipX(p.vx < 0).setScale(1, 1 + Math.sin(time / 40) * 0.12);
+        const last = this.trailAt.get(p.id) ?? 0;
+        if (time - last > 70) {
+          this.trailAt.set(p.id, time);
+          this.juice.burst(x, y + 2, 'smoke', 1);
+        }
+      } else if (p.type === 'falle') img.setAlpha(p.armed ? 1 : 0.6).setAngle(0);
       else if (p.type === 'laser') img.setFlipX(p.vx < 0);
       else if (p.type === 'rakete') {
         img.setFlipX(p.vx < 0);
@@ -623,7 +782,7 @@ export class SmashScene extends Phaser.Scene {
       const ia = a.items.find((q) => q.id === it.id) ?? it;
       this.items.get(it.id)?.setPosition(lerp(ia.x, it.x, f), lerp(ia.y, it.y, f) + Math.sin(time / 200 + it.id) * 0.8);
     }
-    this.drawBeams(b);
+    this.drawBeams(b, time);
     this.updateCamera(b);
     this.updateMarkers(b);
   }
@@ -640,10 +799,12 @@ export class SmashScene extends Phaser.Scene {
     g.x = x;
     g.y = y;
     g.visible = true;
-    g.root.setVisible(true).setPosition(g.x, g.y);
+    // Windsprung: kurz ganz verschwunden
+    g.root.setVisible(!f.vanish).setPosition(g.x, g.y);
     this.applyChar(id, g, f.char ?? 'self');
     const H = bodyH(f);
     const fu = f.char === 'fuerst';
+    const body = SMASH_BODY[f.char ?? 'self'];
 
     const S = SMASH.SCALE;
     const img = g.img;
@@ -660,6 +821,7 @@ export class SmashScene extends Phaser.Scene {
         g.atkAnim = f.anim;
         g.atkPow = f.pow ?? 0;
         if (fu && f.anim === 'spec') this.fuerstSound(f, g.x);
+        else if (f.char && f.anim === 'spec') charMoveSound(f, g.x);
       }
       g.atkSeq = f.atkSeq;
     }
@@ -679,13 +841,14 @@ export class SmashScene extends Phaser.Scene {
         break;
       case 'air':
         img.setScale(S * (f.vy < 0 ? 0.94 : 1), S * (f.vy < 0 ? 1.06 : 1));
-        if (f.jumps < SMASH.AIR_JUMPS && f.vy < -150) img.setAngle(((time / 2) % 360) * f.face);
+        // Salto beim Luftsprung
+        if (f.jumps < body.airJumps && f.vy < -150) img.setAngle(((time / 2) % 360) * f.face);
         break;
       case 'crouch':
         img.setScale(S * 1.1, S * 0.72);
         break;
       case 'shield':
-        g.shield.setRadius((7 + (15 * f.shield) / 100) * (fu ? 1.2 : 1)).setFillStyle(g.color, 0.35);
+        g.shield.setRadius((7 + (15 * f.shield) / 100) * (H / SMASH.H)).setFillStyle(g.color, 0.35);
         break;
       case 'hurt': {
         g.spin += delta * this.buf.rate * 0.7 * (f.vx >= 0 ? 1 : -1);
@@ -721,7 +884,8 @@ export class SmashScene extends Phaser.Scene {
         break;
       case 'spec':
         if (fu) this.drawFuerstMove(g, f, time, H);
-        else this.drawSpecial(g, f, time);
+        else if (f.char) drawCharMove(this.moveScene, g, f, time, H);
+        else drawGadget(this.moveScene, g, f, time, H);
         break;
       default:
         if (ATTACK_ANIMS.has(f.anim)) {
@@ -729,11 +893,12 @@ export class SmashScene extends Phaser.Scene {
           if (f.anim === 'down') img.setScale(S * 1.1, S * 0.8);
         }
     }
-    // Rüstung (Finsterfaust beim Ausholen): violett flackern
-    if (f.armor && Math.floor(time / 70) % 2) img.setTint(0xd8b8ff);
+    // Rüstung (Finsterfaust beim Ausholen: violett, Rammbock: glühend orange) flackert
+    if (f.armor && Math.floor(time / 70) % 2) img.setTint(f.char === 'bolzen' ? 0xffc080 : 0xd8b8ff);
     if (f.load !== undefined) this.drawLoad(g, f, time, H);
     else g.load = 0;
-    const airMove = fu && f.anim === 'spec' && (f.move === 'sprung' || (f.move === 'tritt' && !f.ground));
+    // Spezialmoves in der Luft in Sprunghaltung (Fürst: nur Schattensprung und Sturztritt, wie gehabt)
+    const airMove = f.anim === 'spec' && (fu ? f.move === 'sprung' || (f.move === 'tritt' && !f.ground) : !f.ground && (!!f.char || f.special === 'amboss'));
     playAvatar(img, f.anim === 'run' ? 'walk' : f.anim === 'air' || airMove ? 'jump' : f.anim === 'hurt' || f.anim === 'stun' || f.anim === 'dizzy' ? 'hit' : 'idle', fu && f.anim === 'run' ? 0.8 : 1);
     // Wisch-Effekt des Angriffs (nicht beim Aufladen – der kommt erst beim Loslassen, aufgeladen größer)
     const since = time - g.atkAt;
@@ -888,27 +1053,6 @@ export class SmashScene extends Phaser.Scene {
     this.tweens.add({ targets: puff, y: puff.y - 6, scale: 0.2, alpha: 0, duration: 340, onComplete: () => puff.destroy() });
   }
 
-  private drawSpecial(g: Fig, f: SmashFighter, time: number) {
-    const p = g.prop;
-    switch (f.special) {
-      case 'schirm':
-        p.setTexture(ensureTex(this, 'sm_schirm', A.schirmPix)).setVisible(true).setPosition(f.face * 2, -SMASH.H - 8).setOrigin(0.5, 0.5).setFlipX(false).setAngle(Math.sin(time / 120) * 6);
-        break;
-      case 'matratze':
-        p.setTexture(ensureTex(this, 'sm_matratze', A.matratzePix)).setVisible(true).setPosition(0, -SMASH.H / 2).setOrigin(0.5, 0.5).setAngle(0).setFlipX(false);
-        g.img.setAngle(90 * f.face).setOrigin(0.5, 0.5).setPosition(0, -SMASH.H / 2 - 6);
-        break;
-      case 'wasser':
-        p.setTexture(ensureTex(this, 'sm_wasser', A.wasserpistolePix)).setVisible(true).setPosition(f.face * 9, -SMASH.H * 0.62).setOrigin(0.5, 0.5).setFlipX(f.face < 0).setAngle(0);
-        break;
-      case 'cocktail':
-        p.setTexture(ensureTex(this, 'sm_cocktail', A.cocktailGlassPix)).setVisible(true).setPosition(f.face * 10, -SMASH.H * 0.62).setOrigin(0.5, 0.5).setFlipX(f.face < 0).setAngle(f.face * 35);
-        break;
-      default:
-        g.img.setX(f.face * 3).setAngle(f.face * 10);
-    }
-  }
-
   private drawSwoosh(g: Fig, anim: string, face: number, a: number, H = SMASH.H, pow = 0) {
     const s = g.swoosh;
     // Größere Figur (Finsterfürst): größere Bögen · aufgeladen: noch größer, dicker und goldener
@@ -962,21 +1106,10 @@ export class SmashScene extends Phaser.Scene {
     }
   }
 
-  private drawBeams(st: SmashState) {
+  private drawBeams(st: SmashState, time: number) {
     const g = this.beamG;
     g.clear();
-    for (const b of st.beams) {
-      const x0 = b.face > 0 ? b.x : b.x - b.w;
-      if (b.type === 'wasser') {
-        g.fillStyle(0x7fd4ff, 0.85).fillRect(x0, b.y - 3, b.w, 6);
-        g.fillStyle(0xffffff, 0.9).fillRect(x0, b.y - 1, b.w, 2);
-        for (let i = 0; i < 4; i++) g.fillStyle(0xbfe6f7, 1).fillRect(x0 + Math.random() * b.w, b.y - 5 + Math.random() * 10, 2, 2);
-      } else {
-        for (let i = 0; i < 9; i++) {
-          g.fillStyle(i % 2 ? 0xf07aa8 : 0xffb3d0, 0.95).fillCircle(x0 + Math.random() * b.w, b.y - 6 + Math.random() * 12, 1.5 + Math.random() * 1.5);
-        }
-      }
-    }
+    for (const b of st.beams) drawBeam(g, b, time);
   }
 
   // ---------------------------------------------------------------- Kamera & Randmarker

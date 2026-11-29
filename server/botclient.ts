@@ -14,7 +14,8 @@ import { FLUNKY_THROWERS, flunkyBotThrow } from '../shared/flunky';
 import { ARCADE_GROUPS, ITEM_INFO, KURVE, ROOMS, TTT, TURM, turmCellOffsets, turmSnapX } from '../shared/games';
 import { type TrailCursor, ingestTrail, walkLine } from '../shared/kurve';
 import { lightSwitch, lineFree, nextWaypoint, roomAt, roomInner } from '../shared/house';
-import { SMASH_STAGES, isGun, mainPlatform } from '../shared/smash';
+import { SMASH_STAGES, type SmashCharId, isGun, mainPlatform } from '../shared/smash';
+import { SMASH_CHAR_IDS, isSmashChar } from '../shared/smashChars';
 import { GEIST, inCone, navTarget, roomCenter } from '../shared/geist';
 import { CONSTELLATIONS, DESCENT, DESCENT_OBSTACLES, WRAP_DISTRACTORS, WRAP_RECIPE } from '../shared/dategames';
 import { PROPS, VS, type PropType, baseRect, canStand, judgeSpot, nextWaypoint as verstWaypoint, overlap, pickTarget, zoneAt } from '../shared/verstecken';
@@ -177,7 +178,9 @@ export class Bot {
   private kartItemAt = 0;
   private kartDrift = false;
   /** Kurzzeitgedächtnis für die Smash-Arena */
-  private sm: SmashMem = { shieldUntil: 0, lastJump: 0, lastA: 0, lastB: 0, stick: '', stickAt: 0, aUntil: 0 };
+  private sm: SmashMem = { shieldUntil: 0, lastJump: 0, lastA: 0, lastB: 0, stick: '', stickAt: 0, aUntil: 0, bUntil: 0 };
+  /** Smash-Arena: einmal gewählte Figur (bleibt den Abend über wie bei den Menschen) */
+  private smashPick: SmashCharId | null = null;
   /** Urlaubs-Fangen: Gedächtnis des Bots (nur, was auch auf dem TV zu sehen ist) */
   private fg: FangenMemory = { round: 0, seen: new Set(), goal: null, until: 0 };
   /** Sprüche-Duell: bereits erledigte Antworten/Abstimmungen */
@@ -1284,12 +1287,18 @@ export class Bot {
 
     if (m.kind === 'igel') igelBot(this, m.state);
 
-    // Smash-Arena: manche Bots nehmen im Countdown den Finsterfürsten (SMASH_FUERST=1: alle), so wird er mitgetestet
-    if (m.kind === 'smash' && m.state.pick && m.state.fighters[this.id] && !m.state.fighters[this.id].char) {
-      this.once(`smash-char-${s.miniSeq ?? 0}`, async () => {
-        await sleep(rand(100, 600));
-        if (process.env.SMASH_FUERST === '1' || Math.random() < 0.4) this.send('char', { c: 'fuerst' });
-      });
+    // Smash-Arena: Bots wählen im Countdown bzw. in der Aufwärmrunde einmal zufällig eine Figur (SMASH_CHAR=<id>: alle diese,
+    // SMASH_FUERST=1: alle Finsterfürst), so werden alle Figuren mitgetestet
+    if (m.kind === 'smash' && m.state.pick && m.state.fighters[this.id]) {
+      const env = process.env.SMASH_CHAR;
+      this.smashPick ??= isSmashChar(env) ? env : process.env.SMASH_FUERST === '1' ? 'fuerst' : SMASH_CHAR_IDS[Math.floor(Math.random() * SMASH_CHAR_IDS.length)];
+      const want = this.smashPick;
+      if ((m.state.fighters[this.id].char ?? 'self') !== want) {
+        this.once(`smash-char-${s.miniSeq ?? 0}`, async () => {
+          await sleep(rand(100, 600));
+          this.send('char', { c: want });
+        });
+      }
     }
 
     if (m.kind === 'smash' && m.state.sub === 'fight') {
@@ -2210,9 +2219,14 @@ export interface SmashMem {
   stickAt: number;
   /** SCHLAG gedrückt bis (Aufladen) – so lange nichts anderes drücken */
   aUntil: number;
+  /** SPEZIAL gedrückt bis (Sternkugel laden) */
+  bUntil: number;
 }
 
-/** Smash-Arena-Bot: hinlaufen, hauen, manchmal blocken (oder aufladen, schießen) – und vor allem zurück auf die Bühne kommen */
+/**
+ * Smash-Arena-Bot: hinlaufen, hauen, manchmal blocken (oder aufladen, schießen) – und vor allem zurück auf die Bühne
+ * kommen (Luftsprünge, dann der Rückkehr-Move der Figur). Spezialmoves je nach Figur und Lage.
+ */
 export function smashThink(bot: SmashBrainHost & { id: string }, mem: SmashMem, st: SmashState, me: SmashFighter) {
   const now = Date.now();
   const stage = SMASH_STAGES.find((x) => x.id === st.stage)!;
@@ -2220,24 +2234,26 @@ export function smashThink(bot: SmashBrainHost & { id: string }, mem: SmashMem, 
   const left = main.x;
   const right = main.x + main.w;
   const top = main.y;
-  const stick = (x: number, y: number) => {
+  const char = me.char ?? 'self';
+  const stick = (x: number, y: number, force = false) => {
     const key = `${x},${y}`;
-    if (key === mem.stick && now - mem.stickAt < 300) return;
+    if (!force && key === mem.stick && now - mem.stickAt < 300) return;
     mem.stick = key;
     mem.stickAt = now;
     bot.send('stick', { x, y });
   };
   const btn = (b: string, x = 0, y = 0) => {
     bot.send('btn', { b, down: true, x, y });
-    // SCHLAG wieder loslassen wie ein Mensch beim Tippen (sonst lädt jeder Seit-/Hoch-/Tiefschlag auf)
+    // SCHLAG/SPEZIAL wieder loslassen wie ein Mensch beim Tippen (sonst lädt jeder Seit-/Hoch-/Tiefschlag bzw. die Sternkugel auf)
     if (b === 'a') releaseA(30 + Math.random() * 40);
+    if (b === 'b') setTimeout(() => bot.send('btn', { b: 'b', down: false }), 30 + Math.random() * 40);
   };
   const releaseA = (ms: number) => {
     mem.aUntil = now + ms;
     setTimeout(() => bot.send('btn', { b: 'a', down: false }), ms);
   };
-  // Lädt gerade einen Schlag auf: bis zum Loslassen nichts anderes drücken
-  if (now < mem.aUntil) return;
+  // Lädt gerade einen Schlag bzw. die Sternkugel auf: bis zum Loslassen nichts anderes drücken
+  if (now < mem.aUntil || now < mem.bUntil) return;
   if (me.anim === 'hurt' || me.anim === 'stun' || me.anim === 'dizzy') {
     stick(me.x < (left + right) / 2 ? 1 : -1, 0);
     return;
@@ -2252,17 +2268,26 @@ export function smashThink(bot: SmashBrainHost & { id: string }, mem: SmashMem, 
     const dir = me.x < (left + right) / 2 ? 1 : -1;
     stick(dir, 0);
     const low = me.y > top - 30;
-    if (low && me.vy > -40 && now - mem.lastJump > 280) {
+    if (low && me.vy > -40 && now - mem.lastJump > 280 && me.anim !== 'spec') {
       if (me.jumps > 0) {
         mem.lastJump = now;
         btn('jump', dir, 0);
-      } else if (me.char === 'fuerst') {
-        // Schattensprung (einmal pro Sprung – der Server ignoriert Wiederholungen)
+      } else if (char === 'flitz') {
+        // Windsprung: schräg Richtung Bühnenkante (die Richtung zählt beim Auftauchen)
+        mem.lastJump = now;
+        const far = me.x < left - 50 || me.x > right + 50;
+        btn('b', dir * (far ? 0.7 : 0.35), -0.8);
+      } else if (char === 'self') {
+        if (me.special === 'rucksack' && me.cd === 0) {
+          mem.lastJump = now;
+          btn('b', dir, 0);
+        }
+      } else {
+        // Schattensprung, Besenflug, Düsenhub, Ballonflug (einmal pro Sprung – der Server ignoriert Wiederholungen);
+        // danach gleich Richtung Bühne lenken
         mem.lastJump = now;
         btn('b', dir * 0.3, -1);
-      } else if (me.special === 'schirm' && me.cd === 0) {
-        mem.lastJump = now;
-        btn('b', dir, 0);
+        stick(dir, 0, true);
       }
     }
     return;
@@ -2277,12 +2302,15 @@ export function smashThink(bot: SmashBrainHost & { id: string }, mem: SmashMem, 
   const [, t] = others.sort(([, a], [, b]) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
   const dx = t.x - me.x;
   const dy = t.y - me.y;
+  const ad = Math.abs(dx);
   const sgn = dx >= 0 ? 1 : -1;
+  /** Bleibt man nach `d` px (mit Vorzeichen) noch auf der Bühne? */
+  const safe = (d: number) => me.x + d > left + 12 && me.x + d < right - 12;
 
   // Gegenstände: Waffen aufheben, Medikit nur mitnehmen, wenn es sich lohnt
   if (!me.hold) {
     const it = st.items.find((i) => Math.abs(i.x - me.x) < 70 && Math.abs(i.y - me.y) < 30 && (i.type !== 'medikit' || me.pct > 25));
-    if (it && Math.abs(dx) > 30) {
+    if (it && ad > 30) {
       if (it.type !== 'medikit' && Math.abs(it.x - me.x) < 12 && now - mem.lastA > 250) {
         mem.lastA = now;
         btn('a');
@@ -2295,40 +2323,48 @@ export function smashThink(bot: SmashBrainHost & { id: string }, mem: SmashMem, 
     // Blaster/Raketenwerfer: schießen, wenn das Ziel ungefähr auf gleicher Höhe vor einem steht
     const range = me.hold === 'blaster' ? 260 : 210;
     const every = me.hold === 'blaster' ? 230 : 600;
-    if (Math.abs(dy) < 16 && Math.abs(dx) > 18 && Math.abs(dx) < range && now - mem.lastA > every) {
+    if (Math.abs(dy) < 16 && ad > 18 && ad < range && now - mem.lastA > every) {
       mem.lastA = now;
       btn('a', sgn, 0);
       return;
     }
-  } else if (Math.abs(dx) < 150 && Math.abs(dy) < 30 && now - mem.lastA > 300) {
+  } else if (ad < 150 && Math.abs(dy) < 30 && now - mem.lastA > 300) {
     // Granate oder leere Waffe: werfen
     mem.lastA = now;
     btn('a', sgn, 0);
     return;
   }
 
-  // Blocken, wenn der Gegner gerade zuschlägt
-  if (me.ground && Math.abs(dx) < 34 && Math.abs(dy) < 26 && ATTACK_ANIMS.has(t.anim) && me.shield > 40 && Math.random() < 0.3) {
-    mem.shieldUntil = now + 300 + Math.random() * 400;
-    stick(0, 0);
-    bot.send('btn', { b: 'shield', down: true, x: 0, y: 0 });
-    return;
+  // Blocken, wenn der Gegner gerade zuschlägt (Kniff kontert lieber)
+  if (me.ground && ad < 34 && Math.abs(dy) < 26 && ATTACK_ANIMS.has(t.anim) && Math.random() < 0.3) {
+    if (char === 'kniff' && me.cd === 0) {
+      mem.lastB = now;
+      btn('b', 0, 0);
+      return;
+    }
+    if (me.shield > 40) {
+      mem.shieldUntil = now + 300 + Math.random() * 400;
+      stick(0, 0);
+      bot.send('btn', { b: 'shield', down: true, x: 0, y: 0 });
+      return;
+    }
   }
 
-  // Hinlaufen (aber nicht von der Bühne rennen)
+  // Hinlaufen (aber nicht von der Bühne rennen); die Fernkämpferin hält etwas Abstand
   const tOnStage = t.x > left && t.x < right && t.y <= top + 2;
-  const wantX = tOnStage ? t.x - sgn * 13 : Math.max(left + 14, Math.min(right - 14, t.x));
+  const keep = char === 'mira' && me.cd === 0 && t.pct < 90 ? 90 : 13;
+  const wantX = tOnStage ? Math.max(left + 14, Math.min(right - 14, t.x - sgn * keep)) : Math.max(left + 14, Math.min(right - 14, t.x));
   const mx = Math.abs(wantX - me.x) > 6 ? (wantX > me.x ? 1 : -1) : 0;
-  const drop = dy > 30 && me.ground && me.y < top - 4 && Math.abs(dx) < 60;
+  const drop = dy > 30 && me.ground && me.y < top - 4 && ad < 60;
   stick(mx, drop ? 1 : 0);
-  if (dy < -38 && me.ground && Math.abs(dx) < 90 && now - mem.lastJump > 700) {
+  if (dy < -38 && me.ground && ad < 90 && now - mem.lastJump > 700) {
     mem.lastJump = now;
     btn('jump', mx, 0);
     return;
   }
 
   // Angreifen
-  if (Math.abs(dx) < 27 && Math.abs(dy) < 28 && now - mem.lastA > 240) {
+  if (ad < 27 && Math.abs(dy) < 28 && now - mem.lastA > 240) {
     mem.lastA = now;
     if (dy < -16) btn('a', 0, -1);
     else if (!me.ground && dy > 10) btn('a', 0, 1);
@@ -2344,32 +2380,61 @@ export function smashThink(bot: SmashBrainHost & { id: string }, mem: SmashMem, 
     }
     return;
   }
-  if (me.char === 'fuerst') {
-    if (me.cd > 0 || now - mem.lastB < 700 || !me.ground || Math.abs(dy) > 20) return;
-    const r = Math.random();
-    const near = Math.abs(dx) < 36 && me.face === sgn;
-    const mid = Math.abs(dx) > 30 && Math.abs(dx) < 90;
-    // Faust auf wehrlose/nahe Gegner, Griff gegen Schilde und auf Distanz, ab und zu ein Rutschtritt
-    if (near && (t.anim === 'hurt' || t.anim === 'dizzy' || t.anim === 'stun' || r < 0.12)) {
-      mem.lastB = now;
-      btn('b', 0, 0);
-    } else if (mid && (t.anim === 'shield' || r < 0.25)) {
-      mem.lastB = now;
-      btn('b', sgn, 0);
-    } else if (Math.abs(dx) < 60 && r < 0.06) {
-      mem.lastB = now;
-      btn('b', 0, 1);
+  if (me.cd > 0 || now - mem.lastB < 600) return;
+  const r = Math.random();
+  const level = Math.abs(dy) < 18;
+  /** Neutrales Spezial nur, wenn man zum Gegner schaut (x 0 dreht nicht um) */
+  const facing = me.face === sgn;
+  const special = (x: number, y: number) => {
+    mem.lastB = now;
+    btn('b', x, y);
+  };
+  switch (char) {
+    case 'fuerst': {
+      if (now - mem.lastB < 700 || !me.ground || Math.abs(dy) > 20) return;
+      const near = ad < 36 && facing;
+      const mid = ad > 30 && ad < 90;
+      // Faust auf wehrlose/nahe Gegner, Griff gegen Schilde und auf Distanz, ab und zu ein Rutschtritt
+      if (near && (t.anim === 'hurt' || t.anim === 'dizzy' || t.anim === 'stun' || r < 0.12)) special(0, 0);
+      else if (mid && (t.anim === 'shield' || r < 0.25)) special(sgn, 0);
+      else if (ad < 60 && r < 0.06) special(0, 1);
+      return;
     }
-    return;
-  }
-  if (me.cd === 0 && now - mem.lastB > 600) {
-    const sp = me.special;
-    const ranged = (sp === 'flipflop' || sp === 'wasser') && Math.abs(dy) < 18 && Math.abs(dx) > 25 && Math.abs(dx) < (sp === 'wasser' ? 95 : 160);
-    const close = (sp === 'cocktail' && Math.abs(dx) < 36 && Math.abs(dy) < 20) || (sp === 'matratze' && Math.abs(dx) < 40 && Math.abs(dy) < 30);
-    const up = sp === 'schirm' && Math.abs(dx) < 20 && dy < -10 && dy > -60;
-    if ((ranged || close || up) && Math.random() < 0.5) {
-      mem.lastB = now;
-      btn('b', sgn, 0);
+    case 'flitz':
+      // Wurfsterne auf Abstand, Windschnitt durch den Gegner, Wirbel aus der Nähe
+      if (level && ad > 40 && ad < 170 && facing && r < 0.5) special(0, 0);
+      else if (level && ad > 30 && ad < 120 && me.ground && tOnStage && safe(sgn * 90) && r < 0.3) special(sgn, 0);
+      else if (ad < 30 && Math.abs(dy) < 26 && r < 0.3) special(0, 1);
+      return;
+    case 'mira':
+      // Bannkreis, wenn es eng wird; Sternkugel nur weit weg aufladen (je weiter, desto länger), sonst kurz antippen; Funken im Bogen
+      if (ad < 34 && Math.abs(dy) < 28 && r < 0.6) special(0, 1);
+      else if (level && ad > 50 && facing && r < 0.55) {
+        mem.lastB = now;
+        const hold = ad > 110 ? Math.min(1150, ad * 4 + Math.random() * 250) : 40;
+        mem.bUntil = now + hold;
+        bot.send('btn', { b: 'b', down: true, x: 0, y: 0 });
+        setTimeout(() => bot.send('btn', { b: 'b', down: false }), hold);
+      } else if (ad > 45 && ad < 140 && Math.abs(dy) < 30 && r < 0.35) special(sgn, 0);
+      return;
+    case 'bolzen':
+      // Raketenfaust auf Distanz, Rammbock wenn Platz ist, Bodenwelle gegen Gegner auf derselben Plattform
+      if (level && ad > 60 && ad < 220 && facing && r < 0.3) special(0, 0);
+      else if (level && ad > 28 && ad < 130 && me.ground && safe(sgn * 140) && r < 0.3) special(sgn, 0);
+      else if (me.ground && t.ground && Math.abs(dy) < 6 && ad < 100 && r < 0.25) special(0, 1);
+      return;
+    case 'kniff':
+      // Kartenfächer auf mittlere Distanz, ab und zu eine Springfalle legen
+      if (ad > 30 && ad < 130 && Math.abs(dy) < 24 && r < 0.4) special(sgn, 0);
+      else if (me.ground && ad > 50 && r < 0.08) special(0, 1);
+      return;
+    default: {
+      // Eigener Avatar: das zugeloste Gadget
+      const sp = me.special;
+      const ranged = (sp === 'bumerang' || sp === 'blaeser') && level && ad > 25 && ad < (sp === 'blaeser' ? 95 : 160);
+      const close = (sp === 'blitz' && ad < 36 && Math.abs(dy) < 20) || (sp === 'amboss' && ad < 40 && Math.abs(dy) < 30);
+      const up = sp === 'rucksack' && ad < 20 && dy < -10 && dy > -60;
+      if ((ranged || close || up) && r < 0.5) special(sgn, 0);
     }
   }
 }
