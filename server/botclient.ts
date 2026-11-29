@@ -3217,22 +3217,22 @@ function wolfBot(bot: Bot, st: WolfState) {
 
 /** Sprüche-Duell: Antworten der Bots (passen zu fast jeder Frage) */
 const QUIP_BOT_ANSWERS = [
-  'Ein Bot mit Sonnenbrand',
-  'Dosenbier im Handgepäck',
-  'Mein drittes Paar Badelatschen',
-  'Kevin vom Animationsteam',
+  'Ein Bot mit Gefühlen',
+  'Dosenbier im Schulranzen',
+  'Mein drittes Paar Wollsocken',
+  'Jürgen vom Kundenservice',
   'Zu viel Knoblauch',
   'Die Oma von Tobi',
-  'Ein Flamingo namens Gerd',
-  'Sangria mit Strohhalm aus Nudeln',
+  'Ein Goldfisch namens Gerd',
+  'Kakao mit Strohhalm aus Nudeln',
   'Ein sehr lauter Schlager',
   'Leider ausverkauft',
   '404: Witz nicht gefunden',
-  'Der Pool ist leer',
-  'Sand. Überall Sand.',
-  'Eine Möwe mit Sonnenbrille',
+  'Der Akku ist leer',
+  'Konfetti. Überall Konfetti.',
+  'Ein Dackel mit Sonnenbrille',
   'Pommes rot-weiß',
-  'Ein USB-Stick voller Urlaubsfotos',
+  'Ein USB-Stick voller Katzenfotos',
 ];
 
 function shuffleQuip<T>(arr: T[]): T[] {

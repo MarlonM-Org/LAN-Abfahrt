@@ -88,7 +88,7 @@ function buildText(s: StillepostState) {
     ${header(s)}
     <h2>${write ? 'Schreib einen Satz, den jemand malen soll!' : 'Was ist auf dem Bild zu sehen?'}</h2>
     ${write ? '' : '<canvas class="sp-canvas view"></canvas>'}
-    <textarea class="sp-input" rows="3" maxlength="${POST.MAX_TEXT}" placeholder="${write ? 'z. B. Ein Flamingo verliert beim Limbo' : 'Beschreib das Bild ...'}"></textarea>
+    <textarea class="sp-input" rows="3" maxlength="${POST.MAX_TEXT}" placeholder="${write ? 'z. B. Ein Ritter hat Angst vor einer Maus' : 'Beschreib das Bild ...'}"></textarea>
     ${write ? '<button class="secondary small" data-act="rand">Zufällig</button>' : ''}
     <button data-act="done">Fertig!</button>
     <p class="wait"></p>
