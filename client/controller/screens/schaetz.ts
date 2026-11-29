@@ -288,10 +288,11 @@ const CSS = `
 .sz-q { font-size: 12px; line-height: 1.6; }
 .sz-hint { font-size: 9px; line-height: 1.6; }
 .sz-hint b { color: var(--red); font-weight: normal; }
-.sz-display { display: flex; align-items: baseline; justify-content: center; gap: 8px; padding: 12px 8px; background: var(--paper-light); border: 3px solid var(--wood-dark); box-shadow: inset 0 2px 0 var(--paper-dark); min-height: 58px; }
-.sz-num { font-size: 22px; color: var(--red); overflow-wrap: anywhere; text-align: center; }
-.sz-num.empty { color: #c9ab78; }
-.sz-display small { font-size: 9px; color: var(--ink-soft); }
+/* Zahlenanzeige wie die Show-Tafel am TV: Lila mit Goldrahmen und Birnen */
+.sz-display { display: flex; align-items: baseline; justify-content: center; gap: 8px; padding: 12px 8px; background: #2a1240; border: 3px solid #d99a2b; box-shadow: inset 0 0 0 2px #5b2b8f, 0 3px 0 var(--outline); outline: 3px dotted #ffe9a0; outline-offset: -9px; min-height: 58px; }
+.sz-num { font-size: 22px; color: #ffd25e; text-shadow: 2px 2px 0 #120624; overflow-wrap: anywhere; text-align: center; }
+.sz-num.empty { color: #7a5aa8; }
+.sz-display small { font-size: 9px; color: #e9d7ff; }
 .sz-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .sz-pad button { font-size: 18px; padding: 14px 0; touch-action: none; }
 .sz-pad button[data-k='000'] { font-size: 13px; }
