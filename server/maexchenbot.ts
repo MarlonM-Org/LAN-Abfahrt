@@ -1,5 +1,5 @@
 /**
- * Mäxchen am Pool: Bot-Verhalten.
+ * Mäxchen: Bot-Verhalten.
  * Glaubt oder deckt auf je nachdem, wie wahrscheinlich die Ansage ist, und sagt meist ehrlich an –
  * mit 30 % blufft er auch dann (etwas höher), wenn sein Wurf reicht; reicht er nicht, muss er lügen.
  */

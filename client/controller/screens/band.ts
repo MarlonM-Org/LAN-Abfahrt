@@ -4,7 +4,7 @@ import { haptic } from '../haptic';
 import { toLocalPerf } from '../../timesync';
 
 /**
- * Strand-Band am Handy: Instrument wählen, dann die eigene Notenspur spielen. Bewertet wird hier am Handy gegen
+ * Garagen-Band am Handy: Instrument wählen, dann die eigene Notenspur spielen. Bewertet wird hier am Handy gegen
  * die synchronisierte Server-Uhr (wie beim Gespräch der Date Night) – der Server bekommt nur „Note i: perfekt/gut/
  * daneben“. Die Spur rechnet jedes Handy selbst aus dem Song aus (`bandChart`), sie steht nicht im Zustand.
  */
@@ -30,7 +30,7 @@ export function pickBand(s: BandState): Screen {
 function buildPick() {
   const s = st()!;
   const root = el(`
-    <div class="top-row"><span>🎸 Strand-Band</span><span class="timer"></span></div>
+    <div class="top-row"><span>🎸 Garagen-Band</span><span class="timer"></span></div>
     <p class="bd-song">Heute auf der Bühne: „${escapeHtml(s.title)}“ · ${s.bpm} BPM</p>
     <h2>Dein Instrument</h2>
     <div class="bd-insts">
@@ -76,7 +76,7 @@ function buildPick() {
 
 function buildReady() {
   const root = el(`
-    <div class="top-row"><span>🎸 Strand-Band</span><span class="timer"></span></div>
+    <div class="top-row"><span>🎸 Garagen-Band</span><span class="timer"></span></div>
     <div class="center">
       <h2 class="bd-mine"></h2>
       <p>Bereit! Gleich zählt die Band ein – Noten fallen von oben, tippe sie an der Linie.</p>

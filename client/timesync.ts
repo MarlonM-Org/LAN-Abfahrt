@@ -5,7 +5,7 @@ import { Uhrabgleich } from '../shared/zeitabgleich';
  * Uhrabgleich mit dem Server (wie NTP, nur simpel) – die Schätzung selbst steht in `shared/zeitabgleich.ts`:
  * gleitendes Fenster, schnellste Messungen, Median, sanftes Nachführen. Gemessen wird gegen `performance.now()`
  * (monoton, springt nicht wie `Date.now()` bei einer Uhrkorrektur des Geräts).
- * Damit starten TV und Handys z. B. den Song im Gespräch oder bei der Strand-Band auf wenige ms genau gleichzeitig.
+ * Damit starten TV und Handys z. B. den Song im Gespräch oder bei der Garagen-Band auf wenige ms genau gleichzeitig.
  */
 const uhr = new Uhrabgleich();
 

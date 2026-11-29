@@ -7,7 +7,7 @@ import { BetBook } from './spectator';
 const die = () => 1 + Math.floor(Math.random() * 6);
 
 /**
- * Mäxchen am Pool: reihum würfelt einer geheim (nur sein Handy sieht die Würfel) und sagt einen Wert an,
+ * Mäxchen: reihum würfelt einer geheim (nur sein Handy sieht die Würfel) und sagt einen Wert an,
  * der die letzte Ansage schlagen muss – ehrlich oder geblufft. Der Nächste glaubt (schüttelt selbst)
  * oder deckt auf. Wer gelogen hat bzw. zu Unrecht zweifelt, verliert ein Leben (Trinkspiel: Schluck),
  * bei angesagtem Mäxchen doppelt; ein geglaubtes Mäxchen kostet einfach.
@@ -226,7 +226,7 @@ export class MaexGame implements MiniGame {
     const ids = this.ids;
     const name = (id: string) => this.name(id).replace(/^Bot\s+/, '');
     const topBluff = [...ids].sort((a, b) => (s.bluffs[b] ?? 0) - (s.bluffs[a] ?? 0))[0];
-    const bluffNote = topBluff && s.bluffs[topBluff] ? `${name(topBluff)} hat ${s.bluffs[topBluff]}× erfolgreich geblufft!` : 'Ehrliche Haut am Pool …';
+    const bluffNote = topBluff && s.bluffs[topBluff] ? `${name(topBluff)} hat ${s.bluffs[topBluff]}× erfolgreich geblufft!` : 'Ehrliche Haut am Tisch …';
     const bluffText = (id: string) => (s.bluffs[id] ? ` · ${s.bluffs[id]}× geblufft` : '');
     this.ctx.onChange();
     if (s.drink) {
@@ -252,7 +252,7 @@ export class MaexGame implements MiniGame {
       this.ctx.finish({
         groups,
         details: Object.fromEntries(ids.map((id) => [id, `${s.lives[id] > 0 ? `${s.lives[id]} Leben übrig` : 'raus'}${bluffText(id)}${this.bets.detail(id)}`])),
-        subtitle: alive.length === 1 && winner ? `${winner} sitzt als Letzte(r) am Pool! ${bluffNote}` : bluffNote,
+        subtitle: alive.length === 1 && winner ? `${winner} sitzt als Letzte(r) am Tisch! ${bluffNote}` : bluffNote,
       }),
     );
   }

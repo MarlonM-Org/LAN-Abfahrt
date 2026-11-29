@@ -1,5 +1,5 @@
 /**
- * Werwölfe im Ferienhaus – Rollen, Zeiten und Zustandstypen.
+ * Werwölfe im Dorf – Rollen, Zeiten und Zustandstypen.
  * Der öffentliche Zustand (`WolfState`) enthält Rollen nur von Toten (und am Ende von allen);
  * alles Geheime steht in `WolfPrivate` und geht nur per `privateFor()` an den jeweiligen Spieler.
  */
@@ -73,11 +73,11 @@ export const WOLF_ROLES: Record<WolfRole, { name: string; plural: string; short:
     text: 'Stirbst du, nimmst du mit deinem letzten Schuss jemanden mit.',
   },
   dorf: {
-    name: 'Urlauber',
-    plural: 'Urlauber',
-    short: 'URLAUBER',
+    name: 'Dorfbewohner',
+    plural: 'Dorfbewohner',
+    short: 'DORFBEWOHNER',
     color: '#2d64a8',
-    text: 'Du willst nur Urlaub machen. Finde die Werwölfe und wählt sie tagsüber raus!',
+    text: 'Du willst nur in Ruhe schlafen. Finde die Werwölfe und wählt sie tagsüber raus!',
   },
 };
 
@@ -92,7 +92,7 @@ export const WOLF_CAUSE_TEXT: Record<WolfCause, string> = {
   poison: 'vergiftet',
   lynch: 'rausgewählt',
   hunter: 'vom Jäger erwischt',
-  left: 'hat das Ferienhaus verlassen',
+  left: 'hat das Dorf verlassen',
 };
 
 /** Öffentlich – geht an TV und alle Handys */

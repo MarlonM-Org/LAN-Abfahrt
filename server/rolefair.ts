@@ -1,10 +1,10 @@
 /**
- * Faire Wertung für asymmetrische Rollen-Spiele (Urlaubs-Fangen, Geisterjagd), wenn nicht jeder
- * die Sonderrolle (Animateur/Geist) bekommt: Punkte werden nur innerhalb der Rolle verglichen.
+ * Faire Wertung für asymmetrische Rollen-Spiele (Phantom-Jagd, Geisterjagd), wenn nicht jeder
+ * die Sonderrolle (Phantom/Geist) bekommt: Punkte werden nur innerhalb der Rolle verglichen.
  *
  * - Jäger-Punkte werden auf gleich viele Runden hochgerechnet (wer Sonderrolle war, hat eine Jäger-Runde weniger).
  * - Sonderrollen-Punkte zählen nur als Abweichung vom Schnitt aller, die die Rolle hatten
- *   (besser als die anderen Animateure = Plus, schlechter = Minus). In Summe ist das 0, also kein Vorteil fürs Losglück.
+ *   (besser als die anderen Phantome = Plus, schlechter = Minus). In Summe ist das 0, also kein Vorteil fürs Losglück.
  *
  * Hatte jeder die Sonderrolle, bleibt es bei der einfachen Summe.
  */

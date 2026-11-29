@@ -8,7 +8,7 @@ import { paintGrass, paintTiles, paintWater, paintWoodFloor } from '../art/groun
 import type { Pix } from '../art/pix';
 import { background, ensureTex, txt } from './ui';
 
-/** Ferienhaus von oben – gemeinsam für "Mord im Ferienhaus" und "Verräter im Ferienhaus" */
+/** Haus von oben – gemeinsam für "Mord im Herrenhaus" und "Verräter in der Villa" */
 export function paintHouse(p: Pix) {
   p.rect(0, 0, WORLD.W, WORLD.H, C.woodDarker);
   const W = HOUSE.WALL;

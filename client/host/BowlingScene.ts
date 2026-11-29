@@ -96,7 +96,7 @@ export class BowlingScene extends Phaser.Scene {
     for (let i = 0; i < 10; i++) this.pins.push(this.add.image(0, 0, pinKey).setOrigin(0.5, 1));
     this.ballShadow = this.add.ellipse(0, 0, 10, 3, 0x000000, 0.25);
     this.ball = this.add.image(0, 0, ensureTex(this, 'bowlball_0', () => bowlingBall(playerColor(0).hex)));
-    this.sign = txt(this, 0, 0, 'STRANDBAHN', { color: GOLD }).setOrigin(0.5, 0.5);
+    this.sign = txt(this, 0, 0, 'BAHN 1', { color: GOLD }).setOrigin(0.5, 0.5);
 
     // Anzeigetafel + HUD
     this.add.image(VIEW_W, 0, ensureTex(this, 'bowl_board_bg', () => {
@@ -493,7 +493,7 @@ export class BowlingScene extends Phaser.Scene {
     this.intro.removeAll(true).setVisible(want);
     if (!want) return;
     this.intro.add(panel(this, 20, 70, 260, 94));
-    this.intro.add(ink(this, CX, 82, 'STRAND-BOWLING', { size: 16, color: RED_INK }));
+    this.intro.add(ink(this, CX, 82, 'BOWLING', { size: 16, color: RED_INK }));
     this.intro.add(
       ink(
         this,

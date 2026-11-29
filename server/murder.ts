@@ -10,12 +10,12 @@ interface Body {
 }
 
 /**
- * Mord im Ferienhaus – Among-Us-light fürs Handy.
+ * Mord im Herrenhaus – Among-Us-light fürs Handy.
  *
  * Aufgabenphase: Jeder wählt am Handy einen Raum und erledigt dort Aufgaben.
  * Der Mörder kann jemanden ausschalten, wenn er mit genau einer Person allein im Raum ist.
  * Wer eine Leiche findet, kann sie melden → Besprechung → Abstimmung.
- * Urlauber gewinnen, wenn alle Aufgaben erledigt sind oder der Mörder rausgewählt wird.
+ * Die Gäste gewinnen, wenn alle Aufgaben erledigt sind oder der Mörder rausgewählt wird.
  */
 export class MurderGame implements MiniGame {
   readonly kind = 'murder' as const;
@@ -290,7 +290,7 @@ export class MurderGame implements MiniGame {
       return true;
     }
     if (aliveM >= aliveU) {
-      this.end('murderer', 'Zu wenige Urlauber übrig – der Mörder hat gewonnen!');
+      this.end('murderer', 'Zu wenige Gäste übrig – der Mörder hat gewonnen!');
       return true;
     }
     return false;
@@ -311,7 +311,7 @@ export class MurderGame implements MiniGame {
       this.ctx.finish({
         groups: [win, lose],
         details: Object.fromEntries(
-          this.ids.map((id) => [id, `${this.murderers.includes(id) ? 'Mörder' : 'Urlauber'}${s.alive[id] ? '' : ' · tot'}`]),
+          this.ids.map((id) => [id, `${this.murderers.includes(id) ? 'Mörder' : 'Gast'}${s.alive[id] ? '' : ' · tot'}`]),
         ),
         subtitle: reason,
         coins: [10, 3],

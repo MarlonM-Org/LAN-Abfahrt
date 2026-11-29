@@ -26,7 +26,7 @@ interface Ball extends GolfBody {
 }
 
 /**
- * Urlaubs-Minigolf: alle Löcher (Party-Modus: 5), alle putten GLEICHZEITIG auf demselben Loch.
+ * Minigolf: alle Löcher (Party-Modus: 5), alle putten GLEICHZEITIG auf demselben Loch.
  * Bälle stoßen zusammen (außer auf dem Abschlag): Wer einen liegenden Ball trifft, schubst ihn weiter – der rollt
  * mit normaler Reibung; fällt er ins Loch, zählt das für seinen Besitzer (ohne Zusatzschlag), fällt er ins Wasser,
  * kommt er straffrei an seine alte Stelle zurück.

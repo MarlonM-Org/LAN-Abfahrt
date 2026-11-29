@@ -1,5 +1,5 @@
 /**
- * Urlaubs-Fangen: Labyrinth der Ferienanlage + gemeinsame Bewegungs-/Wegfindungs-Helfer.
+ * Phantom-Jagd: Labyrinth der Ferienanlage + gemeinsame Bewegungs-/Wegfindungs-Helfer.
  * Wird vom Server (Spiellogik), von den Bots, vom TV und vom Handy (Karte des Flüchtlings) benutzt.
  *
  * Legende: '#' Hecke, '~' Pool, 'h' Strandhütte, 'p' Palme (alles Hindernisse),

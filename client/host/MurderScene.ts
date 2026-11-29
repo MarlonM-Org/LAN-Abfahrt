@@ -85,7 +85,7 @@ export class MurderScene extends Phaser.Scene {
     this.renderHud(m);
     switch (m.sub) {
       case 'roles':
-        this.card('Mord im Ferienhaus', 'Schaut heimlich auf eure Handys –\ndort steht eure Rolle!\n\nTote reden nicht. Mörder lügen.');
+        this.card('Mord im Herrenhaus', 'Schaut heimlich auf eure Handys –\ndort steht eure Rolle!\n\nTote reden nicht. Mörder lügen.');
         break;
       case 'tasks':
         this.renderMap(m);
@@ -195,7 +195,7 @@ export class MurderScene extends Phaser.Scene {
 
   private renderOver(m: MurderState) {
     const murderWin = m.winner === 'murderer';
-    this.card(murderWin ? 'Der Mörder gewinnt!' : 'Die Urlauber gewinnen!', m.winReason ?? '', 200);
+    this.card(murderWin ? 'Der Mörder gewinnt!' : 'Die Gäste gewinnen!', m.winReason ?? '', 200);
     const ms = m.murderers ?? [];
     this.layer.add(ink(this, WORLD.W / 2, 124, ms.length > 1 ? 'Die Mörder waren:' : 'Der Mörder war:', { color: RED_INK }));
     ms.forEach((id, i) => {

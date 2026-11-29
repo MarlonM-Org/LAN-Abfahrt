@@ -1,7 +1,7 @@
 import { ROOMS } from './games';
 
 /**
- * Grundriss des Ferienhauses (Mord im Ferienhaus + Verräter im Ferienhaus).
+ * Grundriss des Hauses (Mord im Herrenhaus + Verräter in der Villa).
  * 3 × 2 Räume unterhalb des HUD, Wände 3 px dick, Türen in der Mitte der Zwischenwände.
  * Reine Geometrie – wird von Server (Kollision), TV (Malen) und Bots (Wegfindung) benutzt.
  */

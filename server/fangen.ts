@@ -33,7 +33,7 @@ interface Runner extends Mover {
   outcome: FangenOutcome | null;
 }
 
-/** Ab so vielen Spielern laufen zwei Animateure gleichzeitig */
+/** Ab so vielen Spielern laufen zwei Phantome gleichzeitig */
 const TWO_RUNNERS_FROM = 7;
 
 interface Hunter extends Mover {
@@ -43,10 +43,10 @@ interface Hunter extends Mover {
 }
 
 /**
- * Urlaubs-Fangen (inspiriert von "Mario Chase"): Ein Spieler ist der Flüchtling (Animateur mit
+ * Phantom-Jagd (inspiriert von "Mario Chase"): Ein Spieler ist der Flüchtling (Phantom mit
  * Sonnenhut) und auf dem TV unsichtbar – nur sein eigenes Handy zeigt die ganze Karte.
  * Alle anderen jagen ihn mit Fußspuren und "warm/kalt"-Fährte und müssen sich zurufen.
- * Ab 7 Spielern verstecken sich zwei Animateure gleichzeitig; die Runde endet, wenn beide
+ * Ab 7 Spielern verstecken sich zwei Phantome gleichzeitig; die Runde endet, wenn beide
  * gefangen sind oder die Zeit um ist.
  */
 export class FangenGame implements MiniGame {
@@ -62,7 +62,7 @@ export class FangenGame implements MiniGame {
   private printSeq = 0;
   private nextPrint = 0;
   private points: Record<string, number>;
-  /** Anteil der Punkte aus der Animateur-Rolle (für die faire Wertung) */
+  /** Anteil der Punkte aus der Phantom-Rolle (für die faire Wertung) */
   private runnerPts: Record<string, number>;
   private huntedRounds: Record<string, number>;
   private outcomes: FangenOutcome[] = [];
@@ -136,7 +136,7 @@ export class FangenGame implements MiniGame {
     this.ctx.onChange();
   }
 
-  /** Ergebnis für einen Animateur festhalten (gefangen von `by` oder entkommen) */
+  /** Ergebnis für ein Phantom festhalten (gefangen von `by` oder entkommen) */
   private settle(id: string, r: Runner, by: string | null, now: number) {
     const survivedMs = Math.min(now, this.deadline) - this.chaseStart;
     const caught = by !== null;
@@ -179,7 +179,7 @@ export class FangenGame implements MiniGame {
       if (h.by) catches.set(h.by, (catches.get(h.by) ?? 0) + 1);
     }
     const caughtCount = this.history.filter((h) => h.caught).length;
-    // Mehr Spieler als Runden: Animateur-Punkte nur unter Animateuren vergleichen (sonst entscheidet das Los)
+    // Mehr Spieler als Runden: Phantom-Punkte nur unter Phantomen vergleichen (sonst entscheidet das Los)
     const fair = fairRoleScores(this.ids, this.rounds, this.points, this.runnerPts, this.huntedRounds, this.history.map((h) => h.runner));
     this.timers.later(2500, () =>
       this.ctx.finish({
@@ -193,9 +193,9 @@ export class FangenGame implements MiniGame {
         ),
         subtitle:
           caughtCount === this.history.length
-            ? 'Kein Animateur ist entkommen!'
+            ? 'Kein Phantom ist entkommen!'
             : caughtCount === 0
-              ? 'Die Animateure waren zu schnell für euch!'
+              ? 'Die Phantome waren zu schnell für euch!'
               : `${caughtCount} von ${this.history.length} Flüchtlingen geschnappt.`,
       }),
     );
@@ -228,7 +228,7 @@ export class FangenGame implements MiniGame {
     for (const h of this.hunters.values()) this.move(h, now < h.sprintUntil ? FANGEN.SPRINT_SPEED : FANGEN.HUNTER_SPEED, dt);
     this.separateHunters();
 
-    // Fangen? (Fährte zeigt den nächsten Animateur, der noch frei ist)
+    // Fangen? (Fährte zeigt das nächste Phantom, das noch frei ist)
     for (const h of this.hunters.values()) {
       const d = Math.min(Infinity, ...active.map(([, r]) => Math.hypot(h.x - r.x, h.y - r.y)));
       h.heat = heatLevel(d) as Hunter['heat'];
