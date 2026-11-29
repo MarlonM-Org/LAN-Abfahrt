@@ -363,7 +363,7 @@ export const ITEM_INFO: Record<ItemKind, { icon: string; title: string; desc: st
   dice2: { icon: '🎲', title: 'Doppelwürfel', desc: 'Nächster Wurf mit zwei Würfeln', price: 5, active: true },
   klau: { icon: '🦜', title: 'Cocktail-Klau', desc: `Klaut dem Führenden einen Cocktail (hat niemand einen: +${KLAU_COINS} Münzen)`, price: 12, active: true },
   taxi: { icon: '🚕', title: 'Taxi zur Bar', desc: 'Fährt dich statt zu würfeln direkt zur Bar', price: 8, active: true },
-  schild: { icon: '🧴', title: 'Sonnencreme-Schild', desc: 'Neutralisiert das nächste rote Feld oder Pech-Ereignis', price: 4, active: false },
+  schild: { icon: '🛡️', title: 'Schutzschild', desc: 'Neutralisiert das nächste rote Feld oder Pech-Ereignis', price: 4, active: false },
 };
 export const ITEM_MIN_PRICE = Math.min(...ITEM_KINDS.map((k) => ITEM_INFO[k].price));
 
@@ -635,9 +635,8 @@ export const tidyItemType = (id: number) => TIDY.ITEM_TYPES[id % TIDY.ITEM_TYPES
 
 // ------------------------------------------------------------------ Chaos-Cockpit
 
+/** Ablauf des Chaos-Cockpits – Route und Knopfnamen stehen in `shared/flieger.ts` */
 export const FLIEGER = {
-  /** Zwischenstopps: Etappe i fliegt von ROUTE[i] nach ROUTE[i + 1] */
-  ROUTE: ['Düsseldorf', 'Mallorca', 'Kreta', 'Malediven', 'Bali'],
   /** Zeit pro Anweisung je Etappe (wird später knapper) */
   ORDER_MS: [14000, 12500, 11000, 10000],
   /** Erste Etappe: länger zum Reinkommen */
@@ -661,40 +660,6 @@ export const fliegerMissCost = (players: number) => Math.max(6, Math.min(15, Mat
 /** Bedienelemente pro Handy */
 export const fliegerPanelSize = (players: number) => (players <= 3 ? 6 : players <= 6 ? 5 : 4);
 
-/** Namen der Bedienelemente – 12 Spieler × 6 Elemente dürfen sich nie wiederholen */
-export const FLIEGER_NAMES = [
-  'Sonnenschirm-Klappe', 'Cocktail-Druck', 'Flamingo-Ventil', 'Sonnencreme-Düse', 'Gepäck-Rutsche', 'Ballermann-Modus',
-  'Strandtuch-Reservierer', 'Sangria-Pumpe', 'Badelatschen-Bremse', 'Luftmatratzen-Gebläse', 'Kokosnuss-Kanone', 'Schlager-Regler',
-  'Aperol-Spritzer', 'Liegestuhl-Hebel', 'Bräunungs-Turbo', 'Animateur-Alarm', 'Muschel-Radar', 'Sandburg-Stabilisator',
-  'Eiswürfel-Spender', 'Palmen-Wedler', 'Schnorchel-Sensor', 'Hawaiihemd-Heizung', 'Wasserball-Werfer', 'Souvenir-Schleuder',
-  'Pool-Nudel-Propeller', 'Buffet-Beschleuniger', 'Cabrio-Klappe', 'Sonnenbrand-Warner', 'All-inclusive-Knopf', 'Schwimmflügel-Pumpe',
-  'Selfie-Stab-Antenne', 'Möwen-Abwehr', 'Strandbar-Kompass', 'Piña-Colada-Mixer', 'Quallen-Detektor', 'Urlaubsgeld-Zähler',
-  'Ansichtskarten-Drucker', 'Fön-Turbine', 'Handtuch-Katapult', 'Sonnenhut-Lift', 'Kofferband-Kurbel', 'Duty-free-Schalter',
-  'Kreuzfahrt-Hupe', 'Bananenboot-Bremse', 'Wellen-Simulator', 'Mallorca-Melder', 'Grill-Zünder', 'Sonnendeck-Dimmer',
-  'Flip-Flop-Flattermann', 'Limbo-Stange', 'Ukulele-Verstärker', 'Tropen-Thermostat', 'Mückenspray-Nebler', 'Siesta-Sicherung',
-  'Hängematten-Schaukel', 'Schaumparty-Regler', 'Frühstücks-Wecker', 'Strandkorb-Drehteller', 'Fischbrötchen-Fach', 'Kurtaxe-Klappe',
-  'Tauchermasken-Wischer', 'Paddelboot-Pedal', 'Sonnenuntergangs-Zoom', 'Bordkarten-Stempel', 'Rettungsring-Rolle', 'Wasserrutschen-Wachs',
-  'Lavalampen-Lüfter', 'Margarita-Mühle', 'Partyhut-Presse', 'Klimaanlagen-Knüppel', 'Sandalen-Socken-Sperre', 'Ananas-Antrieb',
-  'Luftkissen-Lüfter', 'Kaktus-Kühler', 'Disco-Kugel-Drehzahl', 'Delfin-Dolmetscher',
-];
-
-/** Beschriftungen für Mehrfach-Schalter */
-export const FLIEGER_SWITCHES = [
-  ['Aus', 'Mild', 'Tropisch'],
-  ['0', '1', '2', '3'],
-  ['Lau', 'Warm', 'Heiß'],
-  ['Ebbe', 'Flut'],
-  ['Piano', 'Forte', 'Ballermann'],
-  ['S', 'M', 'L', 'XL'],
-  ['Nord', 'Ost', 'Süd', 'West'],
-  ['Bier', 'Wein', 'Sekt'],
-  ['Schatten', 'Sonne', 'Grill'],
-  ['LSF 15', 'LSF 30', 'LSF 50'],
-  ['Chillig', 'Party', 'Eskalation'],
-  ['Mo', 'Mi', 'Fr', 'So'],
-  ['Pommes', 'Paella', 'Gyros'],
-  ['Leise', 'Laut', 'Nachbarn'],
-];
 // ------------------------------------------------------------------ Kurven-Duell
 
 export const KURVE = {
