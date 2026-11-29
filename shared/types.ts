@@ -1426,14 +1426,16 @@ export interface SmashFighter {
   cd: number;
   /** Volle Abklingzeit des zuletzt benutzten Spezialmoves (für den Balken am Handy) */
   cdMax: number;
-  /** Gewählte Figur – fehlt = man selbst (eigener Avatar mit Urlaubs-Spezial) */
-  char?: 'fuerst';
-  /** Finsterfürst: laufender Spezialmove */
-  move?: import('./smash').FuerstMove;
-  /** Finsterfaust: Ausholen 0…1 (nur während des Ausholens) */
+  /** Gewählte Figur – fehlt = man selbst (eigener Avatar mit zugelostem Gadget `special`) */
+  char?: Exclude<import('./smash').SmashCharId, 'self'>;
+  /** Laufender Spezialmove der Figur (Finsterfürst, Flitz, Mira, Bolzen, Kniff) */
+  move?: import('./smashChars').SmashMoveId;
+  /** Ausholen bzw. Laden 0…1: Finsterfaust beim Ausholen, Sternkugel beim Aufladen */
   charge?: number;
-  /** Rüstung aktiv (Finsterfaust beim Ausholen) */
+  /** Rüstung aktiv (Finsterfaust beim Ausholen, Rammbock) */
   armor?: boolean;
+  /** Gerade verschwunden (Windsprung) – TV blendet die Figur aus */
+  vanish?: boolean;
   /** Vom Finsterfürsten gepackt (Schattengriff/-sprung) */
   held?: boolean;
   /** Schlag wird aufgeladen (SCHLAG gehalten): Ladung 0…1 – nur während des Aufladens */
@@ -1455,23 +1457,34 @@ export interface SmashFighter {
 
 export interface SmashProjectile {
   id: number;
-  /** laser/rakete = Schüsse · granate = geworfene Granate · blaster/werfer = leer weggeworfene Waffe */
-  type: 'flipflop' | 'laser' | 'rakete' | 'granate' | 'blaster' | 'werfer';
+  /**
+   * laser/rakete = Schüsse · granate = geworfene Granate · blaster/werfer = leer weggeworfene Waffe ·
+   * bumerang (eigener Avatar) · shuriken (Flitz) · stern/funke (Mira) · faust/welle (Bolzen) · karte/falle (Kniff)
+   */
+  type: 'bumerang' | 'laser' | 'rakete' | 'granate' | 'blaster' | 'werfer' | 'shuriken' | 'stern' | 'funke' | 'faust' | 'welle' | 'karte' | 'falle';
   x: number;
   y: number;
   vx: number;
   vy: number;
   /** Granate: abgelaufene Zündzeit 0…1 (TV blinkt schneller) */
   fuse?: number;
+  /** Sternkugel: Ladung 0…1 (Größe) */
+  p?: number;
+  /** Wem es gehört (Springfalle, Karten, Faust: in der Spielerfarbe) */
+  own?: string;
+  /** Springfalle scharf */
+  armed?: boolean;
 }
 
 export interface SmashFx {
   seq: number;
   /**
    * armor = Treffer steckt die Rüstung weg · dark = Schattenflammen (Finsterfürst) · morph = Figur gewechselt ·
-   * boom = Explosion (Rakete/Granate) · smash = aufgeladener Schlag geht los (p = Ladung)
+   * boom = Explosion (Rakete/Granate) · smash = aufgeladener Schlag geht los (p = Ladung) ·
+   * blink = Windsprung (Verschwinden/Auftauchen) · pop = kleine Zauber-Explosion (Funke, Ballon) ·
+   * counter = Konter gelungen · spring = Springfalle schnappt zu · stomp = Bodenwelle/Sturzstampfer
    */
-  type: 'hit' | 'shield' | 'ko' | 'boom' | 'heal' | 'spawn' | 'break' | 'wave' | 'stun' | 'armor' | 'dark' | 'morph' | 'smash';
+  type: 'hit' | 'shield' | 'ko' | 'boom' | 'heal' | 'spawn' | 'break' | 'wave' | 'stun' | 'armor' | 'dark' | 'morph' | 'smash' | 'blink' | 'pop' | 'counter' | 'spring' | 'stomp';
   x: number;
   y: number;
   /** Stärke 0…1 */
@@ -1481,7 +1494,7 @@ export interface SmashFx {
 
 export interface SmashState {
   sub: 'countdown' | 'fight' | 'over';
-  /** Figurenwahl offen (Aufwärmrunde und Countdown): Handy zeigt den Figur-Knopf */
+  /** Figurenwahl offen (Aufwärmrunde und Countdown): Handy zeigt die Figuren-Leiste */
   pick?: boolean;
   endsIn: number;
   stage: import('./smash').SmashStageId;
@@ -1490,8 +1503,8 @@ export interface SmashState {
   /** Serverzeit (Date.now()) dieses Standes – Wiedergabe-Uhr am TV (`client/host/interp.ts`) */
   ts: number;
   fighters: Record<string, SmashFighter>;
-  /** Kurze Strahl-/Spritz-Angriffe (für die Darstellung) */
-  beams: { id: string; type: 'wasser' | 'cocktail'; x: number; y: number; w: number; face: 1 | -1 }[];
+  /** Kurze Strahl-Angriffe (Laubbläser, Blitzlicht – für die Darstellung) */
+  beams: { id: string; type: 'blaeser' | 'blitz'; x: number; y: number; w: number; face: 1 | -1 }[];
   projectiles: SmashProjectile[];
   items: { id: number; type: import('./smash').ItemKind; x: number; y: number }[];
   fx: SmashFx[];

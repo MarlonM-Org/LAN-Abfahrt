@@ -1,5 +1,8 @@
 /**
- * Tests ohne Browser für die Smash-Arena mit dem Finsterfürsten (`server/smash.ts`, `shared/smash.ts`):
+ * Tests ohne Browser für die Smash-Arena mit Figurenauswahl (`server/smash.ts`, `server/smashFiguren.ts`, `shared/smash.ts`,
+ * `shared/smashChars.ts`): jede Figur wählbar (bleibt über die Raum-Map), Körperwerte greifen (Tempo, Luftsprünge, Gewicht,
+ * Hurtbox), jeder Spezialmove von Flitz/Mira/Bolzen/Kniff und jedes Gadget des eigenen Avatars tut, was er soll,
+ * jeder Rückkehr-Move bringt nach oben und zurück auf die Bühne, Dauerlauf 8 Spieler gemischt über alle Figuren. Dazu der Finsterfürst:
  * Figurenwahl nur in Aufwärmrunde/Countdown und über mehrere Spiele (Raum-Map), langsamer + weniger Luftsprünge,
  * schwerer (weniger Rückstoß), Finsterfaust mit Rüstung (bricht bei sehr starkem Rückstoß), Schattengriff durchs Schild,
  * Schattensprung einmal pro Sprung ohne Abklingzeit, Sturztritt aus der Luft, normale Figuren unverändert,
@@ -17,6 +20,7 @@ import { type SmashMem, smashThink } from '../server/botclient';
 import type { MiniCtx, MiniResult } from '../server/minigame';
 import {
   ATTACKS,
+  BUMERANG,
   CHARGE,
   FUERST_ATTACKS,
   FUERST_HITS,
@@ -27,6 +31,7 @@ import {
   SMASH,
   SMASH_BODY,
   type SmashCharId,
+  SPECIAL_HITS,
   TAP_JUMP,
   WEAPON,
   mainPlatform,
@@ -36,6 +41,7 @@ import {
   type SmashStage,
   type SmashStageId,
 } from '../shared/smash';
+import { FIG, FIG_HITS, SMASH_CHARS, SMASH_CHAR_IDS, SMASH_MOVES, SPEC_DIRS } from '../shared/smashChars';
 import type { SmashState } from '../shared/types';
 
 let failed = 0;
@@ -78,14 +84,14 @@ function newGame(ids: string[], picks = new Map<string, SmashCharId>(), extra: P
   };
   const F = (id: string) => g.fighters.get(id);
   const snap = () => (game.snapshot() as { kind: 'smash'; state: SmashState }).state;
-  /** Antippen: Drücken (bei SCHLAG gleich wieder loslassen – kein Aufladen) */
+  /** Antippen: Drücken (SCHLAG/SPEZIAL gleich wieder loslassen – kein Aufladen) */
   const btn = (id: string, b: string, x = 0, y = 0) => {
     game.input(id, 'btn', { b, down: true, x, y });
-    if (b === 'a') game.input(id, 'btn', { b: 'a', down: false });
+    if (b === 'a' || b === 'b') game.input(id, 'btn', { b, down: false });
   };
   /** Nur drücken (SCHLAG bleibt gehalten) bzw. loslassen */
   const press = (id: string, b: string, x = 0, y = 0) => game.input(id, 'btn', { b, down: true, x, y });
-  const release = (id: string) => game.input(id, 'btn', { b: 'a', down: false });
+  const release = (id: string, b = 'a') => game.input(id, 'btn', { b, down: false });
   const stick = (id: string, x: number, y: number) => game.input(id, 'stick', { x, y });
   /** Gegenstand direkt auf die Bühne legen (liegt am Boden bei x) */
   const drop = (type: ItemKind, x: number, extra: Record<string, unknown> = {}) => {
@@ -187,7 +193,7 @@ console.log('Bots auf allen Bühnen:');
     const mi = stage.platforms.indexOf(main);
     ids.forEach((id, i) => Object.assign(t.F(id), { x: main.x + 30 + (i * (main.w - 60)) / Math.max(1, ids.length - 1), y: main.y, ground: mi }));
     t.start();
-    const mems = new Map<string, SmashMem>(think.map((id) => [id, { shieldUntil: 0, lastJump: 0, lastA: 0, lastB: 0, stick: '', stickAt: 0, aUntil: 0 }]));
+    const mems = new Map<string, SmashMem>(think.map((id) => [id, { shieldUntil: 0, lastJump: 0, lastA: 0, lastB: 0, stick: '', stickAt: 0, aUntil: 0, bUntil: 0 }]));
     let k = 0;
     const tick = () => {
       if (k++ % 3 === 0) {
@@ -986,6 +992,578 @@ console.log('Items:');
   t.game.dispose();
 }
 
+// ================================================================== Figurenauswahl und neue Figuren
+
+/** Spiel mit Figur `c` für a (und normalen Gegnern), Kampf läuft schon */
+function charGame(c: SmashCharId, others = ['b']) {
+  const t = newGame(['a', ...others], new Map([['a', c]]));
+  // feste Plätze (die Startreihenfolge ist sonst zufällig): a links, die anderen rechts daneben
+  t.F('a').x = t.main.x + 40;
+  others.forEach((id, i) => (t.F(id).x = t.main.x + 100 + i * 60));
+  t.start();
+  return t;
+}
+/** a schwebt neben der Bühne (links unten), ohne Luftsprünge */
+function offstage(t: ReturnType<typeof newGame>, x = t.main.x - 50, y = t.main.y + 40) {
+  const a = t.F('a');
+  Object.assign(a, { x, y, vx: 0, vy: 0, ground: -1, jumps: 0, face: 1 });
+  return a;
+}
+
+console.log('Schild platzt mit Stick unten:');
+{
+  // Alter Absturz: Schild platzt im selben Tick, in dem „runter halten = durchfallen“ geprüft wird → platforms[-1]
+  const t = newGame(['a', 'b']);
+  t.start();
+  const a = t.F('a');
+  t.game.input('a', 'btn', { b: 'shield', down: true, x: 0, y: 1 });
+  t.step(8);
+  check(a.shieldOn && a.sy > 0.6, 'hält Schild, Stick unten');
+  a.shield = 0.3;
+  let err: unknown = null;
+  try {
+    t.step(3);
+  } catch (e) {
+    err = e;
+  }
+  check(!err && a.dizzy && a.ground < 0, `Schild platzt ohne Fehler${err ? ` (${String(err)})` : ''}, benommen in der Luft`);
+  t.game.dispose();
+}
+
+console.log('Figurenauswahl (alle Figuren):');
+{
+  check(SMASH_CHAR_IDS.length === 6 && new Set(SMASH_CHAR_IDS).size === 6, `${SMASH_CHAR_IDS.length} Figuren: ${SMASH_CHAR_IDS.map((c) => SMASH_CHARS[c].name).join(', ')}`);
+  const picks = new Map<string, SmashCharId>();
+  for (const c of SMASH_CHAR_IDS) {
+    const t = newGame(['a', 'b'], picks);
+    // erst woandershin, dann auf c – so gibt es immer einen Wechsel
+    t.game.input('a', 'char', { c: c === 'flitz' ? 'mira' : 'flitz' });
+    t.game.input('a', 'char', { c });
+    const f = t.F('a');
+    const s = t.snap().fighters.a;
+    const ok = f.char === c && f.body === SMASH_BODY[c] && (c === 'self' ? !s.char && !picks.has('a') : s.char === c && picks.get('a') === c);
+    check(ok, `${SMASH_CHARS[c].name}: wählbar, Körperwerte gesetzt, Snapshot und Raum-Map`);
+    check(t.snap().fx.some((x) => x.type === 'morph' && x.id === 'a'), `${SMASH_CHARS[c].name}: Verwandlungs-Effekt`);
+    t.game.dispose();
+    const t2 = newGame(['a', 'b'], picks);
+    check(t2.F('a').char === c && t2.F('a').jumps === SMASH_BODY[c].airJumps, `${SMASH_CHARS[c].name}: bleibt im nächsten Spiel (volle Luftsprünge)`);
+    t2.game.dispose();
+  }
+  const t = newGame(['a', 'b'], new Map([['a', 'mira']]));
+  t.game.input('a', 'char', { c: 'gibtsnicht' });
+  t.game.input('a', 'char', { c: 42 });
+  check(t.F('a').char === 'mira', 'unbekannte Figur wird ignoriert');
+  t.game.dispose();
+  // Balken in der Auswahl passen zu den Werten
+  const byRun = [...SMASH_CHAR_IDS].sort((x, y) => SMASH_BODY[x].run - SMASH_BODY[y].run);
+  const byWeight = [...SMASH_CHAR_IDS].sort((x, y) => SMASH_BODY[y].weight - SMASH_BODY[x].weight);
+  check(byRun.every((c, i) => i === 0 || SMASH_CHARS[c].stats.tempo >= SMASH_CHARS[byRun[i - 1]].stats.tempo), 'Tempo-Balken nach Laufgeschwindigkeit');
+  check(byWeight.every((c, i) => i === 0 || SMASH_CHARS[c].stats.gewicht >= SMASH_CHARS[byWeight[i - 1]].stats.gewicht), 'Gewicht-Balken nach Rückstoß-Faktor');
+  check(SMASH_CHAR_IDS.every((c) => c === 'self' || SPEC_DIRS.every((d) => SMASH_MOVES[SMASH_CHARS[c].moves![d]])), 'jede Figur hat vier Spezialmoves mit Text');
+}
+
+console.log('Körperwerte:');
+{
+  const dist = (c: SmashCharId) => {
+    const t = charGame(c, []);
+    const x0 = t.F('a').x;
+    t.stick('a', 1, 0);
+    t.step(12);
+    const d = t.F('a').x - x0;
+    t.game.dispose();
+    return d;
+  };
+  const d = Object.fromEntries(SMASH_CHAR_IDS.map((c) => [c, dist(c)])) as Record<SmashCharId, number>;
+  check(d.flitz > d.self && d.self > d.mira && d.mira > d.bolzen && d.bolzen < d.fuerst, `Laufen in 0,4 s: ${SMASH_CHAR_IDS.map((c) => `${SMASH_CHARS[c].short} ${d[c].toFixed(0)}`).join(', ')} px`);
+  const jumps = (c: SmashCharId) => {
+    const t = charGame(c, []);
+    let n = 0;
+    for (let k = 0; k < 5; k++) {
+      const vy0 = t.F('a').vy;
+      t.btn('a', 'jump');
+      t.step(1);
+      if (t.F('a').vy < Math.min(-100, vy0 - 50)) n++;
+      t.step(4);
+    }
+    t.game.dispose();
+    return n;
+  };
+  check(SMASH_CHAR_IDS.every((c) => jumps(c) === 1 + SMASH_BODY[c].airJumps), `Sprünge: ${SMASH_CHAR_IDS.map((c) => `${SMASH_CHARS[c].short} 1+${SMASH_BODY[c].airJumps}`).join(', ')}`);
+  const fly = (c: SmashCharId) => {
+    const t = newGame(['x', 'a'], new Map([['a', c]]));
+    t.start();
+    t.F('a').pct = 80;
+    t.g.hit(t.F('a'), null, FUERST_HITS.tritt, 1, now);
+    const v = Math.hypot(t.F('a').vx, t.F('a').vy);
+    const hb = t.g.hurtbox(t.F('a'));
+    t.game.dispose();
+    return { v, hb };
+  };
+  const v = Object.fromEntries(SMASH_CHAR_IDS.map((c) => [c, fly(c)])) as Record<SmashCharId, { v: number; hb: { w: number; h: number } }>;
+  check(v.flitz.v > v.mira.v && v.mira.v > v.self.v && v.self.v > v.fuerst.v && v.fuerst.v > v.bolzen.v, `gleicher Treffer: ${SMASH_CHAR_IDS.map((c) => `${SMASH_CHARS[c].short} ${v[c].v.toFixed(0)}`).join(', ')}`);
+  check(SMASH_CHAR_IDS.every((c) => v[c].hb.w === SMASH_BODY[c].w && v[c].hb.h === SMASH_BODY[c].h), 'Hurtbox nach Figur');
+  // Normale Schläge: Bolzen haut härter, Flitz schneller
+  const sideHit = (c: SmashCharId) => {
+    const t = charGame(c);
+    const b = t.F('b');
+    b.x = t.F('a').x + 18;
+    t.F('a').face = 1;
+    const t0 = now;
+    t.btn('a', 'a', 1, 0);
+    for (let k = 0; k < 20 && !b.pct; k++) t.step(1);
+    const r = { dmg: b.pct, ms: now - t0 };
+    t.game.dispose();
+    return r;
+  };
+  const sb = sideHit('bolzen');
+  const sf = sideHit('flitz');
+  const ss = sideHit('self');
+  check(sb.dmg > ss.dmg && ss.dmg > sf.dmg && sf.ms < ss.ms && sb.ms > ss.ms, `Seitwärtsschlag: Bolzen ${sb.dmg} % nach ${sb.ms} ms, Du ${ss.dmg} % nach ${ss.ms} ms, Flitz ${sf.dmg} % nach ${sf.ms} ms`);
+}
+
+console.log('Gadgets des eigenen Avatars:');
+{
+  // Bumerang: trifft auf dem Hinweg, kommt zurück, trifft nochmal, wird aufgefangen
+  const t = charGame('self');
+  const a = t.F('a');
+  const b = t.F('b');
+  a.special = 'bumerang';
+  a.face = 1;
+  b.x = a.x + 60;
+  t.btn('a', 'b', 1, 0);
+  t.step(1);
+  check(t.g.projectiles.some((p: { type: string }) => p.type === 'bumerang'), 'Bumerang fliegt');
+  for (let k = 0; k < 12 && !b.pct; k++) t.step(1);
+  check(b.pct === SPECIAL_HITS.bumerang.dmg, `Hinweg trifft: ${b.pct} %`);
+  t.step(3);
+  Object.assign(b, { x: a.x + 60, y: t.main.y, vx: 0, vy: 0, ground: t.g.stage.platforms.indexOf(t.main), hitstunUntil: 0 });
+  const pr = t.g.projectiles.find((p: { type: string }) => p.type === 'bumerang');
+  let back = false;
+  let caught = false;
+  for (let k = 0; k < 60; k++) {
+    t.step(1);
+    b.x = a.x + 60;
+    if (pr.vx < 0) back = true;
+    if (!t.g.projectiles.includes(pr)) {
+      caught = true;
+      break;
+    }
+  }
+  check(back && b.pct === 2 * SPECIAL_HITS.bumerang.dmg, `kehrt um und trifft auf dem Rückweg nochmal: ${b.pct} %`);
+  check(caught && now - pr.t0 < BUMERANG.LIFE_MS && Math.abs(pr.x - a.x) < 20, `beim Werfer aufgefangen nach ${now - pr.t0} ms`);
+  t.game.dispose();
+}
+{
+  const t = charGame('self');
+  const a = t.F('a');
+  a.special = 'rucksack';
+  const y0 = a.y;
+  t.btn('a', 'b', 0, 0);
+  let minY = a.y;
+  for (let k = 0; k < 15; k++) {
+    t.step(1);
+    minY = Math.min(minY, a.y);
+  }
+  check(y0 - minY > 100 && a.upUsed, `Raketenrucksack: ${(y0 - minY).toFixed(0)} px hoch`);
+  a.cdUntil = 0;
+  const vy = a.vy;
+  t.btn('a', 'b', 0, 0);
+  t.step(1);
+  check(a.vy >= vy, 'zweites Mal in derselben Luft: nichts');
+  t.game.dispose();
+}
+{
+  const t = charGame('self');
+  const a = t.F('a');
+  const b = t.F('b');
+  a.special = 'blitz';
+  a.face = 1;
+  b.x = a.x + 22;
+  t.btn('a', 'b', 1, 0);
+  t.step(8);
+  check(b.pct === SPECIAL_HITS.blitz.dmg && now < b.stunUntil && t.snap().fighters.b.anim === 'stun', `Blitzlicht: ${b.pct} %, geblendet`);
+  t.game.dispose();
+}
+{
+  const t = charGame('self');
+  const a = t.F('a');
+  const b = t.F('b');
+  a.special = 'amboss';
+  // zwischen den Planken, sonst landet er oben drauf
+  a.x = t.main.x + 120;
+  b.x = a.x + 30;
+  t.btn('a', 'b', 0, 0);
+  t.step(4);
+  check(a.ground < 0 && a.amboss !== null, 'Amboss-Sturz: erst hoch');
+  for (let k = 0; k < 40 && !b.pct; k++) t.step(1);
+  check(b.pct === SPECIAL_HITS.ambossWave.dmg && t.snap().fx.some((x) => x.type === 'wave'), `Druckwelle bei der Landung: ${b.pct} %`);
+  t.game.dispose();
+}
+{
+  const t = charGame('self');
+  const a = t.F('a');
+  const b = t.F('b');
+  a.special = 'blaeser';
+  a.face = 1;
+  b.x = a.x + 70;
+  t.btn('a', 'b', 1, 0);
+  t.step(5);
+  check(b.pct === SPECIAL_HITS.blaeser.dmg && b.vx > 150 && t.snap().beams.some((x) => x.type === 'blaeser'), `Laubbläser: ${b.pct} %, weggepustet (vx ${b.vx.toFixed(0)})`);
+  t.game.dispose();
+}
+
+console.log('Flitz:');
+{
+  const t = charGame('flitz');
+  const a = t.F('a');
+  const b = t.F('b');
+  a.face = 1;
+  b.x = a.x + 100;
+  t.btn('a', 'b', 0, 0);
+  t.step(1);
+  check(t.g.projectiles.some((p: { type: string; own?: string }) => p.type === 'shuriken') && t.snap().projectiles[0]?.own === 'a', 'Wurfstern fliegt (in der Spielerfarbe)');
+  for (let k = 0; k < 12 && !b.pct; k++) t.step(1);
+  check(b.pct === FIG_HITS.stern.dmg && t.snap().fighters.a.cdMax === SMASH_MOVES.stern.cooldown, `trifft: ${b.pct} %, kurze Abklingzeit`);
+  t.game.dispose();
+}
+{
+  const t = charGame('flitz');
+  const a = t.F('a');
+  const b = t.F('b');
+  a.face = 1;
+  b.x = a.x + 40;
+  const x0 = a.x;
+  t.btn('a', 'b', 1, 0);
+  t.step(1);
+  check(t.snap().fighters.a.move === 'schnitt', 'Snapshot: move = schnitt');
+  t.step(10);
+  check(b.pct === FIG_HITS.schnitt.dmg && a.x - x0 > 60, `Windschnitt: ${(a.x - x0).toFixed(0)} px vor, trifft ${b.pct} %`);
+  t.game.dispose();
+}
+{
+  const t = charGame('flitz');
+  const a = offstage(t);
+  const y0 = a.y;
+  t.btn('a', 'b', 0, -1);
+  t.step(1);
+  const s = t.snap().fighters.a;
+  check(s.vanish === true && s.move === 'blink' && now < a.invUntil, 'Windsprung: verschwunden und unverwundbar');
+  for (let k = 0; k < 6 && a.y > y0 - 40; k++) t.step(1);
+  check(Math.abs(a.y - (y0 - FIG.BLINK_DIST)) < 6 && !t.snap().fighters.a.vanish, `taucht ${(y0 - a.y).toFixed(0)} px weiter oben wieder auf`);
+  check(t.snap().fx.filter((x) => x.type === 'blink').length >= 2, 'TV: Wirbel beim Verschwinden und Auftauchen');
+  t.step(8);
+  const y1 = a.y;
+  t.btn('a', 'b', 0, -1);
+  t.step(6);
+  check(a.y >= y1, 'zweites Mal in derselben Luft: nichts');
+  t.game.dispose();
+  // Nicht in die Bühne hinein: unter der Hauptbühne nach oben → landet obendrauf
+  const t2 = charGame('flitz');
+  const a2 = offstage(t2, t2.main.x + 100, t2.main.y + t2.main.h + 40);
+  t2.btn('a', 'b', 0, -1);
+  t2.step(5);
+  check(a2.y <= t2.main.y + 0.5, `unter der Bühne: taucht obendrauf auf (y ${a2.y.toFixed(0)})`);
+  t2.game.dispose();
+}
+{
+  const t = charGame('flitz');
+  const a = t.F('a');
+  const b = t.F('b');
+  b.x = a.x + 10;
+  t.btn('a', 'b', 0, 1);
+  t.step(14);
+  check(b.pct >= 3 * FIG_HITS.wirbel.dmg, `Wirbelwind trifft mehrmals: ${b.pct} % (${b.pct / FIG_HITS.wirbel.dmg} Treffer)`);
+  t.game.dispose();
+}
+
+console.log('Mira:');
+{
+  const t = charGame('mira');
+  const a = t.F('a');
+  const b = t.F('b');
+  a.face = 1;
+  b.x = a.x + 120;
+  t.btn('a', 'b', 0, 0);
+  for (let k = 0; k < 30 && !b.pct; k++) t.step(1);
+  check(b.pct === FIG_HITS.kugel.dmg, `Sternkugel getippt: kleine Kugel, ${b.pct} %`);
+  t.game.dispose();
+}
+{
+  const t = charGame('mira');
+  const a = t.F('a');
+  const b = t.F('b');
+  a.face = 1;
+  b.x = a.x + 120;
+  t.press('a', 'b', 0, 0);
+  const charges: number[] = [];
+  let p = -1;
+  const t0 = now;
+  for (let k = 0; k < 80 && !b.pct; k++) {
+    t.step(1);
+    const s = t.snap();
+    if (s.fighters.a.charge !== undefined) charges.push(s.fighters.a.charge);
+    if (s.fighters.a.load !== undefined) p = -99;
+    const pr = s.projectiles.find((x) => x.type === 'stern');
+    if (pr && p < 0) p = pr.p ?? 0;
+  }
+  const rising = charges.every((c, i) => i === 0 || c >= charges[i - 1]);
+  check(charges.length > 20 && rising && Math.max(...charges) >= 0.95, `gehalten: Snapshot charge steigt 0 → 1 (${charges.length} Stände, kein SCHLAG-load)`);
+  check(p === 1 && b.pct === FIG_HITS.kugelFull.dmg && now - t0 < FIG.KUGEL_MAX_MS + 800, `nie losgelassen: Schuss nach max. Ladezeit, volle Kugel ${b.pct} %`);
+  t.game.dispose();
+  // halb geladen: Loslassen feuert
+  const t2 = charGame('mira');
+  const b2 = t2.F('b');
+  t2.F('a').face = 1;
+  b2.x = t2.F('a').x + 120;
+  t2.press('a', 'b', 0, 0);
+  t2.step(20);
+  t2.release('a', 'b');
+  for (let k = 0; k < 30 && !b2.pct; k++) t2.step(1);
+  check(b2.pct > FIG_HITS.kugel.dmg && b2.pct < FIG_HITS.kugelFull.dmg, `halb geladen und losgelassen: ${b2.pct} %`);
+  t2.game.dispose();
+}
+{
+  const t = charGame('mira');
+  const a = t.F('a');
+  const b = t.F('b');
+  a.face = 1;
+  b.x = a.x + 140;
+  t.btn('a', 'b', 1, 0);
+  let bounced = false;
+  for (let k = 0; k < 40 && !b.pct; k++) {
+    t.step(1);
+    const pr = t.g.projectiles.find((p: { type: string }) => p.type === 'funke');
+    if (pr && pr.bounces < FIG.FUNKE_BOUNCES) bounced = true;
+  }
+  check(b.pct === FIG_HITS.funke.dmg && t.snap().fx.some((x) => x.type === 'pop'), `Funkenbogen: zerplatzt am Gegner, ${b.pct} %${bounced ? ' (nach Aufprall)' : ''}`);
+  t.game.dispose();
+}
+{
+  const t = charGame('mira', ['b', 'c']);
+  const a = t.F('a');
+  const b = t.F('b');
+  const c = t.F('c');
+  b.x = a.x - 16;
+  c.x = a.x + 16;
+  t.btn('a', 'b', 0, 1);
+  t.step(6);
+  check(b.pct === FIG_HITS.bann.dmg && c.pct === FIG_HITS.bann.dmg && b.vx < 0 && c.vx > 0, `Bannkreis: beide Seiten ${b.pct}/${c.pct} %, fliegen weg`);
+  t.game.dispose();
+}
+
+console.log('Bolzen:');
+{
+  const t = charGame('bolzen');
+  const a = t.F('a');
+  const b = t.F('b');
+  a.face = 1;
+  b.x = a.x + 170;
+  t.btn('a', 'b', 0, 0);
+  t.step(6);
+  check(!t.g.projectiles.length, 'Raketenfaust: holt erst aus');
+  t.step(3);
+  const pr = t.g.projectiles.find((p: { type: string }) => p.type === 'faust');
+  const v0 = pr ? Math.abs(pr.vx) : 0;
+  for (let k = 0; k < 30 && !b.pct; k++) t.step(1);
+  check(!!pr && v0 < 220 && Math.abs(pr.vx) > v0 + 80, `startet langsam (${v0.toFixed(0)} → ${Math.abs(pr?.vx ?? 0).toFixed(0)} px/s)`);
+  check(b.pct === FIG_HITS.rfaust.dmg, `trifft: ${b.pct} %`);
+  t.game.dispose();
+}
+{
+  const t = charGame('bolzen', ['b', 'c']);
+  const a = t.F('a');
+  const b = t.F('b');
+  const c = t.F('c');
+  a.face = 1;
+  b.x = a.x + 100;
+  c.x = a.x - 60;
+  const x0 = a.x;
+  t.btn('a', 'b', 1, 0);
+  t.step(3);
+  check(t.snap().fighters.a.armor === true && Math.abs(a.x - x0) < 4, 'Rammbock: Anlauf auf der Stelle, gepanzert');
+  t.step(4);
+  t.g.hit(a, c, { dmg: 8, angle: 40, base: 160, scale: 2 }, 1, now);
+  check(a.pct === 8 && a.attack?.kind === 'ramme' && now >= a.hitstunUntil, 'Treffer beim Stürmen: 8 %, aber er stürmt weiter');
+  for (let k = 0; k < 15 && !b.pct; k++) t.step(1);
+  check(b.pct === FIG_HITS.ramme.dmg && a.x - x0 > 40, `rammt: ${b.pct} % nach ${(a.x - x0).toFixed(0)} px`);
+  t.step(2);
+  check(a.dash === null && a.armorUntil === 0, 'nach dem Treffer: bleibt stehen, Panzer weg');
+  t.game.dispose();
+}
+{
+  const t = charGame('bolzen', ['b', 'c']);
+  const a = t.F('a');
+  const b = t.F('b');
+  const c = t.F('c');
+  a.x = t.main.x + 100;
+  b.x = a.x + 80;
+  c.x = a.x - 80;
+  c.y = t.main.y - 60;
+  c.ground = -1;
+  c.floatUntil = now + 5000;
+  t.btn('a', 'b', 0, 1);
+  t.step(8);
+  check(t.g.projectiles.filter((p: { type: string }) => p.type === 'welle').length === 2 && t.snap().fx.some((x) => x.type === 'stomp'), 'Bodenwelle: zwei Wellen laufen los');
+  for (let k = 0; k < 20 && !b.pct; k++) t.step(1);
+  check(b.pct === FIG_HITS.welle.dmg && b.vy < 0, `trifft am Boden: ${b.pct} %, wirft hoch`);
+  t.step(15);
+  check(c.pct === 0 && !t.g.projectiles.some((p: { type: string }) => p.type === 'welle'), 'wer in der Luft ist, bleibt verschont; Wellen laufen aus');
+  t.game.dispose();
+}
+{
+  const t = charGame('bolzen');
+  const a = t.F('a');
+  Object.assign(a, { x: t.main.x + 100, y: t.main.y - 80, ground: -1, vy: 0 });
+  t.F('b').x = t.main.x + 250;
+  t.btn('a', 'b', 0, 1);
+  t.step(5);
+  check(a.vy > 500, `Sturzstampfer: rauscht runter (vy ${a.vy.toFixed(0)})`);
+  for (let k = 0; k < 20 && a.ground < 0; k++) t.step(1);
+  check(a.ground >= 0 && t.g.projectiles.filter((p: { type: string }) => p.type === 'welle').length === 2, 'Landung: Wellen');
+  t.game.dispose();
+}
+
+console.log('Kniff:');
+{
+  const t = charGame('kniff');
+  const a = t.F('a');
+  const b = t.F('b');
+  a.face = 1;
+  b.x = a.x + 20;
+  t.btn('a', 'b', 0, 0);
+  t.step(2);
+  check(t.snap().fighters.a.move === 'konter', 'Konter-Haltung');
+  t.btn('b', 'a', -1, 0);
+  t.step(10);
+  check(a.pct === 0 && b.pct === Math.max(FIG.KONTER_MIN, Math.round(ATTACKS.side.dmg * FIG.KONTER_K)) && t.snap().fx.some((x) => x.type === 'counter'), `Seitwärtsschlag gekontert: Kniff 0 %, Angreifer ${b.pct} %`);
+  t.game.dispose();
+  // Zu spät: Haltung vorbei → normal getroffen
+  const t2 = charGame('kniff');
+  t2.F('b').x = t2.F('a').x + 20;
+  t2.btn('a', 'b', 0, 0);
+  t2.step(25);
+  t2.g.hit(t2.F('a'), t2.F('b'), { dmg: 9, angle: 38, base: 160, scale: 3 }, -1, now);
+  check(t2.F('a').pct === 9, 'nach der Haltung: Treffer zählt normal');
+  t2.game.dispose();
+}
+{
+  const t = charGame('kniff');
+  const a = t.F('a');
+  const b = t.F('b');
+  a.face = 1;
+  b.x = a.x + 60;
+  t.btn('a', 'b', 1, 0);
+  t.step(1);
+  check(t.g.projectiles.filter((p: { type: string }) => p.type === 'karte').length === 3, 'Kartenfächer: drei Karten');
+  t.step(8);
+  check(b.pct >= FIG_HITS.karte.dmg && b.pct % FIG_HITS.karte.dmg === 0, `treffen: ${b.pct} % (${b.pct / FIG_HITS.karte.dmg} Karten)`);
+  t.game.dispose();
+}
+{
+  const t = charGame('kniff');
+  const a = t.F('a');
+  const b = t.F('b');
+  a.face = 1;
+  b.x = t.main.x + 250;
+  t.btn('a', 'b', 0, 1);
+  t.step(8);
+  const trap = t.g.projectiles.find((p: { type: string }) => p.type === 'falle');
+  check(!!trap && trap.ground !== undefined && !t.snap().projectiles.find((p) => p.type === 'falle')?.armed, 'Springfalle liegt, noch nicht scharf');
+  a.x = trap.x;
+  t.step(10);
+  check(a.pct === 0 && t.g.projectiles.includes(trap) && t.snap().projectiles.find((p) => p.type === 'falle')?.armed === true, 'scharf – der Besitzer selbst löst sie nicht aus');
+  a.x = t.main.x + 30;
+  Object.assign(b, { x: trap.x, vx: 0 });
+  t.step(1);
+  check(b.pct === FIG_HITS.falle.dmg && b.vy < -150 && !t.g.projectiles.includes(trap) && t.snap().fx.some((x) => x.type === 'spring'), `Gegner tritt drauf: ${b.pct} %, fliegt hoch (vy ${b.vy.toFixed(0)})`);
+  a.cdUntil = 0;
+  t.btn('a', 'b', 0, 1);
+  t.step(2);
+  a.cdUntil = 0;
+  a.x += 40;
+  t.btn('a', 'b', 0, 1);
+  t.step(2);
+  check(t.g.projectiles.filter((p: { type: string }) => p.type === 'falle').length === 1, 'immer nur eine Falle');
+  t.game.dispose();
+}
+
+console.log('Rückkehr nach oben:');
+for (const c of SMASH_CHAR_IDS) {
+  const t = charGame(c, []);
+  if (c === 'self') t.F('a').special = 'rucksack';
+  const a = offstage(t);
+  const y0 = a.y;
+  const stocks = a.stocks;
+  // Flitz zielt mit dem Stick (Richtung zählt beim Auftauchen), die anderen drücken ▲ und lenken dann zur Bühne
+  if (c === 'flitz') t.btn('a', 'b', 0.6, -0.8);
+  else t.btn('a', 'b', c === 'self' ? 0 : 0.3, -1);
+  t.step(c === 'flitz' ? 5 : 1);
+  t.stick('a', 1, 0);
+  let minY = a.y;
+  for (let k = 0; k < 120 && a.ground < 0; k++) {
+    t.step(1);
+    minY = Math.min(minY, a.y);
+  }
+  const name = c === 'self' ? 'Du (Raketenrucksack)' : `${SMASH_CHARS[c].name} (${SMASH_MOVES[SMASH_CHARS[c].moves!.u].name})`;
+  check(y0 - minY >= 60 && a.ground >= 0 && a.stocks === stocks && a.state === 'fight', `${name}: ${(y0 - minY).toFixed(0)} px hoch, zurück auf der Bühne`);
+  t.game.dispose();
+}
+
+console.log('Dauerlauf (8 Spieler gemischt über alle Figuren, Zufallseingaben):');
+/** Zufallseingaben für alle; prüft Zahlen in Spiel und Snapshot, sammelt Geschosse und Moves */
+function mixedRun(practice: boolean, ms: number) {
+  const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+  const t = newGame(ids, new Map(ids.map((id, i) => [id, SMASH_CHAR_IDS[i % SMASH_CHAR_IDS.length]])), { practice });
+  // Die beiden „Du“ bekommen sicher den Bumerang bzw. den Amboss
+  t.F('a').special = 'bumerang';
+  t.F('g').special = 'amboss';
+  t.start();
+  let bad = 0;
+  let stuck = 0;
+  const kinds = new Set<string>();
+  const moves = new Set<string>();
+  for (let k = 0; k < Math.ceil(ms / SMASH.TICK_MS) && !t.results.length && t.g.sub !== 'over'; k++) {
+    for (const id of ids) {
+      if (Math.random() < 0.2) t.stick(id, Math.random() * 2 - 1, Math.random() * 2 - 1);
+      if (Math.random() < 0.03) t.stick(id, Math.random() * 0.6 - 0.3, -1);
+      if (Math.random() < 0.06) t.btn(id, ['a', 'b', 'jump'][Math.floor(Math.random() * 3)], Math.random() * 2 - 1, Math.random() * 2 - 1);
+      // SPEZIAL ohne Richtung bzw. nach unten extra (Sternkugel, Raketenfaust, Bodenwelle, Falle …)
+      if (Math.random() < 0.015) t.btn(id, 'b', 0, 0);
+      if (Math.random() < 0.01) t.btn(id, 'b', 0, 1);
+      if (Math.random() < 0.04) t.press(id, Math.random() < 0.5 ? 'a' : 'b', Math.random() * 2 - 1, Math.random() * 2 - 1);
+      if (Math.random() < 0.03) t.release(id, Math.random() < 0.5 ? 'a' : 'b');
+      if (Math.random() < 0.02) t.game.input(id, 'btn', { b: 'shield', down: Math.random() < 0.5 });
+      if (Math.random() < 0.001) t.game.playerDisconnected(id);
+    }
+    t.step(1);
+    for (const f of t.g.fighters.values()) {
+      if (![f.x, f.y, f.vx, f.vy, f.pct, f.ammo, f.shield].every(Number.isFinite)) bad++;
+      if (f.attack?.charging !== undefined && now - f.attack.charging > FIG.KUGEL_MAX_MS + 50) stuck++;
+      if (f.attack && f.char !== 'self') moves.add(f.attack.kind);
+    }
+    for (const p of t.g.projectiles) {
+      if (![p.x, p.y, p.vx, p.vy].every(Number.isFinite)) bad++;
+      kinds.add(p.type);
+    }
+    const s = t.snap();
+    for (const f of Object.values(s.fighters)) if (![f.x, f.y, f.vx, f.vy, f.pct].every(Number.isFinite)) bad++;
+  }
+  const over = t.g.sub === 'over';
+  t.game.dispose();
+  return { bad, stuck, kinds, moves, over };
+}
+{
+  // Aufwärmrunde (endet nie, man steigt wieder ein): eine Minute lang alle Moves und Geschosse
+  const r = mixedRun(true, 60_000);
+  check(r.bad === 0 && r.stuck === 0, 'Aufwärmrunde, 60 s: keine kaputten Zahlen, niemand lädt zu lange');
+  const figProj = ['shuriken', 'stern', 'funke', 'faust', 'welle', 'karte', 'falle', 'bumerang'].filter((k) => r.kinds.has(k));
+  check(figProj.length === 8, `Geschosse der Figuren: ${figProj.join(', ')}`);
+  check(r.moves.size >= 16, `${r.moves.size} verschiedene Moves benutzt`);
+  // Echtes Spiel bis zum Ende
+  const r2 = mixedRun(false, SMASH.TIME_MS + 200);
+  check(r2.bad === 0 && r2.stuck === 0 && r2.over, 'echtes Spiel: keine kaputten Zahlen, endet (K.O. oder Zeit)');
+}
+
 console.log('Dauerlauf (8 Spieler, halb Fürsten, Zufallseingaben):');
 {
   const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
@@ -1009,7 +1587,15 @@ console.log('Dauerlauf (8 Spieler, halb Fürsten, Zufallseingaben):');
     const live = [...t.g.fighters.values()].filter((f) => f.state === 'fight');
     const lucky = live[Math.floor(Math.random() * live.length)];
     if (lucky && Math.random() < 0.01 && t.g.items.length < SMASH.ITEM_MAX && lucky.ground >= 0) t.drop((['blaster', 'werfer', 'granate', 'medikit'] as const)[Math.floor(Math.random() * 4)], lucky.x);
-    if (lucky && !lucky.hold && Math.random() < 0.03) {
+    // Gleich zu Beginn (das Spiel kann noch nicht vorbei sein) sicher einmal Granate werfen, Rakete und Laser abfeuern –
+    // sonst hängt es am Zufall, ob jedes Geschoss im Dauerlauf vorkommt
+    if (k >= 20 && k < 23 && live[0]) {
+      const f = live[0];
+      f.hold = (['granate', 'werfer', 'blaster'] as const)[k - 20];
+      f.ammo = ITEM_INFO[f.hold as ItemKind].ammo ?? 0;
+      if (f.hold === 'granate') t.g.throwItem(f, 1, 0, now);
+      else t.g.shoot(f, 1, now);
+    } else if (lucky && !lucky.hold && Math.random() < 0.03) {
       lucky.hold = (['blaster', 'werfer', 'granate'] as const)[Math.floor(Math.random() * 3)];
       lucky.ammo = ITEM_INFO[lucky.hold as ItemKind].ammo ?? 0;
     }

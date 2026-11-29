@@ -1173,62 +1173,6 @@ export function raketePix(): Pix {
   return p;
 }
 
-export function flipflopPix(): Pix {
-  const p = new Pix(13, 7);
-  p.ellipse(6.5, 4.5, 6, 2.2, '#f07aa8');
-  p.rect(1, 5, 11, 1, '#c9467e');
-  p.rect(5, 1, 1, 3, '#f2c33a').rect(6, 0, 2, 1, '#f2c33a').rect(8, 1, 1, 3, '#f2c33a');
-  p.outline(C.outline);
-  return p;
-}
-
-export function matratzePix(): Pix {
-  const p = new Pix(30, 8);
-  p.rect(1, 1, 28, 6, '#3f8fe0');
-  p.overlayOn(() => {
-    for (let x = 1; x < 30; x += 6) p.rect(x, 1, 3, 6, '#f4efe2');
-    p.hline(1, 1, 28, 'rgba(255,255,255,0.6)');
-  });
-  p.rect(1, 1, 6, 6, '#f07aa8');
-  p.outline(C.outline);
-  return p;
-}
-
-export function wasserpistolePix(): Pix {
-  const p = new Pix(13, 9);
-  p.rect(1, 1, 10, 4, '#f0973a');
-  p.rect(10, 2, 3, 2, '#2fb5a5');
-  p.rect(2, 4, 3, 4, '#f0973a');
-  p.ellipse(7, 0.8, 2, 1.4, '#3f8fe0');
-  p.outline(C.outline);
-  return p;
-}
-
-export function schirmPix(): Pix {
-  const p = new Pix(24, 22);
-  for (let y = 1; y <= 9; y++) {
-    const half = Math.round(Math.sqrt(Math.max(0, 1 - ((9 - y) / 8.5) ** 2)) * 11);
-    for (let x = 12 - half; x <= 12 + half; x++) p.px(x, y, Math.floor((x + 1) / 4) % 2 ? '#e0503f' : '#fdf7ea');
-  }
-  p.vline(12, 9, 12, '#a59e8f');
-  p.rect(10, 20, 3, 1, '#a59e8f');
-  p.outline(C.outline);
-  return p;
-}
-
-export function cocktailGlassPix(): Pix {
-  const p = new Pix(9, 12);
-  p.map(0, 0, ['.......y.', 'ggggggg..', '.ppppp...', '..pPp....', '...p.....', '...w.....', '...w.....', '.wwwww...'], {
-    y: C.gold,
-    g: '#c9f0ff',
-    p: C.pink,
-    P: '#ff9fc4',
-    w: '#e8f6ff',
-  });
-  p.outline(C.outline);
-  return p;
-}
-
 /** Schwimmring zum Wiedereinstieg */
 export function ringPix(): Pix {
   const p = new Pix(30, 12);

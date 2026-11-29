@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import type { Look } from '../../shared/types';
 import { AV_H, AV_SHEET_COLS, AV_SHEET_ROWS, AV_W, type AvatarAnim, avatarFrames, drawAvatar, drawAvatarSheet } from '../../shared/avatar';
 import { ball, bottle } from '../art/objects';
-import { FU_H, FU_PORTRAIT, FU_SHEET_COLS, FU_SHEET_ROWS, FU_W, drawFuerst } from '../../shared/smashFuerst';
+import { FIGURE_ART, FIG_SHEET_COLS, FIG_SHEET_ROWS, type FigureId, drawFigure, drawFigurePortrait } from '../../shared/smashFiguren';
 import { ensureTex } from './ui';
 
 export type { AvatarAnim } from '../../shared/avatar';
@@ -53,36 +53,38 @@ export function ensureAvatarSheet(scene: Phaser.Scene, look: Look): string {
 }
 
 /**
- * Finsterfürst (Smash-Arena): Spritesheet mit denselben Animationsnamen wie die Avatare, Umhang in `cape`
- * (Spielerfarbe). Für `playAvatar` am Sprite `avKey` auf den Rückgabewert setzen (siehe `swapSheet`).
+ * Figur der Smash-Arena (Finsterfürst, Flitz, Mira, Bolzen, Kniff – `shared/smashFiguren.ts`): Spritesheet mit denselben
+ * Animationsnamen wie die Avatare, Farbelement in `color` (Spielerfarbe). Für `playAvatar` am Sprite `avKey` auf den
+ * Rückgabewert setzen (siehe `swapSheet`).
  */
-export function ensureFuerstSheet(scene: Phaser.Scene, cape: string): string {
-  const key = `fus_${cape}`;
+export function ensureFigureSheet(scene: Phaser.Scene, id: FigureId, color: string): string {
+  const art = FIGURE_ART[id];
+  const key = `fig_${id}_${color}`;
   if (!scene.textures.exists(key)) {
     const c = document.createElement('canvas');
-    c.width = FU_W * FU_SHEET_COLS;
-    c.height = FU_H * FU_SHEET_ROWS.length;
+    c.width = art.w * FIG_SHEET_COLS;
+    c.height = art.h * FIG_SHEET_ROWS.length;
     const ctx = c.getContext('2d')!;
-    FU_SHEET_ROWS.forEach((row, r) => row.poses.forEach((pose, i) => drawFuerst(ctx, cape, i * FU_W, r * FU_H, 1, pose)));
+    FIG_SHEET_ROWS.forEach((row, r) => row.poses.forEach((pose, i) => drawFigure(ctx, id, color, i * art.w, r * art.h, 1, pose)));
     const tex = scene.textures.addCanvas(key, c)!;
-    for (let r = 0; r < FU_SHEET_ROWS.length; r++) for (let i = 0; i < FU_SHEET_COLS; i++) tex.add(r * FU_SHEET_COLS + i, 0, i * FU_W, r * FU_H, FU_W, FU_H);
+    for (let r = 0; r < FIG_SHEET_ROWS.length; r++) for (let i = 0; i < FIG_SHEET_COLS; i++) tex.add(r * FIG_SHEET_COLS + i, 0, i * art.w, r * art.h, art.w, art.h);
   }
   const anims = scene.anims;
-  FU_SHEET_ROWS.forEach((row, r) => {
+  FIG_SHEET_ROWS.forEach((row, r) => {
     const ak = `${key}_${row.anim}`;
     if (anims.exists(ak)) return;
-    const frames = row.poses.map((_, i) => r * FU_SHEET_COLS + i);
+    const frames = row.poses.map((_, i) => r * FIG_SHEET_COLS + i);
     if (row.anim === 'idle') {
-      // Sehschlitz flackert: lange hell, kurz gedimmt
-      anims.create({ key: ak, frames: [{ key, frame: frames[0], duration: 1800 }, { key, frame: frames[1], duration: 160 }], repeat: -1 });
+      // Blinzeln (Fürst: Sehschlitz flackert): lange offen, kurz zu
+      anims.create({ key: ak, frames: [{ key, frame: frames[0], duration: id === 'fuerst' ? 1800 : 2800 }, { key, frame: frames[1], duration: id === 'fuerst' ? 160 : 130 }], repeat: -1 });
     } else {
-      anims.create({ key: ak, frames: frames.map((frame) => ({ key, frame })), frameRate: ANIM_FPS[row.anim] * (row.anim === 'walk' ? 0.8 : 1), repeat: row.poses.length > 1 ? -1 : 0 });
+      anims.create({ key: ak, frames: frames.map((frame) => ({ key, frame })), frameRate: ANIM_FPS[row.anim] * (row.anim === 'walk' ? art.walkRate : 1), repeat: row.poses.length > 1 ? -1 : 0 });
     }
   });
   return key;
 }
 
-/** Sprite auf den Finsterfürsten (bzw. zurück auf den Avatar) umstellen – Animation startet neu */
+/** Sprite auf eine Figur (bzw. zurück auf den Avatar) umstellen – Animation startet neu */
 export function swapSheet(s: Phaser.GameObjects.Sprite, key: string) {
   if (s.getData('avKey') === key) return;
   s.setData('avKey', key);
@@ -91,18 +93,14 @@ export function swapSheet(s: Phaser.GameObjects.Sprite, key: string) {
   playAvatar(s, 'idle');
 }
 
-/** Porträt des Finsterfürsten (Helm mit Hörnern, 16 × 15) für HUD-Karten und Randmarker */
-export function ensureFuerstPortrait(scene: Phaser.Scene, cape: string): string {
-  return ensureTex(scene, `fupt_${cape}`, () => {
-    const full = document.createElement('canvas');
-    full.width = FU_W;
-    full.height = FU_H;
-    drawFuerst(full.getContext('2d')!, cape);
-    const P = FU_PORTRAIT;
+/** Porträt einer Figur (16 × 15) für HUD-Karten und Randmarker */
+export function ensureFigurePortrait(scene: Phaser.Scene, id: FigureId, color: string): string {
+  const P = FIGURE_ART[id].portrait;
+  return ensureTex(scene, `figpt_${id}_${color}`, () => {
     const c = document.createElement('canvas');
     c.width = P.w;
     c.height = P.h;
-    c.getContext('2d')!.drawImage(full, P.x, P.y, P.w, P.h, 0, 0, P.w, P.h);
+    drawFigurePortrait(c.getContext('2d')!, id, color);
     return c;
   });
 }
