@@ -39,7 +39,7 @@ const R = -1;
 
 const LEGACY: Record<string, { title: string; style: StyleId; key: { root: number; minor: boolean }; track: LegacyTrack }> = {
   party: {
-    title: 'Ferienhaus-Party', style: 'party', key: { root: 0, minor: false },
+    title: 'Party-Abfahrt', style: 'party', key: { root: 0, minor: false },
     track: {
       bpm: 124, chords: [C, G, Am, F], lead: 'pulse25', drums: 'four', leadVol: 0.07,
       melody: [
@@ -87,7 +87,7 @@ const LEGACY: Record<string, { title: string; style: StyleId; key: { root: numbe
     },
   },
   bar: {
-    title: 'Cocktailbar', style: 'bar', key: { root: 7, minor: false },
+    title: 'Hausbar', style: 'bar', key: { root: 7, minor: false },
     track: {
       bpm: 108, chords: [G, Em, C, D], lead: 'pulse25', drums: 'four', leadVol: 0.06, swing: 0.18,
       melody: [
@@ -163,7 +163,7 @@ function song(o: {
 
 const NEW_SONGS: Song[] = [
   song({
-    id: 'strandpromenade', title: 'Strandpromenade', style: 'chill', bpm: 96, swing: 0.15, key: { root: 0, minor: false },
+    id: 'strandpromenade', title: 'Abendspaziergang', style: 'chill', bpm: 96, swing: 0.15, key: { root: 0, minor: false },
     lead: {
       wave: 'triangle', volume: 0.11,
       notes: 'E5 - - . G5 - - . A5 - G5 - E5 - - . | C5 - - . E5 - - . D5 - C5 - A4 - - - | A4 - C5 - F5 - - . E5 - D5 - C5 - - . | D5 - - . B4 - - . G4 - A4 - B4 - D5 -',
@@ -208,7 +208,7 @@ const NEW_SONGS: Song[] = [
     drums: { kick: 'x..x..x.x..x..x.|x..x..x.x..x..x.|x..x..x.x..x..x.|x..x..x.x..x..x.', snare: '....x.......x...|....x.......x...|....x.......x...|....x.......x.xx', hat: '..x...x...x...x.|..x...x...x...x.|..x...x...x...x.|..x...x...x...x.' },
   }),
   song({
-    id: 'poolparty', title: 'Poolparty', style: 'party', bpm: 128, key: { root: 0, minor: false },
+    id: 'poolparty', title: 'Bass-Party', style: 'party', bpm: 128, key: { root: 0, minor: false },
     lead: {
       wave: 'pulse25', volume: 0.07, env: 'pluck',
       notes: 'A5 . A5 . C6 . A5 . F5 . G5 . A5 . . . | G5 . G5 . B5 . G5 . D5 . E5 . G5 . . . | E5 . G5 . C6 . G5 . E5 . C5 . E5 . G5 . | A5 - - . E5 - - . C5 . D5 . E5 - - .',

@@ -185,7 +185,7 @@ function western(): Song {
   const harmony = cat(chords(A, N('A3'), gallop), chords(B, N('A3'), gallop), chords(C, N('A3'), 'F . . . F . . . F . . . F . . .'), chords(A, N('A3'), gallop));
   const K = 'x.......x.......', S = '....x.......x...', H = 'x.xxx.xxx.xxx.xx';
   return theme({
-    id: 'western', title: 'Showdown am Pool', style: 'western', bpm: 126, key: { root: 9, minor: true },
+    id: 'western', title: 'Showdown', style: 'western', bpm: 126, key: { root: 9, minor: true },
     lead: { wave: 'triangle', volume: 0.11, env: 'hold', part: lead },
     bass: { wave: 'triangle', volume: 0.15, env: 'pluck', part: bass },
     harmony: { wave: 'pulse12', volume: 0.022, env: 'pluck', part: harmony },
@@ -217,7 +217,7 @@ function sport(): Song {
   const K = 'x...x...x...x...', S = '....x.......x...', H = 'x.x.x.x.x.x.x.x.', F = '....x.......x.xx';
   const CHANT = '....x.......x.x.';
   return theme({
-    id: 'sport', title: 'Anpfiff am Strand', style: 'sport', bpm: 132, key: { root: 5, minor: false },
+    id: 'sport', title: 'Anpfiff', style: 'sport', bpm: 132, key: { root: 5, minor: false },
     lead: { wave: 'pulse50', volume: 0.06, env: 'hold', part: lead },
     bass: { wave: 'triangle', volume: 0.16, env: 'pluck', part: bass },
     harmony: { wave: 'pulse25', volume: 0.02, env: 'pluck', part: harmony },

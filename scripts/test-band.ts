@@ -71,7 +71,7 @@ for (const id of BAND_SONGS) {
     ok(`${label}: letzte Note = Schlussakkord`, c[c.length - 1].bar === song.bars - 1);
   }
 }
-ok('Swing: ungerade Schritte verschoben (Strandpromenade)', Math.abs(bandStepTime(bandSong('strandpromenade')!, 1) - bandStepMs(bandSong('strandpromenade')!) * 1.15) < 0.01);
+ok('Swing: ungerade Schritte verschoben (Abendspaziergang)', Math.abs(bandStepTime(bandSong('strandpromenade')!, 1) - bandStepMs(bandSong('strandpromenade')!) * 1.15) < 0.01);
 
 // ---------------------------------------------------------------- Besetzung
 console.log('Besetzung');

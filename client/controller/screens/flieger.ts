@@ -9,13 +9,13 @@ export function pickFlieger(s: FliegerState): Screen {
   const next = s.route[s.stage + 1] ?? '';
   switch (s.sub) {
     case 'cleared':
-      return [`fl-cleared-${s.stage}`, message('ETAPPE GESCHAFFT!', `Zwischenlandung: ${next}. Gleich gibt’s ein neues Cockpit!`)];
+      return [`fl-cleared-${s.stage}`, message('ETAPPE GESCHAFFT!', `Angedockt: ${next}. Gleich gibt’s ein neues Cockpit!`)];
     case 'crash':
       return ['fl-crash', message('ABSTURZ!', 'Der Treibstoff ist alle ... Schau auf den Fernseher!')];
     case 'arrived':
-      return ['fl-arrived', message('GELANDET!', `Willkommen auf ${s.route[s.route.length - 1]}! Schau auf den Fernseher!`)];
+      return ['fl-arrived', message('GELANDET!', `Ziel erreicht: ${s.route[s.route.length - 1]}! Schau auf den Fernseher!`)];
     default:
-      if (!p || !p.panel.length) return ['fl-wait', message('Einsteigen ...')];
+      if (!p || !p.panel.length) return ['fl-wait', message('An Bord gehen ...')];
       // Panel-ID im Key: neues Cockpit → neu bauen (auch wenn "private" nach "state" ankommt)
       return [`fl-panel-${p.panel[0].id}`, () => buildCockpit(p.panel)];
   }
