@@ -66,6 +66,7 @@ import { rhythmusBot } from './rhythmusbot';
 import { malerBot } from './malerbot';
 import { kopfBot } from './kopfbot';
 import { ubootBot } from './ubootbot';
+import { dracheBot } from './drachebot';
 import { type BotSkill, asBotSkill } from '../shared/players';
 
 export interface BotOptions {
@@ -1395,6 +1396,8 @@ export class Bot {
     if (m.kind === 'kopfball' || m.kind === 'kopfkorb') kopfBot(this, m.state);
 
     if (m.kind === 'uboot') ubootBot(this, m.state);
+
+    if (m.kind === 'drache') dracheBot(this, m.state);
 
     if (m.kind === 'geist' && m.state.sub === 'play') {
       const g = m.state;
