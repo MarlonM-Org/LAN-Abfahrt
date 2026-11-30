@@ -38,6 +38,7 @@
     "check:texte": "tsx scripts/check-texte.ts",
     "test:drache": "tsx scripts/test-drache.ts",
     "test:stirn": "tsx scripts/test-stirn.ts",
+    "test:profile": "tsx scripts/test-profile.ts",
     "test:wackel": "tsx scripts/test-wackel.ts",
     "check:farben": "tsx scripts/farben-check.ts",
     "test:party": "tsx scripts/test-party.ts",
