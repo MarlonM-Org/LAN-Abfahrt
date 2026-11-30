@@ -213,7 +213,7 @@ function build(r: ResultsState, vip: boolean) {
   } else if (vip) {
     const dateRun = !!store.state?.date;
     const label = dateRun ? 'Weiter' : r.final || !party ? 'Zurück zur Lobby' : 'Weiter zum Spielbrett';
-    const btn = el(`<button>${label}</button>`).firstElementChild as HTMLButtonElement;
+    const btn = el(`<button class="btn-primary">${label}</button>`).firstElementChild as HTMLButtonElement;
     btn.addEventListener('click', () => socket.emit('vip:continue'));
     root.append(btn);
   } else {
