@@ -1,6 +1,6 @@
 import '@fontsource/press-start-2p/400.css';
-import type { GameLive, GameMeta, GameState, JoinResponse, MiniSnapshot, PrivateState } from '../../shared/types';
-import { type Screen, LS, app, el, kartViewPref, me, message, socket, store, toast } from './core';
+import type { GameMeta, JoinResponse, PhoneGameState, PhoneLive, PhoneMiniSnapshot, PrivateState } from '../../shared/types';
+import { type Screen, LS, app, el, kartViewPref, me, message, send, socket, store, toast } from './core';
 import { startTimeSync } from '../timesync';
 import { knownKind, watchServerVersion } from '../version';
 import { buildEdit, buildLobby } from './screens/lobby';
@@ -80,6 +80,7 @@ import { pickKugel, pickSkisprung, pickTeppich } from './screens/balance';
 import { pickBand } from './screens/band';
 import { onboardingScreen } from './onboarding';
 import { remapSnapshotColors } from '../../shared/farbsicht';
+import { deltaMemo, restoreLive, syncThrottle } from '../../shared/netdelta';
 import { syncPhoneColorMode } from './farbsicht';
 
 initZoomGuard();
@@ -187,13 +188,17 @@ socket.on('private', (p: PrivateState) => {
 // Der Server schickt seltene Daten (meta) und den laufenden Zustand (state) getrennt –
 // die Screens lesen weiter alles aus store.state.
 let meta: GameMeta | null = null;
-let live: GameLive | null = null;
+let live: PhoneLive | null = null;
+/** Felder, die nur als Änderung kommen (Waschbär-Bande: Krater), wieder zusammensetzen – Lücke → Schlüsselbild (shared/netdelta.ts) */
+const delta = deltaMemo();
+const syncOk = syncThrottle();
 socket.on('meta', (m: GameMeta) => {
   meta = m;
   syncPhoneColorMode(m.colorMode);
   if (live) onState({ ...m, ...live });
 });
-socket.on('state', (l: GameLive) => {
+socket.on('state', (l: PhoneLive) => {
+  if (restoreLive(delta, l) && store.joined && syncOk()) send('sync');
   remapSnapshotColors(l.mini);
   live = l;
   if (meta) onState({ ...meta, ...l });
@@ -204,7 +209,7 @@ window.addEventListener('farbsicht', () => {
   render();
 });
 
-function onState(s: GameState) {
+function onState(s: PhoneGameState) {
   const prevKey = timerKey(store.state);
   store.state = s;
   const key = timerKey(s);
@@ -227,7 +232,7 @@ function onState(s: GameState) {
 }
 
 /** Countdown nur neu setzen, wenn sich die Spielphase ändert (oder eine neue Instanz startet: Aufwärmrunde → Spiel) */
-function timerKey(s: GameState | null) {
+function timerKey(s: PhoneGameState | null) {
   if (!s?.mini) return '';
   const st = s.mini.state as unknown as Record<string, unknown>;
   return `${s.miniSeq ?? 0}-${s.mini.kind}-${st.sub}-${st.round ?? ''}-${st.phaseNo ?? ''}`;
@@ -335,7 +340,7 @@ function pickScreen(): Screen {
 }
 
 /** Screen des laufenden Minispiels (auch für das Übungsspiel der Aufwärmrunde) */
-function pickMini(m: MiniSnapshot, vip: boolean): Screen {
+function pickMini(m: PhoneMiniSnapshot, vip: boolean): Screen {
   switch (m.kind) {
     case 'flunky':
       return pickFlunky(m.state);

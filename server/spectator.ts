@@ -2,7 +2,7 @@
  * Zuschauer-Ebene auf dem Server: Emotes (für alle Spiele, im Raum) und Wetten auf den
  * Rundensieger (pro Elimination-Spiel ein `BetBook`).
  */
-import { type EmoteEntry, type BetFx, SPECTATOR, type SpectatorInfo, emoteId } from '../shared/spectator';
+import { type EmoteEntry, type BetFx, type PhoneSpectatorInfo, SPECTATOR, type SpectatorInfo, type SpectatorOwn, emoteId } from '../shared/spectator';
 import { groupByScore } from './minigame';
 
 /**
@@ -111,6 +111,17 @@ export class BetBook {
       const b = base(id);
       return b >= top ? b : Math.min(b + this.bonusOf(id), top - 0.5);
     });
+  }
+
+  /** Handy-Fassung: ohne die Wetten/Boni aller – die eigenen kommen über `own()` per privateFor */
+  phoneInfo(alive: readonly string[], round: number, open: boolean, roundWinner?: string | null): PhoneSpectatorInfo {
+    const { bets: _bets, bonus: _bonus, ...rest } = this.info(alive, round, open, roundWinner);
+    return rest;
+  }
+
+  /** Eigene Wette dieser Runde + eigener Bonus (fürs eigene Handy, per privateFor) */
+  own(id: string): SpectatorOwn {
+    return { bet: this.bets.get(id) ?? null, bonus: this.bonus.get(id) ?? 0 };
   }
 
   info(alive: readonly string[], round: number, open: boolean, roundWinner?: string | null): SpectatorInfo {

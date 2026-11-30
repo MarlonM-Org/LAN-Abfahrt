@@ -1,5 +1,5 @@
 import { io } from 'socket.io-client';
-import type { GameState, Look, PlayerPublic, PrivateState, Team } from '../../shared/types';
+import type { Look, PhoneGameState, PlayerPublic, PrivateState, Team } from '../../shared/types';
 import type { PhoneOrientation } from '../../shared/games';
 import { AV_H, AV_W, drawAvatar, randomLook, sanitizeLook } from '../../shared/avatar';
 import { TEAM_INFO } from '../../shared/flunky';
@@ -18,8 +18,11 @@ export const socket = io({ transports: ['websocket', 'polling'], tryAllTransport
 
 /** Gemeinsamer Zustand des Handy-Controllers */
 export const store = {
-  /** meta (Spieler, Leaderboards – nur bei Änderung) + state (laufendes Spiel) zusammengeführt */
-  state: null as GameState | null,
+  /**
+   * meta (Spieler, Leaderboards – nur bei Änderung) + state (laufendes Spiel) zusammengeführt. Handys bekommen die
+   * Handy-Fassung des Minispiels (`PhoneMiniSnapshot`, Lasttest-Ticket 3) – Screens lesen nur, was darin steht.
+   */
+  state: null as PhoneGameState | null,
   priv: null as PrivateState,
   playerId: (localStorage.getItem(LS.id) ?? undefined) as string | undefined,
   name: localStorage.getItem(LS.name) ?? '',

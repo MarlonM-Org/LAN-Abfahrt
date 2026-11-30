@@ -1,4 +1,4 @@
-import type { SmashState } from '../../../shared/types';
+import type { SmashPhone, SmashPrivate } from '../../../shared/types';
 import { AV_H, AV_W, drawAvatar } from '../../../shared/avatar';
 import { ITEM_INFO, type ItemKind, SPECIALS, type SmashCharId, pctColor } from '../../../shared/smash';
 import { DIR_GLYPH, SMASH_CHARS, SMASH_CHAR_IDS, SMASH_MOVES, SPEC_DIRS } from '../../../shared/smashChars';
@@ -124,9 +124,12 @@ function charStrip(current: SmashCharId, color: string): HTMLElement {
   return strip;
 }
 
-export function pickSmash(s: SmashState): Screen {
+/** Eigener Kämpfer (Prozente, Leben, Abklingzeit …) – kommt per `private` */
+const smashMine = (): SmashPrivate | null => (store.priv?.kind === 'smash' ? store.priv.state : null);
+
+export function pickSmash(s: SmashPhone): Screen {
   const id = store.playerId!;
-  const f = s.fighters[id];
+  const f = smashMine();
   if (!f) return ['spectate', message('Du schaust zu', 'Smash-Arena läuft – schau auf den Fernseher!')];
   if (s.sub === 'over') {
     const won = s.winner === id;
@@ -187,7 +190,7 @@ export function pickSmash(s: SmashState): Screen {
     let lastCharge = 0;
     return () => {
       const st = store.state?.mini?.kind === 'smash' ? store.state.mini.state : null;
-      const me2 = st?.fighters[id];
+      const me2 = smashMine();
       if (!st || !me2) return;
       const pct = q(root, '.sm-pct');
       pct.textContent = `${me2.pct}%`;

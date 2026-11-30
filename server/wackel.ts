@@ -1,5 +1,5 @@
 import Matter from 'matter-js';
-import type { MiniSnapshot } from '../shared/types';
+import type { MiniSnapshot, PhoneMiniSnapshot, PrivateState } from '../shared/types';
 import {
   WACKEL,
   WACKEL_STAGES,
@@ -18,6 +18,7 @@ import {
   wackelTilt,
 } from '../shared/wackel';
 import { type MiniCtx, type MiniGame, PRACTICE_RESPAWN_MS, Timers, asRecord, groupByScore, shuffle } from './minigame';
+import { FxWindow } from './fxwindow';
 
 const { Bodies, Body, Composite, Constraint, Engine } = Matter;
 
@@ -155,6 +156,8 @@ export class WackelGame implements MiniGame {
   private deaths: string[] = [];
   private fx: WackelFx[] = [];
   private fxSeq = 0;
+  /** Im Stand nur die Effekte der letzten Sekunde (Lasttest-Ticket 4, server/fxwindow.ts) */
+  private fxWin = new FxWindow();
   /** Physik-Zeit (ms) seit Rundenstart – für Schaukeln und Haken */
   private simT = 0;
   private timers = new Timers();
@@ -970,6 +973,7 @@ export class WackelGame implements MiniGame {
   private pushFx(type: WackelFx['type'], x: number, y: number, id?: string) {
     this.fx.push({ seq: ++this.fxSeq, type, x: Math.round(x), y: Math.round(y), ...(id ? { id } : {}) });
     if (this.fx.length > 14) this.fx.shift();
+    this.fxWin.stamp(this.fxSeq);
   }
 
   // ---------------------------------------------------------------- Eingaben
@@ -1067,6 +1071,55 @@ export class WackelGame implements MiniGame {
 
   // ---------------------------------------------------------------- Zustand
 
+  /**
+   * Handy: Phase, Uhr, Bühne und Gefahren (Böe/Brücke), Bühnenwahl, pro Spieler nur lebt/Siege (Zuschauer-Leiste,
+   * Endstand) – Puppen, Plattformen und Effekte zeigt nur der TV (Lasttest-Ticket 3)
+   */
+  phoneSnapshot(): PhoneMiniSnapshot {
+    const now = Date.now();
+    return {
+      kind: 'wackel',
+      state: {
+        sub: this.sub,
+        endsIn: Math.max(0, this.deadline - now),
+        round: this.round,
+        winRounds: K.WIN_ROUNDS,
+        stage: this.stage.id,
+        sudden: this.sudden,
+        wind: this.wind ? [this.wind.dir, Math.max(0, this.wind.at - now), Math.round(Math.abs(this.windForce(now)) * 100)] : null,
+        bridge: this.bridge ? [Math.round(this.bridge.x), Math.max(0, this.bridge.at - now), this.bridge.type] : null,
+        pick: this.choice.stage,
+        choose: !!this.ctx.practice && !forcedWackelStage(),
+        players: Object.fromEntries([...this.players].map(([id, p]) => [id, { alive: p.alive, wins: p.wins }])),
+        roundWinner: this.roundWinner,
+      },
+    };
+  }
+
+  /** Eigene Puppe fürs Handy: Abklingzeit, Greifen, benommen, geduckt … – `x` = erstes Körperteil (Brücken-Warnung) */
+  privateFor(id: string): PrivateState {
+    const p = this.players.get(id);
+    if (!p) return null;
+    const now = Date.now();
+    const d = p.doll;
+    return {
+      kind: 'wackel',
+      state: {
+        alive: p.alive,
+        wins: p.wins,
+        outs: p.outs,
+        cd: Math.max(0, p.punchReadyAt - now),
+        grab: p.holds.some((h) => h?.kind === 'player') ? 1 : p.holds.some((h) => !!h) ? 2 : 0,
+        stun: now < p.stunUntil,
+        held: !!p.heldBy,
+        hits: p.hits,
+        duck: p.duck,
+        x: d ? Math.round(d.parts[0].position.x) : 0,
+        swept: !!p.sweptAt,
+      },
+    };
+  }
+
   snapshot(): MiniSnapshot {
     const now = Date.now();
     const players: Record<string, WackelPlayer> = {};
@@ -1114,7 +1167,7 @@ export class WackelGame implements MiniGame {
         choose: !!this.ctx.practice && !forcedWackelStage(),
         players,
         roundWinner: this.roundWinner,
-        fx: this.fx,
+        fx: this.fxWin.recent(this.fx, now),
       },
     };
   }

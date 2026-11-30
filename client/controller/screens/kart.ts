@@ -1,4 +1,4 @@
-import type { KartItem, KartState } from '../../../shared/types';
+import type { KartItem, KartPhone } from '../../../shared/types';
 import { KART, KART_TRACKS, type KartInput, wrapAngle } from '../../../shared/kart';
 import { itemIcon } from '../../art/kartsprites';
 import { Mode7Renderer } from '../../kart3d/render';
@@ -74,7 +74,7 @@ export function stopTilt() {
   localStorage.removeItem(LS_TILT);
 }
 
-export function pickKart(s: KartState): Screen {
+export function pickKart(s: KartPhone): Screen {
   const car = s.karts[store.playerId!];
   if (!car) return ['spectate', message('Du schaust zu')];
   // Vollbild/Quer-Sperre bleibt nach dem Rennen bestehen (orientation.ts) – kein Verlassen mehr pro Rennen
@@ -397,7 +397,7 @@ function buildDrive(mode: 'tilt' | 'touch', rerender: () => void) {
   };
   /** Gerade angetippt, Server hat's noch nicht bestätigt */
   let pending: { on: boolean; until: number } | null = null;
-  const effectiveView = (st: KartState) => {
+  const effectiveView = (st: KartPhone) => {
     const server = !!st.karts[store.playerId!]?.phoneView;
     if (pending && (server === pending.on || performance.now() > pending.until || !st.splitOk)) pending = null;
     return pending ? pending.on : server;

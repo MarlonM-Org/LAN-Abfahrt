@@ -1,4 +1,4 @@
-import type { ArenaPlayer, ArenaState, MiniSnapshot } from '../shared/types';
+import type { ArenaPlayer, ArenaState, MiniSnapshot, PhoneMiniSnapshot, PrivateState } from '../shared/types';
 import { ARENA, type ArenaCell, type ArenaGeo, type ArenaItem, arenaGeo, arenaSize, blastCells } from '../shared/arena';
 import { type MiniCtx, type MiniGame, OFFLINE_OUT_MS, PRACTICE_RESPAWN_MS, Timers, asRecord, shuffle } from './minigame';
 import { BetBook } from './spectator';
@@ -497,6 +497,34 @@ export class ArenaGame implements MiniGame {
     if (this.sub === 'play' && this.ctx.isGone?.(id)) this.kill(id, null);
   }
 
+  /** Zuschauer-Leiste: Lebende, Runde, Wetten offen?, Rundensieger */
+  private spectatorArgs(): [string[], number, boolean, string | null | undefined] {
+    return [this.alive(), this.round, this.sub === 'play' && !this.endAt, this.sub === 'play' || this.sub === 'countdown' ? undefined : this.roundWinner];
+  }
+
+  /** Handy: Phase, Runde, Endspurt, Zuschauer-Leiste – das Feld und die Figuren zeigt nur der TV (Lasttest-Ticket 3) */
+  phoneSnapshot(): PhoneMiniSnapshot {
+    const now = Date.now();
+    return {
+      kind: 'arena',
+      state: {
+        sub: this.sub,
+        endsIn: Math.max(0, this.deadline - now),
+        round: this.round,
+        winRounds: ARENA.WIN_ROUNDS,
+        floodActive: this.sub === 'play' && now >= this.floodAt,
+        roundWinner: this.roundWinner,
+        spectator: this.bets.phoneInfo(...this.spectatorArgs()),
+      },
+    };
+  }
+
+  /** Eigene Werte fürs Handy (Leben, Siege, Power-ups, eigene Wette) – nur bei Änderung */
+  privateFor(id: string): PrivateState {
+    const p = this.players.get(id);
+    return p ? { kind: 'arena', state: { alive: p.alive, wins: p.wins, bombs: p.bombs, range: p.range, speed: p.speed, spec: this.bets.own(id) } } : null;
+  }
+
   snapshot(): MiniSnapshot {
     const now = Date.now();
     const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -523,7 +551,7 @@ export class ArenaGame implements MiniGame {
           ]),
         ),
         roundWinner: this.roundWinner,
-        spectator: this.bets.info(this.alive(), this.round, this.sub === 'play' && !this.endAt, this.sub === 'play' || this.sub === 'countdown' ? undefined : this.roundWinner),
+        spectator: this.bets.info(...this.spectatorArgs()),
       },
     };
   }

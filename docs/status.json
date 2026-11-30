@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30T14:18+00:00",
+  "updated": "2026-11-30T16:06",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
@@ -9,16 +9,8 @@
     {
       "type": "in Arbeit · Claude",
       "kind": null,
-      "title": "Lasttest (lokal) + Netz-Robustheit",
-      "detail": "12 Bots, Paketgrößen und -raten, Server-CPU/Speicher, Reconnect-Szenarien automatisiert; Messung mit echten Handys bleibt für Marlon",
-      "branch": "claude/magical-faraday-f881v6",
-      "since": "2026-11-30"
-    },
-    {
-      "type": "in Arbeit · Claude",
-      "kind": null,
-      "title": "Party-Modus 3.0 Stufe 2: mehrere Bretter",
-      "detail": "Hafenstadt bei Nacht und Berghütte neben dem Gartenfest, eigener Wege-Graph, Brett-Wahl mit Vorschaubild",
+      "title": "Bowling: Drall per Handgelenk",
+      "detail": "Handgelenk beim Schwung drehen = Links-/Rechtsdrall, Kugel biegt sichtbar ab (Pocket), Live-Anzeige am Handy, Drall-Spur am TV, test:bowling",
       "branch": "claude/magical-faraday-f881v6",
       "since": "2026-11-30"
     }
@@ -30,10 +22,9 @@
       "size": "XL",
       "kind": null,
       "title": "Party-Modus 3.0 – der „große Modus“ à la Mario Party / Lego Party",
-      "detail": "Es gibt schon ein Spielbrett „Ferienhaus“ (Party-Abfahrt in der Lobby: 3/5/8 Runden, gleichzeitig würfeln, Münzen/Cocktails, Bar, Strandladen mit 4 Items, Gabelung, Duell „Teilen oder Klauen“, nach jeder Runde ein Minispiel, Finale Mord/Verräter, Bonus-Cocktails, Tageszeit, Nachzügler, Fortsetzen). Marlon hat es noch nie gespielt und wünscht sich einen großen Modus à la Mario Party / Lego Party, 2D reicht, Zieldauer ≈ 45 Minuten. Reihenfolge der Stufen unten ist der Vorschlag. Stufe 1 „Kurzparty 45 min“ sowie Stufe 3+4 (Mechaniken, Präsentation) in #132.",
+      "detail": "Es gibt schon ein Spielbrett „Ferienhaus“ (Party-Abfahrt in der Lobby: 3/5/8 Runden, gleichzeitig würfeln, Münzen/Cocktails, Bar, Strandladen mit 4 Items, Gabelung, Duell „Teilen oder Klauen“, nach jeder Runde ein Minispiel, Finale Mord/Verräter, Bonus-Cocktails, Tageszeit, Nachzügler, Fortsetzen). Marlon hat es noch nie gespielt und wünscht sich einen großen Modus à la Mario Party / Lego Party, 2D reicht, Zieldauer ≈ 45 Minuten. Reihenfolge der Stufen unten ist der Vorschlag. Stufe 1 „Kurzparty 45 min“, Stufe 2 (drei Bretter: Gartenfest, Hafenstadt bei Nacht, Berghütte) sowie Stufe 3+4 (Mechaniken, Präsentation) in #132.",
       "steps": [
-        "Stufe 0 · Testabend mit dem bestehenden Brett (3 Runden, Bots dazu) – Marlon kennt den Modus noch nicht; Feedback entscheidet, was Stufe 2–4 wirklich braucht.",
-        "Stufe 2 · Mehrere Bretter als Themenwelten: Ferienhaus (jetzt), Strandpromenade/Hafen, Berghütte am Rhein – je eigener Wege-Graph (BOARD_FIELDS verallgemeinern), eigene Ereignisse und Deko, Brett-Wahl in der Lobby. ← Claude",
+        "Stufe 0 · Testabend mit den Brettern (3 Runden, Bots dazu) – Marlon kennt den Modus noch nicht; Feedback entscheidet, was als Nächstes kommt.",
         "Stufe 5 · Formate: Team-Party (feste 2er-Teams), Saison über mehrere Abende, Handicap für Neulinge."
       ]
     },
@@ -70,6 +61,16 @@
     }
   ],
   "done": [
+    {
+      "title": "Party-Modus 3.0 Stufe 2: drei Bretter – Gartenfest, Hafenstadt bei Nacht (Fähre, Nebelhorn, Möwe) und Berghütte (Seilbahn, Steinschlag, Nebel), eigener Wege-Graph je Brett, Brett-Wahl mit Vorschaubild (Standard Zufall)",
+      "pr": 132,
+      "date": "2026-11-30"
+    },
+    {
+      "title": "Lasttest (lokal) + Netz-Robustheit: npm run lasttest (12 Bots, Paketgrößen/-raten, CPU/RAM, Event-Loop), lasttest:reconnect (WLAN-Loch, Bildschirm aus, App-Wechsel), Ergebnisse in docs/lasttest.md",
+      "pr": 132,
+      "date": "2026-11-30"
+    },
     {
       "title": "Neues Spiel: 🧨 Bombenentschärfer (à la Keep Talking) – Bombe am TV, Handbuch auf die Experten-Handys verteilt, 6 Modultypen",
       "pr": 132,
@@ -779,8 +780,8 @@
       "notes": "„Physik anpassen, Blöcke verschieben sich unten komisch“ (24.11.) → gemeinsame Stapelphysik mit Kofferpacken: abgestützte Türme verrutschen auch nach ▼ nicht mehr, Hochkant-Surfbrett steht, Überhänge kippen statt schräg einzuschlafen (#122) · vorher: Kanten-Raster, Landevorschau, seitlich unter Überhänge schieben, Lock-Delay"
     },
     "bowling": {
-      "status": "umgesetzt",
-      "notes": "Titel ohne „Strand“ (#122) · vorher: Handy zeigt nach jedem Wurf Kurve, Kraft vs. Ideal, Richtung + Tipp"
+      "status": "in Arbeit",
+      "notes": "„Spin fehlt – Handy mit Handgelenk drehen sollte Links- oder Rechtsdrall geben“ (30.11.) → wird gebaut · vorher: Titel ohne „Strand“ (#122) · vorher: Handy zeigt nach jedem Wurf Kurve, Kraft vs. Ideal, Richtung + Tipp"
     },
     "boule": {
       "status": "umgesetzt",
@@ -953,8 +954,8 @@
       "status": "umgesetzt"
     },
     {
-      "title": "Größerer Party-Modus à la Mario Party / Lego Party (Ausbaustufen des Spielbretts, eigene Minispiele wie Wackelturm aufs Brett) → Stufe 1 Kurzparty (#132), Stufe 3+4 in Arbeit",
-      "status": "in Arbeit"
+      "title": "Größerer Party-Modus à la Mario Party / Lego Party (Ausbaustufen des Spielbretts, eigene Minispiele wie Wackelturm aufs Brett) → Stufe 1 Kurzparty, Stufe 2 drei Bretter, Stufe 3+4 Mechaniken/Präsentation (#132); offen: Stufe 5 Formate",
+      "status": "umgesetzt"
     },
     {
       "title": "Knöpfe/Bedienelemente am Handy besser sichtbar und bedienbar (Abbrechen-Knopf im Spiel darf durchsichtig bleiben) → Styleguide, ≥ 48 px, Kontrast, Haptik (#132)",

@@ -194,7 +194,7 @@ const err = R.startSingle('sprint');
 await sleep(120);
 eq('VIP startet ein Spiel, obwohl Ben noch übt', [err ?? null, anna.phase !== 'lobby'], [null, true]);
 eq('Im Spiel zeigt niemand „übt noch“', learners(anna), []);
-const inGame = anna.live?.intro?.ids ?? anna.live?.inGame ?? [];
+const inGame = anna.live?.intro?.ids ?? anna.meta?.inGame ?? [];
 eq('Ben spielt ganz normal mit', inGame.includes(ben2.id), true);
 ben2.s.emit('player:onboarding', true);
 await sleep(60);

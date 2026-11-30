@@ -2,6 +2,7 @@ import type { GolfBallPub, GolfFx, GolfFxKind, GolfState, MiniSnapshot, SkipInfo
 import { GOLF, GOLF_HOLES, type GolfBody, golfFreeSpot, golfIdealPutt, golfOnTee, golfPowerToSpeed, golfSkipScore, golfStep, golfWalls } from '../shared/golf';
 import { playerColor } from '../shared/players';
 import { type MiniCtx, type MiniGame, Timers, asRecord, endsIn, groupByScore, shuffle, waitLabel } from './minigame';
+import { FxWindow } from './fxwindow';
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const num = (v: unknown, def = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : def);
@@ -44,6 +45,8 @@ export class GolfGame implements MiniGame {
   private scores: Record<string, (number | null)[]> = {};
   private fx: GolfFx[] = [];
   private fxSeq = 0;
+  /** Im Stand nur die Effekte der letzten Sekunde (Lasttest-Ticket 4, server/fxwindow.ts) */
+  private fxWin = new FxWindow();
   private walls: number[][] = [];
   private doneAt = 0;
   private playStart = 0;
@@ -294,6 +297,7 @@ export class GolfGame implements MiniGame {
   private addFx(id: string, k: GolfFxKind, x: number, y: number, n?: number) {
     this.fx.push({ seq: ++this.fxSeq, id, k, x: r1(x), y: r1(y), ...(n !== undefined ? { n } : {}) });
     if (this.fx.length > 16) this.fx.splice(0, this.fx.length - 16);
+    this.fxWin.stamp(this.fxSeq);
   }
 
   /**
@@ -473,7 +477,7 @@ export class GolfGame implements MiniGame {
         balls,
         scores: this.scores,
         par: GOLF_HOLES.slice(0, this.holeCount).map((h) => h.par),
-        fx: this.fx,
+        fx: this.fxWin.recent(this.fx),
         ...(this.ended ? { ended: true } : {}),
       },
     };

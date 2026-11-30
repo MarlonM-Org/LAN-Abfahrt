@@ -300,6 +300,24 @@ export interface SuessStats {
   catches: number;
 }
 
+/**
+ * Süßigkeiten-Klau am Handy (`phoneSnapshot()`, Lasttest-Ticket 3): Phase, Uhr, Fortschritt, Wächter-Positionen (Warnung
+ * „Wächter in der Nähe“), die dickste Beute (Hinweis für Wächter) und die Punkte (Zuschauer-Leiste) – keine Süßigkeiten,
+ * Ereignisse, Naschkatzen-Positionen.
+ */
+export type SuessPhone = Pick<SuessState, 'sub' | 'endsIn' | 'round' | 'rounds' | 'target' | 'total' | 'outcome' | 'points'> & {
+  guards: Record<string, { x: number; y: number }>;
+  /** Naschkatze mit der meisten Beute draußen (nicht im Versteck, nicht geschnappt) – null = niemand trägt etwas */
+  fat: { id: string; carry: number; x: number; y: number } | null;
+};
+/** Süßigkeiten-Klau: eigene Rolle und Werte (`privateFor`) */
+export type SuessPrivate = {
+  stats: SuessStats;
+} & (
+  | { role: 'thief'; thief: Pick<SuessThief, 'x' | 'y' | 'carry' | 'state' | 'respawnIn' | 'safe'> }
+  | { role: 'guard'; guard: Pick<SuessGuard, 'sprinting' | 'sprintLeft'> }
+);
+
 export interface SuessState {
   sub: 'intro' | 'play' | 'roundEnd' | 'over';
   endsIn: number;

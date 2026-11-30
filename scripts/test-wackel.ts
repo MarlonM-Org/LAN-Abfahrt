@@ -250,8 +250,21 @@ Math.random = () => {
 function newGame(stage: WackelPick, ids = ['a', 'b'], extra: Partial<MiniCtx> = {}, choice: WackelChoice = { stage }) {
   vts = [];
   const results: MiniResult[] = [];
-  const ctx: MiniCtx = { onChange() {}, finish: (r) => results.push(r), isConnected: () => true, nameOf: (id) => id, mode: 'arcade', ...extra };
+  // Wie der TV: jeder gesendete Stand trägt nur die Effekte der letzten Sekunde – was er dabei sieht, sammeln
+  let ref: WackelGame | null = null;
+  const seen = new Map<number, WackelFx>();
+  const ctx: MiniCtx = {
+    onChange() {
+      if (ref) for (const f of (ref.snapshot() as { kind: 'wackel'; state: WackelState }).state.fx) seen.set(f.seq, f);
+    },
+    finish: (r) => results.push(r),
+    isConnected: () => true,
+    nameOf: (id) => id,
+    mode: 'arcade',
+    ...extra,
+  };
   const game = new WackelGame(ids, ctx, choice);
+  ref = game;
   const g = game as any;
   const snap = () => (game.snapshot() as { kind: 'wackel'; state: WackelState }).state;
   const P = (id: string) => g.players.get(id);
@@ -273,7 +286,8 @@ function newGame(stage: WackelPick, ids = ['a', 'b'], extra: Partial<MiniCtx> = 
       Matter.Body.setVelocity(b, { x: 0, y: 0 });
     }
   };
-  const fx = () => snap().fx as WackelFx[];
+  /** Effekte, die der TV zuletzt gesehen hat (so viele wie früher im Ringpuffer jedes Stands) */
+  const fx = () => [...seen.values()].slice(-14);
   return { game, g, snap, P, torso, head, play, place, results, fx };
 }
 

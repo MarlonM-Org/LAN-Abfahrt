@@ -1,4 +1,4 @@
-import type { KartCar, KartItem, KartState } from '../../shared/types';
+import type { KartCar, KartItem, KartPhone } from '../../shared/types';
 import { KART, type KartInput, type KartPhys, type Track, getTrack, stepKart, wrapAngle } from '../../shared/kart';
 import { rttMs, serverNow } from '../timesync';
 
@@ -65,7 +65,7 @@ const physOf = (c: KartCar): KartPhys => ({
 
 export class KartWorld {
   readonly track: Track;
-  state: KartState | null = null;
+  state: KartPhone | null = null;
   private snaps: Snap[] = [];
   private own: Own | null = null;
   /** Diagnose: Größe der letzten Korrekturen der Vorhersage (Pixel) */
@@ -86,7 +86,7 @@ export class KartWorld {
   }
 
   /** Neuer Stand vom Server */
-  onSnapshot(st: KartState) {
+  onSnapshot(st: KartPhone) {
     this.state = st;
     const last = this.snaps[this.snaps.length - 1];
     if (last && st.t <= last.t) {
@@ -102,7 +102,7 @@ export class KartWorld {
   }
 
   /** Eigenes Kart: ab dem Server-Stand mit den Eingaben seit damals neu rechnen */
-  private reconcile(st: KartState) {
+  private reconcile(st: KartPhone) {
     const o = this.own;
     if (!o) return;
     const car = st.karts[o.id];
