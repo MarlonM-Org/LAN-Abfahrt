@@ -290,7 +290,8 @@ Der Ton läuft nur am Laptop/TV. Drei Quellen (`server/liederton.ts`), alles wei
 | Knopf | Taste | Wirkung |
 | --- | --- | --- |
 | Spiel abbrechen | `Esc` 2× | laufendes Spiel beenden → zurück in die Lobby |
-| Weiter | `Enter` / `Leertaste` | wie „Weiter“ des VIP (Ergebnis, Date-Night-Karte, Stille-Post-Vorführung, Diskussion im Mörderspiel) |
+| Weiter | `Enter` / `Leertaste` | wie „Weiter“ des VIP (Ergebnis, Date-Night-Karte, Stille-Post-Vorführung, Diskussion im Mörderspiel) – läuft gerade eine Wiederholung oder das Best of, wird nur die übersprungen |
+| Best of | `H` | Highlights des Abends: die 5 besten Wiederholungen (Lobby/Ergebnis), `Enter` = nächster Clip, `Esc` = Ende |
 | Bots entfernen | – | alle Bots rauswerfen (nur in der Lobby) |
 | Spiel wählen | `A` | Arcade-Auswahl mit allen Spielen (Icons, Spielerzahl, Stimmen), sortierbar: Getestet zuerst · A–Z · Kategorien, ☆ bzw. `F` = Favorit (steht oben). Klick oder Pfeiltasten + `Enter` startet, `Esc`/`A` schließt; „Zufall“ und „Meiste Stimmen“. Ausgegraut = passt nicht zur Spielerzahl (nur in der Lobby) |
 | Spieler (oben links) | `P` | Spielerliste mit online/offline, einzelne Spieler oder „Alle entfernen“ (auch während eines Spiels) |
@@ -308,6 +309,23 @@ Der Server nimmt diese Befehle **nur von Verbindungen an, die vom Laptop selbst 
 - Bleibt ein gehaltener Stick (oder Lenkung/Richtung) **0,7 s ohne Nachschub** – z. B. Bildschirm gesperrt, während der Daumen draufliegt –, lässt der Server ihn los. Niemand läuft mehr minutenlang gegen die Wand.
 
 Zum Testen lassen sich die Zeiten verkürzen: `VIP_GRACE_MS=15000 AUTO_CONTINUE_MS=5000 npm run dev`.
+
+## Highlights & Wiederholungen
+
+Der TV puffert in den Echtzeit-Spielen ohnehin die letzten ~8 s an Server-Ständen (`SnapBuffer`, `client/host/interp.ts`). Daraus spielt `client/host/replay.ts` an **natürlichen Pausen** den entscheidenden Moment nochmal ab – in Zeitlupe mit Tempo-Rampe (zügig hinein, ganz langsam am Moment), Kamera-Zoom auf die Stelle, Kinobalken mit „◀◀ WIEDERHOLUNG“, Titel und Zeile (Overlay-Szene `ReplayScene`) und einer Sprecher-Ansage. Die Szene zeichnet währenddessen einfach aus denselben alten Ständen (inkl. Effekten und Tönen), der Server läuft normal weiter – die Wiederholung passt in die Pause bis zur nächsten Runde; endet das Spiel, wartet nur der TV-Wechsel zum Ergebnis kurz (höchstens 6,5 s, Handys sind schon weiter). Am Laptop überspringt `Enter`/`Leertaste`. Nie in der Aufwärmrunde.
+
+| Spiel | Moment | Wann |
+| --- | --- | --- |
+| Smash-Arena | letzter K.O. (wer wen von der Bühne haut), Kamera folgt dem Fliegenden | Spielende |
+| Bogen-Arena | letzter Treffer der Runde (Pfeil, Kopfsprung, Farbbeutel) | jedes Rundenende |
+| Sumo-Steg | letzter Rauswurf („PLATSCH!“, wer geschubst hat) | jedes Rundenende |
+| Bomben-Arena | letztes K.O. (weggesprengt, eigene Bombe, Presse) | jedes Rundenende |
+| Kart-Rennen | Zieleinlauf des Siegers von oben – „FOTOFINISH!“ (Platz 2 < 1,5 s dahinter) bzw. „AUF DER LINIE!“ (kurz vorher noch nicht vorn); auch im Splitscreen | Rennende |
+| Waschbär-Bande | Volltreffer (≥ 50 Schaden oder K.O.) und Selbsttreffer (≥ 20) – als **Bild im Bild** unten in der Ecke, die vom Waschbären am Zug weiter weg ist; das Spiel läuft weiter. Ohne K.O. höchstens alle 25 s | beim nächsten Zug |
+
+Bild im Bild: Ein Ringpuffer nimmt das TV-Bild klein auf (12 Bilder/s, 9 s, `PipRecorder`), das Fenster spielt den Moment in Zeitlupe ab. Neue Spiele: `new Replay(scene, { kind, juice, onStart, onEnd, onTick })` in `create()` anlegen und an der Pause `replay.play(buf, { at, focus, title, sub, say, score })` aufrufen; die Szene muss in `update()` nur weiter aus `buf.sample()` zeichnen (Objekte, die sonst aus dem neuesten Stand entstehen, während `replay.active` aus dem gezeigten Stand).
+
+**Best of:** Jede Wiederholung wird nebenbei als kleine Bildfolge (WebP, ~1 MB, höchstens 18 im Speicher der TV-Seite) mit einer Wertung gespeichert (Fotofinish > Überholen auf der Linie > letzter K.O. > Selbsttreffer > …). Vor der Siegerehrung einer **Party** bzw. eines **Turniers** laufen automatisch die 5 besten Momente daraus („PLATZ 5 … PLATZ 1“, ab 2 Clips), am Ende des Abends am Laptop mit **H**. Ein Neuladen der TV-Seite leert die Sammlung.
 
 ## Auf den Fernseher bringen
 
