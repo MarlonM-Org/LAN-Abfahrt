@@ -10,7 +10,7 @@
  * Liest nur den Zustand aus `store.ts` – in `main.ts` genügt `initSpectatorOverlay()`.
  */
 import type { GameState, PlayerPublic } from '../../shared/types';
-import { AV_W, drawAvatar } from '../../shared/avatar';
+import { AV_W, drawAvatar, lookKey } from '../../shared/avatar';
 import { type EmoteDef, type SpectatorInfo, emoteDef } from '../../shared/spectator';
 import { drawDeepFried } from '../../shared/emoteArt';
 import { bus } from './store';
@@ -87,7 +87,7 @@ function spectatorOf(s: GameState): SpectatorInfo | null {
 const nameOf = (s: GameState, id: string) => s.players.find((p) => p.id === id)?.name ?? '?';
 
 function portrait(p: PlayerPublic): string {
-  const key = `${p.id}:${JSON.stringify(p.look)}`;
+  const key = `${p.id}:${lookKey(p.look)}`;
   let url = portraits.get(key);
   if (!url) {
     const c = document.createElement('canvas');

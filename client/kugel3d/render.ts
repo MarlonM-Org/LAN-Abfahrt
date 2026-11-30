@@ -1,5 +1,5 @@
 import type { Look } from '../../shared/types';
-import { AV_H, AV_W, drawAvatar } from '../../shared/avatar';
+import { AV_H, AV_W, drawAvatar, lookKey } from '../../shared/avatar';
 import { KUG, type KugelCourse, cellX, cellY, distToPath, routePoint } from '../../shared/kugel';
 import { seeded } from '../../shared/balance';
 import { Pix } from '../art/pix';
@@ -181,7 +181,7 @@ function assetsFor(seed: number, course: KugelCourse): Assets {
 const figs = new Map<string, Pix>();
 /** Die Figur von hinten (Hinterkopf mit Haaren, Arme zum Balancieren seitlich) */
 function figureBack(look: Look): Pix {
-  const key = `${look.skin}_${look.hair}_${look.hairStyle}_${look.shirt}`;
+  const key = lookKey(look);
   let p = figs.get(key);
   if (!p) {
     p = new Pix(AV_W, AV_H);

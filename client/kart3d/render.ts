@@ -1,6 +1,6 @@
 import type { KartPhone, Look } from '../../shared/types';
 import { KART, KART_TRACKS, type TrackDef, getTrack, wrapAngle } from '../../shared/kart';
-import { AV_H, AV_W, SHIRTS, drawAvatar } from '../../shared/avatar';
+import { AV_H, AV_W, SHIRTS, drawAvatar, lookKey } from '../../shared/avatar';
 import { type KartProp, OFFROAD_DUST, paintKartOutside, paintKartScene } from '../art/kart';
 import { neonOff } from '../art/kartDeko';
 import { bananaPeel, crow, itemBox, kartBomb } from '../art/kartsprites';
@@ -268,7 +268,7 @@ function kartBody(color: string, step: number): Pix {
 
 /** `back`: Fahrer von hinten gesehen – Hinterkopf mit Haaren statt Gesicht */
 function portrait(look: Look, back = false): Pix {
-  const key = `pt_${look.skin}_${look.hair}_${look.hairStyle}_${look.shirt}_${look.beard ?? 0}${back ? '_b' : ''}`;
+  const key = `pt_${lookKey(look)}${back ? '_b' : ''}`;
   return cached(key, () => {
     const full = new Pix(AV_W, AV_H);
     drawAvatar(full.g, look, 0, 0, 1, back ? { view: 'back' } : undefined);

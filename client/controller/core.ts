@@ -1,7 +1,7 @@
 import { io } from 'socket.io-client';
 import type { Look, PhoneGameState, PlayerPublic, PrivateState, Team } from '../../shared/types';
 import type { PhoneOrientation } from '../../shared/games';
-import { AV_H, AV_W, drawAvatar, randomLook, sanitizeLook } from '../../shared/avatar';
+import { AV_H, AV_W, type AvatarPose, drawAvatar, randomLook, sanitizeLook } from '../../shared/avatar';
 import { TEAM_INFO } from '../../shared/flunky';
 import { playerColor } from '../../shared/players';
 
@@ -119,10 +119,10 @@ export function avatarCanvas(scale: number, look?: Look) {
   return c;
 }
 
-export function paintAvatar(c: HTMLCanvasElement, l: Look) {
+export function paintAvatar(c: HTMLCanvasElement, l: Look, pose?: AvatarPose) {
   const ctx = c.getContext('2d')!;
   ctx.clearRect(0, 0, c.width, c.height);
-  drawAvatar(ctx, l, 0, 0, Number(c.dataset.scale));
+  drawAvatar(ctx, l, 0, 0, Number(c.dataset.scale), pose);
 }
 
 /** Button, der schon beim Berühren auslöst (schneller als click) */

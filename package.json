@@ -16,6 +16,7 @@
     "domain": "tsx scripts/domain.ts",
     "test:music": "tsx scripts/test-music.ts",
     "render:music": "tsx scripts/render-music.ts",
+    "musik:paket": "tsx scripts/musik-paket.ts",
     "test:bowling": "tsx scripts/test-bowling.ts",
     "test:darts": "tsx scripts/test-darts.ts",
     "test:golf": "tsx scripts/test-golf.ts",
@@ -51,7 +52,8 @@
     "test:bombe": "tsx scripts/test-bombe.ts",
     "test:brett": "tsx scripts/test-brett.ts",
     "test:kartoffel": "tsx scripts/test-kartoffel.ts",
-    "test:netz": "tsx scripts/test-netz.ts"
+    "test:netz": "tsx scripts/test-netz.ts",
+    "test:avatar": "tsx scripts/test-avatar.ts"
   },
   "dependencies": {
     "@fontsource/press-start-2p": "^5.3.0",

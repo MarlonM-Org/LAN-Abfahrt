@@ -6,7 +6,7 @@
  * und Szenen-Zuordnung vom Server (REST beim Start + live per Socket.IO), Szene → Song.
  */
 import type { Socket } from 'socket.io-client';
-import { type Assignment, type Song, type SongInfo, resolveSceneSong } from '../../shared/music';
+import { type Assignment, type Song, type SongInfo, resolveSceneSong, sceneChoice } from '../../shared/music';
 import { BUILTIN_INFOS, builtinSong } from '../../shared/musicBuiltin';
 import { getAssignment, getSong, listSongs } from '../music/api';
 import { SongPlayer, Synth } from '../music/player';
@@ -172,7 +172,8 @@ function pickRotating(style: string, ids: string[]): string {
 
 /** Welcher Song gehört zur Szene (ohne ihn zu starten; bei Stil-Zuordnung der nächste der Rotation)? */
 export function trackForScene(scene: string): string | null {
-  const raw = assign[scene] ?? assign.standard ?? '';
+  // Rotation pro Zuordnungswert (auch geerbt: Kategorie, Standard, Musik-Paket)
+  const raw = sceneChoice(scene, assign).raw;
   return resolveSceneSong(scene, assign, songs, (ids) => ids[((rotation.get(raw) ?? -1) + 1) % ids.length]);
 }
 
@@ -180,7 +181,7 @@ let playToken = 0;
 /** Song zur Szene (neu) starten. `refresh`: gleicher Song erneut laden (nach Änderung in der Werkstatt) */
 async function playScene(scene: string, refresh = false) {
   if (!synth || !player) return;
-  const raw = assign[scene] ?? assign.standard ?? '';
+  const raw = sceneChoice(scene, assign).raw;
   const id = resolveSceneSong(scene, assign, songs, (ids) => pickRotating(raw, ids));
   if (id === currentSongId && !refresh && player.playing) return;
   const token = ++playToken;
@@ -204,7 +205,7 @@ async function playScene(scene: string, refresh = false) {
   notify();
 }
 
-/** Szene wechseln → passende Musik (Zuordnung → Standard → eingebauter Loop) */
+/** Szene wechseln → passende Musik (Zuordnung der Szene → Kategorie → Standard → Musik-Paket → eingebauter Loop) */
 export function setScene(scene: string) {
   wantedScene = scene;
   if (previewing) return;

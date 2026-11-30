@@ -3,7 +3,7 @@
  * und Sprung in die Musik-Werkstatt. Eigenständiges DOM-Overlay (eigener Container, Taste M),
  * damit es sich nicht mit anderen TV-Overlays in die Quere kommt.
  */
-import { ASSIGN_SCENES, STYLES, isActiveOverride, libraryEntries, songLabel } from '../../shared/music';
+import { ASSIGN_SCENES, STYLES, isActiveOverride, isCategoryKey, libraryEntries, sceneCategory, songLabel } from '../../shared/music';
 import { assignScene } from '../music/api';
 import {
   getAssign, getCurrentSongId, getFxVolume, getMusicVolume, getScene, getSongs, getVolume, isMuted, isPreviewing,
@@ -221,7 +221,7 @@ function render() {
     std.addEventListener('click', () => void assignScene('standard', onStd ? null : e.id).catch(alertErr));
     const origin = e.original
       ? ` · eingebaut, in der Werkstatt angepasst${e.original.title !== s.title ? ` (statt „${e.original.title}“)` : ''}`
-      : s.builtin ? ' · eingebaut' : s.author ? ` · von ${s.author}` : '';
+      : s.builtin ? (s.paket ? ' · eingebaut (aus dem Paket)' : ' · eingebaut') : s.author ? ` · von ${s.author}` : '';
     const row = h(
       'div', { class: `mm-song ${current === s.id ? 'playing' : ''}${e.original ? ' edited' : ''}` },
       h('div', {}, h('span', { class: 't' }, songLabel(s, songs)), h('span', { class: 'mm-badge', style: `background:${style?.color ?? '#7a5a3a'}` }, style?.name ?? s.style),
@@ -239,7 +239,7 @@ function render() {
   for (const sc of ASSIGN_SCENES) {
     const sel = h('select') as HTMLSelectElement;
     const opt = (v: string, label: string) => sel.append(h('option', { value: v }, label));
-    opt('', sc.id === 'standard' ? 'Eingebaute Loops' : 'wie Standard');
+    opt('', sc.id === 'standard' ? 'Eingebaute Loops' : isCategoryKey(sc.id) ? 'jedes Spiel sein eigener' : sceneCategory(sc.id) ? 'wie Kategorie/Standard' : 'wie Standard');
     opt('none', 'Stille');
     for (const st of STYLES) opt(`style:${st.id}`, `Stil: ${st.name} (wechselnd)`);
     for (const e of libraryEntries(songs)) opt(e.id, `♪ ${songLabel(e.play, songs)}`);

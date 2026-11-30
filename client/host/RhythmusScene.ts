@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { GameState, Look } from '../../shared/types';
 import { WORLD } from '../../shared/flunky';
-import { AV_H, AV_W, drawAvatar } from '../../shared/avatar';
+import { AV_H, AV_W, drawAvatar, lookKey } from '../../shared/avatar';
 import { RH, type RhEnde, type RhNote, type RhythmState, endeAt, rhBeatMs, rhSong, rhWertungen, rhythmusNoten, trefferQuote } from '../../shared/rhythmus';
 import * as O from '../art/objects';
 import type { Pix } from '../art/pix';
@@ -234,7 +234,7 @@ export class RhythmScene extends Phaser.Scene {
         const p = playerById(id);
         const facing = i === 0 ? 1 : -1;
         if (p) {
-          const key = ensureTex(this, `sit_${id}_${facing}`, () => sittingFrom(avatarCanvas(p.look), facing as 1 | -1));
+          const key = ensureTex(this, `sit_${lookKey(p.look)}_${facing}`, () => sittingFrom(avatarCanvas(p.look), facing as 1 | -1));
           const img = this.add.image(WORLD.W / 2 + (i === 0 ? -34 : 34), 214, key).setOrigin(0.5, 1).setScale(2).setDepth(500);
           this.seats.set(id, img);
           this.seatTags.push(this.add.existing(nameTag(this, img.x, 218, p.name.slice(0, 8))).setDepth(501));

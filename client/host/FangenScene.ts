@@ -6,6 +6,7 @@ import { paintSchlossgarten, phantomFigure, phantomMask, phantomPrints } from '.
 import { GardenAmbient } from './schlossgartenAmbient';
 import { bus, getState, playerById } from './store';
 import { figure, playAvatar } from './textures';
+import { lookKey } from '../../shared/avatar';
 import { GOLD, NameTags, ensureTex, panel, tagName, txt } from './ui';
 import { Juice } from './juice';
 import { sfx } from './sfx';
@@ -17,7 +18,6 @@ const HEAT_CSS = ['#8cc4ff', '#fff07a', '#ffb867', '#ff6a5a'];
 const PRINT_GLOW = 0xd7c8ff;
 /** Enttarntes Phantom: vor den Jägern, aber unter Glühwürmchen (800) und Namensschildern (900) */
 const REVEAL_DEPTH = 700;
-const lookId = (l: Look) => `${l.skin}_${l.hair}_${l.hairStyle}_${l.shirt}_${l.beard ?? 0}`;
 
 /** Namensschilder im nächtlichen Garten: dunkle Spielerfarben etwas aufhellen (der Punkt behält die echte Farbe) */
 function nightTag(hex: string) {
@@ -162,7 +162,7 @@ export class FangenScene extends Phaser.Scene {
       const pl = playerById(o.runner);
       if (!pl) continue;
       // Phantom mit Umhang und Dreispitz – gefangen ohne Maske (die fliegt davon), entkommen mit Maske
-      const tex = ensureTex(this, `fg_ph_${o.caught ? 'u' : 'm'}_${lookId(pl.look)}`, () => phantomFigure(pl.look, { mask: !o.caught }));
+      const tex = ensureTex(this, `fg_ph_${o.caught ? 'u' : 'm'}_${lookKey(pl.look)}`, () => phantomFigure(pl.look, { mask: !o.caught }));
       const f = this.add.container(o.x, o.y + 6, [this.add.ellipse(0, -1, 16, 5, 0x000000, 0.3), this.add.image(0, 0, tex).setOrigin(0.5, 1)]);
       const glow = this.add.circle(o.x, o.y, 14, o.caught ? 0xe0402f : 0xa58cff, 0.35).setBlendMode(Phaser.BlendModes.ADD);
       this.tweens.add({ targets: glow, scale: 1.6, alpha: 0.1, duration: 500, yoyo: true, repeat: -1 });

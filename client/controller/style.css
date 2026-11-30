@@ -102,9 +102,25 @@ input[type='text'] {
 }
 input::placeholder { color: #b89a70; }
 
-.picker { display: grid; grid-template-columns: 1fr auto minmax(86px, 104px) auto; gap: 8px; align-items: center; }
-.picker span.value { min-width: 0; text-align: center; white-space: nowrap; color: var(--red); }
-.picker button { min-width: var(--tap); min-height: var(--tap); padding: 0; font-size: 13px; }
+/* Avatar-Editor (screens/lobby.ts buildEdit): Vorschau (antippen = drehen) neben Name + Zufall, Reiter Figur/Style,
+   je Reiter fünf Zeilen ‹ Wert › – passt ohne Scrollen auf 360 × 640 */
+.av-edit { display: flex; flex-direction: column; gap: 8px; }
+.av-top { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: stretch; }
+button.av-preview { position: relative; padding: 6px 10px; display: flex; align-items: center; justify-content: center; }
+.av-turn { position: absolute; right: 4px; bottom: 2px; font-size: 13px; line-height: 1; color: var(--ink-soft); }
+.av-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; justify-content: flex-end; }
+.av-side label { font-size: 9px; }
+.av-side input[type='text'] { padding: 10px; }
+.av-tabs .mode-tab { font-size: 10px; padding: 10px 4px; }
+.pickers { display: flex; flex-direction: column; gap: 6px; }
+.picker { display: grid; grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap); gap: 6px; align-items: stretch; }
+.picker button { min-width: var(--tap); min-height: var(--tap); padding: 0; font-size: 16px; }
+.pk-mid { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; line-height: 1.5;
+  background: var(--paper-light); border: 3px solid var(--paper-dark); }
+.pk-mid small { font-size: 7px; color: var(--ink-soft); letter-spacing: 1px; text-transform: uppercase; }
+.pk-val { display: flex; align-items: center; gap: 6px; max-width: 100%; }
+.picker span.value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--red); font-size: 10px; }
+.pk-sw { display: inline-block; flex: none; width: 10px; height: 10px; border: 2px solid var(--outline); }
 
 /* ================================================================ Knöpfe – Styleguide
    Vier Sorten, überall gleich (Kontrast der Schrift in Klammern, Schatten zählt nicht mit):
