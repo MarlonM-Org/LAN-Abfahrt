@@ -4,6 +4,7 @@ import type { GameState } from '../../shared/types';
 import { bus, getState } from './store';
 import { installArcadePicker } from './arcadePicker';
 import { hdFactor, setHdFactor } from './hd';
+import { highlightCount, playBestOf, skipReplay, stopBestOf } from './replay';
 
 /**
  * Steuerung direkt am Laptop (Maus + Tastatur), falls kein Handy-VIP mehr da ist.
@@ -15,6 +16,8 @@ import { hdFactor, setHdFactor } from './hd';
  *   A               Arcade-Auswahl: beliebiges Spiel per Maus/Tastatur starten (im Ergebnis: anderes Spiel)
  *   L               Lobby: Leaderboard des Abends groß ein-/ausblenden
  *   S               Zug/Phase überspringen (wie das VIP-Menü am Handy) – nur in Zug-/Warte-Phasen
+ *   H               Highlights des Abends: Best of der 5 besten Wiederholungen (Lobby/Ergebnis)
+ *   Enter / Leertaste  während einer Wiederholung bzw. im Best of: überspringen (Esc beendet das Best of)
  *   Auflösung ×1/×2  Render-Auflösung der TV-Seite (hd.ts) – lädt die Seite neu
  */
 const HIDE_MS = 3500;
@@ -61,9 +64,10 @@ export function installHostControls(socket: Socket) {
       <button data-cmd="menu" tabindex="-1" hidden>Anderes Spiel (A)</button>
       <button data-cmd="board" tabindex="-1">Leaderboard (L)</button>
       <button data-cmd="resetSession" tabindex="-1">Leaderboard zurücksetzen</button>
+      <button data-local="bestof" tabindex="-1" title="Die 5 besten Wiederholungen des Abends (Taste H)">Best of (H)</button>
       <button data-local="hd" tabindex="-1" title="Render-Auflösung: ×2 = 960 × 540 (glattere Bewegung, Welt bleibt 480 × 270) – lädt die TV-Seite neu">Auflösung ×${hdFactor()}</button>
     </div>
-    <div class="hc-keys">Esc 2× = abbrechen · Enter = weiter / jetzt starten / nochmal · S = überspringen · A = Spiel wählen · L = Leaderboard</div>
+    <div class="hc-keys">Esc 2× = abbrechen · Enter = weiter / jetzt starten / nochmal / Wiederholung überspringen · S = überspringen · A = Spiel wählen · L = Leaderboard · H = Best of</div>
     <div class="hc-msg"></div>
   `;
   document.body.append(root);
@@ -121,6 +125,8 @@ export function installHostControls(socket: Socket) {
     }, ARM_MS);
   };
   const cont = () => {
+    // Läuft eine Wiederholung (oder das Best of)? Dann nur die überspringen
+    if (skipReplay()) return;
     const st = getState();
     // Ergebnis eines Einzelspiels: Enter = Nochmal (gleiches Spiel, gleiche Leute)
     if (st?.phase === 'results' && st.nochmal) return again();
@@ -163,6 +169,15 @@ export function installHostControls(socket: Socket) {
   btn('menu').addEventListener('click', () => picker.toggle(true));
   btn('board').addEventListener('click', () => send('board'));
   btn('resetSession').addEventListener('click', resetSession);
+  // Best of: die besten Wiederholungen des Abends (nur zwischen den Spielen)
+  const bestBtn = root.querySelector<HTMLButtonElement>('button[data-local="bestof"]')!;
+  const bestOf = () => {
+    const phase = getState()?.phase;
+    if (phase !== 'lobby' && phase !== 'results') return say('Best of geht in der Lobby oder im Ergebnis.');
+    if (!highlightCount()) return say('Noch keine Wiederholungen heute – erst spielen!');
+    if (!playBestOf({ title: 'BEST OF DES ABENDS' })) say('Best of geht gerade nicht.');
+  };
+  bestBtn.addEventListener('click', bestOf);
   // Render-Auflösung umschalten (lädt die Seite neu; ein laufendes Spiel läuft am Server weiter)
   root.querySelector<HTMLButtonElement>('button[data-local="hd"]')!.addEventListener('click', () => setHdFactor(hdFactor() === 2 ? 1 : 2));
 
@@ -172,6 +187,7 @@ export function installHostControls(socket: Socket) {
     if (document.querySelector('#musik-menu-root .open, #musik-menu-root [data-open="1"]') || isMusicMenuOpen()) return;
     if (e.key === 'Escape') {
       e.preventDefault();
+      if (stopBestOf()) return;
       abort();
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -183,6 +199,11 @@ export function installHostControls(socket: Socket) {
       e.preventDefault();
       show();
       skip();
+    } else if ((e.key === 'h' || e.key === 'H') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable]')) return;
+      e.preventDefault();
+      show();
+      bestOf();
     } else if (e.key === 'l' || e.key === 'L') {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -224,6 +245,7 @@ export function installHostControls(socket: Socket) {
     btn('resetSession').disabled = (phase !== 'lobby' && phase !== 'results') || !s?.session.games;
     btn('resetSession').textContent = resetArmedUntil > Date.now() ? 'Wirklich zurücksetzen?' : 'Leaderboard zurücksetzen';
     btn('resetSession').classList.toggle('armed', resetArmedUntil > Date.now());
+    bestBtn.disabled = (phase !== 'lobby' && phase !== 'results') || !highlightCount();
   }
   bus.on('state', (s: GameState) => update(s));
   update();

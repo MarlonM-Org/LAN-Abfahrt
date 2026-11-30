@@ -50,7 +50,8 @@ export class SnapBuffer<S> {
   /** Serverzeit − performance.now(), geschätzt über die schnellsten Pakete */
   private offset: number | null = null;
   private replayUntil = 0;
-  private replayRate = 1;
+  /** Tempo der laufenden Wiederholung (die Regie in `replay.ts` stellt es pro Bild für die Zeitlupen-Rampe nach) */
+  replayRate = 1;
   private queue: { t: number; fn: () => void }[] = [];
   /** Typischer Abstand zweier Stände (Serverzeit, ms) – Pausen über 120 ms (Spiel ruht) zählen nicht */
   private gap = 40;
@@ -114,6 +115,34 @@ export class SnapBuffer<S> {
     this.playT = Math.max(first, fromT);
     this.replayUntil = toT;
     this.replayRate = rate;
+  }
+
+  /** Bis wann (Serverzeit) die laufende Wiederholung geht (0 = keine) */
+  get replayEnd(): number {
+    return this.replayUntil;
+  }
+
+  /** Serverzeit des ältesten Standes im Puffer */
+  get oldestT(): number {
+    return this.snaps.length ? this.snaps[0].t : 0;
+  }
+
+  /** Stände mit `t0 < t ≤ t1` (z. B. Effekte, die eine Wiederholung noch einmal abspielt) */
+  between(t0: number, t1: number): S[] {
+    const out: S[] = [];
+    for (const sn of this.snaps) if (sn.t > t0 && sn.t <= t1) out.push(sn.s);
+    return out;
+  }
+
+  /** Kopie der Stände zwischen `t0` und `t1` (mit je einem Stand Rand) – für Aufnahmen, die länger halten als der Puffer */
+  slice(t0: number, t1: number): { t: number; s: S }[] {
+    const s = this.snaps;
+    let i0 = s.findIndex((x) => x.t >= t0);
+    if (i0 < 0) return [];
+    i0 = Math.max(0, i0 - 1);
+    let i1 = s.length - 1;
+    while (i1 > i0 && s[i1 - 1].t > t1) i1--;
+    return s.slice(i0, i1 + 1).map((x) => ({ t: x.t, s: x.s }));
   }
 
   /** Wiederholung abbrechen → sofort wieder live */
