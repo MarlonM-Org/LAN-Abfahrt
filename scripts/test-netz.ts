@@ -763,7 +763,10 @@ console.log('Im Raum: Flusskontrolle – gestaute Sockets bekommen danach nur de
   check(qs <= FLOW_WINDOW && qp <= 2, `3 s Stau mit 30 Strich-Ops und 5 Tipps: ${qs} Stände, ${qp} private unterwegs`);
   const pBefore = guesser.n.private + qp;
   guesser.release();
-  await sleepMs(150);
+  // Unter Last (parallele Tests) kann der Nachschub etwas dauern: bis zu 2 s warten statt fest 150 ms
+  const caughtUp = () => mirror.applied === game.seq && guesser.priv?.kind === 'maler' && (guesser.priv.state as MalerPrivate).tries === 5;
+  for (let w = 0; w < 40 && !caughtUp(); w++) await sleepMs(50);
+  await sleepMs(100);
   check(mirror.gaps === 0 && mirror.applied === game.seq && JSON.stringify(mirror.strokes) === JSON.stringify(game.strokes), `Nachschub als Schlüsselbild: Striche lückenlos ohne „sync“ (${game.seq} Ops)`);
   const mp = guesser.priv?.kind === 'maler' ? (guesser.priv.state as MalerPrivate) : null;
   check(mp?.tries === 5 && guesser.n.private - pBefore === 1, `private: nur der neueste kommt nach (${mp?.tries ?? '?'} Tipps, ${guesser.n.private - pBefore}× nach dem Loch, ${p0} vorher)`);
