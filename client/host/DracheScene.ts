@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { GameState, Team } from '../../shared/types';
 import { TEAM_INFO } from '../../shared/flunky';
-import { DRACHE, DRACHE_CMD_TEXT, type DracheBeat, type DracheState, drClock, drSeconds } from '../../shared/drache';
+import { DRACHE, type DracheBeat, type DracheState, drClock, drSeconds } from '../../shared/drache';
 import {
   BOAT,
   DR_BANK_H,
@@ -38,8 +38,11 @@ import { sfx } from './sfx';
 import { say } from './speech';
 import { duckMusic } from './music';
 import { toLocalPerf } from '../timesync';
+import { DracheTakt, type TaktCmd } from './dracheTakt';
 
 const TEAMS: Team[] = ['A', 'B'];
+/** Kommando unter der Takt-Trommel (Wort; das Symbol davor zeichnet `DracheTakt`) */
+const CMD_CHIP: Record<'spurt' | 'ruhe' | 'end', string> = { spurt: 'SPURT', ruhe: 'RUHE', end: 'ENDSPURT' };
 /** Pixel pro Meter Strecke */
 const PXM = 6;
 /** Wasserlinie der beiden Bahnen (Gelb hinten, Blau vorn) */
@@ -47,11 +50,6 @@ const LANE_Y: Record<Team, number> = { A: 174, B: 230 };
 /** Bahn-Markierungen (Lampion-Bojen): am fernen Ufer und zwischen den Bahnen */
 const BUOY_Y = [146, 202];
 const BUOY_EVERY = 10;
-/** Takt-Leiste: Trefferlinie und Pixel pro ms */
-const BEAT_X0 = 150;
-const BEAT_X1 = 330;
-const BEAT_HIT = 176;
-const BEAT_PX = 0.05;
 /** Dauer einer Paddel-Animation (Zug + Zurückholen) in ms */
 const STROKE_MS = 620;
 const LANTERNS = ['#e8453c', '#f59a3c', '#ffd25e', '#f07aa8'];
@@ -84,8 +82,9 @@ interface BoatView {
  * Lampion-Ketten (Spiegelungen im Wasser), vorn das nahe Ufer – alles als Parallax-Ebenen, die mit der Kamera
  * vorbeiziehen. Zwei Drachenboote (Gelb hinten, Blau vorn) mit Trommler am Bug, Steuermann am Heck und den
  * Spielerfiguren als Paddler: Jeder Paddelschlag (Zähler `n` im Snapshot) zieht das Paddel sichtbar durchs Wasser.
- * Die Trommel schlägt zu den Server-Zeiten der Schläge (Uhrabgleich, `sfx('taiko')` genau geplant); oben die
- * Takt-Leiste (kommende Schläge, SPURT orange, RUHE hohl), Fortschritt, Uhr und Sync-Balken je Team.
+ * Die Trommel schlägt zu den Server-Zeiten der Schläge (Uhrabgleich, `sfx('taiko')` genau geplant); oben mittig groß
+ * der Takt (`DracheTakt`: Trommel von oben, Ring trifft im Schlag den Rand, Kommando darunter), in der Kopfzeile
+ * Fortschritt, Uhr und Sync-Balken je Team.
  * Zieleinlauf mit Feuerwerk, am Ende das Fotofinish-Bild (Bug-Positionen beim ersten Zieleinlauf).
  */
 export class DracheScene extends Phaser.Scene {
@@ -104,14 +103,13 @@ export class DracheScene extends Phaser.Scene {
   private finishText!: Phaser.GameObjects.Text;
   private startPosts: Phaser.GameObjects.Image[] = [];
   private hudG!: Phaser.GameObjects.Graphics;
-  private beatG!: Phaser.GameObjects.Graphics;
-  private drumIcon!: Phaser.GameObjects.Image;
+  private takt!: DracheTakt;
   private icons: Record<Team, Phaser.GameObjects.Image> = {} as Record<Team, Phaser.GameObjects.Image>;
   private teamText: Record<Team, Phaser.GameObjects.Text> = {} as Record<Team, Phaser.GameObjects.Text>;
   private syncText: Record<Team, Phaser.GameObjects.Text> = {} as Record<Team, Phaser.GameObjects.Text>;
   private edge: Record<Team, Phaser.GameObjects.Text> = {} as Record<Team, Phaser.GameObjects.Text>;
   private clockText!: Phaser.GameObjects.Text;
-  private cmdText!: Phaser.GameObjects.Text;
+  private losUntil = 0;
   private center!: Phaser.GameObjects.Text;
   private centerSub!: Phaser.GameObjects.Text;
   private photoG!: Phaser.GameObjects.Graphics;
@@ -166,6 +164,7 @@ export class DracheScene extends Phaser.Scene {
     this.endTitle = '';
     this.endSub = '';
     this.syncFloatAt = { A: 0, B: 0 };
+    this.losUntil = 0;
     this.juice = new Juice(this, { depth: 1500 });
 
     // ---- Kulisse (Parallax-Ebenen)
@@ -201,8 +200,7 @@ export class DracheScene extends Phaser.Scene {
     this.add.rectangle(0, 0, 480, 30, 0x120d22, 0.72).setOrigin(0, 0).setDepth(1000);
     this.add.rectangle(0, 30, 480, 1, 0xffd25e, 0.5).setOrigin(0, 0).setDepth(1000);
     this.hudG = this.add.graphics().setDepth(1001);
-    this.beatG = this.add.graphics().setDepth(1001);
-    this.drumIcon = this.add.image(BEAT_X0 - 10, 44, ensureTex(this, 'dr_drum', drDrum)).setDepth(1002);
+    this.takt = new DracheTakt(this, this.juice);
     for (const t of TEAMS) {
       const left = t === 'A';
       this.teamText[t] = txt(this, left ? 6 : 474, 4, '', { color: TEAM_INFO[t].color, origin: [left ? 0 : 1, 0] }).setDepth(1002);
@@ -211,7 +209,6 @@ export class DracheScene extends Phaser.Scene {
       this.edge[t] = txt(this, 6, LANE_Y[t] - 30, '', { color: TEAM_INFO[t].color, origin: [0, 0.5] }).setDepth(1004);
     }
     this.clockText = txt(this, 240, 19, '', { color: '#fff4d6' }).setDepth(1002).setScale(0.85);
-    this.cmdText = txt(this, 240, 56, '', { color: '#f0973a' }).setDepth(1002);
     this.center = txt(this, 240, 70, '', { size: 24, color: GOLD }).setDepth(1400);
     this.centerSub = txt(this, 240, 100, '', { size: 8, wrap: 360 }).setDepth(1400);
     backPlate(this, [this.center, this.centerSub], 1399, 8);
@@ -262,6 +259,7 @@ export class DracheScene extends Phaser.Scene {
       this.endTitle = '';
       this.endSub = '';
       this.buf = new SnapBuffer();
+      this.takt.reset();
     }
     this.buf.push(st.t, st);
     this.latest = st;
@@ -332,10 +330,8 @@ export class DracheScene extends Phaser.Scene {
       duckMusic(st.sub === 'race');
       if (st.sub === 'race') {
         this.raceStartLocal = toLocalPerf(st.t0);
-        if (prev === 'countdown') {
-          this.juice.banner('LOS!', '🥁 im Takt paddeln!', 900);
-          this.namesUntil = now + 2500;
-        }
+        // LOS steht auf der Takt-Trommel (kein Banner – es läge über ihr)
+        if (prev === 'countdown') this.namesUntil = now + 2500;
       }
       if (st.sub === 'over') this.showEnd(st);
     }
@@ -348,6 +344,7 @@ export class DracheScene extends Phaser.Scene {
         if (!p) continue;
         if (pd.n >= 0 && p.n > pd.n) {
           pd.strokeAt = now;
+          this.takt.stroke(t, id, p.g, now);
           const mark = p.g === 'perfekt' ? '★' : p.g === 'gut' ? '✓' : p.g === 'hektisch' || p.g === 'psst' || p.g === 'daneben' ? '✗' : '';
           if (mark) {
             pd.mark.setText(mark).setColor(p.g === 'perfekt' ? GOLD : p.g === 'gut' ? '#9ad65a' : '#ff8a7a').setAlpha(1).setY(-39);
@@ -361,6 +358,7 @@ export class DracheScene extends Phaser.Scene {
       const b = st.boats[t];
       if (b.bi !== this.bi[t]) {
         if (this.bi[t] >= 0 && b.bs >= 80 && b.n > 1 && st.sub === 'race' && b.fin === null) {
+          this.takt.gleich(t, now);
           const bx = this.sx(this.shownX(t));
           for (const pd of bv.paddlers.values()) this.juice.burst(bx + pd.x - 4, LANE_Y[t] + 2, 'splash', 3);
           // Schriftzug höchstens alle 2,5 s pro Boot (sonst stapeln sich die Texte)
@@ -641,81 +639,52 @@ export class DracheScene extends Phaser.Scene {
       .setText(st.practice ? 'ÜBUNG' : left <= 15_000 && st.sub === 'race' ? `noch ${drClock(left)}` : drClock(el))
       .setColor(left <= 15_000 && st.sub === 'race' && !st.practice ? '#ff8a7a' : '#fff4d6');
 
-    // Takt-Leiste: kommende Schläge laufen auf die Trefferlinie zu (am Ende weg – dort steht das Ergebnis)
-    const bg = this.beatG;
-    bg.clear();
-    this.drumIcon.setVisible(st.sub !== 'over');
-    if (st.sub === 'over') {
-      this.cmdText.setText('');
-      return this.updateCenter(st, now);
-    }
-    bg.fillStyle(0x120d22, 0.72).fillRoundedRect(BEAT_X0 - 22, 35, BEAT_X1 - BEAT_X0 + 30, 18, 4);
-    bg.fillStyle(0xffd25e, 0.9).fillRect(BEAT_HIT - 1, 37, 2, 14);
-    const since = now - beat.last;
-    for (const b of st.beats) {
-      const x = BEAT_HIT + (toLocalPerf(b.at) - now) * BEAT_PX;
-      if (x < BEAT_X0 - 4 || x > BEAT_X1) continue;
-      const fade = x < BEAT_HIT ? Math.max(0, 1 - (BEAT_HIT - x) / 22) : 1;
-      if (b.k === 'r') bg.lineStyle(1, 0x7fd4ff, 0.9 * fade).strokeCircle(x, 44, 4);
-      else bg.fillStyle(b.k === 'f' ? 0xf0973a : 0xffd25e, fade).fillCircle(x, 44, b.k === 'f' ? 3.5 : 4);
-    }
-    if (since < 140) bg.lineStyle(2, 0xffffff, 1 - since / 140).strokeCircle(BEAT_HIT, 44, 6 + since / 18);
-    this.drumIcon.setScale(1 + 0.35 * Math.max(0, 1 - since / 160)).setAlpha(beat.rest ? 0.45 : 1);
+    // Großer Takt oben mittig (am Ende weg – dort steht das Ergebnis)
+    this.takt.draw(st, now);
+    if (st.sub === 'over') return this.updateCenter(st);
 
-    // Kommando-Zeile + Banner beim ersten Schlag des Kommandos
+    // Kommando unter der Trommel: Symbol + Wort (blinkt vorher), ausgerufen vom Sprecher beim ersten Schlag
     const c = st.cmd;
     let cmd = '';
-    let col = '#f0973a';
+    let kind: TaktCmd | null = null;
+    let pop = false;
     if (c && st.sub === 'race') {
       const from = st.beats.find((b) => b.i === c.from);
       const startsIn = from ? toLocalPerf(from.at) - now : -1;
       const cur = beat.cur?.i ?? -1;
       const active = cur >= c.from && (c.to < 0 || cur <= c.to);
+      kind = c.k;
       if (startsIn > 0) {
-        cmd = `GLEICH: ${DRACHE_CMD_TEXT[c.k]}`;
-        if (Math.floor(now / 250) % 2) cmd = '';
+        if (Math.floor(now / 250) % 2 === 0) cmd = CMD_CHIP[c.k];
       } else if (active) {
-        cmd = c.k === 'ruhe' ? `RUHE – NICHT PADDELN! ${Math.max(1, c.to - cur + 1)}` : DRACHE_CMD_TEXT[c.k];
+        cmd = c.k === 'ruhe' ? `${CMD_CHIP.ruhe} ${Math.max(1, c.to - cur + 1)}` : CMD_CHIP[c.k];
         if (this.cmdStarted !== c.seq) {
           this.cmdStarted = c.seq;
-          if (c.k === 'ruhe') {
-            // Kommandos ruft der Sprecher – die Unterzeile nur als Symbol + Stichwort
-            this.juice.banner('RUHE!', '✋ Paddel hoch – paddeln bremst', 1200);
-            say('Ruhe!', { interrupt: true, rate: 1.2 });
-          } else if (c.k === 'spurt') {
-            this.juice.banner('SPURT!', '⚡ schneller paddeln', 1000);
-            say('Spurt!', { interrupt: true, rate: 1.2 });
-          } else {
-            this.juice.banner('ENDSPURT!', '🏁 alles geben!', 1200);
-            say('Endspurt!', { interrupt: true, rate: 1.2 });
-          }
+          pop = true;
+          say(c.k === 'ruhe' ? 'Ruhe!' : c.k === 'spurt' ? 'Spurt!' : 'Endspurt!', { interrupt: true, rate: 1.2 });
         }
       } else if (c.k === 'ruhe' && cur === c.to + 1 && this.cmdStarted === c.seq) {
         this.cmdStarted = -c.seq;
-        this.juice.float(240, 62, 'UND LOS!', GOLD);
+        this.losUntil = now + 900;
+        pop = true;
       }
-      col = c.k === 'ruhe' ? '#7fd4ff' : c.k === 'end' ? '#ff6a5a' : '#f0973a';
     }
-    this.cmdText.setText(cmd).setColor(col);
-    this.updateCenter(st, now);
+    if (!cmd && now < this.losUntil) {
+      cmd = 'UND LOS!';
+      kind = 'los';
+    }
+    this.takt.setCmd(cmd, kind, pop);
+    this.updateCenter(st);
   }
 
-  private updateCenter(st: DracheState, now: number) {
-    // Mitte: Countdown bzw. Ergebnis
-    if (st.sub === 'countdown') {
-      const sec = Math.max(1, Math.ceil((this.raceStartLocalFor(st) - now) / 1000));
-      this.center.setText(String(sec)).setY(70);
-      this.centerSub.setText('🚣 bereit · los beim ersten 🥁').setY(100);
-    } else if (st.sub === 'over') {
+  private updateCenter(st: DracheState) {
+    // Mitte: Ergebnis (Countdown + LOS zeigt die Takt-Trommel – der erste Ring trifft genau zum Start)
+    if (st.sub === 'over') {
       this.center.setText(this.endTitle).setY(48);
       this.centerSub.setText(this.endSub).setY(80);
     } else {
       this.center.setText('');
       this.centerSub.setText('');
     }
-  }
-
-  private raceStartLocalFor(st: DracheState) {
-    return toLocalPerf(st.t0);
   }
 }
