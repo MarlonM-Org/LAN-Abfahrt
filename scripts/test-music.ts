@@ -1,13 +1,15 @@
 /**
  * Tests ohne Browser für die Musik-Werkstatt: Tonhöhen-Pipeline (synthetischer Gesang),
- * MIDI-Parser (erzeugte .mid) und alle eingebauten Songs (Gültigkeit, Zuordnung, Offline-Rendern).
+ * MIDI-Parser (erzeugte .mid), alle eingebauten Songs (Gültigkeit, Zuordnung, Offline-Rendern) und
+ * Überschreibungen („Direkt bearbeiten“: Stil-Rotation, Bibliothek, Szenen-Auflösung im echten TV-Modul).
  * Aufruf: `npm run test:music`
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  ASSIGN_SCENES, MAX_BARS, STEPS_PER_BAR, STYLES, type Song, defaultSongForScene, emptySong, overrideIdFor, resolveSceneSong, sceneSource, songInfo, validateSong,
+  ASSIGN_SCENES, MAX_BARS, STEPS_PER_BAR, STYLES, type Song, type SongInfo, defaultSongForScene, emptySong, isActiveOverride, libraryEntries, overrideIdFor,
+  resolveSceneSong, sceneSource, songInfo, songLabel, styleSongIds, validateSong,
 } from '../shared/music';
 import { BUILTIN_IDS, BUILTIN_INFOS, BUILTIN_SONGS, builtinSong } from '../shared/musicBuiltin';
 import { MusicStore } from '../server/music';
@@ -265,6 +267,82 @@ console.log('\nÜberschreibungen & Szenen-Übersicht:');
     check(again.get(ov.id)?.overrides === 'rennen' && again.list().find((s) => s.id === ov.id)?.overrides === 'rennen', 'Überschreibung übersteht Neustart (Datei + Liste)');
     check(again.delete(ov.id) && again.assignment.autoball === 'rennen', '„Original wiederherstellen“: Zuordnung zeigt wieder aufs Original');
     check(resolveSceneSong('kart', again.assignment, again.list(), first) === 'rennen', 'danach läuft wieder das Original');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+// ------------------------------------------------------------------ Stil der Überschreibung, Bibliothek, TV-Auflösung
+
+console.log('\nStil der Überschreibung & Bibliothek:');
+{
+  const base = [...BUILTIN_INFOS];
+  const party = builtinSong('party')!;
+  const ovId = overrideIdFor('party');
+  const ovSame: Song = { ...structuredClone(party), id: ovId, overrides: 'party' };
+  const ovRetro: Song = { ...structuredClone(ovSame), style: 'retro' };
+  const same = [...base, songInfo(ovSame)];
+  const moved = [...base, songInfo(ovRetro)];
+  const ofStyle = (st: string) => base.filter((s) => s.style === st).map((s) => s.id);
+  const eq = (a: string[], b: string[]) => JSON.stringify(a) === JSON.stringify(b);
+
+  check(eq(styleSongIds('party', same), ofStyle('party').map((id) => (id === 'party' ? ovId : id))), 'gleicher Stil: Überschreibung rotiert an der Stelle des Originals');
+  const partyMoved = styleSongIds('party', moved), retroMoved = styleSongIds('retro', moved);
+  check(!partyMoved.includes(ovId) && !partyMoved.includes('party') && partyMoved.length === ofStyle('party').length - 1, 'Stil geändert: weder Überschreibung noch Original rotieren im alten Stil');
+  check(retroMoved.includes(ovId) && retroMoved.length === ofStyle('retro').length + 1 && ofStyle('retro').every((id) => retroMoved.includes(id)), 'Stil geändert: Überschreibung rotiert im neuen Stil mit');
+  const all = (ids: string[]) => ids.join(',');
+  check(resolveSceneSong('lobby', { lobby: 'style:retro' }, moved, all)!.split(',').includes(ovId), 'resolveSceneSong: Stil-Zuordnung des neuen Stils enthält die Überschreibung');
+  check(!resolveSceneSong('lobby', { lobby: 'style:party' }, moved, all)!.split(',').includes(ovId), 'resolveSceneSong: alter Stil enthält sie nicht mehr');
+  check(resolveSceneSong('lobby', {}, moved, all) === ovId && resolveSceneSong('lobby', { lobby: 'party' }, moved, all) === ovId, 'feste Zuordnung aufs Original spielt die Überschreibung – egal welcher Stil');
+  const src = sceneSource('board', { standard: 'style:retro' }, moved);
+  check(src.kind === 'style' && src.ids.includes(ovId) && src.via === 'standard', 'sceneSource: Stil über Standard zählt die Überschreibung im neuen Stil');
+  // Stil ohne eigene Songs mehr (einziger Song weggezogen) → eingebauter Song der Szene
+  const rom = { ...structuredClone(builtinSong('romantic')!), id: overrideIdFor('romantic'), overrides: 'romantic', style: 'party' as const };
+  const romMoved = [...base, songInfo(rom)];
+  check(styleSongIds('romantisch', romMoved).length === ofStyle('romantisch').length - 1, 'Stil, dessen Song weggezogen wurde, wird kleiner');
+
+  // Bibliothek (TV-Menü, Werkstatt-Listen): jede Überschreibung genau einmal, an der Stelle des Originals
+  const lib = libraryEntries(moved);
+  check(lib.length === base.length && new Set(lib.map((e) => e.play.id)).size === lib.length, 'Bibliothek: Überschreibung nicht doppelt gelistet');
+  const e = lib.find((x) => x.id === 'party');
+  check(!!e && e.play.id === ovId && e.original?.id === 'party' && e.play.style === 'retro' && lib.indexOf(e) === base.findIndex((s) => s.id === 'party'), 'Bibliothek: Eintrag „party“ spielt die Überschreibung (mit ihrem Stil, an alter Stelle)');
+  check(songLabel(songInfo(ovRetro), moved) === `✎ ${party.title} (angepasst)` && songLabel(base[0], moved) === base[0].title, `Anzeigename: „✎ ${party.title} (angepasst)“, eingebaute ohne Zusatz`);
+  // Überschreibung ohne Original (z. B. eingebauter Song umbenannt) zählt wie ein eigener Song
+  const orphan: SongInfo = { ...songInfo(ovRetro), id: 'waise', overrides: 'gibtsnicht', title: 'Waise' };
+  const withOrphan = [...base, orphan];
+  check(!isActiveOverride(orphan, withOrphan) && styleSongIds('retro', withOrphan).includes('waise') && libraryEntries(withOrphan).some((x) => x.id === 'waise' && !x.original), 'verwaiste Überschreibung zählt wie ein eigener Song');
+  check(songLabel(orphan, withOrphan) === 'Waise', '… und heißt ohne ✎');
+}
+
+console.log('\nTV-Auflösung (client/host/music.ts ohne Browser):');
+{
+  // Das echte TV-Modul laden (localStorage-Ersatz; Ton braucht es erst nach unlockMusic)
+  const mem = new Map<string, string>();
+  (globalThis as Record<string, unknown>).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+  const tv = await import('../client/host/music');
+  const handlers = new Map<string, (x: unknown) => void>();
+  const socket = { on: (ev: string, fn: (x: unknown) => void) => void handlers.set(ev, fn) };
+  tv.connectMusic(socket as never);
+  await new Promise((r) => setTimeout(r, 50)); // erster REST-Abruf (ohne Server) ist durch
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'musik-tv-'));
+  try {
+    const store = new MusicStore(tmp);
+    const ov = { ...structuredClone(builtinSong('party')!), id: overrideIdFor('party'), overrides: 'party', title: 'Party-Abfahrt (neu)' };
+    check(store.save(ov).ok, 'Werkstatt-Speicher: Überschreibung von „party“ angelegt');
+    handlers.get('music:songs')!(store.list());
+    handlers.get('music:assign')!(store.assignment);
+    check(tv.trackForScene('lobby') === ov.id && tv.trackForScene('board') === ov.id, 'TV wählt in Lobby und Spielbrett die Überschreibung');
+    check(tv.trackForScene('kart') === 'rennen', 'andere Szenen unverändert');
+    // Stil der Überschreibung ändern → TV-Rotation im neuen Stil
+    check(store.save({ ...ov, style: 'western' }).ok && store.patchAssignment({ lobby: 'style:western', board: 'style:party' }).ok, 'Stil auf Western, Lobby = Stil Western, Spielbrett = Stil Party');
+    handlers.get('music:songs')!(store.list());
+    handlers.get('music:assign')!(store.assignment);
+    const western = styleSongIds('western', store.list());
+    check(western.includes(ov.id) && western.includes('western'), `Rotation Western: ${western.join(', ')}`);
+    const partyNow = styleSongIds('party', store.list());
+    check(tv.trackForScene('lobby') === western[0], `TV: Lobby (Stil Western) startet mit ${western[0]}`);
+    check(tv.trackForScene('board') === partyNow[0] && !partyNow.includes(ov.id) && !partyNow.includes('party'), `TV: Spielbrett (Stil Party) ohne Überschreibung und Original (${partyNow.join(', ')})`);
+    check(tv.trackForScene('lobby') !== null && tv.getSongs().filter((s) => s.id === ov.id).length === 1, 'TV-Bibliothek kennt die Überschreibung genau einmal');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
