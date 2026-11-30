@@ -151,7 +151,7 @@ html.wu { --pl-top-off: var(--wu-h, 34px); }
 .wu-text i { font-style: normal; color: #e9dcc0; }
 .wu-count { flex: none; font-size: 9px; color: #e9dcc0; white-space: nowrap; }
 .wu-count.all { color: #9be37b; }
-.wu-bar button { margin: 0; flex: none; min-height: 0; padding: 6px 10px 5px; font-size: 9px; line-height: 1.2; }
+.wu-bar button { margin: 0; flex: none; min-height: 44px; padding: 4px 12px 3px; font-size: 9px; line-height: 1.2; }
 .wu-ready { background: var(--green); box-shadow: inset 0 3px 0 #7fd47f, inset 0 -4px 0 #2f7d32, 0 2px 0 var(--outline); }
 .wu-ready:disabled { opacity: 1; filter: none; background: #2f7d32; color: #d8f5d0; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.3); }
 .wu-go { background: #f0973a; box-shadow: inset 0 3px 0 #ffb867, inset 0 -4px 0 #c06a1f, 0 2px 0 var(--outline); }
@@ -162,6 +162,6 @@ html.wu { --pl-top-off: var(--wu-h, 34px); }
 /* Hochkant: Titel/Ziel eine eigene Zeile, darunter Zähler + Knöpfe */
 :where(html:not(.land)) .wu-text { flex-basis: 100%; order: 2; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 :where(html:not(.land)) .wu-count { order: 1; margin-left: auto; }
-:where(html:not(.land)) .wu-ready { order: 3; flex: 1; padding: 9px 10px 8px; font-size: 11px; }
-:where(html:not(.land)) .wu-go { order: 4; flex: 1; padding: 9px 6px 8px; }
+:where(html:not(.land)) .wu-bar .wu-ready { order: 3; flex: 1; min-height: 48px; padding: 9px 10px 8px; font-size: 11px; }
+:where(html:not(.land)) .wu-bar .wu-go { order: 4; flex: 1; min-height: 48px; padding: 9px 6px 8px; }
 `;
