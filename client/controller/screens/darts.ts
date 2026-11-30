@@ -106,11 +106,22 @@ function paintBoard(c: HTMLCanvasElement) {
   const W = c.width;
   const k = W / 2 / VIEW_MM;
   const cx = W / 2;
-  g.fillStyle = '#c9a35a';
+  // Pub-Wand wie am TV: dunkelgrüne Fliesen im Verband mit Glanzkante, in den Ecken sichtbar
+  const tw = W / 11;
+  const th = tw / 2;
+  const gap = Math.max(1, Math.round(W / 260));
+  const tiles = ['#245440', '#2a5e48', '#204c3a'];
+  g.fillStyle = '#10261d';
   g.fillRect(0, 0, W, W);
-  for (let x = 0; x < W; x += Math.round(W / 24)) {
-    g.fillStyle = '#b08a47';
-    g.fillRect(x, 0, Math.max(1, W / 220), W);
+  for (let row = 0; row * th < W; row++) {
+    for (let i = -1; i * tw < W; i++) {
+      const x = Math.round(i * tw + (row % 2 ? tw / 2 : 0));
+      const y = Math.round(row * th);
+      g.fillStyle = tiles[(row * 5 + i * 7 + 99) % 3];
+      g.fillRect(x + gap, y + gap, Math.round(tw) - gap, Math.round(th) - gap);
+      g.fillStyle = 'rgba(255, 255, 255, 0.1)';
+      g.fillRect(x + gap, y + gap, Math.round(tw) - gap, gap);
+    }
   }
   const disc = (r: number, col: string) => {
     g.fillStyle = col;
@@ -118,6 +129,9 @@ function paintBoard(c: HTMLCanvasElement) {
     g.arc(cx, cx, r * k, 0, Math.PI * 2);
     g.fill();
   };
+  // schwarze Umrandung mit Messingkante hinter der Scheibe
+  disc(209, '#d9a441');
+  disc(207, '#151012');
   disc(194, '#9aa0a8');
   disc(191, '#1f1916');
   const band = (r0: number, r1: number, i: number, col: string) => {

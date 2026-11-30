@@ -229,7 +229,7 @@ export interface SprintState {
   points: Record<string, number>;
 }
 
-// ------------------------------------------------------------------ Mord im Ferienhaus
+// ------------------------------------------------------------------ Mord im Herrenhaus
 
 export type MurderSub = 'roles' | 'tasks' | 'meeting' | 'vote' | 'ejected' | 'over';
 
@@ -416,7 +416,7 @@ export interface SupState {
   endsIn: number;
   length: number;
   boards: SupBoard[];
-  /** `gone`: Boje/Qualle wurde gerammt und ist weg (Steine bleiben immer liegen) */
+  /** `gone`: Pfahl/Treibholz wurde gerammt und ist weg (Steine bleiben immer liegen) */
   obstacles: { x: number; y: number; r: number; type: 'buoy' | 'rock' | 'jelly'; gone?: boolean }[];
 }
 
@@ -451,7 +451,7 @@ export interface TidyState {
   lastScore: { team: Team; type: string; seq: number } | null;
 }
 
-// ------------------------------------------------------------------ Urlaubsflieger
+// ------------------------------------------------------------------ Chaos-Cockpit (flieger)
 
 export type FliegerControlType = 'button' | 'toggle' | 'switch' | 'tap';
 
@@ -460,14 +460,14 @@ export interface FliegerControl {
   id: string;
   name: string;
   type: FliegerControlType;
-  /** Beschriftung der Stellungen (Schalter: z. B. Aus / Mild / Tropisch, Kippschalter: AUS / AN) */
+  /** Beschriftung der Stellungen (Schalter: z. B. Aus / Mild / Galaktisch, Kippschalter: AUS / AN) */
   labels: string[];
   /** Aktuelle Stellung (Kippschalter 0/1, Schalter Index) */
   value: number;
 }
 
 export interface FliegerState {
-  /** intro = neues Cockpit ansehen, fly = Anweisungen, cleared = Zwischenlandung */
+  /** intro = neues Cockpit ansehen, fly = Anweisungen, cleared = Etappe geschafft (an der Station angedockt) */
   sub: 'intro' | 'fly' | 'cleared' | 'crash' | 'arrived';
   endsIn: number;
   /** Aktuelle Etappe (0-basiert): von route[stage] nach route[stage + 1] */
@@ -753,19 +753,19 @@ export interface GolfState {
 
 // ------------------------------------------------------------------ Controller-Spiele: Ententeich
 
-/** duck/gull/flamingo = Vögel (Punkte), float = Badegast/Schwimmring (Strafe!) */
+/** duck/gull/flamingo = Vögel (Punkte; `flamingo` = Reiher, ID historisch), float = Angler im Boot (Strafe!) */
 export type EntenKind = 'duck' | 'gull' | 'flamingo' | 'float';
 
 export interface EntenTarget {
   id: number;
   kind: EntenKind;
-  /** Optik-Variante (z. B. Badegast auf Quietscheente vs. Schwimmring) */
+  /** Optik-Variante (z. B. Angler mit Fischerhut, Cap oder Südwester) */
   look: number;
   x: number;
   y: number;
   vx: number;
   vy: number;
-  /** fly = unterwegs, down = getroffen (fällt), escape = fliegt davon, hit = Badegast wurde getroffen (kurz) */
+  /** fly = unterwegs, down = getroffen (fällt), escape = fliegt davon, hit = Angler wurde getroffen (kurz) */
   st: 'fly' | 'down' | 'escape' | 'hit';
 }
 
@@ -806,13 +806,14 @@ export interface EntenState {
   players: Record<string, EntenPlayer>;
   /** Die letzten Schüsse (für Mündungsfeuer, Federn, Punkte-Popups) */
   shots: EntenShot[];
-  /** Zählt hoch, wenn die Strandkrabbe lacht (Vogel entkommen / Badegast getroffen) */
+  /** Zählt hoch, wenn der Frosch im Schilf lacht (Vogel entkommen / Angler getroffen) */
   laughSeq: number;
 }
 
-// ------------------------------------------------------------------ Verräter im Ferienhaus
+// ------------------------------------------------------------------ Verräter in der Villa
 
 export type TttRole = 'innocent' | 'traitor' | 'detective';
+/** `pistol` = Korkenpistole, `coconut` = Kerzenleuchter (IDs historisch) */
 export type TttWeapon = 'pistol' | 'coconut';
 export type TttItemKind = TttWeapon | 'medkit';
 export type TttShopItem = 'trap' | 'cloak' | 'radio' | 'blackout';
@@ -1099,6 +1100,7 @@ export interface ParcoursState {
 
 // ------------------------------------------------------------------ Controller-Spiele: Kart-Rennen
 
+/** `coconut` = Bombe, `gull` = Krähe (IDs historisch) */
 export type KartItem = 'coconut' | 'banana' | 'ice' | 'gull';
 
 export interface KartCar {
@@ -1685,7 +1687,7 @@ export interface PixelPrivate {
   myVote: number | null;
 }
 
-// ------------------------------------------------------------------ Controller-Spiele: Urlaubs-Fangen
+// ------------------------------------------------------------------ Controller-Spiele: Phantom-Jagd
 
 export interface FangenHunter {
   x: number;
@@ -1724,16 +1726,16 @@ export interface FangenState {
   endsIn: number;
   round: number;
   rounds: number;
-  /** Wer gerade Flüchtling ist (die Position bleibt geheim!); bei zwei Animateuren der erste */
+  /** Wer gerade Flüchtling ist (die Position bleibt geheim!); bei zwei Phantomen das erste */
   runner: string;
-  /** Alle Animateure der Runde (ab 7 Spielern zwei) */
+  /** Alle Phantome der Runde (ab 7 Spielern zwei) */
   runners: string[];
   hunters: Record<string, FangenHunter>;
   prints: FangenPrint[];
   points: Record<string, number>;
-  /** Nur in "roundEnd" / "over" (der erste Animateur) */
+  /** Nur in "roundEnd" / "over" (das erste Phantom) */
   outcome: FangenOutcome | null;
-  /** Ergebnisse pro Animateur – Gefangene erscheinen schon während der Jagd (dann ist die Position egal) */
+  /** Ergebnisse pro Phantom – Gefangene erscheinen schon während der Jagd (dann ist die Position egal) */
   outcomes: FangenOutcome[];
 }
 
@@ -1745,9 +1747,9 @@ export interface FangenPrivate {
   dir: 1 | -1;
   decoyLeft: number;
   decoyActive: boolean;
-  /** Schon gefangen (bei zwei Animateuren läuft die Runde weiter) */
+  /** Schon gefangen (bei zwei Phantomen läuft die Runde weiter) */
   caught?: boolean;
-  /** Der andere Animateur (ab 7 Spielern) */
+  /** Das andere Phantom (ab 7 Spielern) */
   mate?: { x: number; y: number; caught: boolean } | null;
 }
 
@@ -1765,7 +1767,7 @@ export interface SpionPlayer {
   unmasks: number;
 }
 
-/** Ein Wasserballon im Flug (hit = null) bzw. gelandet */
+/** Eine Konfetti-Bombe im Flug (hit = null) bzw. geplatzt */
 export interface SpionThrow {
   seq: number;
   by: string;
@@ -2002,7 +2004,7 @@ export interface BogenPlayer {
   /** Restliche Abklingzeit des Ausweichens (ms) */
   cd: number;
   arrows: number;
-  /** Übrige Wasserbomben-Pfeile bzw. Doppelpfeil-Schüsse */
+  /** Übrige Farbbeutel-Pfeile bzw. Doppelpfeil-Schüsse */
   bombs: number;
   double: number;
   shield: boolean;
@@ -2089,7 +2091,7 @@ export interface DateRunState {
 // ------------------------------------------------------------------ Spielbrett
 
 export type FieldType = 'start' | 'blue' | 'red' | 'event' | 'shop' | 'duel';
-/** Items aus dem Laden: Doppelwürfel, Cocktail-Klau, Taxi zur Bar, Sonnencreme-Schild (siehe ITEM_INFO) */
+/** Items aus dem Laden: Doppelwürfel, Cocktail-Klau, Taxi zur Bar, Schutzschild (siehe ITEM_INFO) */
 export type ItemKind = 'dice2' | 'klau' | 'taxi' | 'schild';
 
 export interface BoardRoll {
@@ -2770,7 +2772,7 @@ export interface LiederPrivate {
   botAnswer?: number;
 }
 
-// ------------------------------------------------------------------ Mäxchen am Pool (Würfel-Bluff)
+// ------------------------------------------------------------------ Mäxchen (Würfel-Bluff)
 
 /** Eine Ansage: wer, welcher Wert (Rangfolge in `shared/maexchen.ts`) */
 export interface MaexClaim {
@@ -2898,7 +2900,7 @@ export interface WerwarsPrivate {
 
 /**
  * Vorgegebene Teams für ein Minispiel („2 gegen 2“, „1 gegen 3“). Das Spielbrett leitet sie aus der Feldfarbe ab
- * (`Board.teamsByField()`): Rot = Team Sonne (A), Blau/Start = Team Meer (B), Ereignisfeld = kleinere Seite.
+ * (`Board.teamsByField()`): Rot = Team Gelb (A), Blau/Start = Team Blau (B), Ereignisfeld = kleinere Seite.
  * Bei ungleichen Teams startet das kleinere mit Vorsprung (`teamHandicap()` in `shared/games.ts`) und bekommt
  * bei Sieg doppelte Münzen.
  */

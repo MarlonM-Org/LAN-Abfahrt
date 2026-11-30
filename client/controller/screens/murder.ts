@@ -34,7 +34,7 @@ function roleHold(container: HTMLElement) {
     const p = priv();
     if (!p) return;
     const partners = p.partners.length ? ` – Komplize: ${p.partners.map(nameOf).join(', ')}` : '';
-    btn.textContent = p.role === 'murderer' ? `MÖRDER${partners}` : 'Urlauber';
+    btn.textContent = p.role === 'murderer' ? `MÖRDER${partners}` : 'Gast';
     btn.classList.toggle('danger', p.role === 'murderer');
   };
   const hide = () => {
@@ -51,11 +51,11 @@ function roleHold(container: HTMLElement) {
 
 function buildRoles() {
   const root = el(`
-    <h1>MORD IM<br/>FERIENHAUS</h1>
+    <h1>MORD IM<br/>HERRENHAUS</h1>
     <p>Halte den Knopf gedrückt, damit niemand mitliest.</p>
     <div class="slot center"></div>
     <div class="panel">
-      <p class="label-left">Urlauber: Erledigt Aufgaben in den Räumen. Findet ihr eine Leiche, meldet sie!</p>
+      <p class="label-left">Gäste: Erledigt Aufgaben in den Räumen. Findet ihr eine Leiche, meldet sie!</p>
       <p class="label-left">Mörder: Bist du mit genau einer Person allein im Raum, kannst du zuschlagen.</p>
       <p class="label-left">Tote reden nicht!</p>
     </div>

@@ -1,8 +1,9 @@
 import type { KartState, Look } from '../../shared/types';
 import { KART, KART_TRACKS, type TrackDef, getTrack, wrapAngle } from '../../shared/kart';
 import { AV_H, AV_W, SHIRTS, drawAvatar } from '../../shared/avatar';
-import { type KartProp, paintKartOutside, paintKartScene } from '../art/kart';
-import { bananaPeel, coconut, itemBox, seagull } from '../art/kartsprites';
+import { type KartProp, OFFROAD_DUST, paintKartOutside, paintKartScene } from '../art/kart';
+import { neonOff } from '../art/kartDeko';
+import { bananaPeel, crow, itemBox, kartBomb } from '../art/kartsprites';
 import { C } from '../art/palette';
 import { Pix, rng, shade } from '../art/pix';
 import type { KartPose } from './world';
@@ -12,8 +13,10 @@ import type { KartPose } from './world';
  *
  * Der Boden ist die vorhandene Draufsicht-Textur der Strecke (480 × 270), die zeilenweise perspektivisch
  * abgetastet wird (pro Bildzeile eine feste Entfernung, pro Pixel ein Schritt nach rechts). Alles, was steht
- * (Karts, Item-Boxen, Palmen, Möwen …), wird als Billboard-Sprite mit Tiefensortierung darübergezeichnet.
+ * (Karts, Item-Boxen, Hochhäuser, Tannen, Krähen …), wird als Billboard-Sprite mit Tiefensortierung darübergezeichnet.
  * Gerendert wird in kleiner Auflösung (z. B. 320 × 148) und vom Browser pixelig hochskaliert.
+ * Je Strecke eigener Himmel; Neon-City: Spiegelungen auf der nassen Straße, flackernde Leuchtreklame;
+ * Bergpass: leichter Schneefall.
  */
 
 export const WORLD_W = 480;
@@ -44,6 +47,13 @@ function pixels(p: Pix): Uint32Array {
   return new Uint32Array(p.g.getImageData(0, 0, p.w, p.h).data.buffer);
 }
 
+/** Himmelsfarben je Strecke: oben, Mitte, am Horizont (= Dunst über dem Boden) */
+const SKY: Record<TrackDef['theme'], { top: string; mid: string; low: string; haze: string }> = {
+  city: { top: '#150d2b', mid: '#24164a', low: '#45246a', haze: '#4b2a70' },
+  harbor: { top: '#4f86c9', mid: '#8fc0e6', low: '#bfe3f2', haze: '#bfe3f2' },
+  pass: { top: '#4f8fd0', mid: '#8dbfe6', low: '#d9e9f3', haze: '#e4eef4' },
+};
+
 /** Boden, Deko und Himmel einer Strecke (einmalig gebaut) */
 export function kartAssets(trackIndex: number): Assets {
   const hit = assets.get(trackIndex);
@@ -58,8 +68,8 @@ export function kartAssets(trackIndex: number): Assets {
     outside: pixels(paintKartOutside(theme)),
     props: scene.props,
     sky: sky.canvas,
-    skyTop: theme === 'harbor' ? '#4f86c9' : '#4ea5e8',
-    horizonColor: theme === 'harbor' ? '#bfe3f2' : theme === 'pool' ? '#d7ecf7' : '#cfe8f5',
+    skyTop: SKY[theme].top,
+    horizonColor: SKY[theme].haze,
   };
   assets.set(trackIndex, a);
   return a;
@@ -72,30 +82,15 @@ const SKY_H = 64;
 function paintSky(theme: TrackDef['theme']): Pix {
   const H = SKY_H;
   const p = new Pix(SKY_W, H);
-  const r = rng(theme === 'beach' ? 31 : theme === 'harbor' ? 32 : 33);
-  const top = theme === 'harbor' ? '#4f86c9' : '#4ea5e8';
-  const mid = theme === 'harbor' ? '#8fc0e6' : '#8fd0f4';
-  const low = theme === 'harbor' ? '#bfe3f2' : theme === 'pool' ? '#d7ecf7' : '#cfe8f5';
+  const r = rng(theme === 'city' ? 31 : theme === 'harbor' ? 32 : 33);
+  const { top, mid, low } = SKY[theme];
   for (let y = 0; y < H; y++) p.hline(0, y, SKY_W, y < H * 0.3 ? top : y < H * 0.62 ? mid : low);
-  // Sonne
-  const sunX = theme === 'pool' ? 840 : 220;
-  p.disc(sunX, 30, 9, '#ffe27a').disc(sunX, 30, 6, '#fff6c8');
-  // Wolken
-  for (let i = 0; i < 16; i++) {
-    const x = r() * SKY_W;
-    const y = 18 + r() * 26;
-    const w = 10 + r() * 16;
-    p.ellipse(x, y, w, 4, '#fdfdff').ellipse(x - w * 0.4, y + 1, w * 0.5, 3.5, '#fdfdff').ellipse(x + w * 0.4, y + 2, w * 0.55, 3, '#fdfdff');
-    p.ellipse(x, y + 3, w, 2, '#e6eef8');
-  }
-  if (theme === 'beach') {
-    // Meer am Horizont mit Segelbooten
-    p.rect(0, H - 8, SKY_W, 8, '#2b6ba6').hline(0, H - 8, SKY_W, '#7fc4ee');
-    for (let i = 0; i < 10; i++) {
-      const x = 20 + r() * (SKY_W - 40);
-      p.rect(x - 3, H - 6, 7, 2, '#f4efe2').rect(x, H - 11, 1, 5, '#e0503f').rect(x + 1, H - 10, 2, 3, '#f4efe2');
-    }
-  } else if (theme === 'harbor') {
+  if (theme === 'city') paintCitySky(p, r);
+  else if (theme === 'pass') paintPassSky(p, r);
+  else {
+    // Sonne
+    p.disc(220, 30, 9, '#ffe27a').disc(220, 30, 6, '#fff6c8');
+    clouds(p, r, 16);
     // Kräne und Containerschiffe als Silhouetten
     p.rect(0, H - 5, SKY_W, 5, '#3b6e9c');
     for (let i = 0; i < 9; i++) {
@@ -106,16 +101,101 @@ function paintSky(theme: TrackDef['theme']): Pix {
       const x = 60 + i * 200 + r() * 40;
       p.rect(x, H - 13, 40, 8, '#4a3f55').rect(x + 8, H - 19, 12, 6, '#f4efe2').rect(x + 4, H - 16, 30, 3, '#e0503f');
     }
-  } else {
-    // Hügel und ein Hotel
-    for (let i = 0; i < 14; i++) p.ellipse(r() * SKY_W, H + 4, 40 + r() * 50, 14 + r() * 8, i % 2 ? '#79b857' : '#6aa84a');
-    for (const hx of [300, 760]) {
-      p.rect(hx, H - 32, 60, 32, '#f1dcb8').rect(hx, H - 32, 60, 2, '#d8473c');
-      for (let y = H - 28; y < H - 4; y += 6) for (let x = hx + 4; x < hx + 58; x += 8) p.rect(x, y, 4, 3, '#4fa3e0');
-    }
-    p.rect(0, H - 4, SKY_W, 4, '#5e9c3c');
   }
   return p;
+}
+
+function clouds(p: Pix, r: () => number, count: number, col = '#fdfdff', under = '#e6eef8') {
+  for (let i = 0; i < count; i++) {
+    const x = r() * SKY_W;
+    const y = 18 + r() * 26;
+    const w = 10 + r() * 16;
+    p.ellipse(x, y, w, 4, col).ellipse(x - w * 0.4, y + 1, w * 0.5, 3.5, col).ellipse(x + w * 0.4, y + 2, w * 0.55, 3, col);
+    p.ellipse(x, y + 3, w, 2, under);
+  }
+}
+
+/** Nachthimmel über Neon-City: Sterne, Mond, zwei Reihen Hochhaus-Silhouetten mit Fenstern und Leuchtreklame */
+function paintCitySky(p: Pix, r: () => number) {
+  const H = SKY_H;
+  for (let i = 0; i < 90; i++) p.px(r() * SKY_W, H * 0.3 + r() * H * 0.35, r() < 0.7 ? '#cfc8ff' : '#ffffff');
+  p.disc(700, 30, 6, '#efe9ff').disc(702, 29, 1.5, '#d6cdf5').disc(698, 32, 1, '#d6cdf5');
+  // Lichtglocke der Stadt über dem Horizont
+  for (let y = H - 18; y < H; y++) p.hline(0, y, SKY_W, `rgba(255,79,176,${((y - (H - 18)) / 18) * 0.18})`);
+  const neon = ['#ff4fb0', '#4ff0ff', '#b77cff', '#ffe066', '#6dff9a'];
+  const skyline = (base: string, minH: number, maxH: number, winP: number, signs: boolean) => {
+    let x = -4;
+    while (x < SKY_W) {
+      const w = 10 + Math.floor(r() * 18);
+      const h = minH + Math.floor(r() * (maxH - minH));
+      const y0 = H - h;
+      p.rect(x, y0, w, h, base);
+      p.vline(x + w - 1, y0, h, shade(base, 0.75));
+      // Fenster
+      for (let wy = y0 + 3; wy < H - 2; wy += 3) {
+        for (let wx = x + 2; wx < x + w - 2; wx += 3) {
+          if (r() < winP) p.px(wx, wy, r() < 0.75 ? '#ffd86a' : r() < 0.5 ? '#9ff3ff' : '#ff9ad5');
+        }
+      }
+      // Dach: Antenne mit Licht oder Stufe
+      const v = r();
+      if (v < 0.25) p.vline(x + Math.floor(w / 2), y0 - 5, 5, base).px(x + Math.floor(w / 2), y0 - 6, '#ff4a4a');
+      else if (v < 0.4) p.rect(x + 2, y0 - 3, w - 4, 3, base);
+      if (signs && r() < 0.3) {
+        const c = neon[Math.floor(r() * neon.length)];
+        const sw = Math.min(w - 2, 6 + Math.floor(r() * 8));
+        p.rect(x + 1, y0 + 4, sw, 2, c).rect(x + 1, y0 + 3, sw, 1, c + '66').rect(x + 1, y0 + 6, sw, 1, c + '66');
+      }
+      x += w + (r() < 0.3 ? 2 : 0);
+    }
+  };
+  skyline('#2c1f52', 16, 36, 0.12, false);
+  // Fernsehturm (ausgedacht)
+  for (const tx of [180, 610]) {
+    p.rect(tx, H - 36, 3, 36, '#24183f').rect(tx - 4, H - 30, 11, 5, '#24183f').hline(tx - 4, H - 28, 11, '#ffe066');
+    p.vline(tx + 1, H - 42, 6, '#24183f').px(tx + 1, H - 43, '#ff4a4a');
+  }
+  skyline('#1b1233', 8, 24, 0.2, true);
+}
+
+/** Alpenpanorama: zwei Bergketten mit Schneekappen, Tannenwald am Horizont, ein paar Wolken */
+function paintPassSky(p: Pix, r: () => number) {
+  const H = SKY_H;
+  p.disc(860, 30, 8, '#fff3c0').disc(860, 30, 5, '#fffbe6');
+  clouds(p, r, 10);
+  /** Bergkette aus spitzen Gipfeln (wiederholt sich nach 1024 px nahtlos): Westhänge im Licht, Osthänge im Schatten, Schneekappen */
+  const range = (count: number, minH: number, maxH: number, col: string, colDark: string, seed: number) => {
+    const rr = rng(seed);
+    const peaks: { x: number; h: number; k: number; snow: number }[] = [];
+    for (let i = 0; i < count; i++) {
+      const pk = { x: (i + rr() * 0.8) * (SKY_W / count), h: minH + rr() * (maxH - minH), k: 0.55 + rr() * 0.5, snow: 0.3 + rr() * 0.15 };
+      peaks.push(pk, { ...pk, x: pk.x - SKY_W }, { ...pk, x: pk.x + SKY_W });
+    }
+    for (let x = 0; x < SKY_W; x++) {
+      let best = 0;
+      let top: (typeof peaks)[number] | null = null;
+      for (const pk of peaks) {
+        // leicht zackige Flanken
+        const v = pk.h - Math.abs(x - pk.x) * pk.k - (Math.abs(x - pk.x) % 7 < 2 ? 1 : 0);
+        if (v > best) (best = v), (top = pk);
+      }
+      if (!top) continue;
+      const h = Math.round(best);
+      const y0 = H - h;
+      const lit = x < top.x;
+      p.vline(x, y0, h, lit ? col : colDark);
+      const snow = Math.round(top.h * top.snow - Math.abs(x - top.x) * 0.15 + Math.sin(x * 1.3) * 1.2 - (top.h - best));
+      if (snow > 0) p.vline(x, y0, Math.min(h, snow), lit ? '#f4f8fb' : '#c6d3df');
+    }
+  };
+  range(7, 22, 38, '#9aaecb', '#8296b4', 7);
+  range(10, 12, 26, '#6f8aa6', '#58718d', 11);
+  // Tannenwald am Horizont
+  for (let x = 0; x < SKY_W; x += 3) {
+    const h = 4 + Math.floor(r() * 6);
+    for (let k = 0; k < h; k++) p.hline(x + 1 - Math.floor(k / 3), H - h + k, 1 + Math.floor(k / 3) * 2, k % 3 === 0 ? '#2e5c3b' : '#24492f');
+  }
+  p.rect(0, H - 3, SKY_W, 3, '#24492f');
 }
 
 // ------------------------------------------------------------------ Sprites
@@ -200,9 +280,9 @@ function portrait(look: Look, back = false): Pix {
 
 const sprites = {
   box: [() => cached('box0', () => itemBox(0)), () => cached('box1', () => itemBox(2))],
-  coconut: () => cached('coco', coconut),
+  coconut: () => cached('bomb', kartBomb),
   banana: () => cached('banana', bananaPeel),
-  gull: [() => cached('gull0', () => seagull(0)), () => cached('gull1', () => seagull(1))],
+  gull: [() => cached('crow0', () => crow(0)), () => cached('crow1', () => crow(1))],
 };
 
 // ------------------------------------------------------------------ Renderer
@@ -337,10 +417,17 @@ export class Mode7Renderer {
       g.fill();
     };
 
+    const wet = A.theme === 'city';
+    // Deko direkt neben der Kamera auslassen (wäre nur ein bildfüllender Klecks) – Hafen wie bisher
+    const near = A.theme === 'harbor' ? 1.5 : 5;
     for (const pr of A.props) {
       const q = project(pr.x, pr.y);
-      if (q.z < 1.5 || q.z > far) continue;
-      list.push({ z: q.z, draw: () => blit(pr.img, q.sx, q.sy, q.s, 1) });
+      if (q.z < near || q.z > far) continue;
+      // Leuchtreklame mit kaputter Röhre flackert
+      const img = pr.off && pr.seed !== undefined && neonOff(o.now, pr.seed) ? pr.off : pr.img;
+      // Nasse Straße: Spiegelbild liegt auf dem Boden, also vor allen Billboards zeichnen
+      if (wet) this.mirror(img, q.sx, q.sy, q.s, 0.17);
+      list.push({ z: q.z, draw: () => blit(img, q.sx, q.sy, q.s, 1) });
     }
     st.boxes.forEach((b, i) => {
       if (!b.on) return;
@@ -383,6 +470,43 @@ export class Mode7Renderer {
     // 4) Von hinten nach vorn zeichnen
     list.sort((a, b) => b.z - a.z);
     for (const b of list) b.draw();
+
+    // 5) Bergpass: leichter Schneefall (Bildschirm-Partikel, wandern beim Lenken mit dem Himmel mit)
+    if (A.theme === 'pass') this.snow(cam, o.now);
+  }
+
+  /** Spiegelbild eines Billboards unter seinem Fußpunkt (gestaucht, halbtransparent) */
+  private mirror(img: Pix, sx: number, sy: number, s: number, alpha: number) {
+    const dw = img.w * s;
+    const dh = img.h * s * 0.5;
+    if (sx + dw / 2 < 0 || sx - dw / 2 > this.w || sy > this.h || dw < 1) return;
+    const g = this.ctx;
+    g.save();
+    g.globalAlpha = alpha;
+    g.translate(Math.round(sx - dw / 2), Math.round(sy));
+    g.scale(1, -1);
+    g.drawImage(img.canvas, 0, -Math.round(dh), Math.max(1, Math.round(dw)), Math.max(1, Math.round(dh)));
+    g.restore();
+  }
+
+  private snow(cam: Camera, now: number) {
+    const { w, h } = this;
+    const g = this.ctx;
+    const hfov = 2 * Math.atan(w / 2 / this.f);
+    const pan = (cam.angle / hfov) * w;
+    const r = rng(77);
+    g.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let i = 0; i < 46; i++) {
+      const depth = 0.5 + r() * 0.8;
+      const fall = 0.012 + r() * 0.014;
+      const x0 = r() * w * 1.2;
+      const y0 = r() * h;
+      const sway = Math.sin(now / (700 + r() * 500) + i) * 3 * depth;
+      const x = ((((x0 - pan * depth + sway) % (w * 1.2)) + w * 1.2) % (w * 1.2)) - w * 0.1;
+      const y = (y0 + now * fall * depth) % h;
+      const size = depth > 1 ? 2 : 1;
+      g.fillRect(Math.round(x), Math.round(y), size, size);
+    }
   }
 
   private drawKart(
@@ -431,7 +555,7 @@ export class Mode7Renderer {
         const px = q.sx + (rnd() - 0.5) * 10 * s;
         const py = q.sy - rnd() * 2 * s;
         const r = (1 + rnd() * 1.5) * s;
-        g.fillStyle = this.assets.theme === 'pool' ? '#86c957' : this.assets.theme === 'harbor' ? '#bdb8ae' : '#dfb878';
+        g.fillStyle = OFFROAD_DUST[this.assets.theme];
         g.fillRect(px - r / 2, py - r / 2, r, r);
       }
     }
@@ -444,5 +568,5 @@ export class Mode7Renderer {
 
 /** Strecken-Name fürs HUD */
 export const trackName = (i: number) => KART_TRACKS[i]?.name ?? 'Strecke';
-export const trackTheme = (i: number) => KART_TRACKS[i]?.theme ?? 'beach';
+export const trackTheme = (i: number) => KART_TRACKS[i]?.theme ?? 'city';
 export { KART };

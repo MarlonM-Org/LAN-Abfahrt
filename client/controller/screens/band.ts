@@ -4,7 +4,7 @@ import { haptic } from '../haptic';
 import { toLocalPerf } from '../../timesync';
 
 /**
- * Strand-Band am Handy: Instrument wählen, dann die eigene Notenspur spielen. Bewertet wird hier am Handy gegen
+ * Garagen-Band am Handy: Instrument wählen, dann die eigene Notenspur spielen. Bewertet wird hier am Handy gegen
  * die synchronisierte Server-Uhr (wie beim Gespräch der Date Night) – der Server bekommt nur „Note i: perfekt/gut/
  * daneben“. Die Spur rechnet jedes Handy selbst aus dem Song aus (`bandChart`), sie steht nicht im Zustand.
  */
@@ -30,7 +30,7 @@ export function pickBand(s: BandState): Screen {
 function buildPick() {
   const s = st()!;
   const root = el(`
-    <div class="top-row"><span>🎸 Strand-Band</span><span class="timer"></span></div>
+    <div class="top-row"><span>🎸 Garagen-Band</span><span class="timer"></span></div>
     <p class="bd-song">Heute auf der Bühne: „${escapeHtml(s.title)}“ · ${s.bpm} BPM</p>
     <h2>Dein Instrument</h2>
     <div class="bd-insts">
@@ -76,7 +76,7 @@ function buildPick() {
 
 function buildReady() {
   const root = el(`
-    <div class="top-row"><span>🎸 Strand-Band</span><span class="timer"></span></div>
+    <div class="top-row"><span>🎸 Garagen-Band</span><span class="timer"></span></div>
     <div class="center">
       <h2 class="bd-mine"></h2>
       <p>Bereit! Gleich zählt die Band ein – Noten fallen von oben, tippe sie an der Linie.</p>
@@ -319,10 +319,10 @@ function buildPlay(s: BandState, inst: BandInst) {
     const hitY = H - 34;
     const topY = 6;
     const yOf = (t: number) => hitY - ((t - now) / BAND.FALL_MS) * (hitY - topY);
-    g.fillStyle = '#1d2440';
+    g.fillStyle = '#1f1a28';
     g.fillRect(0, 0, W, H);
     for (let l = 0; l < lanes; l++) {
-      g.fillStyle = l % 2 ? '#222b4c' : '#1f2746';
+      g.fillStyle = l % 2 ? '#29222f' : '#241e2b';
       g.fillRect(l * laneW, 0, laneW, H);
       const fl = Math.max(0, 1 - (performance.now() - flash[l]) / 160);
       if (fl > 0) {
@@ -339,7 +339,7 @@ function buildPlay(s: BandState, inst: BandInst) {
       g.fillRect(0, Math.round(y), W, b % 4 === 0 ? 2 : 1);
     }
     // Trefferlinie mit Pads
-    g.fillStyle = '#f7e4b5';
+    g.fillStyle = '#ffd25e';
     g.fillRect(0, hitY - 1, W, 3);
     for (let l = 0; l < lanes; l++) {
       const cx = l * laneW + laneW / 2;
@@ -367,7 +367,7 @@ function buildPlay(s: BandState, inst: BandInst) {
         }
       }
       if (y < -20 || y > H + 20) continue;
-      g.fillStyle = '#2d1b12';
+      g.fillStyle = '#120f17';
       g.fillRect(Math.round(cx - nw / 2 - 2), Math.round(y - 9), Math.round(nw + 4), 18);
       g.fillStyle = active ? '#fff6dc' : laneColor(n.lane);
       g.fillRect(Math.round(cx - nw / 2), Math.round(y - 7), Math.round(nw), 14);
@@ -415,37 +415,57 @@ function injectCss() {
 }
 
 const CSS = `
-.bd-song { font-size: 9px; line-height: 1.6; margin: 0; }
-.bd-hint { font-size: 8px; line-height: 1.6; margin: 0; }
+/* Proberaum in der Garage: Betongrau mit Eierkarton-Muster, Akzente Magenta/Lila/Gelb wie am TV */
+#app:has(.bd-insts), #app:has(.bd-band), #app:has(.bd-stage) {
+  background-color: #35313d;
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(18, 14, 24, 0.32) 0 2px, transparent 3px),
+    radial-gradient(circle at 0 0, rgba(255, 255, 255, 0.06) 0 1px, transparent 2px);
+  background-size: 9px 9px, 9px 9px;
+  box-shadow: 0 0 0 2px var(--outline), inset 0 0 0 3px #57505f, inset 0 0 0 5px #1d1a24, 0 6px 0 2px rgba(0, 0, 0, 0.25);
+}
+#app:has(.bd-insts) .top-row, #app:has(.bd-band) .top-row { color: #c9bfd8; }
+#app:has(.bd-insts) h2, #app:has(.bd-band) h2 { color: #fff1b0; }
+#app:has(.bd-band) p { color: #c9bfd8; }
+.bd-song { font-size: 9px; line-height: 1.6; margin: 0; color: #e7dff0; }
+.bd-hint { font-size: 8px; line-height: 1.6; margin: 0; color: #b5aac6; }
 .bd-insts { display: flex; flex-direction: column; gap: 7px; }
 .bd-i { display: grid; grid-template-columns: 32px 1fr auto; grid-template-areas: "ic n st" "ic d c"; align-items: center; column-gap: 8px; row-gap: 2px; text-align: left; padding: 7px 10px; }
-.bd-i.on { background: #fff1b0; border-color: var(--gold); box-shadow: inset 0 -3px 0 #e8c25a, 0 3px 0 var(--wood-darker); }
+.bd-insts .bd-i {
+  background: #4a4454; color: #f2ecf8; border-color: #1d1a24;
+  box-shadow: inset 0 3px 0 #5e5769, inset 0 -3px 0 #3a3543, 0 3px 0 #1d1a24;
+}
+.bd-insts .bd-i.on { background: #6b2a66; border-color: #ffd25e; box-shadow: inset 0 3px 0 #8a3d84, inset 0 -3px 0 #4a1b48, 0 0 0 2px #d6378e, 0 3px 0 #1d1a24; }
 .bd-i.full { opacity: 0.45; }
 .bd-ic { grid-area: ic; font-size: 22px; text-align: center; }
 .bd-n { grid-area: n; font-size: 11px; }
-.bd-st { grid-area: st; font-size: 10px; color: var(--red); white-space: nowrap; }
-.bd-st small { font-size: 7px; color: var(--ink-soft); }
-.bd-d { grid-area: d; font-size: 7px; color: var(--ink-soft); line-height: 1.5; }
-.bd-c { grid-area: c; font-size: 8px; color: var(--ink-soft); text-align: right; }
-.bd-ok { font-size: 14px; padding: 16px 8px; background: var(--green); box-shadow: inset 0 4px 0 #7fd47f, inset 0 -6px 0 #2f7d32, 0 3px 0 var(--outline); }
+.bd-st { grid-area: st; font-size: 10px; color: #ffd25e; white-space: nowrap; }
+.bd-st small { font-size: 7px; color: #c9bfd8; }
+.bd-d { grid-area: d; font-size: 7px; color: #c9bfd8; line-height: 1.5; }
+.bd-c { grid-area: c; font-size: 8px; color: #c9bfd8; text-align: right; }
+.bd-ok {
+  font-size: 14px; padding: 16px 8px; background: #ffd25e; color: #241e2b; text-shadow: 0 1px 0 #fff1b0; border-color: #1d1a24;
+  box-shadow: inset 0 4px 0 #fff1b0, inset 0 -6px 0 #c99a22, 0 3px 0 #1d1a24;
+}
+.bd-ok:active { box-shadow: inset 0 3px 0 #c99a22, 0 1px 0 #1d1a24; }
 .bd-mine { font-size: 13px; }
 .bd-band { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
-.bd-band span { font-size: 8px; padding: 5px 6px; background: var(--paper-light); border: 2px solid var(--wood-dark); color: var(--ink-soft); }
-.bd-band span.ok { color: var(--ink); border-color: var(--green); }
-.bd-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 10px; margin-bottom: -6px; }
-.bd-combo { color: var(--red); }
-.bd-pct { color: var(--ink-soft); min-width: 4ch; text-align: right; }
-.bd-stage { flex: 1; min-height: 220px; position: relative; border: 3px solid var(--wood-darker); background: #1d2440; }
+.bd-band span { font-size: 8px; padding: 5px 6px; background: #4a4454; border: 2px solid #6e6480; color: #b5aac6; }
+.bd-band span.ok { color: #f2ecf8; border-color: #ffd25e; }
+.bd-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 10px; margin-bottom: -6px; color: #f2ecf8; }
+.bd-combo { color: #ff6fbf; }
+.bd-pct { color: #c9bfd8; min-width: 4ch; text-align: right; }
+.bd-stage { flex: 1; min-height: 220px; position: relative; border: 3px solid #120f17; background: #1f1a28; box-shadow: 0 0 0 2px #57505f; }
 .bd-stage canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; image-rendering: pixelated; }
 .bd-btns { display: grid; gap: 8px; }
 .bd-btns.n1 { grid-template-columns: 1fr; }
 .bd-btns.n2 { grid-template-columns: 1fr 1fr; }
 .bd-btns.n3 { grid-template-columns: 1fr 1fr 1fr; }
-.bd-lane { min-height: 15vh; font-size: 11px; padding: 8px 2px; touch-action: none; }
+.bd-lane { min-height: 15vh; font-size: 11px; padding: 8px 2px; touch-action: none; border-color: #120f17; }
 .bd-btns.n3 .bd-lane { font-size: 9px; }
-.bd-lane.l0 { background: #e46e98; box-shadow: inset 0 3px 0 #f59ab9, inset 0 -5px 0 #b0306a, 0 3px 0 var(--outline); }
-.bd-lane.l1 { background: #f0b13a; box-shadow: inset 0 3px 0 #ffd27a, inset 0 -5px 0 #c08316, 0 3px 0 var(--outline); }
-.bd-lane.l2 { background: #4fb3e8; box-shadow: inset 0 3px 0 #8fd2f5, inset 0 -5px 0 #2d7fb8, 0 3px 0 var(--outline); }
-.bd-btns.n1 .bd-lane { background: #7cc04a; box-shadow: inset 0 3px 0 #a6dd7a, inset 0 -5px 0 #4a8a2c, 0 3px 0 var(--outline); }
+.bd-lane.l0 { background: #e46e98; box-shadow: inset 0 3px 0 #f59ab9, inset 0 -5px 0 #b0306a, 0 3px 0 #120f17; }
+.bd-lane.l1 { background: #f0b13a; box-shadow: inset 0 3px 0 #ffd27a, inset 0 -5px 0 #c08316, 0 3px 0 #120f17; }
+.bd-lane.l2 { background: #4fb3e8; box-shadow: inset 0 3px 0 #8fd2f5, inset 0 -5px 0 #2d7fb8, 0 3px 0 #120f17; }
+.bd-btns.n1 .bd-lane { background: #7cc04a; box-shadow: inset 0 3px 0 #a6dd7a, inset 0 -5px 0 #4a8a2c, 0 3px 0 #120f17; }
 .bd-lane.down { transform: translateY(2px); filter: brightness(1.15); }
 `;

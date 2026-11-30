@@ -18,7 +18,7 @@ interface Target extends EntenTarget {
   pattern: Pattern;
   turn: number;
   nextFlip: number;
-  /** Grundhöhe + Phase für Wellenflug (Möwe, Flamingo, Badegast) */
+  /** Grundhöhe + Phase für Wellenflug (Möwe, Reiher, Angler) */
   baseY: number;
   phase: number;
   dodgeUntil: number;
@@ -39,7 +39,7 @@ const BIRDS: EntenKind[] = ['duck', 'gull', 'flamingo'];
 
 /**
  * Ententeich (Duck-Hunt-Hommage): Alle zielen gleichzeitig mit dem Handy auf den TV.
- * Enten, Möwen (klauen Pommes) und Flamingos geben Punkte, Badegäste kosten Punkte.
+ * Enten, Möwen und Reiher geben Punkte, Angler im Boot kosten Punkte.
  * Der Server prüft Treffer anhand der eigenen Zielpositionen (mit kurzem Rückblick gegen Lag).
  */
 export class EntenGame implements MiniGame {
@@ -106,7 +106,7 @@ export class EntenGame implements MiniGame {
           p.ammo = ENTEN.AMMO;
           p.reloading = false;
         }
-        // Badegäste treiben schon auf dem Wasser
+        // Angler treiben schon auf dem Wasser
         const floats = this.targets.filter((t) => t.kind === 'float').length;
         for (let i = floats; i < this.waveDef.floats; i++) this.spawn('float', now, true);
       } else {
@@ -270,7 +270,7 @@ export class EntenGame implements MiniGame {
           return false;
         }
       } else {
-        // Badegast treibt gemütlich
+        // Angler treibt gemütlich
         t.x += t.vx * dt;
         t.y = t.baseY + Math.sin(age * 2 + t.phase) * 1.5;
         if ((t.vx > 0 && t.x > W + 30) || (t.vx < 0 && t.x < -30)) return false;
@@ -342,7 +342,7 @@ export class EntenGame implements MiniGame {
     this.ctx.onChange();
   }
 
-  /** Vögel vor Badegästen; sonst der nächstgelegene. Prüft auch kurz zurückliegende Positionen. */
+  /** Vögel vor Anglern; sonst der nächstgelegene. Prüft auch kurz zurückliegende Positionen. */
   private hitTest(x: number, y: number, now: number): Target | null {
     let best: Target | null = null;
     let bestScore = Infinity;

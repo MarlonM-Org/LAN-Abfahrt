@@ -1,6 +1,6 @@
 import type { BowlingState } from '../../../shared/types';
 import { scoreFrames } from '../../../shared/bowling';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, send, store } from '../core';
+import { type Screen, app, el, escapeHtml, message, myColor, nameOf, q, send, store } from '../core';
 import type { BowlThrow } from '../bowlingThrow';
 import { mountThrowInput } from '../throwInput';
 import { failFeedback, feedbackCard, forgetFeedback, lastFeedback, rememberFeedback } from '../motionFeedback';
@@ -62,6 +62,9 @@ function buildAim(s: BowlingState) {
     } else sendTimer = window.setTimeout(() => send('aim', { start }), 100);
   };
   marker.style.left = '50%';
+  // Kugel in der eigenen Spielerfarbe – wie am Fernseher
+  const col = myColor()?.hex;
+  if (col) marker.style.background = `radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.75) 0 3px, ${col} 4px)`;
   q(root, '.bw-left').addEventListener('click', () => setStart(start - 0.1));
   q(root, '.bw-right').addEventListener('click', () => setStart(start + 0.1));
   const fromPointer = (e: PointerEvent) => {

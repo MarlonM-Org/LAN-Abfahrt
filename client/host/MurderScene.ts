@@ -4,7 +4,7 @@ import { ROOMS } from '../../shared/games';
 import { WORLD } from '../../shared/flunky';
 import { roomRect } from '../../shared/house';
 import * as O from '../art/objects';
-import { addHouse } from './house';
+import { addHouse, type HouseFx } from './house';
 import { bus, getState, playerById } from './store';
 import { figure } from './textures';
 import { Countdown, GREEN_INK, RED_INK, ensureTex, ink, nameTag, panel, tagName, txt } from './ui';
@@ -14,7 +14,7 @@ import { sfx } from './sfx';
 export class MurderScene extends Phaser.Scene {
   private layer!: Phaser.GameObjects.Container;
   private hud!: Phaser.GameObjects.Container;
-  private night!: Phaser.GameObjects.Rectangle;
+  private house!: HouseFx;
   private timerText!: Phaser.GameObjects.Text;
   private countdown = new Countdown();
   private renderedKey = '';
@@ -35,9 +35,8 @@ export class MurderScene extends Phaser.Scene {
     const st = getState();
     this.lastScream = st?.mini?.kind === 'murder' ? st.mini.state.screamSeq : 0;
 
-    addHouse(this);
-    // Nacht-Stimmung
-    this.night = this.add.rectangle(0, 0, WORLD.W, WORLD.H, 0x0b1030, 0.45).setOrigin(0).setDepth(30);
+    // Herrenhaus bei Gewitternacht: Nacht-Abdunklung mit Lichtkreisen der Kronleuchter, Regen, Blitze
+    this.house = addHouse(this, { juice: this.juice, fxDepth: 30, night: { color: 0x0b1030, alpha: 0.5 } });
 
     panel(this, 0, 0, WORLD.W, 34).setDepth(1000);
     this.timerText = ink(this, WORLD.W - 12, 13, '', { origin: [1, 0] }).setDepth(1001);
@@ -81,11 +80,13 @@ export class MurderScene extends Phaser.Scene {
     this.stateKey = sKey;
 
     this.layer.removeAll(true);
-    this.night.setAlpha(m.sub === 'tasks' ? 0.45 : 0.75);
+    // Liegt eine Karte über dem Haus, wird es dunkler und die Lampen treten zurück
+    this.house.setNight(m.sub === 'tasks' ? 0.5 : 0.78);
+    this.house.lampScale = m.sub === 'tasks' ? 1 : 0.2;
     this.renderHud(m);
     switch (m.sub) {
       case 'roles':
-        this.card('Mord im Ferienhaus', 'Schaut heimlich auf eure Handys –\ndort steht eure Rolle!\n\nTote reden nicht. Mörder lügen.');
+        this.card('Mord im Herrenhaus', 'Schaut heimlich auf eure Handys –\ndort steht eure Rolle!\n\nTote reden nicht. Mörder lügen.');
         break;
       case 'tasks':
         this.renderMap(m);
@@ -195,7 +196,7 @@ export class MurderScene extends Phaser.Scene {
 
   private renderOver(m: MurderState) {
     const murderWin = m.winner === 'murderer';
-    this.card(murderWin ? 'Der Mörder gewinnt!' : 'Die Urlauber gewinnen!', m.winReason ?? '', 200);
+    this.card(murderWin ? 'Der Mörder gewinnt!' : 'Die Gäste gewinnen!', m.winReason ?? '', 200);
     const ms = m.murderers ?? [];
     this.layer.add(ink(this, WORLD.W / 2, 124, ms.length > 1 ? 'Die Mörder waren:' : 'Der Mörder war:', { color: RED_INK }));
     ms.forEach((id, i) => {

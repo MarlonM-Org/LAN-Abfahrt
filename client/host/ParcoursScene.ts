@@ -4,7 +4,7 @@ import { WORLD } from '../../shared/flunky';
 import { PARCOURS as P, type ParcoursMap, type ParcoursPart, type PartType, fanZone, parcoursMap, partRect, partSize } from '../../shared/parcours';
 import * as O from '../art/objects';
 import { Pix } from '../art/pix';
-import { FALL_BURST, coconutPix, paintParcours, partPix } from '../art/parcours';
+import { FALL_BURST, cannonballPix, paintParcours, partPix } from '../art/parcours';
 import { bus, getState, playerById } from './store';
 import { avatarSprite, playAvatar } from './textures';
 import { GOLD, INK, NameTags, background, ensureTex, ink, panel, prop, txt } from './ui';
@@ -319,7 +319,7 @@ export class ParcoursScene extends Phaser.Scene {
         }
         if (type === 'cannon') {
           const [dx, dy] = [[1, 0], [0, 1], [-1, 0], [0, -1]][b.rot % 4];
-          for (let k = 1; k <= 4; k++) parts.unshift(this.add.circle(dx * (6 + k * 10), dy * (6 + k * 8), 1, 0x6b4522, 0.6));
+          for (let k = 1; k <= 4; k++) parts.unshift(this.add.circle(dx * (6 + k * 10), dy * (6 + k * 8), 1, 0x33333d, 0.6));
         }
         const root = this.add.container(b.gx, b.gy, parts).setDepth(600);
         g = { root, img, frame, type, rot: b.rot };
@@ -391,7 +391,7 @@ export class ParcoursScene extends Phaser.Scene {
     for (const n of st.nuts) {
       let img = this.nuts.get(n.id);
       if (!img) {
-        img = this.add.image(n.x, n.y, ensureTex(this, 'pc_nut', coconutPix)).setDepth(520);
+        img = this.add.image(n.x, n.y, ensureTex(this, 'pc_ball', cannonballPix)).setDepth(520);
         this.nuts.set(n.id, img);
       }
       img.setPosition(n.x, n.y).setAngle((n.x + n.y) * 8);

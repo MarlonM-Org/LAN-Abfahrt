@@ -2,11 +2,10 @@ import Phaser from 'phaser';
 import type { EntenKind, EntenShot, EntenState, EntenTarget, GameState } from '../../shared/types';
 import { WORLD } from '../../shared/flunky';
 import { ENTEN } from '../../shared/games';
-import { C } from '../art/palette';
-import * as O from '../art/objects';
-import { LAGOON, crab, crosshair, duck, feather, flamingo, floater, gull, paintLagoon, reeds } from '../art/lagoon';
+import { crosshair, duck, feather, floater, gull, heron } from '../art/lagoon';
+import { TEICH, dragonfly, frog, frontReeds, mistPix, paintTeich } from '../art/teich';
 import { bus, getState, playerById } from './store';
-import { GOLD, LIGHT, background, ensureTex, ink, panel, prop, txt } from './ui';
+import { GOLD, LIGHT, background, ensureTex, ink, panel, txt } from './ui';
 import { Juice } from './juice';
 import { type SfxName, sfx } from './sfx';
 
@@ -17,7 +16,7 @@ const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 const FEATHER_TINT: Record<EntenKind, number[]> = {
   duck: [0xcfcac0, 0x2f8a4a, 0x9a968c],
   gull: [0xffffff, 0xb9c2cc],
-  flamingo: [0xf07aa8, 0xe05a8a],
+  flamingo: [0xa9b4c0, 0x7d8896, 0xeef0f2],
   float: [0xffffff],
 };
 
@@ -34,15 +33,52 @@ interface AimView {
   y: number;
 }
 
-/** Ententeich auf dem TV: Lagune, Vögel, Fadenkreuze aller Spieler, Effekte und Rangliste */
+interface ReedView {
+  img: Phaser.GameObjects.Image;
+  variant: number;
+  sway: number;
+}
+
+interface MistView {
+  img: Phaser.GameObjects.Image;
+  w: number;
+  speed: number;
+}
+
+interface FlyView {
+  img: Phaser.GameObjects.Image;
+  x: number;
+  y: number;
+  tx: number;
+  ty: number;
+  wait: number;
+}
+
+/** Schilf-Büschel vorne (x) – dicht genug, dass die Enten aus dem Schilf aufsteigen */
+const REED_XS = [14, 50, 88, 126, 164, 202, 240, 278, 316, 352];
+/** Nebelschwaden: x, y, Breite, Höhe, Tempo (px/s, Vorzeichen = Richtung), Deckkraft */
+const MISTS: [number, number, number, number, number, number][] = [
+  [120, 108, 190, 16, 3.2, 1],
+  [360, 118, 150, 12, -4.5, 0.9],
+  [60, 98, 130, 10, 2.4, 0.7],
+  [250, 152, 170, 9, 5.5, 0.55],
+  [90, 198, 210, 11, -6.5, 0.45],
+];
+/** Hier taucht der Frosch zum Auslachen auf (unterer Bildrand, einmal auf dem Steg) */
+const FROG_XS = [110, 220, 320, 436];
+
+/** Ententeich auf dem TV: Schilfteich im Morgennebel, Vögel, Fadenkreuze aller Spieler, Effekte und Rangliste */
 export class EntenScene extends Phaser.Scene {
   private targets = new Map<number, TargetView>();
   private aims = new Map<string, AimView>();
   private hud!: Phaser.GameObjects.Container;
   private board!: Phaser.GameObjects.Container;
   private banner!: Phaser.GameObjects.Container;
-  private crabImg!: Phaser.GameObjects.Image;
-  private crabBubble!: Phaser.GameObjects.Text;
+  private frogImg!: Phaser.GameObjects.Image;
+  private frogBubble!: Phaser.GameObjects.Text;
+  private reeds: ReedView[] = [];
+  private mists: MistView[] = [];
+  private flies: FlyView[] = [];
   private latest: EntenState | null = null;
   private lastShot = 0;
   private lastLaugh = 0;
@@ -67,27 +103,39 @@ export class EntenScene extends Phaser.Scene {
     this.boardKey = '';
     this.bannerKey = '';
 
-    background(this, 'lagoon', WORLD.W, WORLD.H, (p) => paintLagoon(p, WORLD.W, WORLD.H));
+    background(this, 'teich', WORLD.W, WORLD.H, (p) => paintTeich(p, WORLD.W, WORLD.H));
     for (const k of [0, 1] as const) {
       ensureTex(this, `en_duck_${k}`, () => duck(k));
       ensureTex(this, `en_hen_${k}`, () => duck(k, true));
       ensureTex(this, `en_gull_${k}`, () => gull(k));
-      ensureTex(this, `en_flamingo_${k}`, () => flamingo(k));
-      ensureTex(this, `en_crab_${k}`, () => crab(k));
+      ensureTex(this, `en_flamingo_${k}`, () => heron(k));
+      ensureTex(this, `en_frog_${k}`, () => frog(k));
+      ensureTex(this, `en_fly_${k}`, () => dragonfly(k));
     }
     for (let i = 0; i < 3; i++) ensureTex(this, `en_float_${i}`, () => floater(i));
     ensureTex(this, 'en_cross', crosshair);
     ensureTex(this, 'en_feather', feather);
 
-    // Strand-Deko
-    prop(this, 'umbrellaR', () => O.umbrella(C.red), 438, 262).setDepth(5);
-    prop(this, 'en_chair', () => O.deckchair(C.orange), 30, 262).setDepth(4);
-    // Krabbe wartet im Sand
-    this.crabImg = this.add.image(250, 268, 'en_crab_0').setOrigin(0.5, 1).setDepth(60);
-    this.crabBubble = txt(this, 250, 222, '', { color: GOLD }).setDepth(61);
-    // Schilf vorne (Enten starten dahinter)
-    const reedXs = [22, 78, 140, 196, 262, 318, 380];
-    reedXs.forEach((x, i) => prop(this, `en_reeds_${i % 4}`, () => reeds(900 + (i % 4)), x, LAGOON.SHORE + 14 + (i % 2) * 4).setDepth(50));
+    // Nebelschwaden ziehen langsam übers Wasser (hinter Anglern und Vögeln)
+    this.mists = MISTS.map(([x, y, w, h, speed, alpha], i) => ({
+      img: this.add.image(x, y, ensureTex(this, `en_mist_${i}`, () => mistPix(70 + i, w, h))).setDepth(12).setAlpha(alpha),
+      w,
+      speed,
+    }));
+    // Frosch wartet im Schilf (nur die Augen schauen raus)
+    this.frogImg = this.add.image(220, 285, 'en_frog_0').setOrigin(0.5, 1).setDepth(60);
+    this.frogBubble = txt(this, 220, 226, '', { color: GOLD }).setDepth(61);
+    // Schilf vorne (Enten starten dahinter), wiegt im Wind
+    this.reeds = REED_XS.map((x, i) => {
+      const variant = i % 4;
+      for (const s of [-1, 0, 1] as const) ensureTex(this, `en_reed_${variant}_${s + 1}`, () => frontReeds(900 + variant, s));
+      const img = this.add.image(x, WORLD.H - 2 + (i % 2) * 3, `en_reed_${variant}_1`).setOrigin(0.5, 1).setDepth(50);
+      return { img, variant, sway: 0 };
+    });
+    // Zwei Libellen überm Schilf
+    this.flies = [130, 290].map((x, i) => ({ img: this.add.image(x, 214, 'en_fly_0').setDepth(55), x, y: 214 + i * 10, tx: x, ty: 214, wait: 400 + i * 900 }));
+    // Wasserringe (Fische, Mücken)
+    this.time.addEvent({ delay: 650, loop: true, callback: () => this.ripple() });
 
     this.hud = this.add.container(0, 0).setDepth(1000);
     this.board = this.add.container(0, 0).setDepth(1000);
@@ -155,7 +203,8 @@ export class EntenScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- Animation
 
-  update(time: number) {
+  update(time: number, delta: number) {
+    this.ambient(time, delta);
     const st = this.latest;
     if (!st) return;
     const flap = Math.floor(time / 130) % 2;
@@ -188,12 +237,72 @@ export class EntenScene extends Phaser.Scene {
       a.root.setPosition(Math.round(a.x), Math.round(a.y));
       a.root.setAlpha(p.reloading ? 0.45 : 1);
     }
-    // Krabbe: lachen oder abtauchen
+    // Frosch: lacht oder taucht wieder ab
     const laughing = time < this.laughUntil;
-    this.crabImg.setTexture(laughing ? `en_crab_${Math.floor(time / 110) % 2}` : 'en_crab_0');
-    const wantY = laughing ? 258 : 282;
-    this.crabImg.y += (wantY - this.crabImg.y) * 0.2;
-    this.crabBubble.setVisible(laughing);
+    this.frogImg.setTexture(laughing ? `en_frog_${Math.floor(time / 120) % 2}` : 'en_frog_0');
+    const wantY = laughing ? 262 : 285;
+    this.frogImg.y += (wantY - this.frogImg.y) * 0.2;
+    this.frogBubble.setVisible(laughing);
+  }
+
+  /** Ambiente: Schilf wiegt, Nebel zieht, Libellen schwirren */
+  private ambient(time: number, delta: number) {
+    const dt = Math.min(0.1, delta / 1000);
+    // Windböen laufen von links nach rechts durchs Schilf
+    this.reeds.forEach((r, i) => {
+      const wind = Math.sin(time / 1400 - i * 0.55) + Math.sin(time / 3700 + i) * 0.4;
+      const s = wind > 0.8 ? 1 : wind < -0.8 ? -1 : 0;
+      if (s === r.sway) return;
+      r.sway = s;
+      r.img.setTexture(`en_reed_${r.variant}_${s + 1}`);
+    });
+    for (const m of this.mists) {
+      m.img.x += m.speed * dt;
+      if (m.speed > 0 && m.img.x - m.w / 2 > WORLD.W) m.img.x = -m.w / 2;
+      if (m.speed < 0 && m.img.x + m.w / 2 < 0) m.img.x = WORLD.W + m.w / 2;
+    }
+    // Libellen: kurz in der Luft stehen, dann ein Stück weiterschwirren
+    for (const f of this.flies) {
+      if (f.wait > 0) {
+        f.wait -= delta;
+        if (f.wait <= 0) {
+          f.tx = Phaser.Math.Clamp(f.x + Phaser.Math.Between(-80, 80), 16, WORLD.W - 16);
+          f.ty = Phaser.Math.Clamp(f.y + Phaser.Math.Between(-24, 24), 188, 248);
+        }
+      } else {
+        const dx = f.tx - f.x;
+        const dy = f.ty - f.y;
+        const d = Math.hypot(dx, dy);
+        const step = 120 * dt;
+        if (d <= step) {
+          f.x = f.tx;
+          f.y = f.ty;
+          f.wait = Phaser.Math.Between(600, 2400);
+        } else {
+          f.x += (dx / d) * step;
+          f.y += (dy / d) * step;
+          if (Math.abs(dx) > 1) f.img.setFlipX(dx < 0);
+        }
+      }
+      f.img.setPosition(Math.round(f.x), Math.round(f.y + Math.sin(time / 170 + f.tx) * 0.7));
+      f.img.setTexture(`en_fly_${Math.floor(time / 45) % 2}`);
+    }
+  }
+
+  /** Ringe auf dem Wasser – hinten kleiner */
+  private ripple() {
+    if (Math.random() < 0.35) return;
+    const x = Phaser.Math.Between(16, ENTEN.FIELD_W - 16);
+    const y = Phaser.Math.Between(TEICH.HORIZON + 14, TEICH.SHORE - 8);
+    const s = 0.55 + (y - TEICH.HORIZON) / (TEICH.SHORE - TEICH.HORIZON);
+    for (let k = 0; k < 2; k++) {
+      const ring = this.add
+        .ellipse(x, y, 5 * s, 1.6 * s)
+        .setStrokeStyle(1, 0xa9c4b2)
+        .setDepth(14)
+        .setAlpha(0);
+      this.tweens.add({ targets: ring, scaleX: 3.4, scaleY: 2.8, alpha: { from: 0.75, to: 0 }, delay: k * 380, duration: 1500, ease: 'Sine.out', onComplete: () => ring.destroy() });
+    }
   }
 
   // ---------------------------------------------------------------- Effekte
@@ -211,7 +320,7 @@ export class EntenScene extends Phaser.Scene {
 
     if (!shot.kind) {
       // Daneben: Wölkchen bzw. Platscher im Wasser
-      if (y > LAGOON.HORIZON + 8 && y < LAGOON.SHORE) {
+      if (y > TEICH.HORIZON + 3 && y < TEICH.SHORE) {
         const sp = this.add.ellipse(x, y + 2, 6, 2).setStrokeStyle(1, 0xeaf8ff).setDepth(25);
         this.tweens.add({ targets: sp, scaleX: 3, scaleY: 2, alpha: 0, duration: 450, onComplete: () => sp.destroy() });
         sfx('splash', { x, vol: 0.3, pitch: 1.6, delay: 0.03 });
@@ -232,7 +341,7 @@ export class EntenScene extends Phaser.Scene {
       const sp = this.add.ellipse(fx, fy + 4, 10, 3).setStrokeStyle(1, 0xeaf8ff).setDepth(25);
       this.tweens.add({ targets: sp, scaleX: 3, scaleY: 2, alpha: 0, duration: 500, onComplete: () => sp.destroy() });
       this.cameras.main.shake(120, 0.004);
-      // Fehlschuss auf den Badegast: Buzzer + Platsch
+      // Fehlschuss auf den Angler: Buzzer + Platsch
       sfx('error', { x: fx });
       sfx('bonk', { x: fx, delay: 0.03 });
       this.juice.burst(fx, fy, 'splash', 10);
@@ -277,11 +386,10 @@ export class EntenScene extends Phaser.Scene {
     const now = this.time.now;
     if (now < this.laughUntil - 600) return;
     this.laughUntil = now + 1500;
-    const xs = [120, 250, 330];
-    const x = xs[Math.floor(Math.random() * xs.length)];
-    this.crabImg.setX(x);
-    this.crabBubble.setPosition(x, 222).setText(Math.random() < 0.5 ? 'HAHAHA!' : 'HIHIHI!');
-    for (let i = 0; i < 3; i++) sfx('bonk', { x, pitch: 1.7 - i * 0.12, vol: 0.45, delay: i * 0.13 });
+    const x = FROG_XS[Math.floor(Math.random() * FROG_XS.length)];
+    this.frogImg.setX(x);
+    this.frogBubble.setPosition(x, 226).setText(Math.random() < 0.5 ? 'QUAHAHA!' : 'QUAK QUAK!');
+    for (let i = 0; i < 3; i++) sfx('bonk', { x, pitch: 0.8 - i * 0.07, vol: 0.45, delay: i * 0.15 });
   }
 
   // ---------------------------------------------------------------- HUD
@@ -295,7 +403,7 @@ export class EntenScene extends Phaser.Scene {
     let sub = '';
     if (st.sub === 'intro') {
       title = 'ENTENTEICH';
-      sub = 'Zielen & abdrücken!\nNicht auf die Badegäste!';
+      sub = 'Zielen & abdrücken!\nNicht auf die Angler!';
     } else if (st.sub === 'banner') {
       title = `WELLE ${st.wave}`;
       sub = st.waveName;

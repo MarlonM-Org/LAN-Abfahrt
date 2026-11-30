@@ -2,21 +2,23 @@ import { C } from './palette';
 import { Pix, shade } from './pix';
 import { TURM_SHAPES } from '../../shared/games';
 
-/** Grundfarben je Form und Farbvariante (0–2) */
+/** Grundfarben je Form und Farbvariante (0–2) – Bau-Teile für die Hütte am Gipfel */
 const BASE: string[][] = [
-  ['#2fb5a5', '#f0973a', '#f07aa8'], // Surfbrett
-  ['#3f8fe0', '#e04a3f', '#46b04a'], // Kühlbox
-  ['#f2c33a', '#e04a3f', '#3f8fe0'], // Liegestuhl (Stoff)
-  ['#a5602a', '#b9493a', '#5f6bd6'], // Koffer
-  ['#9b5fc0', '#2fb5a5', '#f2c33a'], // Reisetasche
-  ['#b8783f', '#c99a5e', '#a97a43'], // Cocktailkiste (Holz)
-  ['#b8783f', '#c99a5e', '#a97a43'], // Sangriakiste (Holz)
+  ['#c98a4a', '#a5602a', '#d9a86a'], // Holzbalken
+  ['#e8c25a', '#d9b04a', '#f0d27a'], // Heuballen
+  ['#e04a3f', '#46b04a', '#3f8fe0'], // Melkschemel (bemalt)
+  ['#8d5629', '#a8342a', '#5f6b3a'], // Bergstiefel (Leder)
+  ['#c98a4a', '#b8783f', '#d39a5c'], // Alphorn (Holz)
+  ['#a7a39a', '#8f9aa6', '#c4b08a'], // Felsbrocken
+  ['#a5602a', '#b8783f', '#8d5629'], // Brennholz
 ];
+/** Farbige Bänder am Alphorn je Variante */
+const HORN_BAND = ['#e04a3f', '#3f8fe0', '#46b04a'];
 
 export const turmColor = (shape: number, v: number) => BASE[shape][v % 3];
 
 /**
- * Ein Urlaubs-Teil als Pixel-Art. `cell` = Pixel pro Block (klein auf dem TV bei vielen Spielern).
+ * Ein Bau-Teil als Pixel-Art. `cell` = Pixel pro Block (klein auf dem TV bei vielen Spielern).
  * Die Kontur liegt innerhalb der Form, damit Bild und Physik-Körper genau übereinstimmen.
  */
 export function turmPiece(shape: number, v: number, cell: number): Pix {
@@ -33,64 +35,76 @@ export function turmPiece(shape: number, v: number, cell: number): Pix {
   for (const [c, r] of cells) p.rect(c * cell, r * cell, cell, cell, base);
   const big = cell >= 7;
   const u = Math.max(1, Math.round(cell / 8));
+  const half = Math.floor(cell / 2);
 
   p.overlayOn(() => {
     switch (shape) {
       case 0: {
-        // Surfbrett: Mittelstreifen + Spitze
-        p.rect(0, Math.floor(H / 2) - u, W, u * 2, C.white);
-        if (big) p.rect(Math.floor(W * 0.15), Math.floor(H / 2) - u, u * 2, u * 2, shade(base, 0.6));
+        // Holzbalken: Maserung, Hirnholz rechts, Nägel
+        p.rect(0, Math.floor(H * 0.35), Math.floor(W * 0.55), u, dark);
+        p.rect(Math.floor(W * 0.3), Math.floor(H * 0.7), Math.floor(W * 0.5), u, dark);
         p.rect(W - cell, 0, cell, H, light);
+        if (big) {
+          p.disc(W - half, Math.floor(H / 2), Math.max(1.5, cell * 0.28), dark);
+          p.px(W - half, Math.floor(H / 2), light);
+          p.rect(u * 2, u * 2, u, u, '#4d4a47').rect(W - cell - u * 3, H - u * 3, u, u, '#4d4a47');
+        }
         break;
       }
       case 1: {
-        // Kühlbox: weißer Deckel, Griff, Etikett
-        p.rect(0, 0, W, Math.ceil(H * 0.3), C.white);
-        p.rect(0, Math.ceil(H * 0.3), W, u, dark);
-        if (big) {
-          p.rect(Math.floor(W / 2) - cell / 2, u * 2, cell, u * 2, '#9aa3ad');
-          p.rect(Math.floor(W * 0.2), Math.floor(H * 0.55), Math.floor(W * 0.6), Math.max(2, u * 3), C.white);
-        }
+        // Heuballen: Halme quer, zwei Schnüre
+        for (let y = u; y < H; y += Math.max(2, u * 2)) p.rect(0, y, W, Math.max(1, Math.round(u / 2)), y % 3 ? dark : light);
+        p.rect(Math.floor(W * 0.28), 0, u, H, '#8e3329').rect(Math.floor(W * 0.7), 0, u, H, '#8e3329');
+        if (big) for (let i = 0; i < 4; i++) p.px(u * 2 + i * Math.floor(W / 4), u, '#fff1b0');
         break;
       }
       case 2: {
-        // Liegestuhl: gestreifter Stoff, Holzbeine
-        for (let x = 0; x < W; x += Math.max(2, u * 3)) p.rect(x, 0, Math.max(1, Math.round(u * 1.5)), cell, C.white);
-        p.rect(0, cell - u, W, u, C.woodDark);
+        // Melkschemel: bemalte Sitzfläche mit Blümchen, ein Holzbein
+        p.rect(0, 0, W, u, light);
+        p.rect(0, cell - u, W, u, dark);
         p.rect(cell, cell, cell, cell, C.wood);
-        if (big) p.rect(cell + Math.floor(cell / 2) - u, cell, u * 2, cell, C.woodDark);
+        p.rect(cell + half - u, cell, u * 2, cell, C.woodDark);
+        // Bauernmalerei: kleine Blümchen (auf Rot gelb, sonst weiß)
+        const petal = v % 3 === 0 ? C.gold : C.white;
+        if (big) for (const x of [half, cell + half, 2 * cell + half]) p.px(x - 1, half, petal).px(x + 1, half, petal).px(x, half - 1, petal).px(x, half + 1, petal).px(x, half, v % 3 === 0 ? C.white : C.gold);
         break;
       }
       case 3: {
-        // Koffer: Gurt, Griff, Rollen
-        p.rect(0, Math.floor(H * 0.45), W, u * 2, C.woodDarker);
-        p.rect(Math.floor(cell / 2) - u, 0, u * 2, H, shade(base, 0.8));
-        if (big) {
-          p.rect(Math.floor(cell * 0.3), u, Math.floor(cell * 0.4), u * 2, C.outline);
-          p.disc(Math.floor(cell * 1.5), H - u * 2, u * 1.5, C.outline);
-          p.rect(cell + u * 2, Math.floor(cell * 2.3), u * 2, u * 2, C.gold);
-        }
+        // Bergstiefel: Wollsocke oben, Schnürung, dicke Sohle
+        p.rect(0, 0, cell, Math.max(1, u * 2), '#e6dccb');
+        p.rect(0, H - u * 2, W, u * 2, '#3a3440');
+        p.rect(cell, 2 * cell, cell, Math.max(1, Math.floor(cell / 3)), light);
+        if (big) for (let y = Math.floor(cell * 0.6); y < 2 * cell + half; y += u * 3) p.rect(cell - u * 3, y, u * 2, u, C.gold);
         break;
       }
       case 4: {
-        // Reisetasche: Reißverschluss, Seitentasche
-        p.rect(cell + Math.floor(cell / 2) - u, 0, u, H, C.gold);
-        p.rect(0, 2 * cell + Math.floor(cell / 3), cell, Math.max(1, u), dark);
-        if (big) for (let y = u * 2; y < H; y += u * 3) p.rect(cell + Math.floor(cell / 2) - u * 2, y, u * 3, u, shade(C.gold, 0.7));
+        // Alphorn: Rohr mit Bändern, Mundstück oben, Schalltrichter unten links
+        const band = HORN_BAND[v % 3];
+        p.rect(cell, half, cell, u * 2, band).rect(cell, cell + half, cell, u * 2, band);
+        p.rect(cell + half - u, 0, u * 2, Math.max(1, u * 2), C.woodDarker);
+        p.rect(cell - u, 2 * cell, u * 2, cell, band);
+        p.ellipse(half - u, 2 * cell + half, Math.max(1, cell * 0.3), Math.max(1, cell * 0.36), C.woodDarker);
+        if (big) p.rect(cell + u * 2, u * 3, u, 2 * cell, light);
+        break;
+      }
+      case 5: {
+        // Felsbrocken: Risse, Moos obendrauf
+        for (let i = 0; i < Math.max(2, cell); i++) p.px(Math.floor(W * 0.35) + Math.floor(i / 2), Math.floor(H * 0.3) + i, dark);
+        for (let i = 0; i < Math.max(2, Math.floor(cell * 0.6)); i++) p.px(Math.floor(W * 0.72) - i, Math.floor(H * 0.55) + i, dark);
+        p.rect(cell, 0, Math.floor(cell * 1.3), u, '#5fae42').rect(0, cell, Math.floor(cell * 0.6), u, '#5fae42');
+        if (big) p.rect(cell + u * 2, u * 2, u * 2, u, light).rect(u * 2, cell + u * 2, u * 2, u, light);
         break;
       }
       default: {
-        // Cocktailkisten: Holzlatten + Flaschen/Gläser
-        for (let y = 0; y < H; y += Math.max(2, Math.floor(cell / 2))) p.rect(0, y, W, u, dark);
-        const drink = shape === 5 ? ['#7fd47f', '#ffd25e'] : ['#c0392b', '#f07aa8'];
+        // Brennholz: gestapelte Scheite mit Hirnholz-Ringen
         for (const [c, r] of cells) {
           const x = c * cell;
           const y = r * cell;
+          p.rect(x, y + cell - u, cell, u, C.woodDarker);
           if (big) {
-            p.rect(x + u * 2, y + u * 2, u * 2, cell - u * 4, drink[0]);
-            p.rect(x + cell - u * 4, y + u * 3, u * 2, cell - u * 5, drink[1]);
-            p.rect(x + u * 2, y + u, u * 2, u, '#e8e8e8');
-          } else p.rect(x + Math.floor(cell / 3), y + Math.floor(cell / 3), Math.max(1, Math.ceil(cell / 3)), Math.max(1, Math.ceil(cell / 3)), drink[0]);
+            p.disc(x + half, y + half, Math.max(1.5, cell * 0.32), '#e0b070');
+            p.disc(x + half, y + half, Math.max(0.8, cell * 0.12), dark);
+          } else p.rect(x + Math.floor(cell / 3), y + Math.floor(cell / 3), Math.max(1, Math.ceil(cell / 3)), Math.max(1, Math.ceil(cell / 3)), '#e0b070');
         }
       }
     }
@@ -116,18 +130,6 @@ export function turmPiece(shape: number, v: number, cell: number): Pix {
   }
   p.g.putImageData(img, 0, 0);
   return p;
-}
-
-/** Gipfelkreuz mit Fähnchen (Ursprung: Fuß unten Mitte) */
-export function summitCross(): Pix {
-  const p = new Pix(15, 20);
-  p.rect(6, 2, 3, 18, C.woodDark).rect(2, 6, 11, 3, C.woodDark);
-  p.overlayOn(() => p.vline(6, 2, 18, C.woodLight).hline(2, 6, 11, C.woodLight));
-  p.outline(C.outline);
-  const out = new Pix(22, 21);
-  out.draw(p, 0, 0);
-  out.map(9, 1, ['rrrrrr', 'rWWrr.', 'rrrr..'], { r: C.red, W: C.white });
-  return out;
 }
 
 /** Kleine Windböen-Schliere */

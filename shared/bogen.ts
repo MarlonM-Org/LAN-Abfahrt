@@ -90,8 +90,8 @@ export type BogenPower = 'doppel' | 'schild' | 'bombe';
 
 export const BOGEN_POWERS: Record<BogenPower, { name: string; text: string }> = {
   doppel: { name: 'Doppelpfeil', text: 'Die nächsten 3 Schüsse fliegen doppelt!' },
-  schild: { name: 'Schwimmring-Schild', text: 'Hält einen Treffer aus.' },
-  bombe: { name: 'Wasserbomben-Pfeil', text: 'Die nächsten 2 Pfeile machen PLATSCH – Abstand halten!' },
+  schild: { name: 'Holzschild', text: 'Hält einen Treffer aus.' },
+  bombe: { name: 'Farbbeutel-Pfeil', text: 'Die nächsten 2 Pfeile machen KLECKS – Abstand halten!' },
 };
 
 // ------------------------------------------------------------------ Arenen
@@ -99,6 +99,7 @@ export const BOGEN_POWERS: Record<BogenPower, { name: string; text: string }> = 
 type Rect = [col: number, row: number, w: number, h: number, ch: '#' | '='];
 
 export interface BogenStage {
+  /** Interne IDs aus der Strand-Zeit (bleiben für Server, Bots, Tests): 'dach' = Baumhaus-Dorf, 'pool' = Burgruine im Nebel */
   id: 'dach' | 'pool';
   name: string;
   /** COLS × ROWS Zeichen */
@@ -123,29 +124,29 @@ const on = (col: number, row: number) => ({ x: col * BOGEN.TILE + BOGEN.TILE / 2
 export const BOGEN_STAGES: BogenStage[] = [
   {
     id: 'dach',
-    name: 'Dachterrasse',
+    name: 'Baumhaus-Dorf',
     tiles: build([
-      // Dachkante oben + Boden, je mit Lücke in der Mitte (oben ↔ unten)
+      // Ast oben + Bretterboden unten, je mit Lücke in der Mitte (oben ↔ unten)
       [0, 0, 20, 1, '#'], [28, 0, 20, 1, '#'],
       [0, 24, 20, 1, '#'], [28, 24, 20, 1, '#'],
-      // Mauern mit Durchgang in der Mitte (links ↔ rechts)
+      // Baumstämme links/rechts mit Durchgang in der Mitte (links ↔ rechts)
       [0, 0, 2, 9, '#'], [46, 0, 2, 9, '#'],
       [0, 14, 2, 11, '#'], [46, 14, 2, 11, '#'],
-      // Mauer-Absätze unter den Durchgängen
+      // Bretterböden unter den Durchgängen
       [0, 14, 9, 1, '#'], [39, 14, 9, 1, '#'],
-      // Palmen-Plattformen oben
+      // Hängestege oben
       [6, 6, 7, 1, '='], [35, 6, 7, 1, '='],
-      // Schornstein in der Mitte
+      // Baumhütte in der Mitte
       [21, 5, 6, 2, '#'],
-      // Mittlere Dachgauben
+      // Äste in der Mitte
       [13, 11, 6, 1, '#'], [29, 11, 6, 1, '#'],
-      // Sonnensegel in der Mitte
+      // Hängesteg in der Mitte
       [20, 16, 8, 1, '='],
-      // Untere Planken
+      // Untere Hängestege
       [8, 19, 7, 1, '='], [33, 19, 7, 1, '='],
-      // Blumenkübel am Boden
+      // Holzkisten am Boden
       [2, 22, 3, 2, '#'], [43, 22, 3, 2, '#'],
-      // kleine Absätze an den Bodenlücken
+      // Baumstümpfe an den Bodenlücken
       [17, 21, 3, 3, '#'], [28, 21, 3, 3, '#'],
     ]),
     spawns: [on(6, 24), on(41, 24), on(9, 6), on(38, 6), on(15, 11), on(32, 11), on(24, 16), on(24, 5)],
@@ -153,9 +154,9 @@ export const BOGEN_STAGES: BogenStage[] = [
   },
   {
     id: 'pool',
-    name: 'Pool-Villa',
+    name: 'Burgruine im Nebel',
     tiles: build([
-      // Dach oben und Boden: Lücken an beiden Seiten (oben ↔ unten)
+      // Mauerkrone oben und Wehrgang unten: Lücken an beiden Seiten (oben ↔ unten)
       [8, 0, 32, 1, '#'],
       [8, 24, 32, 1, '#'],
       [0, 0, 2, 3, '#'], [46, 0, 2, 3, '#'],
@@ -165,15 +166,15 @@ export const BOGEN_STAGES: BogenStage[] = [
       [0, 15, 2, 5, '#'], [46, 15, 2, 5, '#'],
       // Absätze unter den Durchgängen (fangen auch alles auf, was durch die Dach-Lücken fällt)
       [0, 15, 8, 1, '#'], [40, 15, 8, 1, '#'],
-      // Poolhaus in der Mitte
+      // Torhaus-Ruine in der Mitte (mit zugemauertem Bogen)
       [17, 18, 14, 2, '#'],
       [19, 20, 10, 4, '#'],
-      // Sprungbretter
+      // Holzbohlen
       [9, 12, 7, 1, '='], [32, 12, 7, 1, '='],
-      // Dachterrasse oben
+      // Mauerrest oben, Bohlen an Ketten
       [20, 9, 8, 1, '#'],
       [12, 5, 6, 1, '='], [30, 5, 6, 1, '='],
-      // Liegestühle unten
+      // Bohlen unten
       [9, 21, 5, 1, '='], [34, 21, 5, 1, '='],
       // Planken über den Durchgängen
       [3, 8, 5, 1, '='], [40, 8, 5, 1, '='],

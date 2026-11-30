@@ -1,5 +1,5 @@
 /**
- * Strand-Band (`band`): Rhythmus-Party für viele. Ein eingebauter Song läuft am TV, jedes Handy ist ein Instrument
+ * Garagen-Band (`band`): Rhythmus-Party für viele. Ein eingebauter Song läuft am TV, jedes Handy ist ein Instrument
  * mit eigener Notenspur. Hier liegt alles, was Server, TV, Handy und Bots gleich sehen müssen – vor allem die
  * Notenspuren: Sie werden deterministisch aus den Kanälen des Songs (Song-Format v2) erzeugt, deshalb stehen sie
  * nicht im Zustand (12 Spuren à ~150 Noten wären bei jedem Treffer ~30 KB) – jeder rechnet seine Spur selbst aus.
@@ -41,7 +41,7 @@ export const BAND_INFO: Record<BandInst, BandInstInfo> = {
   melody: { name: 'Melodie', short: 'Melodie', icon: '🎺', stars: 3, desc: '3 Bahnen nach Tonhöhe + Halten', laneNames: ['TIEF', 'MITTE', 'HOCH'], minGap: 190, holdMs: 520, parts: ['lead'], color: 0xffd25e },
   bass: { name: 'Bass', short: 'Bass', icon: '🎸', stars: 2, desc: 'Tief und hoch – 2 Bahnen + Halten', laneNames: ['TIEF', 'HOCH'], minGap: 270, holdMs: 560, parts: ['bass'], color: 0x9b5fc0 },
   chords: { name: 'Ukulele', short: 'Ukulele', icon: '🪕', stars: 2, desc: 'Akkorde schrammeln – 2 Bahnen', laneNames: ['TIEF', 'HOCH'], minGap: 300, holdMs: 640, parts: ['harmony'], color: 0x46b04a },
-  shaker: { name: 'Kokos-Shaker', short: 'Shaker', icon: '🥥', stars: 1, desc: 'Eine Bahn, ruhiger Takt', laneNames: ['SCHÜTTELN'], minGap: 400, holdMs: 0, parts: ['hat'], color: 0x3fa7e0 },
+  shaker: { name: 'Shaker', short: 'Shaker', icon: '🎶', stars: 1, desc: 'Eine Bahn, ruhiger Takt', laneNames: ['SCHÜTTELN'], minGap: 400, holdMs: 0, parts: ['hat'], color: 0x3fa7e0 },
 };
 
 /** Reihenfolge beim Verteilen: erst die tragenden Instrumente, ab 6 Spielern doppelt besetzt */
@@ -85,7 +85,7 @@ export const BAND = {
   BONUS_BARS: [[16, 3], [10, 2], [6, 1]] as [number, number][],
 };
 
-/** Songs der Strand-Band (eingebaut, damit jedes Gerät die Spuren selbst ausrechnen kann) */
+/** Songs der Garagen-Band (eingebaut, damit jedes Gerät die Spuren selbst ausrechnen kann) */
 export const BAND_SONGS = ['sport', 'wasser', 'western', 'igelkrieg', 'poolparty', 'strandpromenade'];
 
 export interface BandNote {
@@ -138,7 +138,7 @@ export interface BandState {
   /** Groove: Takte am Stück, in denen die Band genau genug war (aktuell + beste Serie) */
   groove: number;
   bestGroove: number;
-  /** Stimmung am Strand (0–100), folgt jedem Treffer */
+  /** Stimmung im Publikum (0–100), folgt jedem Treffer */
   energy: number;
   /** Zuletzt ausgewerteter Takt (für Effekte am TV), `acc` = Trefferquote in % */
   lastBar: { bar: number; ok: boolean; acc: number } | null;

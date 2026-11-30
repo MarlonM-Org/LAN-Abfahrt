@@ -7,9 +7,10 @@ import { failFeedback, feedbackCard, forgetFeedback, lastFeedback, motionInfo, r
 import { golfFeedback } from '../throwFeedback';
 import { haptic } from '../haptic';
 import { localPoint } from '../stick';
+import { NEON, golfNeon } from '../../art/golf';
 
 /**
- * Urlaubs-Minigolf am Handy – quer wie die Bahn auf dem TV (Welt-x = Bildschirm-x), damit Ziehen und Schlag
+ * Minigolf am Handy – quer wie die Bahn auf dem TV (Welt-x = Bildschirm-x), damit Ziehen und Schlag
  * dieselbe Richtung haben: links die Bahn als Zugfeld (Schleuder: vom Ziel weg zurückziehen, loslassen),
  * rechts Status, Feedback, Bewegungssensor (Erlaubnis per Tipp) und für den VIP „Nächstes Loch“.
  */
@@ -95,8 +96,8 @@ function buildIntro(s: GolfState) {
   const possible = sensorPossible();
   const root = el(`
     <div class="center gf-intro">
-      <h2>Urlaubs-Minigolf!</h2>
-      <p>${s.holes} Löcher, alle putten gleichzeitig. Halte das Handy quer: Finger aufs grüne Feld, vom Ziel weg zurückziehen wie eine Schleuder, loslassen – je weiter, desto fester. Bälle stoßen sich an! Wasser kostet einen Schlag, max. ${GOLF.MAX_STROKES} Schläge pro Loch.</p>
+      <h2>Minigolf!</h2>
+      <p>${s.holes} Löcher, alle putten gleichzeitig. Halte das Handy quer: Finger aufs Feld, vom Ziel weg zurückziehen wie eine Schleuder, loslassen – je weiter, desto fester. Bälle stoßen sich an! Schleim kostet einen Schlag, max. ${GOLF.MAX_STROKES} Schläge pro Loch.</p>
       ${possible ? '<button class="gf-ask">📱 Bewegungssensor aktivieren</button><small class="gf-sstat"></small>' : `<small class="gf-sstat">${escapeHtml(sensorStatus().text)}</small>`}
     </div>
   `);
@@ -134,8 +135,9 @@ function drawHole(c: HTMLCanvasElement, v: View, h: GolfHole, s: GolfState, t: n
   const g = c.getContext('2d')!;
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, c.width, c.height);
-  g.fillStyle = '#f1d49a';
+  g.fillStyle = NEON.floor;
   g.fillRect(0, 0, c.width, c.height);
+  const neon = golfNeon(s.hole);
   const k = v.sc * v.dpr;
   g.setTransform(k, 0, 0, k, -v.bx * k, -v.by * k);
   const poly = (pts: { x: number; y: number }[]) => {
@@ -143,19 +145,22 @@ function drawHole(c: HTMLCanvasElement, v: View, h: GolfHole, s: GolfState, t: n
     pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
     g.closePath();
   };
-  // Bahn mit Holzbande
+  // Bahn: dunkler Filz mit Neon-Bande (wie am TV)
   poly(h.shape);
-  g.lineJoin = 'miter';
-  g.lineWidth = 7;
-  g.strokeStyle = '#8d5629';
+  g.lineJoin = 'round';
+  g.lineWidth = 9;
+  g.strokeStyle = NEON.outline;
   g.stroke();
-  g.fillStyle = '#4fa63c';
+  g.lineWidth = 5;
+  g.strokeStyle = neon.rail;
+  g.stroke();
+  g.fillStyle = NEON.felt;
   g.fill();
   for (const sl of h.slopes) {
-    g.fillStyle = Math.hypot(sl.ax, sl.ay) > 150 ? 'rgba(255,231,160,0.35)' : 'rgba(255,255,220,0.16)';
+    g.fillStyle = Math.hypot(sl.ax, sl.ay) > 150 ? 'rgba(255,225,77,0.22)' : 'rgba(155,108,255,0.2)';
     g.fillRect(sl.x, sl.y, sl.w, sl.h);
     const len = Math.hypot(sl.ax, sl.ay) || 1;
-    g.strokeStyle = 'rgba(255,255,220,0.7)';
+    g.strokeStyle = Math.hypot(sl.ax, sl.ay) > 150 ? 'rgba(255,225,77,0.85)' : 'rgba(110,238,255,0.75)';
     g.lineWidth = 1.5;
     for (let y = sl.y + 10; y < sl.y + sl.h - 4; y += 18) {
       for (let x = sl.x + 10; x < sl.x + sl.w - 4; x += 20) {
@@ -170,24 +175,27 @@ function drawHole(c: HTMLCanvasElement, v: View, h: GolfHole, s: GolfState, t: n
     }
   }
   for (const r of h.sand) {
-    g.fillStyle = '#f1d49a';
+    g.fillStyle = '#b8602a';
     g.fillRect(r.x, r.y, r.w, r.h);
   }
   for (const r of h.water) {
-    g.fillStyle = '#3f8fe0';
+    g.fillStyle = NEON.slime;
     g.fillRect(r.x, r.y, r.w, r.h);
   }
   for (const r of h.bridges) {
-    g.fillStyle = '#b8783f';
+    g.fillStyle = '#2a2052';
     g.fillRect(r.x, r.y, r.w, r.h);
+    g.fillStyle = neon.block;
+    g.fillRect(r.x, r.y, r.w, 1.5);
+    g.fillRect(r.x, r.y + r.h - 1.5, r.w, 1.5);
   }
   for (const b of h.blocks) {
     poly(b);
-    g.fillStyle = '#8d5629';
+    g.fillStyle = neon.block;
     g.fill();
   }
   for (const tb of h.tubes) {
-    g.strokeStyle = '#f0973a';
+    g.strokeStyle = NEON.yellow;
     g.lineWidth = 3;
     g.setLineDash([5, 4]);
     g.beginPath();
@@ -195,23 +203,32 @@ function drawHole(c: HTMLCanvasElement, v: View, h: GolfHole, s: GolfState, t: n
     g.quadraticCurveTo((tb.x + tb.out.x) / 2, Math.min(tb.y, tb.out.y) - 46, tb.out.x, tb.out.y);
     g.stroke();
     g.setLineDash([]);
-    g.fillStyle = '#1d1410';
+    g.fillStyle = '#05030c';
+    g.lineWidth = 1.5;
+    g.strokeStyle = NEON.yellow;
     g.beginPath();
     g.arc(tb.x, tb.y, tb.r, 0, Math.PI * 2);
     g.fill();
+    g.stroke();
+    g.strokeStyle = NEON.cyan;
     g.beginPath();
     g.arc(tb.out.x, tb.out.y, 5, 0, Math.PI * 2);
     g.fill();
+    g.stroke();
   }
   for (const b of h.bumpers) {
-    g.fillStyle = '#f07aa8';
+    g.fillStyle = NEON.pink;
     g.beginPath();
     g.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#1c0f30';
+    g.beginPath();
+    g.arc(b.x, b.y, b.r - 2.5, 0, Math.PI * 2);
     g.fill();
   }
   g.lineCap = 'round';
   for (const sp of h.spinners) {
-    g.strokeStyle = '#f4efe2';
+    g.strokeStyle = NEON.yellow;
     g.lineWidth = 3.5;
     for (const bl of spinnerBlades(sp, t)) {
       g.beginPath();
@@ -219,14 +236,14 @@ function drawHole(c: HTMLCanvasElement, v: View, h: GolfHole, s: GolfState, t: n
       g.lineTo(bl[2], bl[3]);
       g.stroke();
     }
-    g.fillStyle = '#e0503f';
+    g.fillStyle = NEON.pink;
     g.beginPath();
     g.arc(sp.x, sp.y, sp.hub, 0, Math.PI * 2);
     g.fill();
   }
   for (const m of h.movers) {
     const sg = moverSeg(m, t);
-    g.strokeStyle = '#2fb5a5';
+    g.strokeStyle = NEON.cyan;
     g.lineWidth = m.thick;
     g.beginPath();
     g.moveTo(sg[0], sg[1]);
@@ -234,14 +251,18 @@ function drawHole(c: HTMLCanvasElement, v: View, h: GolfHole, s: GolfState, t: n
     g.stroke();
   }
   g.lineCap = 'butt';
-  // Loch + Fahne
-  g.fillStyle = '#1d1410';
+  // Loch (Leuchtring) + Fahne
+  g.fillStyle = NEON.yellow;
+  g.beginPath();
+  g.arc(h.cup.x, h.cup.y, GOLF.CUP_R + 2, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#05030c';
   g.beginPath();
   g.arc(h.cup.x, h.cup.y, GOLF.CUP_R + 0.5, 0, Math.PI * 2);
   g.fill();
-  g.fillStyle = '#f4efe2';
+  g.fillStyle = NEON.white;
   g.fillRect(h.cup.x - 0.75, h.cup.y - 16, 1.5, 16);
-  g.fillStyle = '#e0503f';
+  g.fillStyle = NEON.pink;
   g.beginPath();
   g.moveTo(h.cup.x + 0.75, h.cup.y - 16);
   g.lineTo(h.cup.x + 10, h.cup.y - 13);
@@ -260,7 +281,7 @@ function drawHole(c: HTMLCanvasElement, v: View, h: GolfHole, s: GolfState, t: n
     g.fill();
     if (solid) {
       g.lineWidth = 0.9;
-      g.strokeStyle = '#2d1b12';
+      g.strokeStyle = NEON.white;
       g.stroke();
     }
     g.globalAlpha = 1;
@@ -286,7 +307,7 @@ function drawMine(c: HTMLCanvasElement, v: View, h: GolfHole, s: GolfState, aim:
     const uy = Math.sin(aim.a);
     // Zugleine nach hinten (Schleuder)
     if (aim.pull > 0) {
-      g.strokeStyle = 'rgba(45,27,18,0.6)';
+      g.strokeStyle = 'rgba(244,240,255,0.55)';
       g.lineWidth = 1.5;
       g.beginPath();
       g.moveTo(b.x, b.y);

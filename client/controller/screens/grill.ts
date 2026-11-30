@@ -104,7 +104,7 @@ export function pickGrill(s: GrillState): Screen {
         if (!st || !p) return;
         const k = st.kitchens[p.k];
         q(root, '.timer').textContent = `${Math.ceil(st.endsIn / 1000)}s`;
-        q(root, '.score').textContent = st.teams ? `Sonne ${st.kitchens[0].score} : ${st.kitchens[1].score} Meer` : `${k.score} Punkte`;
+        q(root, '.score').textContent = st.teams ? `${TEAM_INFO.A.short} ${st.kitchens[0].score} : ${st.kitchens[1].score} ${TEAM_INFO.B.short}` : `${k.score} Punkte`;
         const hk = p.h ? grillItemKey(p.h) : '';
         if (hk !== heldKey) {
           heldKey = hk;

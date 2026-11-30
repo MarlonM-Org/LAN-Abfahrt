@@ -1,31 +1,40 @@
 import { C } from './palette';
 import { Pix } from './pix';
 
-/** Requisiten für "Verräter im Ferienhaus" – alles schön harmlos */
+/** Requisiten für "Verräter in der Villa" – alles schön harmlos (Krimi-Dinner im Herrenhaus) */
 
-export function waterPistol(): Pix {
+/** Korkenpistole (zeigt nach rechts, Korken vorn im Lauf) */
+export function corkPistol(): Pix {
   const p = new Pix(13, 9);
   p.map(0, 0, [
-    '.....tt......',
-    'gggggggggggg.',
-    'gGGGGGGGGGgg.',
-    'gggggggggggg.',
-    '....oog......',
-    '....oo.g.....',
-    '...ooo.......',
-    '...oo........',
-  ], { g: '#2fb5a5', G: '#6fdccd', o: C.orange, t: C.blue });
+    '.............',
+    'rrrrrsssssss.',
+    'rRRRRsSSSSSsc',
+    'rrrrrsssssss.',
+    '...wwr.t.....',
+    '...ww.t......',
+    '..www........',
+    '..ww.........',
+  ], { r: '#c0392b', R: '#e86a5a', s: '#7f7f8c', S: '#c9c9d4', w: C.woodDark, t: '#3a3a44', c: '#e8c48a' });
   p.outline(C.outline);
   return p;
 }
 
-export function coconut(): Pix {
-  const p = new Pix(10, 10);
-  p.disc(5, 5, 4, '#7a4a26');
-  p.overlayOn(() => {
-    p.disc(4, 4, 2, '#9a6a3a');
-    p.px(3, 6, '#3a2010').px(5, 7, '#3a2010').px(6, 5, '#3a2010');
-  });
+/** Kerzenleuchter aus Messing (einmal werfen) */
+export function candlestick(): Pix {
+  const p = new Pix(8, 12);
+  p.map(0, 0, [
+    '...f....',
+    '...F....',
+    '...ww...',
+    '...wW...',
+    '..gggg..',
+    '...gG...',
+    '...gG...',
+    '...gG...',
+    '..gggg..',
+    '.gggGgg.',
+  ], { f: C.orange, F: C.gold, w: C.white, W: '#e6dccb', g: '#d99a2b', G: '#ffd25e' });
   p.outline(C.outline);
   return p;
 }
@@ -72,8 +81,6 @@ export function dizzy(): Pix {
   p.map(0, 0, ['.y.....y....y', 'yYy...yYy..yY', '.y.....y....y'], { y: C.gold, Y: '#fff2b0' });
   return p;
 }
-
-export const NOODLE_COLORS = [0xf07aa8, 0x7cc04a, 0xffd25e, 0x4aa2dc, 0xf0973a];
 
 /** Stromausfall: namenloser Umriss mit leuchtenden Augen (schaut nach rechts) – für alle gleich */
 export function silhouette(): Pix {

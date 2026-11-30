@@ -526,7 +526,7 @@ export class VersteckGame implements MiniGame {
 export function validateSpots() {
   const problems: string[] = [];
   PROP_SPOTS.forEach(([t, x, y], i) => {
-    if (!canStand(x, y)) problems.push(`#${i} ${t} steht in Wand/Pool`);
+    if (!canStand(x, y)) problems.push(`#${i} ${t} steht in Wand/Teich`);
     if (!PROPS[t].zones.includes(zoneAt(x, y))) problems.push(`#${i} ${t} im falschen Raum (${ZONES[zoneAt(x, y)].name})`);
     PROP_SPOTS.forEach(([t2, x2, y2], j) => {
       if (j <= i) return;

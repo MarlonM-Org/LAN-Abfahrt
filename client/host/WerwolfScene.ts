@@ -17,17 +17,17 @@ const clock = (ms: number) => {
 
 const NIGHT_SUBS = new Set<WolfState['sub']>(['roles', 'night', 'witch', 'dawn']);
 
-/** „2 Werwölfe · Seherin · Hexe · 3 Urlauber“ */
+/** „2 Werwölfe · Seherin · Hexe · 3 Dorfbewohner“ */
 export function roleSummary(counts: Partial<Record<WolfRole, number>>) {
   const order: WolfRole[] = ['wolf', 'seherin', 'hexe', 'jaeger', 'dorf'];
   return order
     .filter((r) => counts[r])
-    .map((r) => (counts[r] === 1 ? (r === 'wolf' ? '1 Werwolf' : r === 'dorf' ? '1 Urlauber' : WOLF_ROLES[r].name) : `${counts[r]} ${WOLF_ROLES[r].plural}`))
+    .map((r) => (counts[r] === 1 ? (r === 'wolf' ? '1 Werwolf' : r === 'dorf' ? '1 Dorfbewohner' : WOLF_ROLES[r].name) : `${counts[r]} ${WOLF_ROLES[r].plural}`))
     .join(' · ');
 }
 
 /**
- * Werwölfe im Ferienhaus – der TV ist der Erzähler: Nacht über dem Ferienhaus,
+ * Werwölfe im Dorf – der TV ist der Erzähler: Nacht über dem Dorf,
  * Morgen-Nachrichten (wer ist tot, welche Rolle), Diskussions-Uhr, Abstimmung und Auflösung.
  * Er zeigt nur Öffentliches – Rollen erst beim Tod.
  */
@@ -88,7 +88,7 @@ export class WerwolfScene extends Phaser.Scene {
     this.layer = this.add.container(0, 0).setDepth(950);
     this.timerBar = this.add.graphics().setDepth(1000);
     panel(this, 6, 4, 468, 34).setDepth(900);
-    ink(this, WORLD.W / 2, 11, 'WERWÖLFE IM FERIENHAUS', { color: RED_INK }).setDepth(901);
+    ink(this, WORLD.W / 2, 11, 'WERWÖLFE IM DORF', { color: RED_INK }).setDepth(901);
     this.clockText = ink(this, 462, 13, '', { size: 16, origin: [1, 0] }).setDepth(901);
 
     const onState = (s: GameState) => this.render(s);
@@ -189,7 +189,7 @@ export class WerwolfScene extends Phaser.Scene {
     this.tweens.add({ targets: head, angle: { from: -6, to: 6 }, duration: 600, yoyo: true, repeat: -1 });
     this.layer.add(ink(this, WORLD.W / 2, 96, 'Schaut heimlich auf eure Rolle!', { color: RED_INK }));
     this.layer.add(ink(this, WORLD.W / 2, 112, 'Karte am Handy antippen –\nniemand darf mitlesen.', { color: '#7a5a3a' }));
-    this.layer.add(ink(this, WORLD.W / 2, 140, `Im Haus: ${roleSummary(w.roleCounts)}`, { color: BLUE_INK, wrap: 340 }));
+    this.layer.add(ink(this, WORLD.W / 2, 140, `Im Dorf: ${roleSummary(w.roleCounts)}`, { color: BLUE_INK, wrap: 340 }));
   }
 
   private renderNight(w: WolfState) {
@@ -197,7 +197,7 @@ export class WerwolfScene extends Phaser.Scene {
     this.layer.add(txt(this, WORLD.W / 2, 58, `NACHT ${w.day}`, { size: 16, color: GOLD }));
     this.layer.add(txt(this, WORLD.W / 2, 82, 'Alle Augen zu – Handys umdrehen!', { color: '#fff4d6' }));
     this.layer.add(txt(this, WORLD.W / 2, 96, 'Jeder tippt heimlich am eigenen Handy.', { color: '#b9c3ff' }));
-    const line = w.sub === 'witch' ? 'Die Hexe braut ihre Tränke ...' : 'Die Werwölfe schleichen ums Haus ...';
+    const line = w.sub === 'witch' ? 'Die Hexe braut ihre Tränke ...' : 'Die Werwölfe schleichen durchs Dorf ...';
     const t = txt(this, WORLD.W / 2, 118, line, { color: w.sub === 'witch' ? '#7fd47f' : '#ff9a8a' });
     this.layer.add(t);
     this.tweens.add({ targets: t, alpha: { from: 1, to: 0.45 }, duration: 900, yoyo: true, repeat: -1 });
@@ -247,7 +247,7 @@ export class WerwolfScene extends Phaser.Scene {
   private renderVote(w: WolfState, players: PlayerPublic[]) {
     this.bigPanel();
     this.layer.add(ink(this, WORLD.W / 2, 58, 'ABSTIMMUNG', { size: 16, color: BLUE_INK }));
-    this.layer.add(ink(this, WORLD.W / 2, 84, 'Wer muss das Ferienhaus verlassen?', {}));
+    this.layer.add(ink(this, WORLD.W / 2, 84, 'Wer muss das Dorf verlassen?', {}));
     this.layer.add(ink(this, WORLD.W / 2, 100, 'Am Handy wählen – Gleichstand: niemand.', { color: '#7a5a3a' }));
     const voters = players.filter((p) => w.alive[p.id] && p.connected).length;
     this.layer.add(ink(this, WORLD.W / 2, 130, `${w.voted.length}/${voters} Stimmen`, { size: 16 }));
@@ -263,7 +263,7 @@ export class WerwolfScene extends Phaser.Scene {
     if (w.lynched) {
       const role = w.revealed[w.lynched] ?? 'dorf';
       this.layer.add(ink(this, WORLD.W / 2, 56, `${name(w.lynched)} muss raus!`, { size: 16, color: RED_INK }));
-      const r = ink(this, WORLD.W / 2, 78, `... war ${role === 'wolf' ? 'ein WERWOLF!' : role === 'dorf' ? 'nur Urlauber.' : `die ${WOLF_ROLES[role].name.toUpperCase()}.`}`, { color: WOLF_ROLES[role].color });
+      const r = ink(this, WORLD.W / 2, 78, `... war ${role === 'wolf' ? 'ein WERWOLF!' : role === 'dorf' ? 'nur Dorfbewohner.' : `die ${WOLF_ROLES[role].name.toUpperCase()}.`}`, { color: WOLF_ROLES[role].color });
       if (role === 'jaeger') r.setText('... war der JÄGER!');
       this.layer.add(r);
       this.tweens.add({ targets: r, scale: { from: 1.3, to: 1 }, duration: 500, ease: 'Back.Out' });
@@ -301,7 +301,7 @@ export class WerwolfScene extends Phaser.Scene {
   private renderOver(w: WolfState) {
     this.bigPanel();
     const wolf = w.winner === 'wolf';
-    const t = ink(this, WORLD.W / 2, 58, wolf ? 'WÖLFE GEWINNEN!' : 'URLAUBER GEWINNEN!', { size: 16, color: wolf ? RED_INK : GREEN_INK });
+    const t = ink(this, WORLD.W / 2, 58, wolf ? 'WÖLFE GEWINNEN!' : 'DAS DORF GEWINNT!', { size: 16, color: wolf ? RED_INK : GREEN_INK });
     this.layer.add(t);
     this.tweens.add({ targets: t, scale: { from: 1.25, to: 1 }, duration: 600, ease: 'Back.Out' });
     this.layer.add(ink(this, WORLD.W / 2, 80, w.winReason ?? '', { wrap: 330, color: '#7a5a3a' }));

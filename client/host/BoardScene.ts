@@ -202,7 +202,7 @@ export class BoardScene extends Phaser.Scene {
     const crater = this.add.circle(-2, 1, 1.5, 0xd8d2b0);
     this.moon.add([glow, moon, crater]);
 
-    // Nachts: Sterne, leuchtende Fenster und eine Lichterkette über dem Ferienhaus
+    // Nachts: Sterne, leuchtende Fenster und eine Lichterkette über dem Haus
     this.nightLayer = this.add.container(0, 0).setDepth(860).setAlpha(0);
     const starPts = [[8, 6], [22, 30], [50, 8], [436, 34], [472, 6], [428, 6], [56, 30], [470, 26]];
     for (const [x, y] of starPts) {
@@ -352,7 +352,7 @@ export class BoardScene extends Phaser.Scene {
         this.juice.float(x, y, `${ITEM_INFO[item].icon} ${ITEM_INFO[item].title}`, 'gold');
       } else if (this.prevItems && !item && prev === 'schild' && !b.using?.[id]) {
         sfx('pop', { x });
-        this.juice.float(x, y, '🧴 ABGEPRALLT!', 'heal');
+        this.juice.float(x, y, `${ITEM_INFO.schild.icon} ABGEPRALLT!`, 'heal');
       }
       const use = b.using?.[id];
       if (use && this.prevUsing[id] !== use) {
@@ -386,7 +386,7 @@ export class BoardScene extends Phaser.Scene {
     this.askLayer.add(bubble);
     sfx('tick', { x, vol: 0.6 });
     const name = spokenName(playerById(a.playerId)?.name);
-    say(a.kind === 'bar' ? `${name}: Cocktail für ${a.price} Münzen?` : a.kind === 'shop' ? `${name} im Strandladen.` : `${name}: Abkürzung oder langer Weg?`);
+    say(a.kind === 'bar' ? `${name}: Cocktail für ${a.price} Münzen?` : a.kind === 'shop' ? `${name} am Kiosk.` : `${name}: Abkürzung oder langer Weg?`);
   }
 
   /** Duell „Teilen oder Klauen“: Karte mit beiden Porträts; beim Aufdecken drehen sich die Karten nacheinander um */
@@ -639,7 +639,7 @@ export class BoardScene extends Phaser.Scene {
         ring.fillStyle(TEAM_INFO[t].colorNum, 0.25).fillEllipse(tok.x, tok.y + 3, 24, 12);
         this.introLayer.add(ring);
         this.tweens.add({ targets: ring, alpha: 0.35, duration: 420, yoyo: true, repeat: 3 });
-        this.juice.float(tok.x, tok.y - 44, t === 'A' ? 'SONNE' : 'MEER', TEAM_INFO[t].color);
+        this.juice.float(tok.x, tok.y - 44, TEAM_INFO[t].short.toUpperCase(), TEAM_INFO[t].color);
       }
     }
   }

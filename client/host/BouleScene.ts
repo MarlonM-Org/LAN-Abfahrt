@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { BouleState, BouleTrack, GameState, Point } from '../../shared/types';
-import { WORLD } from '../../shared/flunky';
+import { TEAM_INFO, WORLD } from '../../shared/flunky';
 import { BOULE, bouleDist } from '../../shared/boule';
 import { bouleBall, cochonnet, paintBoulePitch } from '../art/boule';
 import { crown } from '../art/objects';
@@ -9,7 +9,8 @@ import { ensureAvatar, ensurePortrait } from './textures';
 import { GOLD, LIGHT, RED_INK, background, ensureTex, fitText, ink, panel, tagName, txt } from './ui';
 import { Juice } from './juice';
 import { sfx } from './sfx';
-import { cloudShadows, crowd, daylight, gulls } from './ambient';
+import { crowd, daylight } from './ambient';
+import { bouleKulisse } from './bouleKulisse';
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 const MAX_BALLS = 16;
@@ -23,8 +24,8 @@ interface Playback {
 }
 
 /**
- * Boule (TV): Bouleplatz von oben, Sonnenuntergang am Horizont.
- * Spielt die vom Server simulierten Würfe ab (Bogen mit Schatten, Sandwolke, Rollen) und misst am Ende jeder Aufnahme.
+ * Boule (TV): Kiesplatz unter Platanen auf einem Dorfplatz in der Provence (Kulisse: `bouleKulisse.ts`).
+ * Spielt die vom Server simulierten Würfe ab (Bogen mit Schatten, Staubwolke, Rollen) und misst am Ende jeder Aufnahme.
  */
 export class BouleScene extends Phaser.Scene {
   private g!: Phaser.GameObjects.Graphics;
@@ -43,6 +44,7 @@ export class BouleScene extends Phaser.Scene {
   private lastSeq = 0;
   private juice!: Juice;
   private fans: ReturnType<typeof crowd> | null = null;
+  private guests: ReturnType<typeof bouleKulisse> | null = null;
   private hudKey = '';
   private boardKey = '';
   private placeT0 = 0;
@@ -68,23 +70,23 @@ export class BouleScene extends Phaser.Scene {
     this.overShown = false;
 
     background(this, 'boule', WORLD.W, WORLD.H, (p) => paintBoulePitch(p, WORLD.W, WORLD.H));
-    daylight(this, { depth: -950 });
+    daylight(this, { depth: -950, strength: 0.55 });
     this.juice = new Juice(this, { depth: 1450 });
-    // Leerer Sandplatz: Möwen, Wolkenschatten und Zuschauer am Rand
-    gulls(this, { n: 3, y: [30, 120], depth: 1700 });
-    cloudShadows(this, { n: 3, y: [40, 250], depth: 3, alpha: 0.06 });
-    this.fans = crowd(this, [[16, 268], [32, 266], [448, 268], [464, 266], [456, 60]], { depth: 5 });
+    // Dorfplatz: Platanen, Brunnen, Café-Gäste, Taube, Mauersegler, Abendlicht – dazu Zuschauer an den Ecken
+    this.guests = bouleKulisse(this);
+    this.fans = crowd(this, [[16, 268], [32, 266], [448, 268], [464, 266]], { depth: 5 });
     this.g = this.add.graphics().setDepth(1);
     this.thrower = this.add.image(BOULE.CIRCLE.x, BOULE.CIRCLE.y + 2, ensureTex(this, 'boule_dummy', () => document.createElement('canvas'))).setOrigin(0.5, 1).setDepth(BOULE.CIRCLE.y + 2);
-    this.styleTxt = txt(this, BOULE.CIRCLE.x + 4, BOULE.CIRCLE.y + 12, '', { origin: [0, 0] }).setDepth(900);
+    // Dunkle Kontur um Texte über dem hellen Kies (sonst gehen helle Schriften unter)
+    this.styleTxt = txt(this, BOULE.CIRCLE.x + 4, BOULE.CIRCLE.y + 12, '', { origin: [0, 0] }).setDepth(900).setStroke('#2d1b12', 3);
     for (let i = 0; i < MAX_BALLS; i++) this.balls.push(this.add.image(0, 0, ensureTex(this, 'boule_ball_888888', () => bouleBall('#888888'))).setVisible(false));
     this.jack = this.add.image(0, 0, ensureTex(this, 'boule_jack', cochonnet)).setVisible(false);
     this.flyShadow = this.add.ellipse(0, 0, 9, 4, 0x2d1b12, 0.3).setVisible(false).setDepth(2);
 
     this.hud = this.add.container(0, 0).setDepth(2000);
     this.board = this.add.container(0, 0).setDepth(2000);
-    this.banner = txt(this, 240, 118, '', { size: 24, color: GOLD }).setOrigin(0.5).setDepth(2010);
-    this.bannerSub = txt(this, 240, 142, '', { size: 8, color: LIGHT }).setDepth(2010);
+    this.banner = txt(this, 240, 118, '', { size: 24, color: GOLD }).setOrigin(0.5).setDepth(2010).setStroke('#2d1b12', 5);
+    this.bannerSub = txt(this, 240, 142, '', { size: 8, color: LIGHT }).setDepth(2010).setStroke('#2d1b12', 3);
     this.intro = this.add.container(0, 0).setDepth(2005);
 
     const fn = (s: GameState) => this.onState(s);
@@ -129,6 +131,7 @@ export class BouleScene extends Phaser.Scene {
       this.showBanner('ENDSTAND', tie ? 'Unentschieden!' : `${best[0].name} gewinnt!`, GOLD);
       sfx('fanfare');
       this.fans?.cheer();
+      this.guests?.cheer();
       this.juice.burst(240, 110, 'confetti', 50);
     }
     this.renderIntro(st);
@@ -191,7 +194,7 @@ export class BouleScene extends Phaser.Scene {
         if (!pb.landed) {
           pb.landed = true;
           this.puff(tr.land.x, tr.land.y, st.last?.shoot ? 10 : 7);
-          this.juice.burst(tr.land.x, tr.land.y, 'sand', st.last?.shoot ? 12 : 6);
+          this.juice.burst(tr.land.x, tr.land.y, 'gravel', st.last?.shoot ? 12 : 6);
           sfx('bonk', { x: tr.land.x, pitch: 0.55, vol: 0.6 });
         }
         const f = Math.min(tr.frames - 1, (t - tr.flightMs) / 1000 / tr.dt);
@@ -244,7 +247,7 @@ export class BouleScene extends Phaser.Scene {
         const b = st.balls[best];
         const col = st.sides.find((s) => s.id === b.side)?.color ?? 0xffffff;
         const pulse = 7 + Math.sin(time / 180) * 1.2;
-        g.lineStyle(1, 0xfff4d6, 0.9).strokeCircle(b.x, b.y, pulse + 1);
+        g.lineStyle(1, 0x2d1b12, 0.85).strokeCircle(b.x, b.y, pulse + 1);
         g.lineStyle(1, col, 1).strokeCircle(b.x, b.y, pulse);
       }
     }
@@ -286,6 +289,7 @@ export class BouleScene extends Phaser.Scene {
       if (last) {
         sfx('coin', { delay: 0.1 });
         this.fans?.cheer();
+        this.guests?.cheer();
       }
 
     }
@@ -309,8 +313,9 @@ export class BouleScene extends Phaser.Scene {
       const a = (i / n) * Math.PI * 2;
       pts.push([Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r)]);
     }
-    // erst alle Schatten, dann die hellen Punkte (sonst überdecken sich die Striche)
-    this.g.fillStyle(0x2d1b12, alpha * 0.5);
+    // erst alle Schatten, dann die hellen Punkte (sonst überdecken sich die Striche); Schatten kräftig,
+    // sonst verschwindet der helle Kreis auf dem hellen Kies
+    this.g.fillStyle(0x2d1b12, alpha * 0.85);
     for (const [x, y] of pts) this.g.fillRect(x, y + 1, 2, 2);
     this.g.fillStyle(color, alpha);
     for (const [x, y] of pts) this.g.fillRect(x, y, 2, 2);
@@ -318,14 +323,15 @@ export class BouleScene extends Phaser.Scene {
 
   private puff(x: number, y: number, n: number) {
     for (let i = 0; i < n; i++) {
-      const c = this.add.circle(x, y + 1, 1.5 + Math.random() * 1.5, i % 2 ? 0xfbe7bd : 0xdfb878).setDepth(1400);
+      // Kiesstaub: hell und leicht gräulich
+      const c = this.add.circle(x, y + 1, 1.5 + Math.random() * 1.5, i % 2 ? 0xf1ebdf : 0xd6ccb8).setDepth(1400);
       const a = Math.random() * Math.PI * 2;
       this.tweens.add({ targets: c, x: x + Math.cos(a) * (6 + Math.random() * 8), y: y + Math.sin(a) * 4 - 3, alpha: 0, duration: 450 + Math.random() * 250, ease: 'Quad.Out', onComplete: () => c.destroy() });
     }
   }
 
   private spark(x: number, y: number) {
-    const s = txt(this, x, y - 12, 'KLACK', { color: '#fff4d6' }).setDepth(1600).setScale(0.6);
+    const s = txt(this, x, y - 12, 'KLACK', { color: '#fff4d6' }).setDepth(1600).setScale(0.6).setStroke('#2d1b12', 4);
     this.tweens.add({ targets: s, y: y - 22, alpha: 0, duration: 600, onComplete: () => s.destroy() });
     for (let i = 0; i < 5; i++) {
       const c = this.add.rectangle(x, y, 2, 2, 0xffffff).setDepth(1600);
@@ -363,8 +369,8 @@ export class BouleScene extends Phaser.Scene {
     this.intro.removeAll(true).setVisible(want);
     if (!want) return;
     this.intro.add(panel(this, 80, 80, 320, 112));
-    this.intro.add(ink(this, 240, 92, 'BOULE AM STRAND', { size: 16, color: RED_INK }));
-    const mode = st.teams ? 'Team Sonne gegen Team Meer' : 'Jeder gegen jeden';
+    this.intro.add(ink(this, 240, 92, 'BOULE', { size: 16, color: RED_INK }));
+    const mode = st.teams ? `${TEAM_INFO.A.name} gegen ${TEAM_INFO.B.name}` : 'Jeder gegen jeden';
     this.intro.add(
       ink(this, 240, 118, `${mode}.\nKugeln ans Schweinchen legen!\nWer NICHT vorn liegt, wirft.\nLegen = Bogen · Schießen = hart\nBis ${st.target} Punkte, max. ${st.maxEnds} Aufnahmen.`),
     );

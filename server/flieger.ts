@@ -1,5 +1,6 @@
 import type { FliegerControl, FliegerControlType, FliegerPrivate, FliegerState, MiniSnapshot, PrivateState } from '../shared/types';
-import { FLIEGER, FLIEGER_NAMES, FLIEGER_SWITCHES, fliegerMissCost, fliegerPanelSize, fliegerTarget } from '../shared/games';
+import { FLIEGER, fliegerMissCost, fliegerPanelSize, fliegerTarget } from '../shared/games';
+import { COCKPIT_NAMES, COCKPIT_ROUTE, COCKPIT_SWITCHES } from '../shared/flieger';
 import { type MiniCtx, type MiniGame, Timers, asRecord, groupByScore, shuffle } from './minigame';
 
 const TICK_MS = 200;
@@ -23,11 +24,11 @@ interface Order {
 }
 
 /**
- * Urlaubsflieger – kooperatives Schreispiel à la Spaceteam.
+ * Chaos-Cockpit – kooperatives Schreispiel à la Spaceteam an Bord eines klapprigen Raumfrachters.
  *
  * Jedes Handy zeigt ein eigenes Cockpit mit albernen Knöpfen und Schaltern und oben eine
  * geheime Anweisung, die meist ein Bedienelement auf einem ANDEREN Handy betrifft.
- * Also: laut rufen! Erledigte Anweisungen bringen den Flieger voran, verpasste kosten Treibstoff.
+ * Also: laut rufen! Erledigte Anweisungen bringen den Frachter zur nächsten Station, verpasste kosten Treibstoff.
  */
 export class FliegerGame implements MiniGame {
   readonly kind = 'flieger' as const;
@@ -51,7 +52,7 @@ export class FliegerGame implements MiniGame {
       sub: 'intro',
       endsIn: 0,
       stage: 0,
-      route: FLIEGER.ROUTE,
+      route: COCKPIT_ROUTE,
       progress: 0,
       target: fliegerTarget(0, ids.length),
       fuel: 100,
@@ -65,7 +66,7 @@ export class FliegerGame implements MiniGame {
   }
 
   private get stages() {
-    return FLIEGER.ROUTE.length - 1;
+    return COCKPIT_ROUTE.length - 1;
   }
 
   // ---------------------------------------------------------------- Ablauf
@@ -96,7 +97,7 @@ export class FliegerGame implements MiniGame {
   private rollPanels() {
     this.controls.clear();
     const size = fliegerPanelSize(this.ids.length);
-    const names = shuffle(FLIEGER_NAMES);
+    const names = shuffle(COCKPIT_NAMES);
     let n = 0;
     this.ids.forEach((owner, oi) => {
       // Mindestens ein Knopf, ein Kippschalter und ein Schalter; max. zwei Schalter (die sind breit)
@@ -108,7 +109,7 @@ export class FliegerGame implements MiniGame {
       }
       shuffle(types).forEach((type, i) => {
         const id = `${this.state.stage}-${oi}-${i}`;
-        const labels = type === 'toggle' ? ['AUS', 'AN'] : type === 'switch' ? pick(FLIEGER_SWITCHES) : [];
+        const labels = type === 'toggle' ? ['AUS', 'AN'] : type === 'switch' ? pick(COCKPIT_SWITCHES) : [];
         const value = type === 'toggle' ? Math.round(Math.random()) : type === 'switch' ? Math.floor(Math.random() * labels.length) : 0;
         this.controls.set(id, { id, owner, name: names[n++ % names.length], type, labels, value });
       });
@@ -264,15 +265,15 @@ export class FliegerGame implements MiniGame {
     this.orders.clear();
     this.deadline = Date.now() + FLIEGER.END_MS;
     this.ctx.onChange();
-    const R = FLIEGER.ROUTE;
+    const R = COCKPIT_ROUTE;
     const score = (id: string) => (s.done[id] ?? 0) + (this.gotDone.get(id) ?? 0);
     const subtitle =
       how === 'arrived'
-        ? `Gelandet auf ${R[R.length - 1]}! ${s.okCount} Anweisungen erledigt.`
+        ? `Ziel erreicht: ${R[R.length - 1]}! ${s.okCount} Anweisungen erledigt.`
         : s.stage === 0
-          ? `Absturz kurz nach dem Start in ${R[0]}!`
+          ? 'Absturz kurz nach dem Start – nicht mal aus der Umlaufbahn raus!'
           : `Absturz zwischen ${R[s.stage]} und ${R[s.stage + 1]} – Etappe ${s.stage + 1}/${this.stages}.`;
-    // Koop-Münzen: alle bekommen dasselbe nach Ergebnis (Bali 8, je fehlender Etappe weniger, Absturz am Start 1),
+    // Koop-Münzen: alle bekommen dasselbe nach Ergebnis (Ziel 8, je fehlender Etappe weniger, Absturz am Start 1),
     // wer die meisten Anweisungen ausgeführt hat (MVP), +2.
     const base = how === 'arrived' ? 8 : Math.max(1, Math.round(1 + (6 * s.stage) / Math.max(1, this.stages - 1)));
     const best = Math.max(0, ...this.ids.map((id) => s.done[id] ?? 0));

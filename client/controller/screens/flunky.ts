@@ -251,7 +251,7 @@ function buildAim(team: Team) {
   };
 }
 
-/** Kleine Anzeige des Zielpfeils – so gedreht wie am TV (Team Sonne wirft nach rechts, Team Meer nach links) */
+/** Kleine Anzeige des Zielpfeils – so gedreht wie am TV (Team Gelb wirft nach rechts, Team Blau nach links) */
 function drawAimDial(c: HTMLCanvasElement, team: Team, aim: number) {
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   const w = Math.max(120, c.clientWidth);
@@ -260,13 +260,16 @@ function drawAimDial(c: HTMLCanvasElement, team: Team, aim: number) {
   c.height = Math.round(h * dpr);
   const g = c.getContext('2d')!;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.fillStyle = '#f1d49a';
+  // Rasen wie am TV: gemähte Streifen
+  g.fillStyle = '#5a9e35';
   g.fillRect(0, 0, w, h);
+  g.fillStyle = '#4f9231';
+  for (let x = 0; x < w; x += 24) g.fillRect(x, 0, 12, h);
   const dir = team === 'A' ? 1 : -1;
   const x0 = team === 'A' ? 16 : w - 16;
   const y0 = h / 2;
   // geradeaus (gestrichelt)
-  g.fillStyle = 'rgba(61, 36, 20, 0.35)';
+  g.fillStyle = 'rgba(255, 244, 214, 0.6)';
   for (let x = 0; x < w - 24; x += 8) g.fillRect(team === 'A' ? x0 + 8 + x : x0 - 12 - x, y0, 4, 1);
   const len = w - 40;
   const ex = x0 + dir * Math.cos(aim) * len;
@@ -426,7 +429,7 @@ function buildRun(team: Team) {
   tapButton(q(root, '.big-btn'), tap);
   q(root, '.big-btn').insertAdjacentHTML('afterend', shakeToTap(root, tap));
   const fill = q(root, '.meter > div');
-  fill.style.background = 'var(--sea)';
+  fill.style.background = TEAM_INFO[team].color;
   return () => {
     fill.style.width = `${((flunky()?.runProgress ?? 0) / RUN_TAPS) * 100}%`;
   };

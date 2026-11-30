@@ -21,8 +21,8 @@ import { haptic } from '../haptic';
  * baut den Screen nicht neu, damit gehaltene Finger (GAS, Stick) nicht verloren gehen. Ab 5 Spielern immer „Handy“.
  */
 
-const OFFROAD = { beach: 'Sand bremst!', harbor: 'Pflaster bremst!', pool: 'Rasen bremst!' };
-const ITEM_LABEL: Record<KartItem, string> = { coconut: 'Kokosnuss', banana: 'Banane', ice: 'Turbo-Eis', gull: 'Möwe' };
+const OFFROAD = { city: 'Gehweg bremst!', harbor: 'Pflaster bremst!', pass: 'Schotter bremst!' };
+const ITEM_LABEL: Record<KartItem, string> = { coconut: 'Bombe', banana: 'Banane', ice: 'Turbo-Eis', gull: 'Krähe' };
 const LS_TILT = 'lanabfahrt.kartTilt';
 
 /** Kipp-Lenkung bleibt über Bildschirmwechsel hinweg aktiv (auch für Auto-Fußball) */
@@ -576,7 +576,7 @@ function buildDrive(mode: 'tilt' | 'touch', rerender: () => void) {
             : drifting
               ? 'Drift …'
               : c.offroad
-                ? OFFROAD[KART_TRACKS[st.track]?.theme ?? 'beach']
+                ? OFFROAD[KART_TRACKS[st.track]?.theme ?? 'city']
                 : st.closing
                   ? `Noch ${Math.ceil(st.endsIn / 1000)}s!`
                   : '';

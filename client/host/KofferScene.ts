@@ -3,7 +3,7 @@ import type { GameState } from '../../shared/types';
 import { WORLD } from '../../shared/flunky';
 import { KOFFER, type KofferActive, type KofferCar, type KofferState, kofferCellOffsets, kofferCellsInside, kofferCom } from '../../shared/koffer';
 import { paintSky } from '../art/ground';
-import { kofferPiece, paintCar, paintRoad } from '../art/koffer';
+import { kofferPiece, paintCar, paintHouses, paintPaving, paintRoad } from '../art/koffer';
 import { bus, getState, playerById } from './store';
 import { GOLD, background, ensureTex, ink, panel, txt } from './ui';
 import { Juice } from './juice';
@@ -142,13 +142,15 @@ export class KofferScene extends Phaser.Scene {
     this.cell = Phaser.Math.Clamp(Math.round(b), 4, 16);
     const rows = new Set(geo.lanes.map((l) => l.baseY));
     background(this, `koffer_${n}`, WORLD.W, WORLD.H, (p) => {
-      paintSky(p, 0, 0, WORLD.W, WORLD.H, ['#7cc4f0', '#a8dcf5', '#d6effa', '#fbe7bd']);
-      p.disc(440, 36, 13, '#fff1b0').disc(440, 36, 10, '#ffe27a');
+      paintSky(p, 0, 0, WORLD.W, WORLD.H, ['#8cc4ea', '#b6dcf0', '#f2e6d4', '#fbd9b0']);
+      p.disc(440, 40, 13, '#ffe9b8').disc(440, 40, 10, '#ffd68a');
       for (const baseY of rows) {
         const lane = geo.lanes.find((l) => l.baseY === baseY)!;
         const roadY = Math.round(baseY + 2.6 * b);
+        paintHouses(p, 0, WORLD.W, roadY - 1, Math.round((roadY - lane.top) * 0.55), 11 + roadY);
+        p.rect(0, lane.top, WORLD.W, roadY - lane.top, 'rgba(236,226,214,0.36)');
         paintRoad(p, roadY, WORLD.W, lane.labelY - roadY);
-        p.rect(0, lane.labelY, WORLD.W, LABEL, '#f1d49a').hline(0, lane.labelY, WORLD.W, '#dfb878');
+        paintPaving(p, lane.labelY, WORLD.W, LABEL);
       }
       geo.lanes.forEach((l, i) => {
         paintCar(p, l.ox, l.baseY, b, hex(KOFFER.COLORS[i % KOFFER.COLORS.length]));

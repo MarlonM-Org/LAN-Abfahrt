@@ -58,7 +58,8 @@ export interface GolfWaypoint {
   pass?: boolean;
   region?: GolfRect;
 }
-export type GolfDecoKind = 'palm' | 'umbrella' | 'towel' | 'shell' | 'boat' | 'crab';
+/** UV-Requisiten neben den Bahnen (nur Optik, Schwarzlicht-Halle) */
+export type GolfDecoKind = 'mushroom' | 'dino' | 'skull' | 'crystal' | 'planet' | 'rocket' | 'alien';
 
 export interface GolfHole {
   name: string;
@@ -151,11 +152,11 @@ const base = (): Pick<GolfHole, 'blocks' | 'bumpers' | 'sand' | 'water' | 'bridg
   deco: [],
 });
 
-/** Die 6 Löcher des Urlaubs-Minigolfplatzes */
+/** Die 6 Löcher des Minigolfplatzes */
 export const GOLF_HOLES: GolfHole[] = [
   {
     ...base(),
-    name: 'Flamingo-Allee',
+    name: 'Sternen-Allee',
     par: 2,
     tee: { x: 66, y: 143 },
     cup: { x: 410, y: 143 },
@@ -167,11 +168,11 @@ export const GOLF_HOLES: GolfHole[] = [
     ],
     waypoints: [{ x: 262, y: 120 }],
     deco: [
-      { kind: 'palm', x: 70, y: 84 },
-      { kind: 'umbrella', x: 300, y: 222 },
-      { kind: 'towel', x: 120, y: 214 },
-      { kind: 'palm', x: 420, y: 238 },
-      { kind: 'shell', x: 230, y: 70 },
+      { kind: 'dino', x: 70, y: 84 },
+      { kind: 'mushroom', x: 300, y: 222 },
+      { kind: 'skull', x: 120, y: 214 },
+      { kind: 'crystal', x: 420, y: 238 },
+      { kind: 'planet', x: 230, y: 70 },
     ],
   },
   {
@@ -185,15 +186,15 @@ export const GOLF_HOLES: GolfHole[] = [
     spinners: [{ x: 240, y: 150, hub: 6, len: 31, blades: 3, speed: 1.0 }],
     waypoints: [{ x: 252, y: 134, pass: true }],
     deco: [
-      { kind: 'palm', x: 30, y: 230 },
-      { kind: 'boat', x: 380, y: 236 },
-      { kind: 'umbrella', x: 150, y: 232 },
-      { kind: 'crab', x: 330, y: 66 },
+      { kind: 'mushroom', x: 24, y: 236 },
+      { kind: 'skull', x: 380, y: 236 },
+      { kind: 'crystal', x: 150, y: 234 },
+      { kind: 'alien', x: 330, y: 68 },
     ],
   },
   {
     ...base(),
-    name: 'Sandbank',
+    name: 'Bunker',
     par: 3,
     tee: { x: 66, y: 201 },
     cup: { x: 366, y: 88 },
@@ -209,16 +210,16 @@ export const GOLF_HOLES: GolfHole[] = [
     slopes: [{ ...R(300, 112, 132, 44), ax: 45, ay: 0 }],
     waypoints: [{ x: 360, y: 201 }],
     deco: [
-      { kind: 'palm', x: 120, y: 120 },
-      { kind: 'umbrella', x: 220, y: 130 },
-      { kind: 'towel', x: 60, y: 104 },
-      { kind: 'shell', x: 260, y: 92 },
-      { kind: 'palm', x: 456, y: 120 },
+      { kind: 'dino', x: 120, y: 122 },
+      { kind: 'mushroom', x: 220, y: 132 },
+      { kind: 'planet', x: 62, y: 106 },
+      { kind: 'skull', x: 262, y: 94 },
+      { kind: 'rocket', x: 458, y: 122 },
     ],
   },
   {
     ...base(),
-    name: 'Lagune',
+    name: 'Brücke',
     par: 3,
     tee: { x: 66, y: 200 },
     cup: { x: 408, y: 100 },
@@ -230,15 +231,15 @@ export const GOLF_HOLES: GolfHole[] = [
       { x: 318, y: 148 },
     ],
     deco: [
-      { kind: 'palm', x: 22, y: 236 },
-      { kind: 'crab', x: 456, y: 160 },
-      { kind: 'palm', x: 460, y: 100 },
-      { kind: 'shell', x: 120, y: 48 },
+      { kind: 'mushroom', x: 20, y: 238 },
+      { kind: 'alien', x: 460, y: 162 },
+      { kind: 'crystal', x: 462, y: 102 },
+      { kind: 'planet', x: 120, y: 52 },
     ],
   },
   {
     ...base(),
-    name: 'Surfbrett',
+    name: 'Schranke',
     par: 3,
     tee: { x: 66, y: 148 },
     cup: { x: 404, y: 118 },
@@ -248,10 +249,10 @@ export const GOLF_HOLES: GolfHole[] = [
     slopes: [{ ...R(276, 70, 92, 156), ax: 0, ay: 40 }],
     waypoints: [{ x: 252, y: 150, pass: true }],
     deco: [
-      { kind: 'umbrella', x: 110, y: 60 },
-      { kind: 'palm', x: 456, y: 238 },
-      { kind: 'towel', x: 330, y: 238 },
-      { kind: 'shell', x: 30, y: 60 },
+      { kind: 'dino', x: 110, y: 60 },
+      { kind: 'crystal', x: 458, y: 240 },
+      { kind: 'skull', x: 330, y: 242 },
+      { kind: 'mushroom', x: 62, y: 60 },
     ],
   },
   {
@@ -277,10 +278,10 @@ export const GOLF_HOLES: GolfHole[] = [
       { x: 422, y: 118, region: R(238, 146, 202, 86) },
     ],
     deco: [
-      { kind: 'palm', x: 22, y: 150 },
-      { kind: 'shell', x: 260, y: 48 },
-      { kind: 'crab', x: 456, y: 120 },
-      { kind: 'palm', x: 460, y: 238 },
+      { kind: 'rocket', x: 22, y: 152 },
+      { kind: 'planet', x: 262, y: 52 },
+      { kind: 'alien', x: 460, y: 122 },
+      { kind: 'mushroom', x: 460, y: 240 },
     ],
   },
 ];

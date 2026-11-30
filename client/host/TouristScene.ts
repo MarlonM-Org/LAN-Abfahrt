@@ -2,22 +2,58 @@ import Phaser from 'phaser';
 import type { GameState, PlayerPublic, TourState } from '../../shared/types';
 import { WORLD } from '../../shared/flunky';
 import { tourOutcomeText } from '../../shared/tourist';
-import { C } from '../art/palette';
-import * as O from '../art/objects';
-import { paintSand, paintSky, paintWater } from '../art/ground';
+import { BOARD, CLOCK, FLAP_CHARS, FLAP_W, HALL, boardFrame, clockFace, flapCell, paintBahnhof, pigeon, trackSign, walker } from '../art/bahnhof';
 import { bus, getState, playerById } from './store';
 import { figure } from './textures';
-import { BLUE_INK, Countdown, GREEN_INK, RED_INK, background, ink, nameTag, panel, prop, tagName, txt } from './ui';
+import { BLUE_INK, Countdown, GREEN_INK, RED_INK, background, ensureTex, ink, nameTag, panel, tagName, txt } from './ui';
 import { sfx } from './sfx';
+import { Juice } from './juice';
 
 const clock = (ms: number) => {
   const sec = Math.ceil(ms / 1000);
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 };
 
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+const MIN = 60000;
+/** Uhrzeit für die Tafel (Ortszeit des TVs) */
+const hhmm = (ms: number) => {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+/**
+ * Erfundene Ziele für die Abfahrtstafel – bewusst keine echten Städte und nichts aus der Ortsliste
+ * (sonst sähe es nach einem Hinweis auf den geheimen Ort aus). Höchstens 15 Zeichen, ohne Umlaute.
+ */
+const ZIELE = ['OBERNIRGENDWO', 'KNUSPERHEIM', 'BAD FLAUSCH', 'PIXELHAUSEN', 'WOLKENAU', 'BUMMELBURG', 'KEKSDORF', 'SCHNUFFELDORF', 'MUFFELHAUSEN', 'SONSTWOHIN', 'GEMUETLICHHEIM', 'TROEDELBACH'];
+const DELAYS = ['+5 MIN', '+10 MIN', '+15 MIN'];
+
+/** Eine Abfahrt auf der Fallblatt-Tafel: Zeile oben „Zeit · Hinweis · Gleis“, darunter das Ziel */
+interface Dep {
+  time: string;
+  note: string;
+  track: string;
+  dest: string;
+  /** Abfahrt (ms); die LAN-Abfahrt fährt nie */
+  at: number;
+}
+
+interface Pigeon {
+  img: Phaser.GameObjects.Image;
+  homeX: number;
+  homeY: number;
+  /** sitzt oben (Tafel, Zugdach) statt auf dem Bahnsteig – läuft dann nicht herum */
+  perch: boolean;
+  away: boolean;
+  busy: boolean;
+}
+
 /**
  * Wer ist der Tourist? – der TV zeigt nur Öffentliches:
  * Rundenzeit, wer wen fragt, Anklagen und am Ende die Auflösung.
+ * Kulisse: Bahnhofshalle mit Fallblatt-Tafel (klappert ab und zu um), Bahnhofsuhr in Ortszeit,
+ * Tauben und einem Reisenden mit Rollkoffer auf dem Bahnsteig gegenüber.
  */
 export class TouristScene extends Phaser.Scene {
   private layer!: Phaser.GameObjects.Container;
@@ -30,6 +66,17 @@ export class TouristScene extends Phaser.Scene {
   private askSeq = -1;
   private stateKey = '';
   private clockShown = '';
+  private juice!: Juice;
+  // Fallblatt-Tafel
+  private deps: Dep[] = [];
+  private cells: Phaser.GameObjects.Image[][] = [];
+  private shown: string[] = [];
+  private nextAmbient = 0;
+  // Bahnhofsuhr
+  private clockG!: Phaser.GameObjects.Graphics;
+  private clockSec = -1;
+  // Tauben (der Reisende läuft per Tween und braucht kein Feld)
+  private pigeons: Pigeon[] = [];
 
   constructor() {
     super('tourist');
@@ -40,27 +87,14 @@ export class TouristScene extends Phaser.Scene {
     this.stateKey = '';
     this.clockShown = '';
     this.total = 1;
-    background(this, 'tourist', WORLD.W, WORLD.H, (p) => {
-      // Sonnenuntergang über dem Meer, Strand mit Strandbar
-      paintSky(p, 0, 0, WORLD.W, 120, ['#f6b26b', '#f58a6b', '#d96a86', '#8e5a9e']);
-      p.disc(240, 118, 26, '#ffd25e');
-      p.disc(240, 118, 20, '#ffe08a');
-      paintWater(p, 0, 112, WORLD.W, 44, 23);
-      for (let i = 0; i < 9; i++) p.hline(214 + ((i * 7) % 40), 118 + i * 4, 18 - i, '#ffd25e');
-      paintSand(p, 0, 152, WORLD.W, WORLD.H - 152, 29);
-      p.hline(0, 152, WORLD.W, C.foam);
-      // Strandbar-Hütte links
-      p.rect(8, 150, 70, 54, C.woodDark);
-      for (let x = 8; x < 78; x += 6) p.vline(x, 150, 54, C.woodDarker);
-      p.rect(2, 140, 82, 12, '#d9b45a');
-      for (let x = 2; x < 84; x += 4) p.vline(x, 140, 14, '#b48d3c');
-      p.rect(14, 160, 58, 16, '#2a1a12');
-    });
-    prop(this, 'tour_palmL', () => O.palm(3), 98, 214).setDepth(-600);
-    prop(this, 'tour_palmR', () => O.palm(8), 452, 206).setDepth(-600);
-    prop(this, 'tour_umbR', () => O.umbrella(C.red, C.white), 412, 214).setDepth(-590);
-    prop(this, 'tour_cocktailT', O.cocktail, 30, 160).setDepth(-580);
-    prop(this, 'tour_cocktailT2', O.cocktail, 56, 160).setDepth(-580);
+    this.votedN = 0;
+    this.askSeq = -1;
+    background(this, 'tourist_bahnhof', WORLD.W, WORLD.H, paintBahnhof);
+    this.juice = new Juice(this, { depth: 960 });
+    this.buildBoard();
+    this.buildClock();
+    this.buildPigeons();
+    this.buildWalker();
 
     this.layer = this.add.container(0, 0).setDepth(950);
     this.timerBar = this.add.graphics().setDepth(1000);
@@ -76,6 +110,7 @@ export class TouristScene extends Phaser.Scene {
   }
 
   update() {
+    this.drawClock();
     const s = getState();
     const t = s?.mini?.kind === 'tourist' ? s.mini.state : null;
     this.timerBar.clear();
@@ -102,9 +137,10 @@ export class TouristScene extends Phaser.Scene {
       this.countdown.set(t.endsIn);
       this.total = Math.max(1, t.sub === 'play' ? t.roundMs : t.endsIn);
       // Abstimmung: Gong, Auflösung: Trommelwirbel + Pling, Ende: Fanfare
-      if (t.sub === 'vote') sfx(t.vote?.passed === undefined ? 'select' : t.vote.passed ? 'drumroll' : 'lose', { vol: 0.8 });
+      if (t.sub === 'vote') sfx(t.vote?.passed == null ? 'select' : t.vote.passed ? 'drumroll' : 'lose', { vol: 0.8 });
       if (t.sub === 'reveal') (sfx('drumroll'), sfx('coin', { delay: 0.9 }), sfx('cheer', { vol: 0.5, delay: 1 }));
       if (t.sub === 'over') sfx('fanfare');
+      this.phaseJuice(t);
     }
     if (t.sub === 'vote' && (t.vote?.voted.length ?? 0) > this.votedN) sfx('tick', { pitch: 1 + (t.vote?.voted.length ?? 0) * 0.05 });
     this.votedN = t.sub === 'vote' ? (t.vote?.voted.length ?? 0) : 0;
@@ -251,5 +287,299 @@ export class TouristScene extends Phaser.Scene {
         this.tweens.add({ targets: g, y: 172, duration: 900, ease: 'Sine.Out' });
       }
     });
+  }
+
+  // ---------------------------------------------------------------- Effekte zu Anklage und Auflösung
+
+  private phaseJuice(t: TourState) {
+    if (t.sub === 'vote' && t.vote?.passed === null) {
+      // Anklage: kurzer Ruck, die Tauben flattern auf
+      this.juice.shake(1);
+      this.scarePigeons();
+    } else if (t.sub === 'vote' && t.vote?.passed) {
+      this.juice.zoomPunch(0.03, 260);
+    } else if (t.sub === 'reveal' && t.reveal) {
+      // Enttarnung: die ganze Tafel klappert, Tauben weg, nach dem Trommelwirbel Konfetti über dem Touristen
+      const r = t.reveal;
+      this.bigFlip();
+      this.scarePigeons();
+      this.juice.zoomPunch(0.04, 320);
+      this.time.delayedCall(900, () => {
+        this.juice.flash(0xfff1b0, 160);
+        if (r.outcome === 'caught') this.juice.shake(2);
+        const n = r.touristen.length;
+        r.touristen.forEach((_, i) => this.juice.burst(WORLD.W / 2 + (i - (n - 1) / 2) * 90 - 34, 128, 'confetti'));
+      });
+    } else if (t.sub === 'over') {
+      this.juice.burst(WORLD.W / 2, 84, 'confetti', 50);
+    }
+  }
+
+  // ---------------------------------------------------------------- Fallblatt-Tafel
+
+  private buildBoard() {
+    this.add.image(BOARD.x, BOARD.y, ensureTex(this, 'tour_board', boardFrame)).setOrigin(0, 0).setDepth(-800);
+    this.cells = BOARD.rowY.map((ry) =>
+      Array.from({ length: BOARD.cols }, (_, i) =>
+        this.add.image(BOARD.x + BOARD.cellX + i * FLAP_W, BOARD.y + ry, this.flapTex(' ', 'y')).setOrigin(0, 0).setDepth(-790),
+      ),
+    );
+    this.shown = BOARD.rowY.map(() => ' '.repeat(BOARD.cols));
+    const now = Date.now();
+    this.deps = [{ time: 'JETZT', note: '', track: '1', dest: 'LAN-ABFAHRT', at: Infinity }];
+    this.deps.push(this.newDep(now + rand(3, 6) * MIN));
+    this.deps.push(this.newDep(this.deps[1].at + rand(4, 9) * MIN));
+    this.showBoard(false);
+    this.nextAmbient = now + rand(8000, 14000);
+    // Einmal pro Sekunde: abgefahrene Züge rücken nach, ab und zu klappert ein Hinweis um
+    this.time.addEvent({ delay: 1000, loop: true, callback: () => this.boardTick() });
+  }
+
+  private newDep(at: number): Dep {
+    const taken = new Set(this.deps.map((d) => d.dest));
+    const pool = ZIELE.filter((z) => !taken.has(z));
+    const t = Math.ceil(at / MIN) * MIN;
+    return { time: hhmm(t), note: '', track: String(2 + Math.floor(Math.random() * 8)), dest: pool[Math.floor(Math.random() * pool.length)], at: t };
+  }
+
+  private flapTex(ch: string, tone: 'y' | 'w' | 'h') {
+    return ensureTex(this, `tour_flap_${tone}${ch.charCodeAt(0)}`, () => flapCell(ch, tone));
+  }
+
+  private lines(): string[] {
+    const n = BOARD.cols;
+    return this.deps.flatMap((d) => [`${d.time.padEnd(5)} ${d.note.padEnd(n - 7).slice(0, n - 7)}${d.track}`, d.dest.padEnd(n).slice(0, n)]);
+  }
+
+  /** Tafel auf den Stand von `deps` bringen; mit `animate` klappern nur die geänderten Blätter (oder alle bei `all`) */
+  private showBoard(animate: boolean, all = false) {
+    let flips = 0;
+    this.lines().forEach((line, row) => {
+      [...line].forEach((ch, col) => {
+        if (!all && this.shown[row][col] === ch) return;
+        const tone = row % 2 === 0 && col === BOARD.cols - 1 ? 'w' : 'y';
+        if (!animate) this.cells[row][col].setTexture(this.flapTex(ch, tone));
+        else {
+          this.flipCell(this.cells[row][col], ch, tone, col * 22 + row * 30 + rand(0, 40));
+          flips++;
+        }
+      });
+      this.shown[row] = line;
+    });
+    if (flips) this.clatter(Math.min(all ? 14 : 8, flips), all ? 0.9 : 0.55);
+  }
+
+  /** Ein Blatt klappert durch ein paar Zeichen bis zum Ziel */
+  private flipCell(img: Phaser.GameObjects.Image, ch: string, tone: 'y' | 'w', delay: number) {
+    const steps = 2 + Math.floor(Math.random() * 5);
+    const any = () => FLAP_CHARS[Math.floor(Math.random() * FLAP_CHARS.length)];
+    let n = 0;
+    this.time.delayedCall(delay, () =>
+      this.time.addEvent({
+        delay: 55,
+        repeat: steps * 2,
+        callback: () => {
+          n++;
+          // abwechselnd halb umgeklapptes Blatt und ein zufälliges Zeichen, zuletzt das Ziel
+          img.setTexture(n > steps * 2 ? this.flapTex(ch, tone) : n % 2 ? this.flapTex(any(), 'h') : this.flapTex(any(), tone));
+        },
+      }),
+    );
+  }
+
+  /** Leises Klappern der Fallblätter (tiefe, kurze Ticks) */
+  private clatter(n: number, vol: number) {
+    for (let k = 0; k < n; k++) sfx('tick', { vol, pitch: rand(0.42, 0.6), delay: k * 0.05 + rand(0, 0.02), x: 34 });
+  }
+
+  private boardTick() {
+    const now = Date.now();
+    if (this.deps[1].at <= now) {
+      // Zug ist weg: alles rückt nach oben, unten kommt eine neue Abfahrt dazu (auch wenn der TV lange geschlafen hat)
+      this.deps = this.deps.filter((d, i) => i === 0 || d.at > now);
+      while (this.deps.length < 3) this.deps.push(this.newDep(Math.max(now, this.deps.length > 1 ? this.deps[this.deps.length - 1].at : now) + rand(4, 9) * MIN));
+      this.showBoard(true);
+      return;
+    }
+    if (now < this.nextAmbient) return;
+    this.nextAmbient = now + rand(16000, 30000);
+    const d = this.deps[1 + Math.floor(Math.random() * 2)];
+    if (Math.random() < 0.7) {
+      // Verspätung kommt dazu bzw. ist wieder weg
+      if (d.note) d.note = '';
+      else {
+        d.note = DELAYS[Math.floor(Math.random() * DELAYS.length)];
+        d.at += parseInt(d.note.slice(1), 10) * MIN;
+      }
+    } else {
+      // Gleiswechsel
+      const other = ['2', '3', '4', '5', '6', '7', '8', '9'].filter((g) => g !== d.track);
+      d.track = other[Math.floor(Math.random() * other.length)];
+    }
+    this.showBoard(true);
+  }
+
+  /** Auflösung: die ganze Tafel klappert einmal durch, die beiden Züge bekommen neue Ziele */
+  private bigFlip() {
+    const now = Date.now();
+    this.deps = [this.deps[0]];
+    this.deps.push(this.newDep(now + rand(3, 6) * MIN));
+    this.deps.push(this.newDep(this.deps[1].at + rand(4, 9) * MIN));
+    this.showBoard(true, true);
+  }
+
+  // ---------------------------------------------------------------- Bahnhofsuhr (Ortszeit)
+
+  private buildClock() {
+    const face = ensureTex(this, 'tour_clock', clockFace);
+    // Halter vom Gitterbogen herunter + Gleisschild darunter
+    const g = this.add.graphics().setDepth(-801);
+    g.fillStyle(0x161b24).fillRect(CLOCK.x - 1.5, 36, 3, CLOCK.y - CLOCK.r - 36);
+    g.fillStyle(0x6b7d93).fillRect(CLOCK.x - 0.5, 36, 1, CLOCK.y - CLOCK.r - 36);
+    this.add.image(CLOCK.x, CLOCK.y, face).setDepth(-800);
+    this.add.image(CLOCK.x, CLOCK.y + CLOCK.r + 3, ensureTex(this, 'tour_sign', trackSign)).setOrigin(0.5, 0).setDepth(-800);
+    this.clockG = this.add.graphics().setDepth(-790);
+    this.clockSec = -1;
+  }
+
+  /** Zeiger: Sekunde tickt, der Minutenzeiger springt wie an echten Bahnhofsuhren erst zur vollen Minute */
+  private drawClock() {
+    const d = new Date();
+    const sec = d.getSeconds();
+    if (sec === this.clockSec) return;
+    this.clockSec = sec;
+    const min = d.getMinutes();
+    const hour = (d.getHours() % 12) + min / 60;
+    const { x, y } = CLOCK;
+    const g = this.clockG.clear();
+    const hand = (turns: number, len: number, width: number, color: number, tail = 2) => {
+      const a = turns * Math.PI * 2;
+      const sx = Math.sin(a);
+      const cy = -Math.cos(a);
+      g.lineStyle(width, color).lineBetween(x - sx * tail, y - cy * tail, x + sx * len, y + cy * len);
+    };
+    hand(hour / 12, 7, 2.2, 0x161b24);
+    hand(min / 60, 11, 1.6, 0x161b24);
+    hand(sec / 60, 11, 0.8, 0xc8463c, 3);
+    g.fillStyle(0x161b24).fillCircle(x, y, 1.4);
+  }
+
+  // ---------------------------------------------------------------- Tauben
+
+  private buildPigeons() {
+    for (const f of [0, 1, 2, 3] as const) ensureTex(this, `tour_pigeon${f}`, () => pigeon(f));
+    const spots: [number, number, boolean, boolean][] = [
+      // x, Fußhöhe, sitzt oben, schaut nach links
+      [20, 223, false, false],
+      [452, 225, false, true],
+      [92, 268, false, false],
+      [398, 268, false, true],
+      [BOARD.x + 54, BOARD.y + 1, true, true],
+      [468, 104, true, true],
+    ];
+    this.pigeons = spots.map(([x, y, perch, left]) => {
+      const img = this.add.image(x, y, 'tour_pigeon0').setOrigin(0.5, 1).setDepth(perch ? -780 : -700).setFlipX(left);
+      const pg: Pigeon = { img, homeX: x, homeY: y, perch, away: false, busy: false };
+      this.time.delayedCall(rand(500, 3000), () => this.pigeonIdle(pg));
+      return pg;
+    });
+  }
+
+  /** Picken, ein paar Schritte trippeln, umdrehen – jede Taube für sich */
+  private pigeonIdle(pg: Pigeon) {
+    this.time.delayedCall(rand(1200, 3600), () => this.pigeonIdle(pg));
+    if (pg.away || pg.busy) return;
+    const k = Math.random();
+    const img = pg.img;
+    if (k < 0.45) {
+      pg.busy = true;
+      const pecks = 1 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < pecks; i++) {
+        this.time.delayedCall(i * 360, () => !pg.away && img.setTexture('tour_pigeon1'));
+        this.time.delayedCall(i * 360 + 180, () => !pg.away && img.setTexture('tour_pigeon0'));
+      }
+      this.time.delayedCall(pecks * 360, () => (pg.busy = false));
+    } else if (k < 0.8 && !pg.perch) {
+      pg.busy = true;
+      const dir = img.x + 10 > pg.homeX + 16 ? -1 : img.x - 10 < pg.homeX - 16 ? 1 : Math.random() < 0.5 ? -1 : 1;
+      img.setFlipX(dir < 0);
+      const dist = rand(5, 11);
+      this.tweens.add({ targets: img, x: img.x + dir * dist, duration: dist * 70, ease: 'Linear', onComplete: () => (pg.busy = false) });
+      // Kopfnicken beim Laufen
+      this.tweens.add({ targets: img, y: pg.homeY - 1, duration: 90, yoyo: true, repeat: Math.floor(dist / 3) });
+    } else {
+      img.setFlipX(!img.flipX);
+    }
+  }
+
+  /** Alle Tauben flattern davon und kommen nach ein paar Sekunden zurück */
+  private scarePigeons() {
+    let any = false;
+    for (const pg of this.pigeons) {
+      if (pg.away) continue;
+      any = true;
+      pg.away = true;
+      const img = pg.img;
+      this.tweens.killTweensOf(img);
+      const dir = img.x < WORLD.W / 2 ? -1 : 1;
+      img.setFlipX(dir < 0);
+      const flap = this.time.addEvent({ delay: 85, loop: true, callback: () => img.setTexture(img.texture.key === 'tour_pigeon2' ? 'tour_pigeon3' : 'tour_pigeon2') });
+      this.tweens.add({
+        targets: img,
+        x: img.x + dir * rand(150, 230),
+        y: img.y - rand(150, 210),
+        delay: rand(0, 220),
+        duration: rand(1000, 1400),
+        ease: 'Sine.In',
+        onComplete: () => {
+          flap.remove();
+          img.setVisible(false);
+          this.time.delayedCall(rand(7000, 15000), () => this.pigeonReturn(pg));
+        },
+      });
+    }
+    if (any) sfx('whoosh', { vol: 0.35, pitch: 1.6 });
+  }
+
+  private pigeonReturn(pg: Pigeon) {
+    const img = pg.img;
+    const dir = pg.homeX < WORLD.W / 2 ? -1 : 1;
+    img.setPosition(pg.homeX + dir * rand(140, 200), pg.homeY - rand(140, 180)).setVisible(true).setFlipX(dir > 0);
+    const flap = this.time.addEvent({ delay: 85, loop: true, callback: () => img.setTexture(img.texture.key === 'tour_pigeon2' ? 'tour_pigeon3' : 'tour_pigeon2') });
+    this.tweens.add({
+      targets: img,
+      x: pg.homeX,
+      y: pg.homeY,
+      duration: rand(1300, 1800),
+      ease: 'Sine.Out',
+      onComplete: () => {
+        flap.remove();
+        img.setTexture('tour_pigeon0');
+        pg.away = false;
+        pg.busy = false;
+      },
+    });
+  }
+
+  // ---------------------------------------------------------------- Reisender auf dem Bahnsteig gegenüber
+
+  private buildWalker() {
+    ensureTex(this, 'tour_walk0', () => walker(0));
+    ensureTex(this, 'tour_walk1', () => walker(1));
+    const img = this.add.image(-12, HALL.farFootY + 1, 'tour_walk0').setOrigin(0.5, 1).setDepth(-900);
+    this.time.addEvent({ delay: 240, loop: true, callback: () => img.getData('moving') && img.setTexture(img.texture.key === 'tour_walk0' ? 'tour_walk1' : 'tour_walk0') });
+    const walk = (toX: number) => {
+      img.setFlipX(toX < img.x).setData('moving', true);
+      this.tweens.add({
+        targets: img,
+        x: toX,
+        duration: Math.abs(toX - img.x) * 95,
+        onComplete: () => {
+          img.setData('moving', false).setTexture('tour_walk0');
+          this.time.delayedCall(rand(2500, 9000), () => walk(toX < 100 ? rand(150, 240) : rand(-30, -14)));
+        },
+      });
+    };
+    this.time.delayedCall(rand(1000, 5000), () => walk(rand(150, 240)));
   }
 }

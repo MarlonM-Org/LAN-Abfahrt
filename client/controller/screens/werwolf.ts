@@ -119,7 +119,7 @@ const othersAlive = (w: WolfState) => Object.keys(w.alive).filter((id) => w.aliv
 function buildRoles() {
   const card = roleCard(true);
   app.append(
-    el(`<div class="top-row"><span>Werwölfe im Ferienhaus</span><span class="timer"></span></div>`),
+    el(`<div class="top-row"><span>Werwölfe im Dorf</span><span class="timer"></span></div>`),
     el(`<h1>Deine geheime Rolle</h1>`),
     card.root,
     el(`<p>Merk sie dir gut. Die Karte kannst du jederzeit wieder aufdecken – aber nur heimlich!</p>`),
@@ -306,7 +306,7 @@ function aliveDeadHtml(w: WolfState) {
   const dead = ids.filter((id) => !w.alive[id]);
   return `
     <div class="panel ww-list">
-      <p class="label-left">Noch im Haus (${alive.length}):</p>
+      <p class="label-left">Noch im Dorf (${alive.length}):</p>
       <p class="ww-names">${alive.map((id) => escapeHtml(nameOf(id))).join(', ')}</p>
       ${dead.length ? `<p class="label-left">Tot:</p><p class="ww-names">${dead.map((id) => `${escapeHtml(nameOf(id))} <b style="color:${WOLF_ROLES[w.revealed[id] ?? 'dorf'].color}">(${WOLF_ROLES[w.revealed[id] ?? 'dorf'].name})</b>`).join(', ')}</p>` : ''}
     </div>`;
@@ -343,7 +343,7 @@ function buildVote() {
       el(`<div class="center"><h1>Abgestimmt!</h1><h2>Deine Stimme: <span class="pink">${p.myVote === 'none' ? 'Niemand' : escapeHtml(nameOf(p.myVote))}</span></h2><p class="ww-count"></p></div>`),
     );
   } else {
-    app.append(el(`<h2>Wer muss das Ferienhaus verlassen?</h2>`));
+    app.append(el(`<h2>Wer muss das Dorf verlassen?</h2>`));
     const g = grid(othersAlive(w));
     let sent = false;
     for (const [id, b] of g.buttons) {
@@ -472,7 +472,7 @@ function buildOver() {
   app.append(
     el(`
       <div class="center">
-        <h1>${w.winner === 'wolf' ? 'Die Werwölfe gewinnen!' : 'Die Urlauber gewinnen!'}</h1>
+        <h1>${w.winner === 'wolf' ? 'Die Werwölfe gewinnen!' : 'Das Dorf gewinnt!'}</h1>
         <h2 class="${won ? 'ww-green' : 'ww-red'}">${won ? 'Dein Team hat gewonnen!' : 'Dein Team hat verloren.'}</h2>
         <p>Du warst: <b style="color:${WOLF_ROLES[mine].color}">${WOLF_ROLES[mine].name}</b></p>
         <div class="panel">${allRolesHtml(w.roles)}</div>

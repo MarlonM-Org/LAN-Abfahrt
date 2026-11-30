@@ -41,14 +41,16 @@ export function partPix(type: PartType, map: ParcoursMapId = 'strand'): Pix {
       break;
     }
     case 'cannon':
-      // Holzsockel + Kokosschale-Rohr (zeigt nach rechts)
+      // Holzsockel + eisernes Rohr mit Mündungsring (zeigt nach rechts)
       p.rect(x + 1, y + h - 4, w - 4, 4, C.woodDark);
       p.hline(x + 1, y + h - 4, w - 4, C.wood);
-      p.ellipse(x + 6, y + 5, 5.5, 4.5, '#6b4522');
-      p.rect(x + 6, y + 2, w - 6, 6, '#7a4f2a');
-      p.rect(x + w - 2, y + 1, 2, 8, '#4a2e15');
-      p.hline(x + 6, y + 3, w - 8, '#a0703f');
-      p.px(x + 4, y + 3, '#c49a64');
+      p.ellipse(x + 6, y + 5, 5.5, 4.5, '#3a3a44');
+      p.rect(x + 6, y + 2, w - 6, 6, '#4a4a56');
+      p.rect(x + w - 2, y + 1, 2, 8, '#2b2b35');
+      p.hline(x + 6, y + 3, w - 8, '#7a7a8c');
+      p.vline(x + 9, y + 2, 6, '#2b2b35');
+      p.px(x + 4, y + 3, '#9a9ab0');
+      p.px(x + 3, y + h - 2, '#a7a39a').px(x + w - 5, y + h - 2, '#a7a39a');
       break;
     case 'fan':
       // Gehäuse links, Flügel rechts (pustet nach rechts)
@@ -141,10 +143,11 @@ function ibeam(p: Pix, x: number, y: number, w: number, h: number, c: string) {
   for (let i = 4; i < w - 2; i += 7) p.px(x + i, y + Math.floor(h / 2), shade(c, 1.35));
 }
 
-export function coconutPix(): Pix {
+/** Eiserne Kanonenkugel */
+export function cannonballPix(): Pix {
   const p = new Pix(8, 8);
-  p.disc(4, 4, 3, '#6b4522');
-  p.px(3, 3, '#a0703f').px(5, 5, '#3f2611');
+  p.disc(4, 4, 3, '#33333d');
+  p.px(3, 3, '#8a8aa0').px(2, 3, '#55556a').px(3, 2, '#55556a').px(5, 5, '#1e1e26');
   p.outline(C.outline);
   return p;
 }

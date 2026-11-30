@@ -58,7 +58,7 @@ export function unlockMusic() {
 
 export const audioReady = () => !!synth && synth.ctx.state === 'running';
 export const audioCtx = () => synth?.ctx ?? null;
-/** Der Synth selbst – für Szenen mit eigenem Sequencer (Strand-Band: eigener `SongPlayer` mit Ausgängen pro Spur) */
+/** Der Synth selbst – für Szenen mit eigenem Sequencer (Garagen-Band: eigener `SongPlayer` mit Ausgängen pro Spur) */
 export const audioSynth = () => synth;
 export const audioOut = () => synth?.master ?? null;
 /** Musik-Bus (Regler „Musik“) – z. B. für einen Equalizer, der die Musik mithört */
@@ -105,7 +105,7 @@ export function setMuted(m: boolean) {
 
 export const toggleMute = () => setMuted(!muted);
 
-/** Musik leiser drehen (z. B. während das Gespräch oder die Strand-Band ihren eigenen Song spielt) */
+/** Musik leiser drehen (z. B. während das Gespräch oder die Garagen-Band ihren eigenen Song spielt) */
 export function duckMusic(on: boolean) {
   ducked = on;
   synth?.setMusicVolume(on ? 0 : musicVol);

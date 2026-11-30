@@ -1,7 +1,7 @@
 /**
- * Spion unter Gästen: Gartenparty am Ferienhaus. Viele gleich aussehende Gäste, ein paar davon
- * sind Spieler. Geometrie, Wegfindung und Konstanten – benutzt von Server (Spiellogik + NPCs),
- * Bots, TV und Handy (Karte).
+ * Spion unter Gästen: Maskenball im Schloss. Viele gleich aussehende Gäste in Frack bzw. Ballkleid
+ * mit Maske, ein paar davon sind Spieler. Geometrie, Wegfindung und Konstanten – benutzt von Server
+ * (Spiellogik + NPCs), Bots, TV und Handy (Karte).
  *
  * Koordinaten: Welt 480 × 270, (x, y) eines Gastes = Fußpunkt.
  */
@@ -9,7 +9,7 @@
 export const SPION = {
   W: 480,
   H: 270,
-  /** Garten zwischen HUD oben und Spielerleiste unten */
+  /** Ballsaal zwischen HUD oben und Spielerleiste unten */
   TOP: 22,
   BOTTOM: 250,
   TICK_MS: 50,
@@ -25,10 +25,12 @@ export const SPION = {
   PROGRESS_DELAY_MS: [2500, 6500] as const,
   USE_R: 18,
   CHAT_R: 18,
+  /** Konfetti-Bomben pro Runde (interner Name von früher: Ballons) */
   BALLOONS: 2,
   FLY_MS: 900,
   /** Wer daneben wirft, ist so lange auf dem TV markiert */
   EXPOSE_MS: 5000,
+  /** So lange steht ein daneben getroffener Gast voller Konfetti da */
   WET_MS: 1800,
   /** Tippen auf der Handy-Karte: so nah muss ein Gast sein */
   PICK_R: 16,
@@ -39,6 +41,7 @@ export const SPION = {
 };
 
 /** Animation/Zustand eines Gastes (öffentlich, für NPCs und Spieler identisch) */
+/** WET = voller Konfetti (Fehlwurf), OUT = enttarnt (nur die Maske bleibt liegen) */
 export const SP_A = { STAND: 0, WALK: 1, CHAT: 2, USE: 3, WET: 4, OUT: 5 } as const;
 export type SpAnimId = (typeof SP_A)[keyof typeof SP_A];
 
@@ -70,46 +73,51 @@ export interface Station {
 
 /** Die vier Auftragsorte – NPCs besuchen sie genauso */
 export const STATIONS: Station[] = [
-  { id: 'buffet', name: 'Buffet', icon: '🍉', x: 92, y: 100, verb: 'Teller füllen' },
-  { id: 'grill', name: 'Grill', icon: '🔥', x: 399, y: 100, verb: 'Würstchen wenden' },
-  { id: 'pool', name: 'Pool', icon: '🏊', x: 240, y: 178, verb: 'Füße ins Wasser' },
-  { id: 'haengematte', name: 'Hängematte', icon: '🌴', x: 396, y: 226, verb: 'Probeliegen' },
+  { id: 'buffet', name: 'Buffet', icon: '🍰', x: 92, y: 100, verb: 'Häppchen probieren' },
+  { id: 'champagner', name: 'Champagner', icon: '🥂', x: 399, y: 100, verb: 'Glas nehmen' },
+  { id: 'tanzflaeche', name: 'Tanzfläche', icon: '💃', x: 240, y: 178, verb: 'Eine Runde Walzer' },
+  { id: 'quartett', name: 'Quartett', icon: '🎻', x: 396, y: 226, verb: 'Andächtig lauschen' },
 ];
 
-/** Feste Dinge im Garten */
-export const HOUSE: Rect = { x: 0, y: 22, w: 480, h: 28 };
-export const POOL: Rect = { x: 180, y: 118, w: 120, h: 48 };
+/** Feste Dinge im Ballsaal */
+/** Nordwand mit Fenstern, Kamin und Balkontür */
+export const WALL: Rect = { x: 0, y: 22, w: 480, h: 28 };
+/** Tanzfläche (Podest – hier tanzen nur die Paare der Kulisse) */
+export const DANCEFLOOR: Rect = { x: 180, y: 118, w: 120, h: 48 };
 export const BUFFET: Rect = { x: 52, y: 80, w: 80, h: 12 };
-export const GRILL: Rect = { x: 389, y: 80, w: 20, h: 12 };
-export const HAMMOCK: Rect = { x: 356, y: 206, w: 82, h: 10 };
-/** Stehtische mit Sonnenschirm (Mitte, Fußpunkt) – hier wird gern geplaudert */
+/** Champagnerturm auf rundem Tisch */
+export const CHAMPAGNE: Rect = { x: 389, y: 80, w: 20, h: 12 };
+/** Podest des Streichquartetts (Standleuchter an beiden Enden) */
+export const PODIUM: Rect = { x: 356, y: 206, w: 82, h: 10 };
+/** Stehtische unter Kronleuchtern (Mitte, Fußpunkt) – hier wird gern geplaudert */
 export const TABLES = [
   { x: 120, y: 196 },
   { x: 262, y: 222 },
   { x: 300, y: 82 },
 ];
-export const SPEAKER: Rect = { x: 446, y: 56, w: 18, h: 12 };
-/** Palmen/Bäume (Stamm-Fußpunkt) */
-export const TREES = [
+/** Standuhr an der Wand */
+export const CLOCK: Rect = { x: 446, y: 56, w: 18, h: 12 };
+/** Säulen (0, 2) und Prunkvase (1) – Fußpunkt */
+export const DECOR = [
   { x: 22, y: 236 },
   { x: 168, y: 238 },
   { x: 20, y: 120 },
 ];
 
 export const OBSTACLES: Rect[] = [
-  HOUSE,
-  { x: POOL.x - 4, y: POOL.y - 4, w: POOL.w + 8, h: POOL.h + 8 },
+  WALL,
+  { x: DANCEFLOOR.x - 4, y: DANCEFLOOR.y - 4, w: DANCEFLOOR.w + 8, h: DANCEFLOOR.h + 8 },
   BUFFET,
-  GRILL,
-  HAMMOCK,
-  SPEAKER,
+  CHAMPAGNE,
+  PODIUM,
+  CLOCK,
   ...TABLES.map((t) => ({ x: t.x - 7, y: t.y - 4, w: 14, h: 5 })),
-  ...TREES.map((t) => ({ x: t.x - 4, y: t.y - 4, w: 8, h: 5 })),
+  ...DECOR.map((t) => ({ x: t.x - 4, y: t.y - 4, w: 8, h: 5 })),
 ];
 
 /** Kann ein Gast mit dem Fußpunkt hier stehen? */
 export function walkable(x: number, y: number) {
-  if (x < 6 || x > SPION.W - 6 || y < HOUSE.y + HOUSE.h + 8 || y > SPION.BOTTOM - 3) return false;
+  if (x < 6 || x > SPION.W - 6 || y < WALL.y + WALL.h + 8 || y > SPION.BOTTOM - 3) return false;
   for (const r of OBSTACLES) if (x > r.x - 3 && x < r.x + r.w + 3 && y > r.y - 1 && y < r.y + r.h + 3) return false;
   return true;
 }
@@ -217,11 +225,11 @@ export function findPath(ax: number, ay: number, bx: number, by: number): { x: n
   return out;
 }
 
-/** Zufälliger begehbarer Punkt im Garten */
+/** Zufälliger begehbarer Punkt im Ballsaal */
 export function randomSpot(rnd = Math.random) {
   for (let i = 0; i < 200; i++) {
     const x = 10 + rnd() * (SPION.W - 20);
-    const y = HOUSE.y + HOUSE.h + 10 + rnd() * (SPION.BOTTOM - HOUSE.y - HOUSE.h - 14);
+    const y = WALL.y + WALL.h + 10 + rnd() * (SPION.BOTTOM - WALL.y - WALL.h - 14);
     if (walkable(x, y)) return { x, y };
   }
   return { x: 240, y: 200 };

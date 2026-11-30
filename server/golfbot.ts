@@ -1,5 +1,5 @@
 /**
- * Urlaubs-Minigolf: Bot-Verhalten (in sich geschlossen, Schlüssel-Präfix `golf`).
+ * Minigolf: Bot-Verhalten (in sich geschlossen, Schlüssel-Präfix `golf`).
  * Der Bot zielt aufs Loch bzw. auf einen Hilfspunkt (Knick, Brücke, Röhre), passt Leuchtturm/Surfbrett
  * per Probe-Simulation ab und schlägt dann mit Streuung – ab und zu deutlich zu fest oder zu sanft.
  * Andere Bälle beachtet er beim Planen nicht; wird sein Ball angestoßen, plant er von der neuen Stelle neu.

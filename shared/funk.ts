@@ -10,7 +10,7 @@ import type { FunkSide, Team } from './types';
 export type { FunkSide } from './types';
 
 export const FUNK = {
-  /** Rundenbanner („Team Sonne funkt!“) */
+  /** Rundenbanner („Team Gelb funkt!“) */
   INTRO_MS: 5000,
   /** Funker überlegt sich den Hinweis (danach startet das Drehen auch ohne ihn) */
   CLUE_MS: 30000,

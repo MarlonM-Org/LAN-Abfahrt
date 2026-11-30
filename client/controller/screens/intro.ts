@@ -19,7 +19,7 @@ export function pickIntro(it: IntroState, vip: boolean): Screen {
   return [`intro-${it.kind}${it.teams ? `-${it.teams.label}` : ''}`, () => buildIntro(it.kind, vip, it.teams ?? null), orient];
 }
 
-/** Team-Spiel vom Brett: „2 gegen 2 · Du: Team Meer mit Ben – gegen Anna, Clara“ (Namen in Spielerfarbe) */
+/** Team-Spiel vom Brett: „2 gegen 2 · Du: Team Blau mit Ben – gegen Anna, Clara“ (Namen in Spielerfarbe) */
 function teamsHtml(teams: MiniTeams, kind: MiniKind): string {
   const id = store.playerId;
   const mine: Team | null = id && teams.A.includes(id) ? 'A' : id && teams.B.includes(id) ? 'B' : null;

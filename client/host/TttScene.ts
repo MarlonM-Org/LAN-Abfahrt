@@ -3,9 +3,9 @@ import type { GameState, TttAttack, TttBody, TttState } from '../../shared/types
 import { ROOMS, TTT, TTT_ROLES } from '../../shared/games';
 import { lightSwitch, roomRect } from '../../shared/house';
 import { WORLD } from '../../shared/flunky';
-import { bananaPeel, coconut, detectiveHat, dizzy, medkit, NOODLE_COLORS, silhouette, waterPistol } from '../art/ttt';
+import { bananaPeel, candlestick, corkPistol, detectiveHat, dizzy, medkit, silhouette } from '../art/ttt';
 import type { Pix } from '../art/pix';
-import { addHouse } from './house';
+import { FIREPLACE, addHouse, type HouseFx } from './house';
 import { bus, getState, playerById } from './store';
 import { figure, playAvatar } from './textures';
 import { BLUE_INK, Countdown, GOLD, GREEN_INK, INK, NameTags, RED_INK, ensureTex, ink, nameTag, panel, tagName, txt } from './ui';
@@ -43,7 +43,8 @@ interface ShadowFig {
   moving: boolean;
 }
 
-const ITEM_TEX: Record<string, () => Pix> = { pistol: waterPistol, coconut, medkit };
+/** Waffen-IDs historisch: `pistol` = Korkenpistole, `coconut` = Kerzenleuchter */
+const ITEM_TEX: Record<string, () => Pix> = { pistol: corkPistol, coconut: candlestick, medkit };
 const FEED_COLORS = { info: INK, radio: BLUE_INK, clue: '#7a3fa0', alert: RED_INK };
 
 export class TttScene extends Phaser.Scene {
@@ -66,6 +67,7 @@ export class TttScene extends Phaser.Scene {
   private lastTrap = 0;
   private lastFeed = 0;
   private dark!: Darkness;
+  private house!: HouseFx;
   private switchG!: Phaser.GameObjects.Graphics;
   private darkLabels: Phaser.GameObjects.Text[] = [];
   /** Helligkeit pro Raum (0 = dunkel, 1 = Licht), weich überblendet */
@@ -100,9 +102,8 @@ export class TttScene extends Phaser.Scene {
     this.roomLit = t?.lights ? [...t.lights] : ROOMS.map(() => true);
     this.lightLvl = this.roomLit.map((l) => (l ? 1 : 0));
 
-    addHouse(this, { ySort: true, labelDepth: 5 });
-    // Abendstimmung
-    this.add.rectangle(0, 0, WORLD.W, WORLD.H, 0x1a1840, 0.16).setOrigin(0).setDepth(900);
+    // Herrenhaus bei Gewitternacht: Abendstimmung mit Lichtkreisen, Regen, ab und zu ein Blitz
+    this.house = addHouse(this, { ySort: true, labelDepth: 5, juice: this.juice, fxDepth: 900, night: { color: 0x1a1840, alpha: 0.3 } });
     // Stromausfall: dunkle Räume liegen unter einer Decke, beleuchtete werden herausradiert
     this.dark = new Darkness(this, 950);
     this.switchG = this.add.graphics().setDepth(965);
@@ -197,7 +198,7 @@ export class TttScene extends Phaser.Scene {
         const img = c.getData('img') as Phaser.GameObjects.Image;
         if (id === t.detective) c.add(this.add.image(0, -21, ensureTex(this, 'ttt_hat', detectiveHat)).setOrigin(0.5, 1));
         const pips = this.add.graphics();
-        const held = this.add.image(7, -9, ensureTex(this, 'ttt_pistol', waterPistol)).setVisible(false);
+        const held = this.add.image(7, -9, ensureTex(this, 'ttt_pistol', corkPistol)).setVisible(false);
         const stars = this.add.image(0, -30, ensureTex(this, 'ttt_dizzy', dizzy)).setVisible(false);
         c.add([held, pips, stars]);
         f = { c, img, pips, held, stars, x: p.x, y: p.y, hp: -1, name: tagName(pl.name) };
@@ -269,12 +270,21 @@ export class TttScene extends Phaser.Scene {
     this.roomLit.forEach((on, i) => {
       this.lightLvl[i] += ((on ? 1 : 0) - this.lightLvl[i]) * k;
       const lvl = this.lightLvl[i];
-      if (lvl > 0.01) {
-        const r = roomRect(i);
-        eraser.fillStyle(0xffffff, Math.min(1, lvl)).fillRect(r.x, r.y, r.w, r.h);
-      }
+      this.house.setRoomLight(i, lvl);
+      const r = roomRect(i);
+      if (lvl > 0.01) eraser.fillStyle(0xffffff, Math.min(1, lvl)).fillRect(r.x, r.y, r.w, r.h);
+      // Blitz: dunkle Räume flackern kurz auf (zeigt nur Möbel – wer im Dunkeln ist, bleibt ein Umriss)
+      const fl = this.house.flash * (1 - lvl);
+      if (fl > 0.01) eraser.fillStyle(0xffffff, 0.55 * fl).fillRect(r.x, r.y, r.w, r.h);
       this.darkLabels[i]?.setAlpha(0.6 * (1 - lvl));
     });
+    // Das Kaminfeuer braucht keinen Strom: auch im dunklen Wohnzimmer glimmt es
+    const fireDark = 1 - (this.lightLvl[FIREPLACE.room] ?? 1);
+    if (fireDark > 0.01) {
+      const flick = 0.85 + Math.sin(this.time.now / 70) * 0.08 + Math.sin(this.time.now / 23) * 0.05;
+      eraser.fillStyle(0xffffff, 0.3 * fireDark * flick).fillEllipse(FIREPLACE.x, FIREPLACE.y + 6, 60, 40);
+      eraser.fillStyle(0xffffff, 0.35 * fireDark * flick).fillEllipse(FIREPLACE.x, FIREPLACE.y + 2, 34, 24);
+    }
     this.dark.end();
     // Blinkender Punkt am Schalter dunkler Räume
     this.switchG.setAlpha(0.85 + Math.sin(this.time.now / 180) * 0.15);
@@ -424,11 +434,12 @@ export class TttScene extends Phaser.Scene {
     const y1 = a.y1 - 4;
     const y2 = a.y2 - 4;
     if (a.kind === 'noodle') {
-      const color = NOODLE_COLORS[a.seq % NOODLE_COLORS.length];
+      // Nudelholz: Holzrolle mit dunklen Griffen
       const ang = Math.atan2(y2 - y1, a.x2 - a.x1);
       const g = this.add.graphics().setDepth(Math.max(a.y1, a.y2) + 20);
       g.lineStyle(4, 0x2d1b12).lineBetween(0, 0, 16, 0);
-      g.lineStyle(2, color).lineBetween(0, 0, 16, 0);
+      g.lineStyle(2, 0x8d5629).lineBetween(0, 0, 16, 0);
+      g.lineStyle(2, 0xe0b070).lineBetween(4, 0, 12, 0);
       g.setPosition(a.x1, y1).setRotation(ang - 0.9);
       this.tweens.add({ targets: g, rotation: ang + 0.9, duration: 140, onComplete: () => this.tweens.add({ targets: g, alpha: 0, duration: 120, onComplete: () => g.destroy() }) });
       sfx('whoosh', { x: a.x1, vol: 0.5 });
@@ -437,18 +448,17 @@ export class TttScene extends Phaser.Scene {
     } else if (a.kind === 'pistol') {
       const d = Math.hypot(a.x2 - a.x1, y2 - y1);
       sfx('shoot', { x: a.x1, pitch: 1.3, vol: 0.6 });
-      if (a.target) sfx('splash', { x: a.x2, vol: 0.6, delay: Math.max(80, d * 2) / 1000 });
-      for (let k = 0; k < 4; k++) {
-        const drop = this.add.circle(a.x1, y1, 1.5, 0x93d3f3).setDepth(900).setStrokeStyle(1, 0x2b6ba6);
-        this.tweens.add({ targets: drop, x: a.x2, y: y2, delay: k * 35, duration: Math.max(80, d * 2), onComplete: () => drop.destroy() });
-      }
+      if (a.target) sfx('pop', { x: a.x2, vol: 0.7, delay: Math.max(80, d * 2) / 1000 });
+      // Ein Korken fliegt
+      const cork = this.add.rectangle(a.x1, y1, 3, 2, 0xe8c48a).setDepth(900).setStrokeStyle(1, 0x8d5629).setRotation(Math.atan2(y2 - y1, a.x2 - a.x1));
+      this.tweens.add({ targets: cork, x: a.x2, y: y2, duration: Math.max(80, d * 2), onComplete: () => cork.destroy() });
       this.time.delayedCall(Math.max(80, d * 2), () => {
-        const splash = this.add.circle(a.x2, y2, 3, 0xeaf8ff, 0.9).setDepth(900);
+        const splash = this.add.circle(a.x2, y2, 3, 0xfff4d6, 0.9).setDepth(900);
         this.tweens.add({ targets: splash, scale: 2.5, alpha: 0, duration: 300, onComplete: () => splash.destroy() });
-        if (a.target) this.pop(a.x2, y2 - 18, a.ko ? 'K.O.!' : 'PLATSCH!', a.ko ? '#ff6b5e' : '#bfe8ff');
+        if (a.target) this.pop(a.x2, y2 - 18, a.ko ? 'K.O.!' : 'PLOPP!', a.ko ? '#ff6b5e' : '#f2dcb0');
       });
     } else {
-      const nut = this.add.image(a.x1, y1, ensureTex(this, 'ttt_coconut', coconut)).setDepth(900);
+      const nut = this.add.image(a.x1, y1, ensureTex(this, 'ttt_coconut', candlestick)).setDepth(900);
       const d = Math.hypot(a.x2 - a.x1, y2 - y1);
       sfx('throw', { x: a.x1 });
       if (a.target) sfx('bonk', { x: a.x2, pitch: 0.7, delay: Math.max(150, d * 3) / 1000 });
@@ -519,7 +529,7 @@ export class TttScene extends Phaser.Scene {
         this.overlay.add(f);
         this.overlay.add(ink(this, WORLD.W / 2 + 20, y + 126, `Detektiv:\n${det.name}`, { color: BLUE_INK }));
       } else {
-        this.overlay.add(ink(this, WORLD.W / 2, y + 116, 'Poolnudeln bereit?\nWasserpistolen liegen im Haus!', { color: '#7a5a3a' }));
+        this.overlay.add(ink(this, WORLD.W / 2, y + 116, 'Nudelhölzer bereit?\nKorkenpistolen liegen im Haus!', { color: '#7a5a3a' }));
       }
     } else if (t.sub === 'roundEnd' && t.last) {
       const win = t.last.winner === 'traitor';

@@ -1,6 +1,6 @@
 /**
  * Versteckspiel mit Möbeln – gemeinsame Geometrie und Regeln (Server, TV, Handy, Bots).
- * Das Ferienhaus passt komplett auf einen Bildschirm (480 × 270).
+ * Das Landhaus mit Garten passt komplett auf einen Bildschirm (480 × 270).
  */
 
 export const VS = {
@@ -77,6 +77,7 @@ export const WALLS: Rect[] = [
   { x: 301, y: 22, w: 6, h: 123 },
 ];
 
+/** Gartenteich (Hindernis) – heißt noch POOL, Fläche unverändert */
 export const POOL: Rect = { x: 338, y: 152, w: 100, h: 58 };
 
 export const BLOCKERS: Rect[] = [...WALLS, POOL];
@@ -96,8 +97,8 @@ export const SEEKER_CORNER: Rect = { x: 418, y: 34, w: 54, h: 50 };
 // ------------------------------------------------------------------ Möbel
 
 export type PropType =
-  | 'plant' | 'crate' | 'lamp' | 'suitcase' | 'cooler' | 'pineapple'
-  | 'deckchair' | 'umbrella' | 'flamingo' | 'gnome' | 'beachball';
+  | 'plant' | 'crate' | 'lamp' | 'suitcase' | 'woodbox' | 'pumpkin'
+  | 'bench' | 'tree' | 'barrow' | 'gnome' | 'football';
 
 export interface PropInfo {
   name: string;
@@ -117,13 +118,13 @@ export const PROPS: Record<PropType, PropInfo> = {
   crate: { name: 'Kiste', plural: 'Kisten', w: 16, h: 16, zones: [0, 1, 2, 3, 4], variants: 1, single: false },
   lamp: { name: 'Stehlampe', plural: 'Stehlampen', w: 10, h: 26, zones: [0, 2], variants: 2, single: true },
   suitcase: { name: 'Koffer', plural: 'Koffer', w: 14, h: 16, zones: [0, 2], variants: 2, single: false },
-  cooler: { name: 'Kühlbox', plural: 'Kühlboxen', w: 18, h: 14, zones: [1, 3, 4], variants: 2, single: true },
-  pineapple: { name: 'Ananas', plural: 'Ananas', w: 10, h: 17, zones: [1, 3], variants: 1, single: true },
-  deckchair: { name: 'Liegestuhl', plural: 'Liegestühle', w: 26, h: 20, zones: [3, 4], variants: 3, single: false },
-  umbrella: { name: 'Sonnenschirm', plural: 'Sonnenschirme', w: 34, h: 40, zones: [3, 4], variants: 2, single: true },
-  flamingo: { name: 'Flamingo-Ring', plural: 'Flamingo-Ringe', w: 22, h: 18, zones: [3, 4], variants: 1, single: true },
+  woodbox: { name: 'Holzkiste', plural: 'Holzkisten', w: 18, h: 14, zones: [1, 3, 4], variants: 2, single: true },
+  pumpkin: { name: 'Kürbis', plural: 'Kürbisse', w: 10, h: 17, zones: [1, 3], variants: 1, single: true },
+  bench: { name: 'Gartenbank', plural: 'Gartenbänke', w: 26, h: 20, zones: [3, 4], variants: 3, single: false },
+  tree: { name: 'Apfelbäumchen', plural: 'Apfelbäumchen', w: 34, h: 40, zones: [3, 4], variants: 2, single: true },
+  barrow: { name: 'Schubkarre', plural: 'Schubkarren', w: 22, h: 18, zones: [3, 4], variants: 1, single: true },
   gnome: { name: 'Gartenzwerg', plural: 'Gartenzwerge', w: 10, h: 16, zones: [4], variants: 2, single: true },
-  beachball: { name: 'Wasserball', plural: 'Wasserbälle', w: 11, h: 11, zones: [0, 3, 4], variants: 1, single: true },
+  football: { name: 'Fußball', plural: 'Fußbälle', w: 11, h: 11, zones: [0, 3, 4], variants: 1, single: true },
 };
 
 export const PROP_TYPES = Object.keys(PROPS) as PropType[];
@@ -137,16 +138,16 @@ export const PROP_SPOTS: [PropType, number, number, number, boolean][] = [
   ['plant', 112, 50, 0, true],
   ['suitcase', 140, 74, 0, false],
   ['crate', 20, 128, 0, false],
-  ['beachball', 132, 124, 0, false],
+  ['football', 132, 124, 0, false],
   ['suitcase', 160, 126, 1, true],
   ['plant', 52, 130, 0, false],
   // Küche (Theke oben, Tisch Mitte)
-  ['cooler', 24, 186, 0, false],
-  ['pineapple', 30, 160, 0, false],
+  ['woodbox', 24, 186, 0, false],
+  ['pumpkin', 30, 160, 0, false],
   ['plant', 160, 166, 0, true],
   ['crate', 150, 256, 0, false],
-  ['cooler', 112, 254, 1, true],
-  ['pineapple', 96, 212, 0, true],
+  ['woodbox', 112, 254, 1, true],
+  ['pumpkin', 96, 212, 0, true],
   ['plant', 16, 256, 0, false],
   ['crate', 132, 182, 0, true],
   // Schlafzimmer (Betten oben links)
@@ -157,29 +158,29 @@ export const PROP_SPOTS: [PropType, number, number, number, boolean][] = [
   ['crate', 190, 128, 0, false],
   ['lamp', 194, 82, 1, false],
   // Terrasse
-  ['deckchair', 202, 172, 1, false],
-  ['umbrella', 236, 190, 0, false],
-  ['cooler', 270, 170, 0, true],
-  ['flamingo', 200, 256, 0, false],
-  ['pineapple', 286, 256, 0, false],
+  ['bench', 202, 172, 1, false],
+  ['tree', 236, 190, 0, false],
+  ['woodbox', 270, 170, 0, true],
+  ['barrow', 200, 256, 0, false],
+  ['pumpkin', 286, 256, 0, false],
   ['plant', 290, 206, 0, true],
-  ['deckchair', 248, 240, 2, true],
-  ['beachball', 222, 214, 0, false],
-  // Garten (Pool 338–438 / 152–210, Baum oben links, Grill)
+  ['bench', 248, 240, 2, true],
+  ['football', 222, 214, 0, false],
+  // Garten (Teich 338–438 / 152–210, Hochbeet oben links)
   ['gnome', 316, 56, 0, false],
   ['gnome', 404, 120, 1, true],
-  ['deckchair', 352, 140, 0, false],
-  ['deckchair', 380, 140, 2, false],
-  ['umbrella', 416, 138, 1, false],
-  ['flamingo', 456, 176, 0, true],
-  ['cooler', 326, 230, 1, false],
-  ['beachball', 448, 214, 0, false],
+  ['bench', 352, 140, 0, false],
+  ['bench', 380, 140, 2, false],
+  ['tree', 416, 138, 1, false],
+  ['barrow', 456, 176, 0, true],
+  ['woodbox', 326, 230, 1, false],
+  ['football', 448, 214, 0, false],
   ['gnome', 462, 258, 0, true],
-  ['deckchair', 390, 252, 1, true],
-  ['umbrella', 356, 256, 0, false],
+  ['bench', 390, 252, 1, true],
+  ['tree', 356, 256, 0, false],
   ['plant', 464, 100, 0, false],
   ['crate', 322, 104, 0, true],
-  ['flamingo', 330, 188, 0, false],
+  ['barrow', 330, 188, 0, false],
 ];
 
 // ------------------------------------------------------------------ Geometrie
@@ -214,7 +215,7 @@ export function propRect(o: VsThing): Rect {
 export function baseRect(o: VsThing): Rect {
   const p = PROPS[o.t];
   const h = Math.min(p.h, 8);
-  const w = o.t === 'umbrella' ? 8 : p.w;
+  const w = o.t === 'tree' ? 8 : p.w;
   return { x: o.x - w / 2, y: o.y - h, w, h };
 }
 
@@ -267,18 +268,18 @@ export function judgeSpot(me: VsThing, others: VsThing[], moving: boolean, locke
 }
 
 const ARTICLE: Record<PropType, string> = {
-  plant: 'einer Topfpflanze', crate: 'einer Kiste', lamp: 'einer Lampe', suitcase: 'einem Koffer', cooler: 'einer Kühlbox',
-  pineapple: 'einer Ananas', deckchair: 'einem Liegestuhl', umbrella: 'einem Sonnenschirm', flamingo: 'einem Flamingo',
-  gnome: 'einem Gartenzwerg', beachball: 'einem Wasserball',
+  plant: 'einer Topfpflanze', crate: 'einer Kiste', lamp: 'einer Lampe', suitcase: 'einem Koffer', woodbox: 'einer Holzkiste',
+  pumpkin: 'einem Kürbis', bench: 'einer Gartenbank', tree: 'einem Apfelbäumchen', barrow: 'einer Schubkarre',
+  gnome: 'einem Gartenzwerg', football: 'einem Fußball',
 };
 const article = (t: PropType) => ARTICLE[t];
 
 const NOMINATIVE: Record<PropType, string> = {
-  plant: 'eine Topfpflanze', crate: 'eine Kiste', lamp: 'eine Stehlampe', suitcase: 'ein Koffer', cooler: 'eine Kühlbox',
-  pineapple: 'eine Ananas', deckchair: 'ein Liegestuhl', umbrella: 'ein Sonnenschirm', flamingo: 'ein Flamingo-Ring',
-  gnome: 'ein Gartenzwerg', beachball: 'ein Wasserball',
+  plant: 'eine Topfpflanze', crate: 'eine Kiste', lamp: 'eine Stehlampe', suitcase: 'ein Koffer', woodbox: 'eine Holzkiste',
+  pumpkin: 'ein Kürbis', bench: 'eine Gartenbank', tree: 'ein Apfelbäumchen', barrow: 'eine Schubkarre',
+  gnome: 'ein Gartenzwerg', football: 'ein Fußball',
 };
-/** "eine Kühlbox", "ein Koffer" … */
+/** "eine Holzkiste", "ein Koffer" … */
 export const aProp = (t: PropType) => NOMINATIVE[t];
 
 /** Nächster Wegpunkt auf dem Weg von a nach b (über die Türen) – für Bots */

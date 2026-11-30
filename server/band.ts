@@ -11,7 +11,7 @@ import { type MiniCtx, type MiniGame, Timers, asRecord, endsIn, groupByScore, ph
 let lastSong = '';
 
 /**
- * Strand-Band: Ein eingebauter Song läuft am TV, jedes Handy spielt ein Instrument mit eigener Notenspur.
+ * Garagen-Band: Ein eingebauter Song läuft am TV, jedes Handy spielt ein Instrument mit eigener Notenspur.
  *
  * Synchronität: Der Server legt nur den Startzeitpunkt von Takt 1 fest (`startAt`, Server-Uhr). TV und Handys
  * rechnen ihn über den Uhrabgleich (`client/timesync.ts`) in ihre lokale Zeit um; die Noten bewertet jedes Handy
@@ -143,7 +143,7 @@ export class BandGame implements MiniGame {
     }
   }
 
-  /** Form des Spielers und Stimmung am Strand folgen jeder Bewertung (gleitender Mittelwert) */
+  /** Form des Spielers und Stimmung im Publikum folgen jeder Bewertung (gleitender Mittelwert) */
   private feel(p: BandState['players'][string], v: number) {
     const s = this.state;
     p.form = Math.round((p.form + (v - p.form) * 0.3) * 100) / 100;
@@ -240,7 +240,7 @@ export class BandGame implements MiniGame {
     );
     const coinsOn = !!this.ctx.board;
     const groove = s.bestGroove === 1 ? '1 Takt' : `${s.bestGroove} Takte`;
-    const flavor = s.bandAcc >= 85 ? 'Der Strand tobt – Zugabe!' : s.bandAcc >= 70 ? 'Solider Auftritt – die Möwen wippen mit.' : 'Na ja … die Möwen sind weggeflogen.';
+    const flavor = s.bandAcc >= 85 ? 'Die Bude bebt – Zugabe!' : s.bandAcc >= 70 ? 'Solider Auftritt – die Nachbarn wippen mit.' : 'Na ja … die Nachbarn machen die Fenster zu.';
     // Band-Bonus (Münzen gibt es nur auf dem Spielbrett – im Arcade-Modus nur die Ansage)
     const subtitle = !bonus ? flavor : coinsOn ? `${groove} im Groove – +${bonus} Münzen für alle!` : `${groove} im Groove · ${s.bandAcc} % getroffen!`;
     this.ctx.finish({

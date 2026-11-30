@@ -7,7 +7,9 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const mod = (v: number, m: number) => ((v % m) + m) % m;
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
-const ITEM_NAMES: Record<KartItem, string> = { coconut: 'Kokosnuss', banana: 'Bananenschale', ice: 'Turbo-Eis', gull: 'Möwe' };
+/** Anzeige-Namen (die IDs `coconut`/`gull` sind historisch: heute Bombe und Krähe) */
+const ITEM_NAMES: Record<KartItem, string> = { coconut: 'Bombe', banana: 'Bananenschale', ice: 'Turbo-Eis', gull: 'Krähe' };
+const ITEM_ART: Record<KartItem, string> = { coconut: 'die', banana: 'die', ice: 'das', gull: 'die' };
 
 interface Car extends Omit<KartCar, 'auto'> {
   id: string;
@@ -48,7 +50,7 @@ interface Gull {
  * Ansicht: bis 4 Menschen Verfolger-Splitscreen auf dem TV – jeder kann aber für sich auf die eigene Ansicht am Handy
  * umschalten (fliegt dann aus dem Splitscreen). Ab 5 Menschen rendert jedes Handy seine eigene Verfolger-Ansicht.
  * Fährt keiner auf dem TV, zeigt der TV die Draufsicht. Die Physik (`stepKart`) ist geteilt, damit die Handys ihr eigenes Kart vorhersagen können.
- * Items aus den ?-Boxen: Kokosnuss (nach vorn), Bananenschale (nach hinten), Turbo-Eis, Möwe (nur hinten im Feld).
+ * Items aus den ?-Boxen: Bombe (nach vorn), Bananenschale (nach hinten), Turbo-Eis, Krähe (nur hinten im Feld).
  */
 export class KartGame implements MiniGame {
   readonly kind = 'kart' as const;
@@ -327,11 +329,11 @@ export class KartGame implements MiniGame {
         gone.add(h.id);
         this.spinOut(c, now, h.kind === 'coconut' ? KART.SPIN_MS : KART.SPIN_MS * 0.85);
         const name = this.ctx.nameOf(c.id);
-        this.event('hit', c.id, h.owner, h.kind === 'coconut' ? `${name} kassiert eine Kokosnuss!` : `${name} rutscht auf der Banane aus!`);
+        this.event('hit', c.id, h.owner, h.kind === 'coconut' ? `${name} kassiert eine Bombe!` : `${name} rutscht auf der Banane aus!`);
         break;
       }
     }
-    // Kokosnuss trifft Banane → beide weg
+    // Bombe trifft Banane → beide weg
     for (const a of this.hazards) {
       if (a.kind !== 'coconut' || gone.has(a.id)) continue;
       for (const b of this.hazards) {
@@ -365,7 +367,7 @@ export class KartGame implements MiniGame {
       if (!t.finished) this.spinOut(t, now, 700, true);
       if (from && !from.finished && !from.item) from.item = stolen ?? 'ice';
       const victim = this.ctx.nameOf(t.id);
-      this.event('gull', t.id, g.from, stolen ? `Möwe klaut ${victim} die ${ITEM_NAMES[stolen]}!` : `Möwe erschreckt ${victim}!`);
+      this.event('gull', t.id, g.from, stolen ? `Krähe klaut ${victim} ${ITEM_ART[stolen]} ${ITEM_NAMES[stolen]}!` : `Krähe erschreckt ${victim}!`);
       return false;
     });
   }

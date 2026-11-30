@@ -1,5 +1,5 @@
 /**
- * Mäxchen am Pool (Würfel-Bluff à la Meiern/Mäxle): Rangfolge der Würfe, Konstanten, Texte.
+ * Mäxchen (Würfel-Bluff à la Meiern/Mäxle): Rangfolge der Würfe, Konstanten, Texte.
  * Wird von Server, TV und Handy importiert.
  */
 

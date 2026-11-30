@@ -7,7 +7,7 @@ import { type MiniCtx, type MiniGame, Timers, asRecord, endsIn, phaseTimer, shuf
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
 /**
- * Funkfrequenz (à la Wavelength): Team Sonne gegen Team Meer.
+ * Funkfrequenz (à la Wavelength): Team Gelb gegen Team Blau.
  *
  * Pro Runde funkt ein Team: Nur der Funker sieht das geheime Ziel auf der Skala zwischen zwei Polen
  * und gibt laut einen Hinweis (optional auch getippt, dann steht er am TV). Sein Team stellt am Handy

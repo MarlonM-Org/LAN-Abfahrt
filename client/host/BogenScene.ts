@@ -2,8 +2,7 @@ import Phaser from 'phaser';
 import type { BogenFx, BogenPlayer, BogenState, GameState } from '../../shared/types';
 import { WORLD } from '../../shared/flunky';
 import { BOGEN, BOGEN_POWERS, BOGEN_STAGES, bogenDx, bogenDy, bogenWrapX, bogenWrapY } from '../../shared/bogen';
-import { arrowPix, bogenBackdrop, bowPix, chestPix, quiverIconPix } from '../art/bogen';
-import { sumoRing } from '../art/sumo';
+import { arrowPix, bogenBackdrop, bowPix, chestPix, quiverIconPix, shieldPix } from '../art/bogen';
 import { bus, getState, playerById } from './store';
 import { avatarSprite, ensurePortrait, playAvatar } from './textures';
 import { pcol } from './playerColor';
@@ -12,7 +11,8 @@ import { Juice } from './juice';
 import { SnapBuffer, lerp } from './interp';
 import { sfx } from './sfx';
 import { Parallax } from './parallax';
-import { clouds, daylight, gulls } from './ambient';
+import { daylight } from './ambient';
+import { BogenAmbient } from './bogenAmbient';
 
 type C = Phaser.GameObjects.Container;
 const AY = BOGEN.AY;
@@ -24,7 +24,7 @@ interface Fig {
   root: C;
   img: Phaser.GameObjects.Sprite;
   bow: Phaser.GameObjects.Image;
-  ring: Phaser.GameObjects.Image;
+  shield: Phaser.GameObjects.Image;
   pips: Phaser.GameObjects.Graphics;
   x: number;
   y: number;
@@ -49,6 +49,8 @@ export class BogenScene extends Phaser.Scene {
   private bgFar!: Phaser.GameObjects.TileSprite;
   private bgMid!: Phaser.GameObjects.TileSprite;
   private parallax!: Parallax;
+  /** Fackeln/Nebel bzw. Laternen/Glühwürmchen – wechselt mit der Arena */
+  private ambient!: BogenAmbient;
   private bgL!: C;
   private itemL!: C;
   private actL!: C;
@@ -107,13 +109,19 @@ export class BogenScene extends Phaser.Scene {
         return n ? { x: x / n, y: y / n } : null;
       },
     });
+    // Ebenen: Himmel · Ambient fern · Kulisse · Ambient mittel · Kacheln · Tageszeit · Ambient nah (Lichter)
     this.bgFar = this.parallax.tile('__WHITE', 0.2);
-    clouds(this, { n: 3, y: [AY + 14, AY + 70], alpha: 0.6, layer: this.bgL });
+    const ambFar = this.add.container(0, 0);
+    this.bgL.add(ambFar);
     this.bgMid = this.parallax.tile('__WHITE', 0.5);
+    const ambMid = this.add.container(0, 0);
+    this.bgL.add(ambMid);
     this.bg = this.add.image(0, 0, '__WHITE').setOrigin(0, 0);
     this.bgL.add(this.bg);
-    daylight(this, { layer: this.bgL, strength: 0.6 });
-    gulls(this, { n: 2, y: [AY + 12, AY + 80], layer: this.bgL });
+    const day = daylight(this, { layer: this.bgL, strength: 0.4 });
+    const ambNear = this.add.container(0, 0);
+    this.bgL.add(ambNear);
+    this.ambient = new BogenAmbient(this, ambFar, ambMid, ambNear, day);
 
     // HUD-Leiste oben
     const bar = this.add.graphics();
@@ -153,6 +161,7 @@ export class BogenScene extends Phaser.Scene {
       this.bgFar.setTexture(ensureTex(this, `bogen_bg_${st.stage}_far`, () => bogenBackdrop(st.stage, 'far')));
       this.bgMid.setTexture(ensureTex(this, `bogen_bg_${st.stage}_mid`, () => bogenBackdrop(st.stage, 'mid')));
       this.bg.setTexture(ensureTex(this, `bogen_bg_${st.stage}_near`, () => bogenBackdrop(st.stage, 'near')));
+      this.ambient.show(st.stage);
     }
     const ids = Object.keys(st.players);
     ids.forEach((id, i) => this.ensureFig(id, i));
@@ -283,12 +292,12 @@ export class BogenScene extends Phaser.Scene {
     const color = pcol(id, idx).hex;
     const root = this.add.container(0, 0).setVisible(false);
     const img = (pl ? avatarSprite(this, pl.look) : this.add.sprite(0, 0, '__WHITE')).setOrigin(0.5, 1);
-    const ring = this.add.image(0, -8, ensureTex(this, 'bogen_ring', () => sumoRing('#e0503f'))).setVisible(false);
+    const shield = this.add.image(0, -10, ensureTex(this, 'bogen_shield', shieldPix)).setVisible(false);
     const bow = this.add.image(0, -12, ensureTex(this, 'bogen_bow', bowPix)).setOrigin(0.5, 0.5);
     const pips = this.add.graphics();
-    root.add([img, bow, ring, pips]);
+    root.add([img, bow, shield, pips]);
     this.actL.add(root);
-    g = { root, img, bow, ring, pips, x: 0, y: 0, alive: false, color, shots: 0, shotAt: 0, trailAt: 0, pipKey: '' };
+    g = { root, img, bow, shield, pips, x: 0, y: 0, alive: false, color, shots: 0, shotAt: 0, trailAt: 0, pipKey: '' };
     this.figs.set(id, g);
     return g;
   }
@@ -368,7 +377,8 @@ export class BogenScene extends Phaser.Scene {
     }
     const recoil = time - g.shotAt < 120 ? -2 : 0;
     g.bow.setPosition(Math.round(Math.cos(rad) * (6 + recoil)), Math.round(-12 + Math.sin(rad) * (6 + recoil))).setRotation(rad);
-    g.ring.setVisible(p.shield).setY(-8 + Math.round(Math.sin(time / 200)));
+    // Holzschild auf der Seite gegenüber dem Bogen
+    g.shield.setVisible(p.shield).setPosition(Math.cos(rad) >= 0 ? -6 : 6, -10 + Math.round(Math.sin(time / 200)));
 
     // Pfeile über dem Kopf
     const pipKey = `${p.arrows}-${p.bombs}-${p.double}`;
@@ -381,8 +391,12 @@ export class BogenScene extends Phaser.Scene {
       const y0 = -SPR_H - 8;
       for (let i = 0; i < n; i++) {
         gr.fillStyle(0x2d1b12, 1).fillRect(x0 + i * 3 - 1, y0 - 1, 3, 7);
-        const c = i < p.bombs ? 0x3f8fe0 : hexNum(g.color);
-        gr.fillStyle(c, 1).fillRect(x0 + i * 3, y0, 1, 5);
+        if (i < p.bombs) {
+          // Farbbeutel-Pfeil: bunter Strich, damit er sich von jeder Spielerfarbe abhebt
+          gr.fillStyle(0xe0559e, 1).fillRect(x0 + i * 3, y0, 1, 2);
+          gr.fillStyle(0xffd25e, 1).fillRect(x0 + i * 3, y0 + 2, 1, 1);
+          gr.fillStyle(0x3fa7e0, 1).fillRect(x0 + i * 3, y0 + 3, 1, 2);
+        } else gr.fillStyle(hexNum(g.color), 1).fillRect(x0 + i * 3, y0, 1, 5);
       }
       if (!n) {
         // leerer Köcher: kleines Kreuz
@@ -424,7 +438,7 @@ export class BogenScene extends Phaser.Scene {
         if (out) pt.setTint(0x6e6a62);
         card.add(pt);
       }
-      if (p.shield) card.add(this.add.image(13, 14, ensureTex(this, 'bogen_ring', () => sumoRing('#e0503f'))).setScale(0.6));
+      if (p.shield) card.add(this.add.image(17, 13, ensureTex(this, 'bogen_shield', shieldPix)).setScale(0.8));
       if (out) {
         const xg = this.add.graphics();
         xg.lineStyle(2, 0xe04a3f, 1).lineBetween(5, 3, 21, 17).lineBetween(21, 3, 5, 17);
@@ -465,18 +479,19 @@ export class BogenScene extends Phaser.Scene {
         break;
       }
       case 'boom': {
-        const c = this.add.circle(x, y, 8, 0x7fd4ff, 0.8);
+        // Farbbeutel platzt: bunte Kleckse
+        const c = this.add.circle(x, y, 8, 0xf07aa8, 0.8);
         this.fxL.add(c);
         this.tweens.add({ targets: c, scale: BOGEN.BOMB_R / 8, alpha: 0, duration: 320, onComplete: () => c.destroy() });
         for (let i = 0; i < 14; i++) {
           const a = (i / 14) * Math.PI * 2;
-          const d = this.add.rectangle(x, y, 3, 3, i % 2 ? 0x3f8fe0 : 0xbfe6f7);
+          const d = this.add.rectangle(x, y, 3, 3, [0xe0559e, 0xffd25e, 0x3fa7e0, 0x46b04a][i % 4]);
           this.fxL.add(d);
           this.tweens.add({ targets: d, x: x + Math.cos(a) * BOGEN.BOMB_R, y: y + Math.sin(a) * BOGEN.BOMB_R * 0.8 + 6, alpha: 0, duration: 460, onComplete: () => d.destroy() });
         }
-        this.floatText(x, y - 16, 'PLATSCH!', '#7fd4ff');
+        this.floatText(x, y - 16, 'KLECKS!', '#f6a6cf');
         this.cameras.main.shake(180, 0.008);
-        this.juice.burst(x, y, 'splash', 18);
+        this.juice.burst(x, y, 'confetti', 16);
         sfx('boom', { x, vol: 0.7 });
         sfx('splash', { x, delay: 0.04 });
         break;

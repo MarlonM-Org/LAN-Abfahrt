@@ -2,20 +2,46 @@ import Phaser from 'phaser';
 import type { GameState } from '../../shared/types';
 import { type PlayerColor, possessive } from '../../shared/players';
 import { SEKT, type SektPlayer, type SektPop, type SektState, type SektSt, fmtM } from '../../shared/sekt';
-import { SEKT_TV, bottlePix, corkPix, flagPix, paintSektWorld, pegPix, postPix, thumbPix } from '../art/sekt';
-import * as O from '../art/objects';
+import {
+  FIREWORK_FRAMES,
+  FIREWORK_PALS,
+  SEKT_TV,
+  antennaPix,
+  beaconPix,
+  bottlePix,
+  chimneyPix,
+  corkPix,
+  fireworkPix,
+  fireworkTrailPix,
+  flagPix,
+  lightsGlowPix,
+  paintSektRoofs,
+  paintSektSky,
+  paintSektSkyline,
+  paintSektWorld,
+  rocketPix,
+  skylineTowers,
+  starPix,
+  thumbPix,
+  ventPix,
+  zeroPlatePix,
+} from '../art/sekt';
+import { shade } from '../art/pix';
 import { bus, getState, playerById } from './store';
 import { pcol } from './playerColor';
 import { CameraRig } from './camera';
 import { Juice } from './juice';
 import { sfx } from './sfx';
 import { say, spokenName } from './speech';
-import { Countdown, GOLD, LIGHT, NameTags, RED_INK, background, ensureTex, fitText, ink, panel, prop, tagName, txt } from './ui';
+import { Countdown, GOLD, LIGHT, NameTags, RED_INK, background, ensureTex, fitText, ink, panel, tagName, txt } from './ui';
 
-const { W, H, BAR_TOP, LAUNCH_X, PXM, SAND_Y } = SEKT_TV;
-const C_BLUE = '#3f8fe0';
+const { W, H, BAR_TOP, LAUNCH_X, PXM, LAND_Y, SKYLINE_SF, SKYLINE_W, ROOFS_SF, ROOFS_W, MOON, SKY_PAD } = SEKT_TV;
+/** Ab dieser Weite gibt es schon beim PLOPP ein kleines Feuerwerk über der Bar */
+const GOOD_M = 35;
 const HOME = { x: 240, y: 135 };
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+/** Spielerfarbe für Schrift vor dem Nachthimmel bzw. auf den dunklen Dächern etwas aufhellen */
+const nightInk = (hex: string) => shade(hex, 1.35);
 const nameOf = (id: string) => tagName(playerById(id)?.name ?? '?');
 const spoken = (m: number) => m.toFixed(1).replace('.', ',');
 /** Weite an der Flasche: bei schmalen Plätzen ohne Leerzeichen („23,4m“) */
@@ -55,10 +81,12 @@ interface Flag {
 }
 
 /**
- * Sektkorken auf dem TV: links die Strandbar mit allen Flaschen nebeneinander (Etikett und Namensschild in
- * Spielerfarbe, Druckanzeige mit wandernder roter Zone), rechts dahinter der lange Strand mit Weiten-Pfosten.
- * Korken fliegen beim PLOPP aus der Flasche über den Rand und landen mit Fähnchen im Sand; nach jedem Durchgang
- * fährt die Kamera zum weitesten Korken, am Ende zum Sieger.
+ * Sektkorken auf dem TV – Silvester auf dem Dach: links die Dachbar mit allen Flaschen nebeneinander auf der Theke
+ * (Etikett und Namensschild in Spielerfarbe, Druckanzeige mit wandernder roter Zone), rechts dahinter die lange
+ * Dächerlandschaft mit Schornsteinen und Antennen als Weiten-Markierungen. Korken fliegen beim PLOPP aus der Flasche
+ * über die Brüstung und landen mit Fähnchen auf den Dächern; nach jedem Durchgang fährt die Kamera zum weitesten
+ * Korken, am Ende zum Sieger. Gute Würfe, Rekorde und der Sieg bekommen ein kleines Feuerwerk, in der Ferne knallt
+ * es ab und zu leise.
  */
 export class SektScene extends Phaser.Scene {
   private rig!: CameraRig;
@@ -77,6 +105,7 @@ export class SektScene extends Phaser.Scene {
   private redShow = SEKT.RED_START;
   private lastCreak = 0;
   private burstSaid = 0;
+  private lastFirework = 0;
   // HUD
   private head!: Phaser.GameObjects.Text;
   private call!: Phaser.GameObjects.Text;
@@ -105,22 +134,28 @@ export class SektScene extends Phaser.Scene {
     this.redShow = SEKT.RED_START;
     this.lastCreak = 0;
     this.burstSaid = 0;
+    this.lastFirework = 0;
     this.boardKey = '';
 
     this.rig = new CameraRig(this, { w: W, h: H, lerp: 0.07 });
     this.rig.follow(HOME, 1, { cut: true });
-    background(this, 'sekt', W, H, (p) => paintSektWorld(p));
+    // Ebenen mit Parallaxe: Himmel steht, Skyline und hintere Dächer ziehen langsamer mit als Bar und Dächer vorne
+    background(this, 'sekt_sky', 480 + 2 * SKY_PAD, H + 2 * SKY_PAD, paintSektSky).setScrollFactor(0).setPosition(-SKY_PAD, -SKY_PAD);
+    background(this, 'sekt_skyline', SKYLINE_W, H, paintSektSkyline).setScrollFactor(SKYLINE_SF, 1).setDepth(-990);
+    background(this, 'sekt_roofs', ROOFS_W, H, paintSektRoofs).setScrollFactor(ROOFS_SF, 1).setDepth(-980);
+    background(this, 'sekt_dach', W, H, paintSektWorld).setDepth(-970);
     this.decorate();
+    this.ambient();
     this.gauges = this.add.graphics().setDepth(105);
     this.tags = new NameTags(this, 70);
     this.juice = new Juice(this, { depth: 1900 });
 
     this.rig.hud(() => {
-      this.headPlate = this.add.rectangle(240, 4, 10, 18, 0x2d1b12, 0.85).setOrigin(0.5, 0).setStrokeStyle(2, 0x8d5629).setDepth(3000);
+      this.headPlate = this.add.rectangle(240, 4, 10, 18, 0x0e1330, 0.88).setOrigin(0.5, 0).setStrokeStyle(2, 0xc8923a).setDepth(3000);
       this.head = txt(this, 240, 9, '', { color: GOLD }).setDepth(3001);
       this.call = txt(this, 240, 27, '', { color: LIGHT }).setDepth(3001);
       this.big = txt(this, 240, 62, '', { size: 24, color: GOLD }).setOrigin(0.5).setDepth(3002);
-      this.bannerPlate = this.add.rectangle(240, 96, 10, 10, 0x2d1b12, 0.85).setStrokeStyle(2, 0xffd25e, 0.9).setDepth(3009).setVisible(false);
+      this.bannerPlate = this.add.rectangle(240, 96, 10, 10, 0x0e1330, 0.88).setStrokeStyle(2, 0xffd25e, 0.9).setDepth(3009).setVisible(false);
       this.bannerTxt = txt(this, 240, 88, '', { size: 24, color: GOLD }).setOrigin(0.5).setDepth(3010);
       this.bannerSub = txt(this, 240, 106, '', { color: LIGHT }).setDepth(3010);
       this.board = this.add.container(0, 0).setDepth(3005);
@@ -134,28 +169,124 @@ export class SektScene extends Phaser.Scene {
     if (s) this.onState(s);
   }
 
-  /** Strand: Pfosten alle 10 m, Pflöcke alle 5 m, ein paar Schirme und Palmen */
+  /** Dächer: Schornstein bzw. Antenne mit Schild alle 10 m, Lüftungsrohr alle 5 m, Schild „0 m“ an der Abwurflinie */
   private decorate() {
-    const postKey = ensureTex(this, 'sekt_post', postPix);
-    const pegKey = ensureTex(this, 'sekt_peg', pegPix);
+    const chimney = ensureTex(this, 'sekt_chimney', chimneyPix);
+    const antenna = ensureTex(this, 'sekt_antenna', antennaPix);
+    const vent = ensureTex(this, 'sekt_vent', ventPix);
     for (let m = 5; m <= 55; m += 5) {
       const x = LAUNCH_X + m * PXM;
       if (m % 10 === 0) {
-        this.add.image(x, SAND_Y + 12, postKey).setOrigin(0.5, 1).setDepth(40);
-        ink(this, x, SAND_Y - 12, `${m} m`, { color: RED_INK }).setOrigin(0.5, 0).setDepth(41).setScale(m >= 100 ? 0.6 : 0.75);
-      } else this.add.image(x, SAND_Y + 6, pegKey).setOrigin(0.5, 1).setDepth(40);
+        this.add.image(x, LAND_Y + 12, m % 20 === 0 ? antenna : chimney).setOrigin(0.5, 1).setDepth(40);
+        ink(this, x, LAND_Y - 12, `${m} m`, { color: GOLD }).setOrigin(0.5, 0).setDepth(41).setScale(m >= 100 ? 0.6 : 0.75);
+      } else this.add.image(x, LAND_Y + 6, vent).setOrigin(0.5, 1).setDepth(40);
     }
-    // Abwurflinie: Seil vom Ende der Theke
-    this.add.rectangle(LAUNCH_X, SAND_Y + 8, 2, 60, 0xfff4d6, 0.6).setOrigin(0.5, 1).setDepth(39);
-    ink(this, LAUNCH_X + 3, SAND_Y + 12, '0 m', { color: RED_INK, origin: [0, 0] }).setScale(0.75).setDepth(41);
-    prop(this, 'sekt_palm_a', () => O.palm(6), 520, 168).setDepth(20);
-    prop(this, 'sekt_palm_b', () => O.palm(9), 1150, 160).setDepth(20);
-    prop(this, 'sekt_umb_a', () => O.umbrella(), 760, 176).setDepth(21);
-    prop(this, 'sekt_umb_b', () => O.umbrella(C_BLUE, '#fdf7ea'), 1020, 172).setDepth(21);
-    prop(this, 'sekt_towel', () => O.towel('#e04a3f'), 790, 186).setDepth(19);
-    prop(this, 'sekt_chair', () => O.deckchair('#3f8fe0'), 940, 188).setDepth(22);
-    prop(this, 'sekt_palm_c', () => O.palm(3), 12, 150).setDepth(18);
-    prop(this, 'sekt_palm_d', () => O.palm(4), 462, 146).setDepth(18);
+    // Der Messingpfosten an der Brüstung (gemalt) trägt das Schild der Abwurflinie
+    this.add.image(LAUNCH_X - 3, 163, ensureTex(this, 'sekt_zero', zeroPlatePix)).setOrigin(0, 0).setDepth(41);
+    ink(this, LAUNCH_X + 9, 165, '0 m', { color: GOLD }).setOrigin(0.5, 0).setScale(0.75).setDepth(42);
+  }
+
+  /** Ruhige Bewegung im Hintergrund: Sterne funkeln, Warnlichter blinken, die Lichterkette glimmt, ab und zu Feuerwerk in der Ferne */
+  private ambient() {
+    const rnd = Math.random;
+    const star = ensureTex(this, 'sekt_star', starPix);
+    for (const [x, y] of [[38, 22], [132, 62], [206, 12], [302, 44], [350, 96], [454, 18], [86, 104], [256, 86]]) {
+      const s = this.add.image(x, y, star).setScrollFactor(0).setDepth(-999).setAlpha(0.15);
+      this.tweens.add({ targets: s, alpha: 1, duration: 900 + rnd() * 1400, delay: rnd() * 2500, hold: 200, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    }
+    const beacon = ensureTex(this, 'sekt_beacon', beaconPix);
+    for (const t of skylineTowers()) {
+      if (!t.beacon) continue;
+      const b = this.add.image(t.beacon.x + 0.5, t.beacon.y + 0.5, beacon).setScrollFactor(SKYLINE_SF, 1).setDepth(-989);
+      this.tweens.add({ targets: b, alpha: 0.12, duration: 500, hold: 700, repeatDelay: 300, delay: rnd() * 1500, yoyo: true, repeat: -1 });
+    }
+    const glow = this.add.image(0, 24, ensureTex(this, 'sekt_glow', lightsGlowPix)).setOrigin(0, 0).setDepth(-960).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.6);
+    this.tweens.add({ targets: glow, alpha: 1, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    this.time.delayedCall(1200 + rnd() * 2000, () => this.distantFirework());
+  }
+
+  /** Feuerwerk in der Ferne: hinter der Skyline, im sichtbaren oberen Himmel, nicht vor dem Mond */
+  private distantFirework() {
+    const cam = this.cameras.main;
+    const z = cam.zoom / this.rig.base;
+    const moon = { x: (MOON.x - 240) * z + 240, y: (MOON.y - 135) * z + 135 };
+    let sx = 240;
+    let sy = 70;
+    for (let i = 0; i < 8; i++) {
+      sx = 36 + Math.random() * 408;
+      sy = 50 + Math.random() * 44;
+      if (Math.hypot(sx - moon.x, sy - moon.y) > 36 * z) break;
+    }
+    // Bildschirm → Ebene der Skyline (Parallaxe in x, normal in y)
+    const x = (sx - 240) / z + 240 + cam.scrollX * SKYLINE_SF;
+    const y = (sy - 135) / z + 135 + cam.scrollY;
+    this.skyBurst(x, y);
+    if (Math.random() < 0.3) this.time.delayedCall(260 + Math.random() * 380, () => this.skyBurst(x + (Math.random() * 2 - 1) * 34, y + (Math.random() * 2 - 1) * 10));
+    this.time.delayedCall(3600 + Math.random() * 4800, () => this.distantFirework());
+  }
+
+  private skyBurst(x: number, y: number) {
+    const pal = Math.floor(Math.random() * FIREWORK_PALS.length);
+    const frames = Array.from({ length: FIREWORK_FRAMES }, (_, k) => ensureTex(this, `sekt_fw_${pal}_${k}`, () => fireworkPix(FIREWORK_PALS[pal], k)));
+    const trail = this.add.image(x, y + 24 + Math.random() * 16, ensureTex(this, 'sekt_fw_trail', fireworkTrailPix)).setScrollFactor(SKYLINE_SF, 1).setDepth(-995).setAlpha(0.6);
+    this.tweens.add({
+      targets: trail,
+      y,
+      duration: 560,
+      ease: 'Quad.Out',
+      onComplete: () => {
+        trail.destroy();
+        this.playFrames(this.add.image(x, y, frames[0]).setScrollFactor(SKYLINE_SF, 1).setDepth(-995).setAlpha(0.8), frames, 100);
+        // nur leise und nicht, während heruntergezählt oder geschüttelt wird
+        const sub = this.st?.sub;
+        if (sub === 'intro' || sub === 'show' || sub === 'over') sfx('boom', { pitch: 0.45, vol: 0.1, delay: 0.25 });
+      },
+    });
+  }
+
+  /** Bild für Bild abspielen, dann ausblenden */
+  private playFrames(img: Phaser.GameObjects.Image, frames: string[], ms: number) {
+    let k = 0;
+    this.time.addEvent({
+      delay: ms,
+      repeat: frames.length - 1,
+      callback: () => {
+        k += 1;
+        if (k < frames.length) img.setTexture(frames[k]);
+        else this.tweens.add({ targets: img, alpha: 0, duration: 260, onComplete: () => img.destroy() });
+      },
+    });
+  }
+
+  /** Kleines Feuerwerk vorne: Rakete steigt mit Rauchspur auf, platzt als Funkenring (meist golden) mit Juice-Funken und Knall */
+  private firework(x: number, y: number, delay = 0, big = false) {
+    this.time.delayedCall(delay, () => {
+      const rocket = this.add.image(x, y + 64, ensureTex(this, 'sekt_rocket', rocketPix)).setDepth(1890);
+      const pan = clamp(x - this.cameras.main.scrollX, 0, 480);
+      sfx('whoosh', { x: pan, pitch: 1.8, vol: 0.22 });
+      let last = 0;
+      this.tweens.add({
+        targets: rocket,
+        y,
+        duration: 480,
+        ease: 'Quad.Out',
+        onUpdate: () => {
+          if (this.time.now - last < 45) return;
+          last = this.time.now;
+          this.juice.burst(rocket.x, rocket.y + 4, 'puff', 1);
+        },
+        onComplete: () => {
+          rocket.destroy();
+          const pal = Math.random() < 0.6 ? 0 : Math.floor(Math.random() * FIREWORK_PALS.length);
+          const frames = Array.from({ length: FIREWORK_FRAMES }, (_, k) => ensureTex(this, `sekt_fwb_${pal}_${k}`, () => fireworkPix(FIREWORK_PALS[pal], k, true)));
+          this.playFrames(this.add.image(x, y, frames[0]).setDepth(1880), frames, big ? 120 : 100);
+          this.juice.burst(x, y, 'spark', big ? 24 : 16);
+          this.juice.burst(x, y, 'fire', big ? 8 : 5);
+          sfx('boom', { x: pan, pitch: 1.6, vol: big ? 0.38 : 0.26 });
+          sfx('crack', { x: pan, pitch: 2.2, vol: 0.16, delay: 0.14 });
+        },
+      });
+    });
   }
 
   // ---------------------------------------------------------------- Zustand
@@ -224,7 +355,7 @@ export class SektScene extends Phaser.Scene {
       b.pips.forEach((r, j) => {
         const m = p.throws[j];
         const played = j < st.round - (st.sub === 'countdown' || st.sub === 'shake' ? 1 : 0);
-        const col = m > 0 ? 0xffd25e : m < 0 ? 0xe0503f : played ? 0x5a4a3a : 0xa89a7a;
+        const col = m > 0 ? 0xffd25e : m < 0 ? 0xe0503f : played ? 0x3a4170 : 0x8a93b8;
         r.setFillStyle(col, played || m ? 1 : 0.45);
       });
     });
@@ -239,12 +370,12 @@ export class SektScene extends Phaser.Scene {
     box.add([glass, cork, thumb]);
     // Namensschild in Spielerfarbe auf der Thekenfront
     const tw = Math.max(20, Math.floor(slotW - 4));
-    this.add.rectangle(x, BAR_TOP + 7, tw, 11, color.num).setOrigin(0.5, 0).setStrokeStyle(1, 0x2d1b12).setDepth(110);
+    this.add.rectangle(x, BAR_TOP + 7, tw, 11, color.num).setOrigin(0.5, 0).setStrokeStyle(1, 0x090b1a).setDepth(110);
     const nm = ink(this, x, BAR_TOP + 9, nameOf(id), { color: color.ink }).setDepth(111);
     fitText(nm, tw - 3, 0.5);
     nm.setY(BAR_TOP + 9 + (8 - nm.displayHeight) / 2 + 0.5);
     const best = txt(this, x, BAR_TOP + 23, '–', { color: GOLD }).setDepth(111);
-    const pips = [0, 1, 2].map((j) => this.add.rectangle(x + (j - 1) * 9, BAR_TOP + 37, 7, 4, 0xa89a7a).setStrokeStyle(1, 0x2d1b12).setDepth(111));
+    const pips = [0, 1, 2].map((j) => this.add.rectangle(x + (j - 1) * 9, BAR_TOP + 37, 7, 4, 0x8a93b8).setStrokeStyle(1, 0x090b1a).setDepth(111));
     const label = txt(this, x, BAR_TOP - 52 * k - 16, '', { color: GOLD }).setDepth(120);
     // Auftritt
     box.setScale(0.2).setAlpha(0);
@@ -334,7 +465,7 @@ export class SektScene extends Phaser.Scene {
     const strong = clamp(pop.p, 0.3, 1);
     this.juice.burst(x, y, 'foam', Math.round(8 + strong * 18));
     if (pop.p > 0.7) this.juice.burst(x, y - 4, 'spark', 6);
-    if (!crowded) this.juice.float(x, y + 2, 'PLOPP!', b.color.hex);
+    if (!crowded) this.juice.float(x, y + 2, 'PLOPP!', nightInk(b.color.hex));
     sfx('pop', { x, pitch: 1.25 - strong * 0.5, vol: 0.6 + strong * 0.5 });
     sfx('whoosh', { x, vol: 0.4, delay: 0.05 });
     if (pop.p > 0.8) this.rig.punch(0.03, 180);
@@ -344,18 +475,28 @@ export class SektScene extends Phaser.Scene {
     b.label.setScale(full * 0.4);
     this.tweens.add({ targets: b.label, scale: full, duration: 260, ease: 'Back.Out' });
     this.flyCork(pop, b);
+    // Guter Wurf: kleines Feuerwerk am Himmel über der Bar
+    if (pop.m >= GOOD_M && this.time.now - this.lastFirework > 700) {
+      this.lastFirework = this.time.now;
+      // rechts neben der Flasche, aber nicht vor dem Mond
+      const fx = Math.abs(x + 44 - MOON.x) < 48 ? x - 44 : x + 44;
+      this.firework(clamp(fx, 40, 440), 62 + Math.random() * 16, 420);
+    }
   }
 
-  /** Korken fliegt im hohen Bogen aus dem Bild und landet am Strand */
+  /** Korken fliegt im hohen Bogen (mit Schweif) aus dem Bild und landet auf den Dächern */
   private flyCork(pop: SektPop, b: Bottle) {
     const from = this.neck(b);
     const tx = LAUNCH_X + pop.m * PXM;
-    const ty = SAND_Y;
+    const ty = LAND_Y;
     const arc = 90 + pop.m * 3.2;
     const dur = 700 + pop.m * 26;
     const key = `${pop.pid}-${pop.round}`;
     const img = this.add.image(from.x, from.y, ensureTex(this, 'sekt_cork', corkPix)).setDepth(300).setScale(b.k);
     this.flying.set(key, img);
+    let trail = 0;
+    let n = 0;
+    const pos = (t: number) => ({ x: from.x + (tx - from.x) * t, y: from.y + (ty - from.y) * t - arc * 4 * t * (1 - t) });
     this.tweens.addCounter({
       from: 0,
       to: 1,
@@ -363,15 +504,24 @@ export class SektScene extends Phaser.Scene {
       ease: 'Linear',
       onUpdate: (tw) => {
         const t = tw.getValue() ?? 0;
-        img.setPosition(from.x + (tx - from.x) * t, from.y + (ty - from.y) * t - arc * 4 * t * (1 - t));
+        const at = pos(t);
+        img.setPosition(at.x, at.y);
         img.setAngle(t * 900);
         img.setScale(b.k + (1 - b.k) * t);
+        // Schweif aus Sektnebel mit ein paar Funken (etwas hinter dem Korken) – so bleibt er vor dem Nachthimmel gut zu verfolgen
+        if (t > 0.04 && this.time.now - trail > 40) {
+          trail = this.time.now;
+          const back = pos(Math.max(0, t - 12 / Math.hypot(tx - from.x, 2 * arc)));
+          this.juice.burst(back.x, back.y, 'puff', 1);
+          if (++n % 3 === 0) this.juice.burst(back.x, back.y, 'spark', 1);
+        }
       },
       onComplete: () => {
         img.destroy();
         this.flying.delete(key);
-        this.juice.burst(tx, ty, 'sand', 7);
-        sfx('bonk', { x: clamp(tx - this.cameras.main.scrollX, 0, 480), pitch: 1.4, vol: 0.35 });
+        this.juice.burst(tx, ty, 'puff', 4);
+        this.juice.burst(tx, ty - 2, 'spark', 3);
+        sfx('bonk', { x: clamp(tx - this.cameras.main.scrollX, 0, 480), pitch: 1.7, vol: 0.35 });
         this.placeFlag(pop);
       },
     });
@@ -382,8 +532,8 @@ export class SektScene extends Phaser.Scene {
     if (this.flags.has(key)) return;
     const color = pcol(pop.pid);
     const x = LAUNCH_X + pop.m * PXM;
-    const pole = this.add.image(x, SAND_Y + 2, ensureTex(this, `sekt_flag_${color.hex}`, () => flagPix(color.hex))).setOrigin(1 / 9, 1).setDepth(60 + pop.m / 100);
-    const cork = this.add.image(x - 3, SAND_Y + 2, ensureTex(this, 'sekt_cork', corkPix)).setOrigin(0.5, 1).setAngle(80).setDepth(61);
+    const pole = this.add.image(x, LAND_Y + 2, ensureTex(this, `sekt_flag_${color.hex}`, () => flagPix(color.hex))).setOrigin(1 / 9, 1).setDepth(60 + pop.m / 100);
+    const cork = this.add.image(x - 3, LAND_Y + 2, ensureTex(this, 'sekt_cork', corkPix)).setOrigin(0.5, 1).setAngle(80).setDepth(61);
     const f: Flag = { pid: pop.pid, round: pop.round, m: pop.m, x, pole, cork };
     this.flags.set(key, f);
     if (this.st) this.styleFlag(f, this.st);
@@ -451,9 +601,16 @@ export class SektScene extends Phaser.Scene {
     this.time.delayedCall(first ? 200 : 1800, () => {
       if (this.st?.sub !== 'show' || this.st.round !== st.round) return;
       const c = pcol(top.pid);
-      this.showBanner(fmtM(top.m), `${nameOf(top.pid)} – weitester Korken in Durchgang ${st.round}`, SEKT.SHOW_MS - 2100, c.hex);
+      this.showBanner(fmtM(top.m), `${nameOf(top.pid)} – weitester Korken in Durchgang ${st.round}`, SEKT.SHOW_MS - 2100, nightInk(c.hex));
       sfx('coin');
       say(`${spokenName(playerById(top.pid)?.name)}: ${spoken(top.m)} Meter`);
+      // Rekord (weiter als alles aus den Durchgängen davor) oder richtig weit: kleines Feuerwerk über dem Fähnchen
+      const before = Math.max(0, ...st.pops.filter((p) => p.round < st.round && !p.burst).map((p) => p.m));
+      if (top.m >= GOOD_M - 5 || (st.round > 1 && top.m > before)) {
+        const fx = LAUNCH_X + top.m * PXM;
+        this.firework(fx - 64, 96, 250);
+        this.firework(fx + 4, 86, 650, true);
+      }
     });
   }
 
@@ -473,10 +630,15 @@ export class SektScene extends Phaser.Scene {
       if (this.st?.sub !== 'over') return;
       const winners = Object.entries(st.players).filter(([, p]) => p.best === top.m).map(([id]) => id);
       const names = winners.map((id) => nameOf(id)).join(' & ');
-      this.showBanner(winners.length > 1 ? 'GLEICHSTAND!' : `SIEG: ${names}`, `${winners.length > 1 ? `${names} – ` : 'Weitester Korken: '}${fmtM(top.m)}`, SEKT.OVER_MS, pcol(winners[0]).hex);
+      this.showBanner(winners.length > 1 ? 'GLEICHSTAND!' : `SIEG: ${names}`, `${winners.length > 1 ? `${names} – ` : 'Weitester Korken: '}${fmtM(top.m)}`, SEKT.OVER_MS, nightInk(pcol(winners[0]).hex));
       sfx('fanfare');
       const f = this.flags.get(`${top.pid}-${firstRound}`);
-      if (f) this.juice.burst(f.x, SAND_Y - 30, 'confetti', 50);
+      if (f) {
+        this.juice.burst(f.x, LAND_Y - 30, 'confetti', 50);
+        this.firework(f.x - 56, 114, 200);
+        this.firework(f.x + 14, 104, 600, true);
+        this.firework(f.x - 20, 122, 1100, true);
+      }
       say(winners.length > 1 ? `Gleichstand mit ${spoken(top.m)} Metern!` : `${spokenName(playerById(top.pid)?.name)} gewinnt mit ${spoken(top.m)} Metern!`);
     });
   }
@@ -601,7 +763,7 @@ export class SektScene extends Phaser.Scene {
     this.tags.update(
       this.labeledFlags().map((f) => {
         const c = pcol(f.pid);
-        return { id: `${f.pid}-${f.round}`, x: f.x + 3, y: SAND_Y - 30, name: nameOf(f.pid), color: c.hex, dot: c.num };
+        return { id: `${f.pid}-${f.round}`, x: f.x + 3, y: LAND_Y - 34, name: nameOf(f.pid), color: nightInk(c.hex), dot: c.num };
       }),
     );
   }
@@ -619,8 +781,8 @@ export class SektScene extends Phaser.Scene {
       const gx = Math.round(b.x + 8 * k + 3);
       const gy = BAR_TOP - 2;
       const top = gy - gh;
-      g.fillStyle(0x2d1b12, 1).fillRect(gx - 1, top - 1, gw + 2, gh + 2);
-      g.fillStyle(0x4a3424, 1).fillRect(gx, top, gw, gh);
+      g.fillStyle(0x090b1a, 1).fillRect(gx - 1, top - 1, gw + 2, gh + 2);
+      g.fillStyle(0x283062, 1).fillRect(gx, top, gw, gh);
       const red = showRed ? this.redShow : SEKT.RED_START;
       const ry = Math.round(gy - gh * red);
       g.fillStyle(0xc0392b, showRed ? pulse : 0.35).fillRect(gx, top, gw, ry - top);

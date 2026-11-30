@@ -28,7 +28,7 @@ export const MINI_INFO: Record<MiniKind, MiniInfo> = {
   flunky: { title: 'Flunkyball', icon: '🍺', tagline: 'Werfen, trinken, laufen!', minPlayers: 2 , orientation: 'portrait' },
   wwe: { title: 'Wer würde eher ...?', icon: '🗳️', tagline: 'Stimmt ab – wer ist gemeint?', minPlayers: 2 , orientation: 'portrait' },
   sprint: { title: 'Liegestuhl-Sprint', icon: '🏖️', tagline: 'Handtuch drauf, sobald die Sonne aufgeht!', minPlayers: 2 , orientation: 'any' },
-  murder: { title: 'Mord im Ferienhaus', icon: '🔪', inspiredBy: 'Among Us', tagline: 'Einer von euch ist nicht zum Entspannen hier ...', minPlayers: 4 , orientation: 'portrait' },
+  murder: { title: 'Mord im Herrenhaus', icon: '🔪', inspiredBy: 'Among Us', tagline: 'Einer von euch ist nicht zum Tee hier ...', minPlayers: 4 , orientation: 'portrait' },
   descent: { title: 'Der Abstieg', icon: '⛰️', tagline: 'Den Abhang runter zum Rhein – springen!', minPlayers: 1 , orientation: 'any' },
   rhythm: { title: 'Das erste Gespräch', icon: '💬', inspiredBy: 'Piano Tiles', tagline: 'Vier Tasten, ein Song – wer bleibt am besten im Takt?', minPlayers: 1, maxPlayers: 8, orientation: 'portrait' },
   wrap: { title: 'Wraps mit Sriracha-Mayo', icon: '🌯', tagline: 'Zutaten in der richtigen Reihenfolge greifen!', minPlayers: 1 , orientation: 'portrait' },
@@ -37,27 +37,27 @@ export const MINI_INFO: Record<MiniKind, MiniInfo> = {
   hilo: { title: 'Busfahrer', icon: '🚌', tagline: 'Vier Karten, dann die Pyramide – wer fährt den Bus?', minPlayers: 2 , orientation: 'portrait' },
   bomb: { title: 'Tick-Tack-Bumm', icon: '⏰', tagline: 'Begriff sagen, Bombe weitergeben!', minPlayers: 2 , orientation: 'portrait' },
   kingscup: { title: 'Kings Cup', icon: '👑', tagline: 'Karte ziehen, Regel befolgen – auf den König!', minPlayers: 2 , orientation: 'portrait' },
-  sup: { title: 'SUP-Rennen', icon: '🏄', tagline: 'Zu zweit auf dem Board: einer links, einer rechts!', minPlayers: 1 , orientation: 'portrait' },
+  sup: { title: 'SUP-Rennen', icon: '🏄', tagline: 'Zu zweit den Bergfluss runter: einer links, einer rechts!', minPlayers: 1 , orientation: 'portrait' },
   tidy: { title: 'Aufräumen!', icon: '🧺', tagline: 'Fegt das Chaos mit dem Besen in euren Korb!', minPlayers: 1 , orientation: 'landscape' },
-  flieger: { title: 'Urlaubsflieger', icon: '✈️', inspiredBy: 'Spaceteam', tagline: 'Ruft euch die Anweisungen zu – sonst geht der Sprit aus!', minPlayers: 2 , orientation: 'portrait' },
+  flieger: { title: 'Chaos-Cockpit', icon: '🚀', inspiredBy: 'Spaceteam', tagline: 'Ruft euch die Anweisungen zu – sonst geht der Sprit aus!', minPlayers: 2 , orientation: 'portrait' },
   kurve: { title: 'Kurven-Duell', icon: '🌀', inspiredBy: '„Achtung, die Kurve!“', tagline: 'Links, rechts – und bloß keine Spur rammen!', minPlayers: 2 , orientation: 'landscape' },
   arena: { title: 'Bomben-Arena', icon: '💣', inspiredBy: 'Bomberman', tagline: 'Bomben legen, Kisten sprengen – wer steht als Letzte(r)?', minPlayers: 2 , orientation: 'landscape' },
   bowling: { title: 'Bowling', icon: '🎳', tagline: 'Handy schwingen wie eine Bowlingkugel – Strike!', minPlayers: 2 , orientation: 'portrait' },
   sekt: { title: 'Sektkorken', icon: '🍾', tagline: 'Schütteln, zittern, PLOPP! – wessen Korken fliegt am weitesten?', minPlayers: 2, orientation: 'portrait' },
-  enten: { title: 'Ententeich', icon: '🦆', inspiredBy: 'Duck Hunt', tagline: 'Handy auf den TV richten und abdrücken – aber nicht auf die Badegäste!', minPlayers: 2 , orientation: 'portrait' },
-  ttt: { title: 'Verräter im Ferienhaus', icon: '🏊', inspiredBy: 'Trouble in Terrorist Town', tagline: 'Poolnudeln raus – wer spielt falsch?', minPlayers: 4 , orientation: 'landscape' },
-  verstecken: { title: 'Versteckspiel mit Möbeln', icon: '🪴', inspiredBy: 'Prop Hunt', tagline: 'Werdet zur Kühlbox – und bloß nicht bewegen!', minPlayers: 3 , orientation: 'landscape' },
+  enten: { title: 'Ententeich', icon: '🦆', inspiredBy: 'Duck Hunt', tagline: 'Handy auf den TV richten und abdrücken – aber nicht auf die Angler!', minPlayers: 2 , orientation: 'portrait' },
+  ttt: { title: 'Verräter in der Villa', icon: '🕯️', inspiredBy: 'Trouble in Terrorist Town', tagline: 'Licht aus – wer spielt falsch?', minPlayers: 4 , orientation: 'landscape' },
+  verstecken: { title: 'Versteckspiel mit Möbeln', icon: '🪴', inspiredBy: 'Prop Hunt', tagline: 'Werdet zur Stehlampe – und bloß nicht bewegen!', minPlayers: 3 , orientation: 'landscape' },
   parcours: { title: 'Fallen-Parcours', icon: '🏁', inspiredBy: 'Ultimate Chicken Horse', tagline: 'Baut Fallen – und schafft es selbst ins Ziel!', minPlayers: 2 , orientation: 'landscape' },
   kart: { title: 'Kart-Rennen', icon: '🏎️', inspiredBy: 'Mario Kart', tagline: 'Verfolger-Kamera wie auf dem SNES – Gas, Drift, Items!', minPlayers: 2 , orientation: 'landscape' },
-  turm: { title: 'Wackelturm', icon: '🗼', inspiredBy: 'Tricky Towers', tagline: 'Stapelt euer Urlaubsgepäck bis zum Gipfelkreuz!', minPlayers: 2 , orientation: 'landscape' },
+  turm: { title: 'Wackelturm', icon: '🗼', inspiredBy: 'Tricky Towers', tagline: 'Stapelt euer Gepäck bis zum Gipfelkreuz!', minPlayers: 2 , orientation: 'landscape' },
   igel: { title: 'Waschbär-Bande', icon: '🦝', inspiredBy: 'Worms', tagline: 'Raketen, Müllsäcke, Mausefallen – wer behält den Campingplatz?', minPlayers: 2 , orientation: 'landscape' },
   // max. 8: die Hauptplattform ist 280 px breit, bei 12 Kämpfern (16 px) blieben keine 8 px Abstand zum Nachbarn
   smash: { title: 'Smash-Arena', icon: '🥊', inspiredBy: 'Super Smash Bros.', tagline: 'Hau sie von der Bühne – wer zuletzt steht, gewinnt!', minPlayers: 2, maxPlayers: 8, orientation: 'landscape' },
   stillepost: { title: 'Stille Post mit Bildern', icon: '🖍️', inspiredBy: 'Gartic Phone', tagline: 'Schreiben, malen, raten – und dann lachen!', minPlayers: 3 , orientation: 'portrait' },
-  fangen: { title: 'Urlaubs-Fangen', icon: '🕵️', inspiredBy: 'Mario Chase', tagline: 'Der Animateur ist unsichtbar – nur sein Handy kennt die Karte!', minPlayers: 3 , orientation: 'landscape' },
+  fangen: { title: 'Phantom-Jagd', icon: '🕵️', inspiredBy: 'Mario Chase', tagline: 'Das Phantom ist unsichtbar – nur sein Handy kennt die Karte!', minPlayers: 3 , orientation: 'landscape' },
   geist: { title: 'Geisterjagd', icon: '👻', inspiredBy: "Luigi's Ghost Mansion", tagline: 'Stromausfall! Ein unsichtbarer Geist spukt durchs Haus ...', minPlayers: 3 , orientation: 'landscape' },
   grill: { title: 'Grill-Chaos', icon: '🔥', inspiredBy: 'Overcooked', tagline: 'Schnippeln, grillen, servieren – bevor die Gäste meckern!', minPlayers: 2 , orientation: 'landscape' },
-  boule: { title: 'Boule', icon: '🥥', tagline: 'Legen oder schießen – wer liegt am Schweinchen?', minPlayers: 2 , orientation: 'portrait' },
+  boule: { title: 'Boule', icon: '⚪', tagline: 'Legen oder schießen – wer liegt am Schweinchen?', minPlayers: 2 , orientation: 'portrait' },
   sumo: { title: 'Sumo-Steg', icon: '🤼', tagline: 'Rempeln, schubsen, platsch – wer bleibt auf dem Steg?', minPlayers: 2 , orientation: 'landscape' },
   // max. 8 (4 gegen 4): das Feld wächst mit der Teamgröße (shared/kopfball.ts), bei 6 pro Seite stünden sie sich nur noch auf den Füßen
   kopfball: { title: 'Kopfball-Duell', icon: '🥅', inspiredBy: 'Head Soccer', tagline: 'Riesenköpfe, kleiner Ball – köpfen, kicken, Tor!', minPlayers: 2, maxPlayers: 8, orientation: 'landscape' },
@@ -67,29 +67,29 @@ export const MINI_INFO: Record<MiniKind, MiniInfo> = {
   pixel: { title: 'Pixel-Galerie', icon: '🖼️', tagline: 'Malt das Thema in 16 × 16 Pixeln – die Vernissage entscheidet!', minPlayers: 3 , orientation: 'portrait' },
   bogen: { title: 'Bogen-Arena', icon: '🏹', inspiredBy: 'TowerFall', tagline: 'Saugnapfpfeile, ein Treffer – und du bist raus!', minPlayers: 2, maxPlayers: 8 , orientation: 'landscape' },
   darts: { title: 'Darts', icon: '🎯', tagline: '301 Single Out – wer kommt zuerst genau auf 0?', minPlayers: 2 , orientation: 'portrait' },
-  golf: { title: 'Urlaubs-Minigolf', icon: '⛳', tagline: 'Alle putten gleichzeitig – Leuchtturm, Looping, Lagune!', minPlayers: 2 , orientation: 'landscape' },
-  autoball: { title: 'Auto-Fußball', icon: '⚽', inspiredBy: 'Rocket League', tagline: 'Stick, Gas, Boost – schiebt den Wasserball ins Tor!', minPlayers: 2 , orientation: 'landscape' },
+  golf: { title: 'Minigolf', icon: '⛳', tagline: 'Alle putten gleichzeitig – Leuchtturm, Looping, Loch!', minPlayers: 2 , orientation: 'landscape' },
+  autoball: { title: 'Auto-Fußball', icon: '⚽', inspiredBy: 'Rocket League', tagline: 'Stick, Gas, Boost – schiebt den Riesenball ins Tor!', minPlayers: 2 , orientation: 'landscape' },
   wpistole: { title: 'Wasserpistolen-Duell', icon: '🔫', inspiredBy: 'Wild Gunman', tagline: 'Hand ans Holster ... ZIEHT! Wer zuerst spritzt, bleibt trocken.', minPlayers: 2 , orientation: 'portrait' },
   zauber: { title: 'Zauber-Arena', icon: '🧙', inspiredBy: 'Spellsworn', tagline: 'Feuerbälle, Eilzauber, Lava – wer bleibt auf der Plattform?', minPlayers: 2 , orientation: 'landscape' },
   angeln: { title: 'Angeln', icon: '🎣', tagline: 'Auswerfen, anschlagen, drillen – wer zieht den dicksten Hecht aus dem See?', minPlayers: 2 , orientation: 'portrait' },
-  spion: { title: 'Spion unter Gästen', icon: '🕶️', inspiredBy: 'Hidden in Plain Sight', tagline: 'Alle sehen gleich aus – nur dein Handy weiß, wer du bist!', minPlayers: 3 , orientation: 'portrait' },
-  wackel: { title: 'Wackel-Prügelei', icon: '🤸', inspiredBy: 'Gang Beasts', tagline: 'Labbrige Puppen, Steg überm Meer – greifen, hauen, reinwerfen!', minPlayers: 2, maxPlayers: 8, orientation: 'landscape' },
+  spion: { title: 'Spion unter Gästen', icon: '🎭', inspiredBy: 'Hidden in Plain Sight', tagline: 'Alle tragen Maske – nur dein Handy weiß, wer du bist!', minPlayers: 3 , orientation: 'portrait' },
+  wackel: { title: 'Wackel-Prügelei', icon: '🤸', inspiredBy: 'Gang Beasts', tagline: 'Labbrige Puppen, wackliger Boden – greifen, hauen, reinwerfen!', minPlayers: 2, maxPlayers: 8, orientation: 'landscape' },
   koffer: { title: 'Kofferpacken', icon: '🚗', tagline: 'Alles muss mit! Stapelt den Kofferraum voll, bevor Papa hupt.', minPlayers: 2 , orientation: 'landscape' },
-  suess: { title: 'Süßigkeiten-Klau', icon: '🍬', inspiredBy: 'Animal Crossing: Sweet Day', tagline: 'Plündert die Minibar – aber je voller die Taschen, desto langsamer!', minPlayers: 3 , orientation: 'landscape' },
+  suess: { title: 'Süßigkeiten-Klau', icon: '🍬', inspiredBy: 'Animal Crossing: Sweet Day', tagline: 'Nachts Süßes klauen – aber je voller die Taschen, desto langsamer!', minPlayers: 3 , orientation: 'landscape' },
   umzug: { title: 'Umzugschaos', icon: '📦', inspiredBy: 'Moving Out', tagline: 'Sofa, Kühlschrank, Gartenzwerg – alles in den Laster, bevor der Vermieter klingelt!', minPlayers: 2, orientation: 'landscape' },
-  werwolf: { title: 'Werwölfe im Ferienhaus', icon: '🐺', tagline: 'Vollmond über dem Ferienhaus – wer von euch hat Fell unterm Shirt?', minPlayers: 6 , orientation: 'portrait' },
+  werwolf: { title: 'Werwölfe im Dorf', icon: '🐺', tagline: 'Vollmond über dem Dorf – wer von euch hat Fell unterm Shirt?', minPlayers: 6 , orientation: 'portrait' },
   // Erzähler + mindestens 4 Karten (WR_MIN_CARDS)
   wolfrunde: { title: 'Werwolf mit Erzähler', icon: '🌕', inspiredBy: 'Die Werwölfe von Düsterwald', tagline: 'Einer erzählt – alle anderen ziehen eine geheime Karte.', minPlayers: 5, orientation: 'portrait' },
   funk: { title: 'Funkfrequenz', icon: '📻', inspiredBy: 'Wavelength', tagline: 'Ein Hinweis, zwei Pole – trefft ihr die geheime Frequenz?', minPlayers: 4, orientation: 'portrait' },
   schaetz: { title: 'Schätzkönig', icon: '🧮', inspiredBy: 'Wits & Wagers', tagline: 'Keine Ahnung? Egal – schätzen, dann auf die beste Zahl wetten!', minPlayers: 3, orientation: 'portrait' },
   lexikon: { title: 'Lügen-Lexikon', icon: '📚', inspiredBy: 'Fibbage', tagline: 'Seltsames Wort, kurioser Fakt – erfindet Antworten, findet die Wahrheit!', minPlayers: 3, orientation: 'portrait' },
   lieder: { title: 'Guess the Song', icon: '🎶', inspiredBy: 'SongPop', tagline: 'Der Song läuft – tipp den richtigen Titel, bevor die anderen es tun!', minPlayers: 2, orientation: 'portrait' },
-  maexchen: { title: 'Mäxchen am Pool', icon: '🎲', inspiredBy: 'Mäxchen', tagline: 'Würfeln, ansagen, bluffen – glaubst du das oder deckst du auf?', minPlayers: 2, orientation: 'portrait' },
+  maexchen: { title: 'Mäxchen', icon: '🎲', tagline: 'Würfeln, ansagen, bluffen – glaubst du das oder deckst du auf?', minPlayers: 2, orientation: 'portrait' },
   werwars: { title: 'Wer war’s?', icon: '🕵️‍♀️', inspiredBy: "Who's Who", tagline: 'Peinliche Geständnisse, anonym auf dem TV – wer hat das geschrieben?', minPlayers: 3, orientation: 'portrait' },
   skisprung: { title: 'Schanzen-Springen', icon: '🎿', inspiredBy: 'Wii Fit', tagline: 'Balance Board: Hocke, Absprung, fliegen!', minPlayers: 1, orientation: 'any' },
   teppich: { title: 'Teppich-Parcours', icon: '🧞', tagline: 'Balance Board: Lehnend durch die Wüstenstadt fliegen!', minPlayers: 1, orientation: 'any' },
   kugel: { title: 'Tempel-Kugel', icon: '🔮', inspiredBy: 'Marble Madness', tagline: 'Balance Board: Kugel über den Abgrund lehnen!', minPlayers: 1, orientation: 'any' },
-  band: { title: 'Strand-Band', icon: '🎸', inspiredBy: 'Rock Band', tagline: 'Jedes Handy ein Instrument – bleibt im Takt, dann tobt der Strand!', minPlayers: 2, orientation: 'portrait' },
+  band: { title: 'Garagen-Band', icon: '🎸', inspiredBy: 'Rock Band', tagline: 'Jedes Handy ein Instrument – bleibt im Takt, dann bebt die Garage!', minPlayers: 2, orientation: 'portrait' },
   maler: { title: 'Montagsmaler live', icon: '✏️', inspiredBy: 'skribbl.io', tagline: 'Einer malt live auf den TV – wer’s zuerst errät, kassiert!', minPlayers: 3, orientation: 'portrait' },
   // max. 8: die größte Karte (shared/uboot.ts) hat Platz für 8 Startplätze mit genug Abstand
   uboot: { title: 'U-Boot-Jagd', icon: '⚓', inspiredBy: 'Schiffe versenken', tagline: 'Unsichtbar unter Wasser – lauschen, pingen, Torpedo los!', minPlayers: 2, maxPlayers: 8, orientation: 'landscape' },
@@ -110,7 +110,7 @@ export interface HowToControl {
 
 /**
  * Regelkarte vor jedem Minispiel (TV + Handy, Raum-Phase `intro`): ein Satz Ziel und 2–3 Steuer-Zeilen
- * (Emoji + kurzer Text, z. B. „BOMBE: Kokosnuss legen“). Spiele aus `WARMUP_KINDS` zeigen statt der Karte eine
+ * (Emoji + kurzer Text, z. B. „BOMBE: Bombe legen“). Spiele aus `WARMUP_KINDS` zeigen statt der Karte eine
  * Aufwärmrunde mit der echten Steuerung – dort steht nur der Ziel-Satz in der Leiste.
  * Pflicht für jedes neue Minispiel – Texte kurz halten (eine Zeile ≈ 34 Zeichen, höchstens 3 Steuer-Zeilen).
  */
@@ -118,7 +118,7 @@ export const MINI_HOWTO: Record<MiniKind, { goal: string; controls: HowToControl
   flunky: { goal: 'Trefft die Flasche und trinkt, bis sie wieder steht – wer zuerst leer ist (oder nach 10 Runden vorn), gewinnt.', controls: [{ icon: '🎯', text: 'Pfeil hoch/runter (Wind vorhalten)' }, { icon: '💪', text: 'Schwung/Wischen: Kraft = Weite' }, { icon: '🍺', text: 'Treffer: TRINKEN! / LAUFEN! tippen' }] },
   wwe: { goal: 'Wer würde eher …? Stimmt geheim ab – Punkte gibt’s für die Mehrheit.', controls: [{ icon: '🗳️', text: 'Spieler antippen = Stimme' }, { icon: '🤫', text: 'Geheim – niemand sieht es' }, { icon: '📺', text: 'Auflösung auf dem TV' }] },
   sprint: { goal: 'Sobald die Sonne aufgeht: als Erster das Handtuch auf den Liegestuhl!', controls: [{ icon: '🌙', text: 'Warten, bis die Sonne kommt' }, { icon: '👆', text: 'JETZT!: so schnell wie möglich' }, { icon: '⚠️', text: 'Zu früh = Fehlstart' }] },
-  murder: { goal: 'Erledigt Aufgaben im Ferienhaus – und entlarvt den Mörder, bevor er alle erwischt.', controls: [{ icon: '🤫', text: 'Rolle geheim (gedrückt halten)' }, { icon: '🚪', text: 'Raum antippen = hingehen' }, { icon: '🚨', text: 'Leiche melden, dann abstimmen' }] },
+  murder: { goal: 'Erledigt Aufgaben im Herrenhaus – und entlarvt den Mörder, bevor er alle erwischt.', controls: [{ icon: '🤫', text: 'Rolle geheim (gedrückt halten)' }, { icon: '🚪', text: 'Raum antippen = hingehen' }, { icon: '🚨', text: 'Leiche melden, dann abstimmen' }] },
   descent: { goal: 'Springt gemeinsam den Abhang zum Rhein hinunter – Steinen ausweichen!', controls: [{ icon: '↔️', text: 'LINKS / RECHTS: laufen' }, { icon: '⤴️', text: 'SPRINGEN!: über Steine' }] },
   rhythm: { goal: 'Tippt jede Kachel im Takt, wenn sie unten ankommt – die beste Trefferquote gewinnt.', controls: [{ icon: '🎧', text: 'Soundcheck: zum TV-Klick tippen' }, { icon: '🎹', text: '4 Tasten: Kachel an der Linie' }, { icon: '🔊', text: 'Ton am TV an – nach Gehör spielen' }] },
   wrap: { goal: 'Greift die Zutaten in der richtigen Reihenfolge vom Rad.', controls: [{ icon: '📺', text: 'Reihenfolge steht auf dem TV' }, { icon: '✋', text: 'GREIFEN!: wenn die Zutat oben ist' }] },
@@ -127,15 +127,15 @@ export const MINI_HOWTO: Record<MiniKind, { goal: string; controls: HowToControl
   hilo: { goal: 'Vier Karten tippen, dann die Pyramide – wer am Ende die meisten Handkarten hat, fährt den Bus.', controls: [{ icon: '🃏', text: 'Rot/Schwarz · Höher · Dazwischen · Symbol' }, { icon: '🍻', text: 'Falsch: 1, 2, 3, 4 Schlücke' }, { icon: '🔺', text: 'Pyramide: gleiche Karte ablegen, verteilen' }] },
   bomb: { goal: 'Sagt einen Begriff zur Kategorie und gebt die Bombe weiter – bevor sie knallt!', controls: [{ icon: '🗣️', text: 'Begriff laut sagen' }, { icon: '💣', text: 'WEITERGEBEN!: Bombe abgeben' }, { icon: '💥', text: 'Knall bei dir = 3 Schlücke' }] },
   kingscup: { goal: 'Reihum Karte ziehen und die Regel befolgen – auf den König!', controls: [{ icon: '🃏', text: 'Du bist dran: Karte ziehen' }, { icon: '📺', text: 'Die Regel steht auf dem TV' }, { icon: '⚡', text: 'Knopf-Rennen: schnell sein!' }] },
-  sup: { goal: 'Paddelt zu zweit ins Ziel – gleichmäßig, sonst kippt das Board!', controls: [{ icon: '🚣', text: 'LINKS / RECHTS: paddeln' }, { icon: '⚖️', text: 'Gleichmäßig – sonst PLATSCH' }, { icon: '🪨', text: 'Felsen und Quallen ausweichen' }] },
+  sup: { goal: 'Paddelt zu zweit bis zum Bootshaus – gleichmäßig, sonst kippt das Board!', controls: [{ icon: '🚣', text: 'LINKS / RECHTS: paddeln' }, { icon: '⚖️', text: 'Gleichmäßig – sonst PLATSCH' }, { icon: '🪨', text: 'Felsen und Treibholz ausweichen' }] },
   tidy: { goal: 'Fegt das Chaos mit dem Besen in den Korb eures Teams!', controls: [{ icon: '🕹️', text: 'Stick: laufen, der Besen dreht mit' }, { icon: '🧹', text: 'Besen voran schieben – auch im Bogen' }, { icon: '💨', text: 'SPRINT: Sachen geradeaus schießen' }] },
   flieger: { goal: 'Ruft euch die Anweisungen zu – sie betreffen meist ein anderes Handy!', controls: [{ icon: '📣', text: 'Anweisung oben laut vorlesen' }, { icon: '🎛️', text: 'Eigene Knöpfe und Schalter' }, { icon: '⛽', text: 'Verpasst = weniger Sprit' }] },
   kurve: { goal: 'Zieht eure Spur und rammt keine Spur! Am Rand geht’s auf der anderen Seite weiter.', controls: [{ icon: '↩️', text: 'LINKS / RECHTS: halten = lenken' }, { icon: '⭐', text: 'Power-ups einsammeln' }, { icon: '🏆', text: 'Wer überlebt, punktet' }] },
   arena: { goal: 'Sprengt euch durchs Bomben-Werk – wer als Letzte(r) steht, gewinnt.', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '💣', text: 'BOMBE: Bombe legen' }, { icon: '🚨', text: 'Nach 60 s rücken die Wände zu' }] },
   sekt: { goal: 'Schüttelt Druck in die Flasche und lasst los, bevor sie im Roten platzt – der weiteste Korken gewinnt!', controls: [{ icon: '👍', text: 'Daumen auf den Korken halten' }, { icon: '📳', text: 'Schütteln = Druck (sonst: reiben)' }, { icon: '🍾', text: 'Loslassen = PLOPP! Bester von 3' }] },
   bowling: { goal: 'Räumt alle Pins ab – Strike!', controls: [{ icon: '📱', text: 'Knopf halten, Handy schwingen, loslassen' }, { icon: '👆', text: 'Ohne Sensor: nach oben wischen' }, { icon: '🎳', text: 'Reihum – zwei Würfe pro Frame' }] },
-  enten: { goal: 'Schießt Enten, Möwen und Flamingos – aber keine Badegäste!', controls: [{ icon: '📱', text: 'Handy auf den TV richten' }, { icon: '👆', text: 'Tippen = schießen' }, { icon: '🔄', text: 'Nach unten wischen = laden' }] },
-  ttt: { goal: 'Stromausfall! Findet die Verräter – im Dunkeln zeigt der Fernseher nur Umrisse. Verräter knipsen heimlich das Licht aus.', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '🏊', text: 'ANGRIFF: Poolnudel & Co.' }, { icon: '💡', text: 'BENUTZEN: Licht an, aufheben' }] },
+  enten: { goal: 'Schießt Enten, Möwen und Reiher – aber keine Angler!', controls: [{ icon: '📱', text: 'Handy auf den TV richten' }, { icon: '👆', text: 'Tippen = schießen' }, { icon: '🔄', text: 'Nach unten wischen = laden' }] },
+  ttt: { goal: 'Stromausfall! Findet die Verräter – im Dunkeln zeigt der Fernseher nur Umrisse. Verräter knipsen heimlich das Licht aus.', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '👊', text: 'ANGRIFF: Waffe einsetzen' }, { icon: '💡', text: 'BENUTZEN: Licht an, aufheben' }] },
   verstecken: { goal: 'Verstecker werden zu Möbeln – Sucher prüfen alles, was verdächtig aussieht.', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '🪴', text: 'VERWANDELN / EINRASTEN: Möbel werden' }, { icon: '🔍', text: 'PRÜFEN: Sucher testet Möbel' }] },
   parcours: { goal: 'Baut Fallen in die Strecke – und schafft es selbst ins Ziel.', controls: [{ icon: '🕹️', text: 'Stick: Teil setzen, laufen' }, { icon: '🧱', text: 'PLATZIEREN: Teil einbauen' }, { icon: '⤴️', text: 'SPRINGEN: länger = höher' }] },
   kart: { goal: 'Drei Runden mit Items aus den ?-Boxen – wer kommt zuerst ins Ziel?', controls: [{ icon: '🏎️', text: 'GAS antippen = fährt, BREMSE = aus' }, { icon: '🕹️', text: 'Stick: lenken' }, { icon: '✨', text: 'DRIFT halten, loslassen = Turbo' }] },
@@ -143,27 +143,27 @@ export const MINI_HOWTO: Record<MiniKind, { goal: string; controls: HowToControl
   igel: { goal: 'Waschbären am See: Raketen, Dosen, Müllsäcke – wer behält den Campingplatz? Jede Partie zieht eine Themenkarte.', controls: [{ icon: '🦝', text: 'Stick links: laufen, nach oben = Sprung' }, { icon: '🎯', text: 'Ziel-Pad ziehen, dann FEUER' }, { icon: '☂️', text: 'Leine, Schirm, Schaufel: Zug geht weiter' }] },
   smash: { goal: 'Haut die anderen von der Bühne – je höher die Prozente, desto weiter fliegen sie.', controls: [{ icon: '🕹️', text: 'Stick: laufen, hoch = springen, Richtung = Schlag' }, { icon: '🥊', text: 'SCHLAG (halten = aufladen) / SPEZIAL + Richtung' }, { icon: '🛡️', text: 'SPRUNG / SCHILD: springen, blocken' }] },
   stillepost: { goal: 'Schreiben, malen, raten – reihum wandert alles weiter. Am Ende wird gelacht.', controls: [{ icon: '✍️', text: 'Satz schreiben' }, { icon: '🖍️', text: 'Das Bild dazu malen' }, { icon: '🤔', text: 'Bild beschreiben' }] },
-  fangen: { goal: 'Der Animateur ist unsichtbar – fangt ihn gemeinsam (oder entkommt als Animateur)!', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '💨', text: 'SPRINT / ABLENKUNG: Spezialknopf' }, { icon: '👣', text: 'Auf Fußspuren achten, rufen!' }] },
+  fangen: { goal: 'Das Phantom ist unsichtbar – fangt es gemeinsam (oder entkommt als Phantom)!', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '💨', text: 'SPRINT / ABLENKUNG: Spezialknopf' }, { icon: '👣', text: 'Auf Fußspuren achten, rufen!' }] },
   geist: { goal: 'Ein unsichtbarer Geist spukt – leuchtet ihn an, bevor er euch erschreckt.', controls: [{ icon: '🕹️', text: 'Stick: laufen, Lampe zeigt nach vorn' }, { icon: '🔦', text: 'LICHT AN: Geist anleuchten' }, { icon: '👻', text: 'Als Geist: unsichtbar schweben' }] },
   grill: { goal: 'Arbeitet die Bestellungen ab: schnippeln, grillen, servieren!', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '🥕', text: 'NEHMEN: aufheben, ablegen' }, { icon: '🔪', text: 'AKTION: halten = schneiden, löschen' }] },
-  boule: { goal: 'Bringt eure Kugeln am nächsten ans Schweinchen.', controls: [{ icon: '🥥', text: 'Legen oder Schießen wählen' }, { icon: '📱', text: 'Knopf halten, Handy schwingen' }, { icon: '👆', text: 'Ohne Sensor: nach oben wischen' }] },
+  boule: { goal: 'Bringt eure Kugeln am nächsten ans Schweinchen.', controls: [{ icon: '⚪', text: 'Legen oder Schießen wählen' }, { icon: '📱', text: 'Knopf halten, Handy schwingen' }, { icon: '👆', text: 'Ohne Sensor: nach oben wischen' }] },
   sumo: { goal: 'Schubst die anderen vom Steg – wer zuletzt steht, gewinnt.', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '💥', text: 'REMPELN: kurzer Sprint' }, { icon: '🌊', text: 'Der Steg bricht weg!' }] },
-  kopfball: { goal: 'Team Sonne gegen Team Meer: köpft und kickt den Ball ins gegnerische Tor!', controls: [{ icon: '🕹️', text: 'Stick: laufen (hoch = springen)' }, { icon: '⤴️', text: 'SPRUNG: hoch zum Kopfball' }, { icon: '🦶', text: 'SCHUSS: Fuß raus – Richtung Tor' }] },
-  kopfkorb: { goal: 'Team Sonne gegen Team Meer: Ball in den gegnerischen Korb – von hinter der Mitte zählt er 3!', controls: [{ icon: '🕹️', text: 'Stick: laufen (hoch = springen)' }, { icon: '⤴️', text: 'SPRUNG: köpfen und dunken' }, { icon: '🏀', text: 'WURF: im hohen Bogen zum Korb' }] },
-  tourist: { goal: 'Alle kennen den Urlaubsort – nur der Tourist nicht. Findet ihn durch Fragen!', controls: [{ icon: '🃏', text: 'Karte zeigt Ort + Rolle (geheim)' }, { icon: '🗣️', text: 'Reihum fragen: Spieler antippen' }, { icon: '☝️', text: 'Verdacht? Anklagen!' }] },
+  kopfball: { goal: 'Team Gelb gegen Team Blau: köpft und kickt den Ball ins gegnerische Tor!', controls: [{ icon: '🕹️', text: 'Stick: laufen (hoch = springen)' }, { icon: '⤴️', text: 'SPRUNG: hoch zum Kopfball' }, { icon: '🦶', text: 'SCHUSS: Fuß raus – Richtung Tor' }] },
+  kopfkorb: { goal: 'Team Gelb gegen Team Blau: Ball in den gegnerischen Korb – von hinter der Mitte zählt er 3!', controls: [{ icon: '🕹️', text: 'Stick: laufen (hoch = springen)' }, { icon: '⤴️', text: 'SPRUNG: köpfen und dunken' }, { icon: '🏀', text: 'WURF: im hohen Bogen zum Korb' }] },
+  tourist: { goal: 'Alle kennen den Ort – nur der Tourist nicht. Findet ihn durch Fragen!', controls: [{ icon: '🃏', text: 'Karte zeigt Ort + Rolle (geheim)' }, { icon: '🗣️', text: 'Reihum fragen: Spieler antippen' }, { icon: '☝️', text: 'Verdacht? Anklagen!' }] },
   sprueche: { goal: 'Schreibt die lustigste Antwort – die anderen stimmen ab.', controls: [{ icon: '✍️', text: 'Lücke lustig füllen' }, { icon: '🗳️', text: 'Lieblingsantwort wählen' }, { icon: '🏆', text: 'Stimmen = Punkte' }] },
   pixel: { goal: 'Malt das Thema in 16 × 16 Pixeln – die Vernissage stimmt ab.', controls: [{ icon: '🎨', text: 'Farbe wählen, tippen oder wischen' }, { icon: '🪣', text: 'Eimer, Radierer, Zurück' }, { icon: '🗳️', text: 'Lieblingsbild wählen' }] },
   bogen: { goal: 'Ein Treffer und du bist raus – verschossene Pfeile wieder einsammeln!', controls: [{ icon: '🕹️', text: 'Stick: laufen und zielen' }, { icon: '🏹', text: 'SCHUSS: Pfeil abfeuern' }, { icon: '⤴️', text: 'SPRUNG / DASH: springen, ausweichen' }] },
   darts: { goal: 'Von 301 genau auf 0 – alle werfen gleichzeitig, unter 0 ist überworfen.', controls: [{ icon: '👆', text: 'Finger halten + ziehen: zielen' }, { icon: '🎯', text: 'Loslassen: werfen (Atmen abpassen!)' }, { icon: '📱', text: 'Sensor: Handy bewegen, tippen' }] },
   golf: { goal: 'Alle putten gleichzeitig, Bälle stoßen sich an – wer braucht die wenigsten Schläge?', controls: [{ icon: '⛳', text: 'Zurückziehen wie Schleuder' }, { icon: '📏', text: 'Ziehweg = Kraft' }, { icon: '📱', text: 'Mit Sensor: Handy pendeln' }] },
-  autoball: { goal: 'Team Sonne gegen Team Meer: schiebt den Wasserball ins gegnerische Tor!', controls: [{ icon: '🕹️', text: 'Stick: Richtung wie am TV' }, { icon: '🏎️', text: 'GAS / BREMSE: fahren' }, { icon: '🚀', text: 'BOOST: Turbo (lädt nach)' }] },
+  autoball: { goal: 'Team Gelb gegen Team Blau: schiebt den Riesenball ins gegnerische Tor!', controls: [{ icon: '🕹️', text: 'Stick: Richtung wie am TV' }, { icon: '🏎️', text: 'GAS / BREMSE: fahren' }, { icon: '🚀', text: 'BOOST: Turbo (lädt nach)' }] },
   wpistole: { goal: 'Wer nach „ZIEHT!“ zuerst trifft, bleibt trocken – wer zuckt, kriegt den Eimer.', controls: [{ icon: '✋', text: 'Hand ans Holster, warten' }, { icon: '📣', text: 'Erst bei „ZIEHT!“ ziehen' }, { icon: '💦', text: 'Zielen und spritzen' }] },
   zauber: { goal: 'Schleudert die anderen in die Lava – wer zuletzt steht, gewinnt.', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '🔥', text: 'ANGRIFF: Feuerball' }, { icon: '💨', text: 'EILE: kurzer Sprint' }] },
   angeln: { goal: 'Wer zieht den dicksten Fisch aus dem See?', controls: [{ icon: '🎣', text: 'Auswerfen: halten und schwingen' }, { icon: '❗', text: 'ANSCHLAGEN: beim Biss sofort' }, { icon: '🌀', text: 'Drill: halten = kurbeln' }] },
-  spion: { goal: 'Erledige unauffällig deine vier Aufträge – und enttarne die anderen Spione.', controls: [{ icon: '🗺️', text: 'Karte antippen = hinschlendern' }, { icon: '✋', text: 'PLAUDERN / ERLEDIGEN: Aufträge' }, { icon: '🎈', text: 'Wasserballon: Spion enttarnen' }] },
-  wackel: { goal: 'Werft die anderen labbrigen Puppen vom Steg ins Meer!', controls: [{ icon: '🕹️', text: 'Stick: torkeln und lehnen' }, { icon: '👊', text: 'HAUEN / SPRINGEN: in Stick-Richtung' }, { icon: '🤲', text: 'GREIFEN: halten = festkleben' }] },
+  spion: { goal: 'Erledige unauffällig deine vier Aufträge – und enttarne die anderen Spione.', controls: [{ icon: '🗺️', text: 'Karte antippen = hinschlendern' }, { icon: '✋', text: 'PLAUDERN / ERLEDIGEN: Aufträge' }, { icon: '🎊', text: 'Konfetti-Bombe: Spion enttarnen' }] },
+  wackel: { goal: 'Werft die anderen labbrigen Puppen ins Wasser!', controls: [{ icon: '🕹️', text: 'Stick: torkeln und lehnen' }, { icon: '👊', text: 'HAUEN / SPRINGEN: in Stick-Richtung' }, { icon: '🤲', text: 'GREIFEN: halten = festkleben' }] },
   koffer: { goal: 'Packt den Kofferraum voll – was über die Kante hängt, fällt raus.', controls: [{ icon: '↔️', text: '◀ / ▶: verschieben' }, { icon: '🔄', text: '⟳: drehen' }, { icon: '⬇️', text: '▼: halten = rein damit' }] },
-  suess: { goal: 'Plündert die Minibar und bringt die Beute ins Versteck – der Wächter jagt euch!', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '🍬', text: 'ABLEGEN / SPRINT: Beute, Tempo' }, { icon: '🐢', text: 'Volle Taschen = langsam' }] },
+  suess: { goal: 'Klaut nachts Süßes und bringt die Beute ins Versteck – der Wächter jagt euch!', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '🍬', text: 'ABLEGEN / SPRINT: Beute, Tempo' }, { icon: '🐢', text: 'Volle Taschen = langsam' }] },
   umzug: { goal: 'Alles muss in den Laster, bevor der Vermieter klingelt!', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '📦', text: 'GREIFEN: halten = tragen' }, { icon: '💨', text: 'SPRINT: ohne Teil (sonst werfen)' }] },
   wolfrunde: { goal: 'Ein Erzähler leitet die Runde – dein Handy zeigt dir nur deine eigene Karte.', controls: [{ icon: '🎙️', text: 'VIP wählt den Erzähler' }, { icon: '🃏', text: 'Karte ansehen, Handy weglegen' }, { icon: '💀', text: 'Erzähler markiert die Toten' }] },
   werwolf: { goal: 'Dorf gegen Werwölfe: Findet die Wölfe, bevor sie euch fressen.', controls: [{ icon: '🃏', text: 'Rolle geheim (verdeckte Karte)' }, { icon: '🌙', text: 'Nachts: alle tippen jemanden an' }, { icon: '🗳️', text: 'Tags: diskutieren, abstimmen' }] },
@@ -363,7 +363,7 @@ export const ITEM_INFO: Record<ItemKind, { icon: string; title: string; desc: st
   dice2: { icon: '🎲', title: 'Doppelwürfel', desc: 'Nächster Wurf mit zwei Würfeln', price: 5, active: true },
   klau: { icon: '🦜', title: 'Cocktail-Klau', desc: `Klaut dem Führenden einen Cocktail (hat niemand einen: +${KLAU_COINS} Münzen)`, price: 12, active: true },
   taxi: { icon: '🚕', title: 'Taxi zur Bar', desc: 'Fährt dich statt zu würfeln direkt zur Bar', price: 8, active: true },
-  schild: { icon: '🧴', title: 'Sonnencreme-Schild', desc: 'Neutralisiert das nächste rote Feld oder Pech-Ereignis', price: 4, active: false },
+  schild: { icon: '🛡️', title: 'Schutzschild', desc: 'Neutralisiert das nächste rote Feld oder Pech-Ereignis', price: 4, active: false },
 };
 export const ITEM_MIN_PRICE = Math.min(...ITEM_KINDS.map((k) => ITEM_INFO[k].price));
 
@@ -438,14 +438,14 @@ export function teamHandicap(a: number, b: number): Record<Team, number> {
   return { A: d < 0 ? -d : 0, B: d > 0 ? d : 0 };
 }
 
-/** Text für Regelkarte und Handy: „Team Meer startet mit 2 Punkten Vorsprung“ (leer bei gleich großen Teams) */
+/** Text für Regelkarte und Handy: „Team Blau startet mit 2 Punkten Vorsprung“ (leer bei gleich großen Teams) */
 export function teamHandicapText(teams: MiniTeams, kind: MiniKind): string {
   const hc = teamHandicap(teams.A.length, teams.B.length);
   const t: Team | null = hc.A ? 'A' : hc.B ? 'B' : null;
   if (!t) return '';
   const n = hc[t];
   const unit = kind === 'autoball' || kind === 'kopfball' ? (n === 1 ? 'Tor' : 'Toren') : n === 1 ? 'Punkt' : 'Punkten';
-  return `${t === 'A' ? 'Team Sonne' : 'Team Meer'} startet mit ${n} ${unit} Vorsprung`;
+  return `${t === 'A' ? 'Team Gelb' : 'Team Blau'} startet mit ${n} ${unit} Vorsprung`;
 }
 
 /**
@@ -473,15 +473,15 @@ export const groupPlaces = (groups: string[][]) => {
   });
 };
 
-// ------------------------------------------------------------------ Mord im Ferienhaus
+// ------------------------------------------------------------------ Mord im Herrenhaus
 
 export const ROOMS = [
   { name: 'Küche', task: 'Abwaschen' },
   { name: 'Wohnzimmer', task: 'Sofa aufräumen' },
   { name: 'Bad', task: 'Klo putzen' },
   { name: 'Schlafzimmer', task: 'Betten machen' },
-  { name: 'Pool', task: 'Laub fischen' },
-  { name: 'Garten', task: 'Grill sauber machen' },
+  { name: 'Wintergarten', task: 'Pflanzen gießen' },
+  { name: 'Garten', task: 'Rosen schneiden' },
 ];
 
 /**
@@ -505,18 +505,18 @@ export const MURDER = {
 export const WWE = { ROUNDS: 5, QUESTION_MS: null as number | null, REVEAL_MS: 15000 };
 
 export const DEFAULT_QUESTIONS = [
-  '... am Pool einschlafen und Sonnenbrand bekommen?',
+  '... auf der Couch einschlafen, während alle noch reden?',
   '... den Haustürschlüssel verlieren?',
   '... als Erstes den Kühlschrank leer essen?',
-  '... sich im Urlaubsort verlaufen?',
+  '... sich trotz Navi verfahren?',
   '... um 4 Uhr morgens noch tanzen?',
   '... das Frühstück verschlafen?',
-  '... mit Einheimischen Freundschaft schließen?',
-  '... ein komplett unnötiges Souvenir kaufen?',
-  '... den Flug verpassen?',
+  '... mit der Kassiererin Freundschaft schließen?',
+  '... nachts um 3 etwas völlig Unnötiges bestellen?',
+  '... den letzten Zug nach Hause verpassen?',
   '... beim Flunkyball schummeln?',
   '... heimlich die letzte Pizza essen?',
-  '... im Urlaub trotzdem Mails checken?',
+  '... am Sonntag trotzdem Arbeitsmails checken?',
   '... die meisten Fotos machen?',
   '... spontan auswandern?',
   '... beim Karaoke das Mikro nicht mehr hergeben?',
@@ -524,7 +524,17 @@ export const DEFAULT_QUESTIONS = [
   '... als Erstes ins kalte Wasser springen?',
   '... den Grill anzünden – mit zu viel Spiritus?',
   '... die Gruppen-Kasse vergessen?',
-  '... im Ferienhaus etwas kaputt machen?',
+  '... auf einer Hausparty etwas kaputt machen?',
+  '... eine Sprachnachricht über fünf Minuten schicken?',
+  '... im Kino laut mitreden?',
+  '... den Geburtstag der besten Freundin vergessen?',
+  '... beim Spieleabend beleidigt den Tisch verlassen?',
+  '... aus Versehen „Allen antworten“ klicken?',
+  '... die Zimmerpflanze verdursten lassen?',
+  '... im Supermarkt immer an der langsamsten Kasse stehen?',
+  '... beim Horrorfilm die Augen zuhalten?',
+  '... beim Umzug erst kommen, wenn alles oben ist?',
+  '... die Bedienungsanleitung wirklich lesen?',
 ];
 
 // ------------------------------------------------------------------ Liegestuhl-Sprint
@@ -623,11 +633,10 @@ export const TIDY = {
 /** Art einer herumliegenden Sache – hängt nur an ihrer id (spart den Namen in jedem Snapshot) */
 export const tidyItemType = (id: number) => TIDY.ITEM_TYPES[id % TIDY.ITEM_TYPES.length];
 
-// ------------------------------------------------------------------ Urlaubsflieger
+// ------------------------------------------------------------------ Chaos-Cockpit
 
+/** Ablauf des Chaos-Cockpits – Route und Knopfnamen stehen in `shared/flieger.ts` */
 export const FLIEGER = {
-  /** Zwischenstopps: Etappe i fliegt von ROUTE[i] nach ROUTE[i + 1] */
-  ROUTE: ['Düsseldorf', 'Mallorca', 'Kreta', 'Malediven', 'Bali'],
   /** Zeit pro Anweisung je Etappe (wird später knapper) */
   ORDER_MS: [14000, 12500, 11000, 10000],
   /** Erste Etappe: länger zum Reinkommen */
@@ -651,40 +660,6 @@ export const fliegerMissCost = (players: number) => Math.max(6, Math.min(15, Mat
 /** Bedienelemente pro Handy */
 export const fliegerPanelSize = (players: number) => (players <= 3 ? 6 : players <= 6 ? 5 : 4);
 
-/** Namen der Bedienelemente – 12 Spieler × 6 Elemente dürfen sich nie wiederholen */
-export const FLIEGER_NAMES = [
-  'Sonnenschirm-Klappe', 'Cocktail-Druck', 'Flamingo-Ventil', 'Sonnencreme-Düse', 'Gepäck-Rutsche', 'Ballermann-Modus',
-  'Strandtuch-Reservierer', 'Sangria-Pumpe', 'Badelatschen-Bremse', 'Luftmatratzen-Gebläse', 'Kokosnuss-Kanone', 'Schlager-Regler',
-  'Aperol-Spritzer', 'Liegestuhl-Hebel', 'Bräunungs-Turbo', 'Animateur-Alarm', 'Muschel-Radar', 'Sandburg-Stabilisator',
-  'Eiswürfel-Spender', 'Palmen-Wedler', 'Schnorchel-Sensor', 'Hawaiihemd-Heizung', 'Wasserball-Werfer', 'Souvenir-Schleuder',
-  'Pool-Nudel-Propeller', 'Buffet-Beschleuniger', 'Cabrio-Klappe', 'Sonnenbrand-Warner', 'All-inclusive-Knopf', 'Schwimmflügel-Pumpe',
-  'Selfie-Stab-Antenne', 'Möwen-Abwehr', 'Strandbar-Kompass', 'Piña-Colada-Mixer', 'Quallen-Detektor', 'Urlaubsgeld-Zähler',
-  'Ansichtskarten-Drucker', 'Fön-Turbine', 'Handtuch-Katapult', 'Sonnenhut-Lift', 'Kofferband-Kurbel', 'Duty-free-Schalter',
-  'Kreuzfahrt-Hupe', 'Bananenboot-Bremse', 'Wellen-Simulator', 'Mallorca-Melder', 'Grill-Zünder', 'Sonnendeck-Dimmer',
-  'Flip-Flop-Flattermann', 'Limbo-Stange', 'Ukulele-Verstärker', 'Tropen-Thermostat', 'Mückenspray-Nebler', 'Siesta-Sicherung',
-  'Hängematten-Schaukel', 'Schaumparty-Regler', 'Frühstücks-Wecker', 'Strandkorb-Drehteller', 'Fischbrötchen-Fach', 'Kurtaxe-Klappe',
-  'Tauchermasken-Wischer', 'Paddelboot-Pedal', 'Sonnenuntergangs-Zoom', 'Bordkarten-Stempel', 'Rettungsring-Rolle', 'Wasserrutschen-Wachs',
-  'Lavalampen-Lüfter', 'Margarita-Mühle', 'Partyhut-Presse', 'Klimaanlagen-Knüppel', 'Sandalen-Socken-Sperre', 'Ananas-Antrieb',
-  'Luftkissen-Lüfter', 'Kaktus-Kühler', 'Disco-Kugel-Drehzahl', 'Delfin-Dolmetscher',
-];
-
-/** Beschriftungen für Mehrfach-Schalter */
-export const FLIEGER_SWITCHES = [
-  ['Aus', 'Mild', 'Tropisch'],
-  ['0', '1', '2', '3'],
-  ['Lau', 'Warm', 'Heiß'],
-  ['Ebbe', 'Flut'],
-  ['Piano', 'Forte', 'Ballermann'],
-  ['S', 'M', 'L', 'XL'],
-  ['Nord', 'Ost', 'Süd', 'West'],
-  ['Bier', 'Wein', 'Sekt'],
-  ['Schatten', 'Sonne', 'Grill'],
-  ['LSF 15', 'LSF 30', 'LSF 50'],
-  ['Chillig', 'Party', 'Eskalation'],
-  ['Mo', 'Mi', 'Fr', 'So'],
-  ['Pommes', 'Paella', 'Gyros'],
-  ['Leise', 'Laut', 'Nachbarn'],
-];
 // ------------------------------------------------------------------ Kurven-Duell
 
 export const KURVE = {
@@ -734,7 +709,7 @@ export const ENTEN = {
   FIELD_W: 404,
   /** Schilfkante: hier starten die Enten */
   REED_Y: 226,
-  /** Wasserbereich, auf dem die Badegäste treiben */
+  /** Wasserbereich, auf dem die Angler im Boot treiben */
   FLOAT_MIN_Y: 168,
   FLOAT_MAX_Y: 212,
   INTRO_MS: 6000,
@@ -755,11 +730,11 @@ export const ENTEN = {
   WAVES: [
     { name: 'Enten-Aufwärmen', ms: 24000, maxBirds: 3, every: 1100, speed: 1, life: 6500, floats: 1, weights: { duck: 0.82, gull: 0.13, flamingo: 0.05 } },
     { name: 'Möwen-Alarm!', ms: 26000, maxBirds: 4, every: 850, speed: 1.25, life: 5500, floats: 2, weights: { duck: 0.55, gull: 0.35, flamingo: 0.1 } },
-    { name: 'Flamingo-Fieber', ms: 26000, maxBirds: 6, every: 620, speed: 1.5, life: 4600, floats: 3, weights: { duck: 0.45, gull: 0.37, flamingo: 0.18 } },
+    { name: 'Reiher-Rummel', ms: 26000, maxBirds: 6, every: 620, speed: 1.5, life: 4600, floats: 3, weights: { duck: 0.45, gull: 0.37, flamingo: 0.18 } },
   ],
 };
 
-// ------------------------------------------------------------------ Verräter im Ferienhaus
+// ------------------------------------------------------------------ Verräter in der Villa
 
 export const TTT = {
   ROLES_MS: 7000,
@@ -799,8 +774,8 @@ export const TTT_SHOP: Record<TttShopItem, { title: string; cost: number; text: 
 };
 
 export const TTT_ITEMS: Record<TttItemKind, string> = {
-  pistol: 'Wasserpistole',
-  coconut: 'Kokosnuss',
+  pistol: 'Korkenpistole',
+  coconut: 'Kerzenleuchter',
   medkit: 'Erste-Hilfe-Kasten',
 };
 
@@ -856,15 +831,15 @@ export const TURM = {
   GUST_MS: 3500,
 };
 
-/** Urlaubs-Teile in Tetromino-Form. Zellen als [Spalte, Zeile], Zeile nach unten. */
+/** Bau-Teile für die Hütte am Gipfel in Tetromino-Form. Zellen als [Spalte, Zeile], Zeile nach unten. */
 export const TURM_SHAPES: { name: string; cells: [number, number][] }[] = [
-  { name: 'Surfbrett', cells: [[0, 0], [1, 0], [2, 0], [3, 0]] },
-  { name: 'Kühlbox', cells: [[0, 0], [1, 0], [0, 1], [1, 1]] },
-  { name: 'Liegestuhl', cells: [[0, 0], [1, 0], [2, 0], [1, 1]] },
-  { name: 'Koffer', cells: [[0, 0], [0, 1], [0, 2], [1, 2]] },
-  { name: 'Reisetasche', cells: [[1, 0], [1, 1], [1, 2], [0, 2]] },
-  { name: 'Cocktailkiste', cells: [[1, 0], [2, 0], [0, 1], [1, 1]] },
-  { name: 'Sangriakiste', cells: [[0, 0], [1, 0], [1, 1], [2, 1]] },
+  { name: 'Holzbalken', cells: [[0, 0], [1, 0], [2, 0], [3, 0]] },
+  { name: 'Heuballen', cells: [[0, 0], [1, 0], [0, 1], [1, 1]] },
+  { name: 'Melkschemel', cells: [[0, 0], [1, 0], [2, 0], [1, 1]] },
+  { name: 'Bergstiefel', cells: [[0, 0], [0, 1], [0, 2], [1, 2]] },
+  { name: 'Alphorn', cells: [[1, 0], [1, 1], [1, 2], [0, 2]] },
+  { name: 'Felsbrocken', cells: [[1, 0], [2, 0], [0, 1], [1, 1]] },
+  { name: 'Brennholz', cells: [[0, 0], [1, 0], [1, 1], [2, 1]] },
 ];
 
 /** Schwerpunkt einer Form in Zellen (Mittelwert der Zellmitten) */
@@ -989,7 +964,7 @@ export interface TurnierPlaylist {
 }
 
 export const TURNIER_PLAYLISTS: TurnierPlaylist[] = [
-  { id: 'sport', name: 'Sportabend', icon: '🏅', desc: 'Zielen, werfen, putten – vier Disziplinen am Strand', kinds: ['darts', 'golf', 'bowling', 'boule'] },
+  { id: 'sport', name: 'Sportabend', icon: '🏅', desc: 'Zielen, werfen, putten – vier Disziplinen', kinds: ['darts', 'golf', 'bowling', 'boule'] },
   { id: 'arena', name: 'Arena-Cup', icon: '⚔️', desc: 'Vier Arenen, ein Champion', kinds: ['arena', 'sumo', 'bogen', 'smash'] },
   { id: 'kopf', name: 'Kopf & Bauch', icon: '🧠', desc: 'Schätzen, abstimmen, bluffen, funken', kinds: ['schaetz', 'wwe', 'maexchen', 'funk'] },
 ];

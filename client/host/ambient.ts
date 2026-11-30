@@ -1,5 +1,5 @@
 /**
- * Ambient-Bewegung für leere Arenen (Boule, SUP, Golf, Flunkyball, Wraps …): Möwen, Wolken bzw.
+ * Ambient-Bewegung für leere Arenen (SUP, Wraps, Sumo …): Möwen, Wolken bzw.
  * Wolkenschatten, Wellenschaum, wehende Palmen und Zuschauer am Rand – alles reine Tweens, ohne Server.
  * Dazu die Tageszeit (`daylight()`): ein Multiply-Overlay über der Kulisse, das `GameMeta.timeOfDay` folgt.
  *

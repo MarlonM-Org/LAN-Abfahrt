@@ -1,9 +1,10 @@
 /**
- * Urlaubs-Fangen: Labyrinth der Ferienanlage + gemeinsame Bewegungs-/Wegfindungs-Helfer.
+ * Phantom-Jagd: Heckenlabyrinth im Schlossgarten + gemeinsame Bewegungs-/Wegfindungs-Helfer.
  * Wird vom Server (Spiellogik), von den Bots, vom TV und vom Handy (Karte des Flüchtlings) benutzt.
  *
- * Legende: '#' Hecke, '~' Pool, 'h' Strandhütte, 'p' Palme (alles Hindernisse),
- *          '.' Rasen, ':' Sand, '=' Holzdeck (begehbar)
+ * Bild: Heckenlabyrinth im Schlossgarten bei Nacht (`client/art/schlossgarten.ts`).
+ * Legende: '#' Hecke bzw. am Rand Schlossmauer, '~' Springbrunnen,
+ *          'h' Statue, 'p' Formschnitt-Eibe (alles Hindernisse), '.' Kiesweg, ':' Schlosshof, '=' Steinterrasse (begehbar)
  */
 export const FANGEN_MAZE = [
   '##############################',
@@ -52,7 +53,7 @@ export const FANGEN = {
   CATCH_BONUS: 10,
   /** Abstände (px) für "heiß / warm / lau" – sonst "kalt" */
   HEAT: [40, 80, 140],
-  /** Startpunkt der Fänger: Rezeption (Holzdeck in der Mitte unten) */
+  /** Startpunkt der Fänger: Rondell mit der Windrose (Mitte unten) */
   HUNTER_SPAWN: { col: 16, row: 11 },
 };
 

@@ -141,7 +141,7 @@ export class IntroScene extends Phaser.Scene {
 
   /**
    * Alle Mitspieler unten, abgedunkelt bis „bereit“ (dann Häkchen + Hüpfer + Ton). Bei einem Team-Spiel vom Brett
-   * stehen sie nach Teams gruppiert (Sonne links, Meer rechts, „VS“ dazwischen), Namen in Spielerfarbe.
+   * stehen sie nach Teams gruppiert (Gelb links, Blau rechts, „VS“ dazwischen), Namen in Spielerfarbe.
    */
   private renderCrowd(it: IntroState) {
     const key = it.ids.join(',');
@@ -167,7 +167,7 @@ export class IntroScene extends Phaser.Scene {
           ids.forEach((id, i) => slots.set(id, { x: cx + (i - (ids.length - 1) / 2) * tStep, feet: 240, step: tStep }));
           // Handicap (kleineres Team startet mit Vorsprung) direkt am Team – die Zeile darüber zeigt, auf wen gewartet wird
           const hc = teamHandicap(teams.A.length, teams.B.length)[t];
-          this.crowd.add(txt(this, cx, 196, `${t === 'A' ? '☀' : '🌊'} ${TEAM_INFO[t].name}${hc ? ` · +${hc} Vorsprung` : ''}`, { color: TEAM_INFO[t].color }));
+          this.crowd.add(txt(this, cx, 196, `${TEAM_INFO[t].dot} ${TEAM_INFO[t].name}${hc ? ` · +${hc} Vorsprung` : ''}`, { color: TEAM_INFO[t].color }));
         }
         this.crowd.add(txt(this, WORLD.W / 2, 206, 'VS', { size: 16, color: '#ffd25e' }));
       } else {

@@ -131,7 +131,7 @@ function buildAsk(ask: BoardAsk) {
   } else if (ask.kind === 'shop') {
     const offer = ask.offer ?? [];
     html = `
-      <h2 class="ask-title">🛒 Strandladen</h2>
+      <h2 class="ask-title">🛒 Kiosk</h2>
       <p>Du hast ${coins} Münzen – höchstens ein Item im Rucksack.</p>
       <div class="shop-list">${offer.map((k) => `<button class="shop-item" data-choice="${k}"><b>${ITEM_INFO[k].icon} ${escapeHtml(ITEM_INFO[k].title)}</b><small>${escapeHtml(ITEM_INFO[k].desc)}</small><span>$ ${ITEM_INFO[k].price}</span></button>`).join('')}</div>
       <button class="secondary" data-choice="none">Nichts kaufen</button>

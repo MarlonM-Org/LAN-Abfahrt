@@ -1,5 +1,5 @@
 /**
- * Strand-Band: Bot-Verhalten. Wählt meist das vorgeschlagene Instrument (manchmal ein anderes freies), drückt
+ * Garagen-Band: Bot-Verhalten. Wählt meist das vorgeschlagene Instrument (manchmal ein anderes freies), drückt
  * nach ein paar Sekunden „Bereit“ und spielt dann seine Spur mit zufälliger Genauigkeit – er meldet jede Note
  * so, wie das Handy es tun würde (`hit` mit Bewertung 0–2, bei Halte-Noten danach `hold`).
  */

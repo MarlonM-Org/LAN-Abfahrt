@@ -42,10 +42,11 @@ interface P {
 /**
  * Spion unter Gästen (à la „Hidden in Plain Sight“ / „Spy Party“).
  *
- * Gartenparty mit 40–60 gleich aussehenden Gästen. Jeder Spieler steuert heimlich einen davon
- * (Handy: auf die Karte tippen = dorthin schlendern, so schnell wie alle NPCs). Wer zuerst alle vier
- * Aufträge (Buffet, Grill, Pool, Hängematte) erledigt, gewinnt die Runde. Mit zwei Wasserballons
+ * Maskenball im Schloss mit 40–60 gleich aussehenden, maskierten Gästen. Jeder Spieler steuert heimlich
+ * einen davon (Handy: auf die Karte tippen = dorthin schlendern, so schnell wie alle NPCs). Wer zuerst alle
+ * vier Aufträge (Buffet, Champagner, Tanzfläche, Quartett) erledigt, gewinnt die Runde. Mit zwei Konfetti-Bomben
  * pro Runde enttarnt man andere Spieler – ein Fehlwurf auf einen echten Gast verrät aber kurz einen selbst.
+ * (Intern heißen die Bomben noch `balloons`/`throw`, der Konfetti-Gast `WET`.)
  *
  * Alle Positionen sind öffentlich (es sind ja nur Gäste) – welcher Gast wem gehört, geht nur per privateFor().
  */
@@ -91,7 +92,7 @@ export class SpionGame implements MiniGame {
     this.throws = [];
     this.tags = [];
     this.winner = null;
-    this.news = { seq: ++this.seq, text: `Runde ${this.round}: Mischt euch unter die Gäste!` };
+    this.news = { seq: ++this.seq, text: `Runde ${this.round}: Maske auf, mischt euch unters Volk!` };
     const n = SPION.guests(this.ids.length);
     const now = Date.now();
     this.guests = [];
@@ -117,7 +118,7 @@ export class SpionGame implements MiniGame {
     this.setPhase('intro', SPION.INTRO_MS);
     this.timers.later(SPION.INTRO_MS, () => {
       this.setPhase('play', this.roundMs);
-      this.news = { seq: ++this.seq, text: 'Die Party läuft – Aufträge erledigen, Spione enttarnen!' };
+      this.news = { seq: ++this.seq, text: 'Der Ball ist eröffnet – Spione, ans Werk!' };
     });
   }
 
@@ -155,7 +156,7 @@ export class SpionGame implements MiniGame {
           ? alive.length
             ? `${this.ctx.nameOf(alive[0])} ist als letzter Spion übrig!`
             : 'Alle Spione sind enttarnt!'
-          : 'Die Zeit ist um – wer noch unerkannt ist, bekommt Punkte.';
+          : 'Die Uhr schlägt! Wer noch unerkannt ist, bekommt Punkte.';
     this.news = { seq: ++this.seq, text };
     this.setPhase('reveal', SPION.REVEAL_MS);
     this.timers.later(SPION.REVEAL_MS, () => {
@@ -383,7 +384,7 @@ export class SpionGame implements MiniGame {
       p.balloons -= 1;
       const th: SpionThrow = { seq: ++this.seq, by: id, g: t, hit: null, victim: null };
       this.throws = [...this.throws, th].slice(-10);
-      this.news = { seq: ++this.seq, text: `${this.ctx.nameOf(id)} wirft einen Wasserballon!` };
+      this.news = { seq: ++this.seq, text: `${this.ctx.nameOf(id)} wirft eine Konfetti-Bombe!` };
       const round = this.round;
       this.timers.later(SPION.FLY_MS, () => {
         if (this.round === round && this.sub === 'play') this.land(th, p);

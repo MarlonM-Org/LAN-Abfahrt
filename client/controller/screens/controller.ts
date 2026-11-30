@@ -131,7 +131,7 @@ export function pickTidy(s: TidyState): Screen {
       const st = store.state?.mini?.kind === 'tidy' ? store.state.mini.state : null;
       if (!st) return;
       q(root, '.timer').textContent = st.endsIn > 0 ? `${Math.ceil(st.endsIn / 1000)}s` : '';
-      q(root, '.score').textContent = st.baskets.length > 1 ? `Sonne ${st.score.A} : ${st.score.B} Meer` : `${st.score.A} Teile`;
+      q(root, '.score').textContent = st.baskets.length > 1 ? `${TEAM_INFO.A.short} ${st.score.A} : ${st.score.B} ${TEAM_INFO.B.short}` : `${st.score.A} Teile`;
       q(root, '.hint').textContent =
         st.sub === 'countdown' ? 'Gleich geht’s los! Fegt die Sachen in euren Korb.' : 'Besen voran: Sachen vor dir herschieben – im Bogen laufen nimmt sie mit. SPRINT schießt sie geradeaus.';
       const pl = st.players[store.playerId!];

@@ -58,7 +58,7 @@ function buildRoles(s: TttState) {
   const root = el(`
     <div class="ttt-roles">
     <div class="ttt-roles-a">
-      <h1>VERRÄTER IM<br/>FERIENHAUS</h1>
+      <h1>VERRÄTER IN<br/>DER VILLA</h1>
       <h2>Runde ${s.round} von ${s.rounds}</h2>
       <p>Halte den Knopf gedrückt, damit niemand mitliest.</p>
       <div class="slot"></div>
@@ -67,7 +67,7 @@ function buildRoles(s: TttState) {
       <p class="label-left">Unschuldige: Überlebt, findet die Verräter und knockt sie aus!</p>
       <p class="label-left">Verräter (${s.traitorCount}): Knockt alle anderen aus. Im Geheimfach gibt’s Tricks.</p>
       ${det}
-      <p class="label-left">ANGRIFF = Poolnudel (oder Wasserpistole/Kokosnuss). BENUTZEN = aufheben/untersuchen.</p>
+      <p class="label-left">ANGRIFF = Nudelholz (oder Korkenpistole/Kerzenleuchter). BENUTZEN = aufheben/untersuchen.</p>
       <p class="label-left">💡 Stromausfall: Im Dunkeln zeigt der Fernseher nur Umrisse ohne Namen. Lichtschalter oben links im Raum – BENUTZEN macht Licht. Verräter knipsen es heimlich aus.</p>
     </div>
     </div>
@@ -170,7 +170,7 @@ function buildPlay() {
     if (!p) return;
     q(root, '.timer').textContent = `${Math.floor(secondsLeft() / 60)}:${String(secondsLeft() % 60).padStart(2, '0')}`;
     q(root, '.hearts').textContent = '♥'.repeat(p.hp) + '♡'.repeat(Math.max(0, TTT.HP - p.hp));
-    q(root, '.weapon').textContent = p.weapon === 'pistol' ? `Pistole ${p.ammo}` : p.weapon === 'coconut' ? 'Kokosnuss' : 'Poolnudel';
+    q(root, '.weapon').textContent = p.weapon === 'pistol' ? `Pistole ${p.ammo}` : p.weapon === 'coconut' ? 'Kerzenleuchter' : 'Nudelholz';
     if (p.info && p.info.seq !== lastInfo) {
       lastInfo = p.info.seq;
       infoUntil = performance.now() + 3500;
@@ -184,7 +184,7 @@ function buildPlay() {
     lamp.textContent = p.dark ? '🌑 dunkel' : '💡';
     lamp.classList.toggle('dark', p.dark);
     attack.classList.toggle('cooldown', !p.attackReady);
-    attack.textContent = p.weapon === 'pistol' ? 'SPRITZEN' : p.weapon === 'coconut' ? 'WERFEN' : 'ANGRIFF';
+    attack.textContent = p.weapon === 'pistol' ? 'SCHIESSEN' : p.weapon === 'coconut' ? 'WERFEN' : 'ANGRIFF';
     use.disabled = !p.near;
     if (p.role === 'traitor') {
       q(stash, '.credits').textContent = `${p.credits} Credit${p.credits === 1 ? '' : 's'} – +1 pro Ausgeknocktem`;

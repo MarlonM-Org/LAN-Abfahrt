@@ -10,7 +10,7 @@ import { BAZOOKA, GRENADE, IGEL, IGEL_TAUNTS, PUNCH, type Mask, applyOp, buildTe
 import { randomLook } from '../shared/avatar';
 import { BOULE, bouleAim, bouleDist, boulePowerFor } from '../shared/boule';
 import type { BouleState } from '../shared/types';
-import { FLUNKY_THROWERS, flunkyBotThrow } from '../shared/flunky';
+import { FLUNKY_THROWERS, TEAM_INFO, flunkyBotThrow } from '../shared/flunky';
 import { ARCADE_GROUPS, ITEM_INFO, KURVE, ROOMS, TTT, TURM, turmCellOffsets, turmSnapX } from '../shared/games';
 import { type TrailCursor, ingestTrail, walkLine } from '../shared/kurve';
 import { lightSwitch, lineFree, nextWaypoint, roomAt, roomInner } from '../shared/house';
@@ -156,7 +156,7 @@ export class Bot {
   private aim = { x: 200, y: 135 };
   private aimTarget: number | null = null;
   private lastFire = 0;
-  /** Gedächtnis für "Verräter im Ferienhaus" */
+  /** Gedächtnis für "Verräter in der Villa" */
   private ttt = { round: 0, grudges: new Set<string>(), lastAttack: 0, goal: null as { x: number; y: number } | null, stuckX: 0, stuckY: 0, stuckAt: 0, hunt: null as { x: number; y: number; at: number } | null, lightGoal: false };
   /** Versteckspiel: Plan des Verstecker-Bots bzw. Gedächtnis des Sucher-Bots */
   vs = {
@@ -181,7 +181,7 @@ export class Bot {
   private sm: SmashMem = { shieldUntil: 0, lastJump: 0, lastA: 0, lastB: 0, stick: '', stickAt: 0, aUntil: 0, bUntil: 0 };
   /** Smash-Arena: einmal gewählte Figur (bleibt den Abend über wie bei den Menschen) */
   private smashPick: SmashCharId | null = null;
-  /** Urlaubs-Fangen: Gedächtnis des Bots (nur, was auch auf dem TV zu sehen ist) */
+  /** Phantom-Jagd: Gedächtnis des Bots (nur, was auch auf dem TV zu sehen ist) */
   private fg: FangenMemory = { round: 0, seen: new Set(), goal: null, until: 0 };
   /** Sprüche-Duell: bereits erledigte Antworten/Abstimmungen */
   private quipDone = new Set<string>();
@@ -912,7 +912,7 @@ export class Bot {
       const it = s.intro;
       this.once(`intro-${it.seq}`, async () => {
         if (this.leader) {
-          const teams = it.teams ? ` · ${it.teams.label} (Sonne ${it.teams.A.length} / Meer ${it.teams.B.length})` : '';
+          const teams = it.teams ? ` · ${it.teams.label} (${TEAM_INFO.A.short} ${it.teams.A.length} / ${TEAM_INFO.B.short} ${it.teams.B.length})` : '';
           const humans = it.ids.filter((id) => !s.players.find((p) => p.id === id)?.bot).length;
           const what = it.warm ? 'Aufwärmrunde' : 'Regelkarte';
           this.opts.log?.(`[${new Date().toLocaleTimeString()}] ${what}: ${it.kind}${it.short ? ' (bekannt)' : ''}${teams}${humans ? ` – wartet auf ${humans} Mensch(en)` : ''}`);
@@ -2457,7 +2457,7 @@ export function randomDrawing(): PostDrawing {
   return { s: strokes };
 }
 
-// ---------------------------------------------------------------- Urlaubs-Fangen
+// ---------------------------------------------------------------- Phantom-Jagd
 
 interface FangenMemory {
   round: number;
@@ -3135,7 +3135,7 @@ function tourBot(bot: Bot, st: TourState) {
   }
 }
 
-// ------------------------------------------------------------------ Werwölfe im Ferienhaus
+// ------------------------------------------------------------------ Werwölfe im Dorf
 
 /**
  * Bots können nicht diskutieren: Wölfe wählen ein zufälliges Nicht-Wolf-Opfer (und schließen sich
@@ -3217,22 +3217,22 @@ function wolfBot(bot: Bot, st: WolfState) {
 
 /** Sprüche-Duell: Antworten der Bots (passen zu fast jeder Frage) */
 const QUIP_BOT_ANSWERS = [
-  'Ein Bot mit Sonnenbrand',
-  'Dosenbier im Handgepäck',
-  'Mein drittes Paar Badelatschen',
-  'Kevin vom Animationsteam',
+  'Ein Bot mit Gefühlen',
+  'Dosenbier im Schulranzen',
+  'Mein drittes Paar Wollsocken',
+  'Jürgen vom Kundenservice',
   'Zu viel Knoblauch',
   'Die Oma von Tobi',
-  'Ein Flamingo namens Gerd',
-  'Sangria mit Strohhalm aus Nudeln',
+  'Ein Goldfisch namens Gerd',
+  'Kakao mit Strohhalm aus Nudeln',
   'Ein sehr lauter Schlager',
   'Leider ausverkauft',
   '404: Witz nicht gefunden',
-  'Der Pool ist leer',
-  'Sand. Überall Sand.',
-  'Eine Möwe mit Sonnenbrille',
+  'Der Akku ist leer',
+  'Konfetti. Überall Konfetti.',
+  'Ein Dackel mit Sonnenbrille',
   'Pommes rot-weiß',
-  'Ein USB-Stick voller Urlaubsfotos',
+  'Ein USB-Stick voller Katzenfotos',
 ];
 
 function shuffleQuip<T>(arr: T[]): T[] {

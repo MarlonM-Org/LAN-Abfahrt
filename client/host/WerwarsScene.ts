@@ -4,24 +4,32 @@ import { WORLD } from '../../shared/flunky';
 import { WERWARS } from '../../shared/werwars';
 import { C } from '../art/palette';
 import * as O from '../art/objects';
-import { paintSky, paintWoodFloor } from '../art/ground';
+import { FIRE, campfireFrame, glowPix, paintCampfireNight } from '../art/lagerfeuer';
 import { Pix } from '../art/pix';
 import { bus, getState, playerById } from './store';
 import { ensurePortrait, figure } from './textures';
-import { GOLD, GREEN_INK, INK, RED_INK, Countdown, background, ensureTex, ink, nameTag, panel, prop, tagName, txt } from './ui';
+import { GOLD, GREEN_INK, INK, RED_INK, Countdown, background, ensureTex, ink, nameTag, panel, tagName, txt } from './ui';
 import { Juice } from './juice';
 import { sfx } from './sfx';
 import { say, spokenName } from './speech';
+import { twinkle } from './ambient';
 
-const LIGHTS = [0xf2c33a, 0xe46e98, 0x7fd4ff, 0xf0973a, 0x9ad65a];
 /** Pergament-Tafel für die anonyme Antwort */
 const TAFEL = { x: 50, y: 12, w: 380, h: 100 };
+const ADD = Phaser.BlendModes.ADD;
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+const SPARK_COLORS = [0xffcf4a, 0xf08a2e, 0xfff3c0, 0xffa040];
 
-/** Wer war's?: Terrasse am Abend, die Antworten erscheinen auf einer Pergament-Tafel */
+/** Wer war's?: Geständnisse am Lagerfeuer – Waldlichtung bei Nacht, die Antworten erscheinen auf einer Pergament-Tafel */
 export class WerwarsScene extends Phaser.Scene {
   private layer!: Phaser.GameObjects.Container;
   private timerBar!: Phaser.GameObjects.Graphics;
   private juice!: Juice;
+  /** Funken/Stichflammen am Feuer – hinter den Figuren und Schildern */
+  private fireFx!: Juice;
+  private fire!: Phaser.GameObjects.Image;
+  private glow!: Phaser.GameObjects.Image;
+  private flareGlow!: Phaser.GameObjects.Image;
   private countdown = new Countdown();
   private total = 1;
   private timerKey = '';
@@ -44,29 +52,12 @@ export class WerwarsScene extends Phaser.Scene {
     this.sndVoted = 0;
     this.counter = null;
     this.typer = null;
-    background(this, 'werwars', WORLD.W, WORLD.H, (p) => {
-      paintSky(p, 0, 0, WORLD.W, 140, ['#1d2147', '#3a3466', '#7a4a78', '#d9785a']);
-      for (let i = 0; i < 30; i++) p.px((i * 89) % WORLD.W, (i * 41) % 70, i % 3 ? '#cfd6ff' : C.white);
-      // Meer mit Abendglitzern
-      p.rect(0, 128, WORLD.W, 30, '#2d4c86');
-      for (let x = 0; x < WORLD.W; x += 7) p.hline(x, 131 + ((x / 7) % 4) * 6, 3, (x / 7) % 3 ? '#4b6aa8' : '#f2b46a');
-      // Holzterrasse + Geländer
-      paintWoodFloor(p, 0, 158, WORLD.W, WORLD.H - 158, 61);
-      p.rect(0, 156, WORLD.W, 3, C.woodDarker);
-      p.hline(0, 156, WORLD.W, C.woodLight);
-      for (let x = 6; x < WORLD.W; x += 24) p.rect(x, 142, 3, 14, C.woodDark);
-      p.rect(0, 140, WORLD.W, 3, C.wood);
-      p.hline(0, 140, WORLD.W, C.woodLight);
-    });
-    // Lichterkette
-    for (let i = 0; i < 22; i++) {
-      const x = 12 + i * 22;
-      const y = 6 + Math.round(Math.abs(Math.sin(i * 0.7)) * 3);
-      const bulb = this.add.rectangle(x, y, 3, 4, LIGHTS[i % LIGHTS.length]).setDepth(-900);
-      this.tweens.add({ targets: bulb, alpha: 0.4, duration: 600 + (i % 5) * 140, yoyo: true, repeat: -1 });
-    }
-    prop(this, 'ww_palmL', () => O.palm(4), 18, 158).setDepth(-800);
-    prop(this, 'ww_palmR', () => O.palm(9), 462, 158).setDepth(-800).setFlipX(true);
+    // Waldlichtung bei Nacht: Sterne funkeln, das Feuer flackert und sprüht Funken, Glühwürmchen an den Rändern
+    background(this, 'werwars_feuer', WORLD.W, WORLD.H, paintCampfireNight);
+    twinkle(this, { n: 18, y: [3, 120], depth: -990 });
+    this.fireFx = new Juice(this, { depth: -580 });
+    this.campfire();
+    this.fireflies();
     this.layer = this.add.container(0, 0).setDepth(500);
     this.timerBar = this.add.graphics().setDepth(1000);
     this.juice = new Juice(this, { depth: 1500 });
@@ -89,6 +80,94 @@ export class WerwarsScene extends Phaser.Scene {
     if (frac <= 0 || !this.timerY) return;
     this.timerBar.fillStyle(0x2d1b12).fillRect(99, this.timerY - 1, 282, 6);
     this.timerBar.fillStyle(frac < 0.2 ? 0xe04a3f : 0xf0b13a).fillRect(100, this.timerY, 280 * frac, 4);
+  }
+
+  // ---------------------------------------------------------------- Lagerfeuer-Ambiente
+
+  /** Feuer (Flacker-Bilder), warmer Schein, der unruhig atmet, und aufsteigende Funken */
+  private campfire() {
+    const frames = [0, 1, 2, 3].map((i) => ensureTex(this, `ww_fire${i}`, () => campfireFrame(i)));
+    const wide = this.add.image(FIRE.x, FIRE.y - 16, ensureTex(this, 'ww_glow_wide', () => glowPix(320, 120))).setTint(0xff8a30).setBlendMode(ADD).setAlpha(0.2).setDepth(-960);
+    this.glow = this.add.image(FIRE.x, FIRE.y - 14, ensureTex(this, 'ww_glow', () => glowPix(120, 60))).setTint(0xffaa44).setBlendMode(ADD).setAlpha(0.4).setDepth(-640);
+    this.flareGlow = this.add.image(FIRE.x, FIRE.y - 20, 'ww_glow_wide').setTint(0xffb04a).setBlendMode(ADD).setAlpha(0).setDepth(-630);
+    this.fire = this.add.image(FIRE.x, FIRE.y, frames[0]).setOrigin(0.5, 1).setDepth(-600);
+    let f = 0;
+    this.time.addEvent({
+      delay: 120,
+      loop: true,
+      callback: () => {
+        f = (f + 1 + (Math.random() < 0.3 ? 1 : 0)) % frames.length;
+        this.fire.setTexture(frames[f]);
+      },
+    });
+    const breathe = () => {
+      if (!this.glow.active) return;
+      const k = rnd(0.75, 1.1);
+      this.tweens.add({
+        targets: this.glow,
+        alpha: 0.4 * k,
+        scale: 0.94 + k * 0.08,
+        duration: rnd(110, 260),
+        ease: 'Sine.InOut',
+        onUpdate: () => wide.setAlpha(0.2 * (0.85 + (0.15 * this.glow.alpha) / 0.4)),
+        onComplete: breathe,
+      });
+    };
+    breathe();
+    this.time.addEvent({ delay: 150, loop: true, callback: () => Math.random() < 0.75 && this.spark() });
+  }
+
+  /** Ein Funke steigt aus dem Feuer auf, trudelt seitlich und verglimmt */
+  private spark(high = false) {
+    const x = FIRE.x + rnd(-6, 6);
+    const y = FIRE.y - rnd(16, 22);
+    const s = this.add.rectangle(x, y, 1, Math.random() < 0.3 ? 2 : 1, SPARK_COLORS[Math.floor(Math.random() * SPARK_COLORS.length)]);
+    s.setDepth(-590).setBlendMode(ADD);
+    const dur = rnd(1000, 2200) * (high ? 1.3 : 1);
+    this.tweens.add({ targets: s, y: y - (high ? rnd(70, 150) : rnd(35, 95)), duration: dur, ease: 'Sine.Out' });
+    this.tweens.add({ targets: s, x: x + rnd(-8, 8), duration: dur / 3, ease: 'Sine.InOut', yoyo: true, repeat: 1 });
+    this.tweens.add({ targets: s, alpha: 0, delay: dur * 0.45, duration: dur * 0.55, onComplete: () => s.destroy() });
+  }
+
+  /** Glühwürmchen links und rechts am Waldrand: schweben langsam umher und glimmen auf */
+  private fireflies() {
+    const tex = ensureTex(this, 'ww_fly', () => {
+      const p = new Pix(3, 3);
+      p.px(1, 1, '#f4ffb4').px(0, 1, '#6f8a2c').px(2, 1, '#6f8a2c').px(1, 0, '#6f8a2c').px(1, 2, '#6f8a2c');
+      return p;
+    });
+    const zones: [number, number, number, number][] = [
+      [4, 96, 120, 250],
+      [384, 476, 120, 250],
+      [4, 96, 120, 250],
+      [384, 476, 120, 250],
+      [100, 200, 182, 205],
+      [280, 380, 182, 205],
+      [4, 60, 60, 180],
+      [420, 476, 60, 180],
+    ];
+    for (const [x0, x1, y0, y1] of zones) {
+      const fly = this.add.image(rnd(x0, x1), rnd(y0, y1), tex).setBlendMode(ADD).setAlpha(0).setDepth(-700);
+      const wander = () => {
+        if (!fly.active) return;
+        const nx = Phaser.Math.Clamp(fly.x + rnd(-24, 24), x0, x1);
+        const ny = Phaser.Math.Clamp(fly.y + rnd(-14, 14), y0, y1);
+        this.tweens.add({ targets: fly, x: nx, y: ny, duration: rnd(1800, 3600), ease: 'Sine.InOut', onComplete: wander });
+      };
+      wander();
+      this.tweens.add({ targets: fly, alpha: { from: 0, to: rnd(0.75, 1) }, duration: rnd(500, 900), hold: rnd(300, 900), yoyo: true, repeat: -1, delay: rnd(0, 2500), repeatDelay: rnd(900, 2800) });
+    }
+  }
+
+  /** Das Feuer lodert auf (Auflösung, Start, Endstand) */
+  private flare(strong = false) {
+    this.flareGlow.setAlpha(strong ? 0.55 : 0.4).setScale(0.7);
+    this.tweens.add({ targets: this.flareGlow, alpha: 0, scale: strong ? 1.5 : 1.25, duration: strong ? 1300 : 900, ease: 'Sine.Out' });
+    this.tweens.add({ targets: this.fire, scaleY: strong ? 1.35 : 1.2, scaleX: 1.08, duration: 140, yoyo: true, ease: 'Sine.Out' });
+    this.fireFx.burst(FIRE.x, FIRE.y - 14, 'fire', strong ? 16 : 9);
+    this.fireFx.burst(FIRE.x, FIRE.y - 18, 'spark', strong ? 16 : 8);
+    for (let i = 0; i < (strong ? 24 : 12); i++) this.time.delayedCall(i * 30, () => this.spark(true));
+    sfx('crack', { pitch: 1.5, vol: strong ? 0.5 : 0.35 });
   }
 
   private render(s: GameState) {
@@ -158,16 +237,29 @@ export class WerwarsScene extends Phaser.Scene {
   // ---------------------------------------------------------------- Intro + Schreiben
 
   private renderIntro(st: WerwarsState, fresh: boolean) {
-    this.layer.add(panel(this, 70, 40, 340, 132));
-    this.layer.add(ink(this, WORLD.W / 2, 52, 'Detektiv-Abend auf der Terrasse', { color: RED_INK }));
-    const big = ink(this, WORLD.W / 2, 70, 'WER WAR’S?', { size: 24 });
-    this.layer.add(big);
-    this.layer.add(ink(this, WORLD.W / 2, 104, `Jeder beantwortet ${st.need === 1 ? 'eine persönliche Frage' : `${st.need} persönliche Fragen`} am Handy.`, { wrap: 310 }));
-    this.layer.add(ink(this, WORLD.W / 2, 124, 'Dann zeigt der TV jede Antwort anonym – wer hat das geschrieben?', { wrap: 310 }));
-    this.layer.add(ink(this, WORLD.W / 2, 152, `Richtig +${WERWARS.POINTS_GUESS} · Keiner errät dich +${WERWARS.POINTS_HIDDEN} · Kaum einer +${WERWARS.POINTS_SNEAKY}`, { color: '#b9770e' }));
+    // Zeilen untereinander stapeln (umbrechende Sätze schieben die nächsten nach unten), Tafel passt sich an
+    const top = 34;
+    const lines = [
+      ink(this, WORLD.W / 2, 0, 'Geständnisse am Lagerfeuer', { color: RED_INK }),
+      ink(this, WORLD.W / 2, 0, 'WER WAR’S?', { size: 24 }),
+      ink(this, WORLD.W / 2, 0, `Jeder beantwortet ${st.need === 1 ? 'eine persönliche Frage' : `${st.need} persönliche Fragen`} am Handy.`, { wrap: 300 }),
+      ink(this, WORLD.W / 2, 0, 'Dann zeigt der TV jede Antwort anonym – wer hat das geschrieben?', { wrap: 300 }),
+      ink(this, WORLD.W / 2, 0, `Richtig +${WERWARS.POINTS_GUESS} · Keiner errät dich +${WERWARS.POINTS_HIDDEN}\nKaum einer +${WERWARS.POINTS_SNEAKY}`, { color: '#a55f0b' }),
+    ];
+    const gaps = [8, 12, 6, 12];
+    let y = top + 12;
+    lines.forEach((t, i) => {
+      t.setY(y);
+      y += t.height + (gaps[i] ?? 0);
+    });
+    const h = y - top + 8;
+    this.layer.add(panel(this, 70, top, 340, h + (h % 2)));
+    for (const t of lines) this.layer.add(t);
+    const big = lines[1];
     if (fresh) {
       big.setScale(0.2);
       this.tweens.add({ targets: big, scale: 1, duration: 420, ease: 'Back.Out' });
+      this.time.delayedCall(200, () => this.flare());
     }
   }
 
@@ -281,7 +373,7 @@ export class WerwarsScene extends Phaser.Scene {
       }
       if (isAuthor) {
         authorPos = { x, y, h };
-        const glow = this.add.ellipse(x, y - h / 2, spacing + 10, h + 26, 0xffe9a0, 0.35);
+        const glow = this.add.ellipse(x, y - h / 2, spacing + 10, h + 26, 0xffc870, 0.35);
         this.layer.addAt(glow, 0);
         this.tweens.add({ targets: glow, alpha: 0.15, duration: 500, yoyo: true, repeat: -1 });
         this.tweens.add({ targets: f.getData('img'), y: -5, duration: 260, yoyo: true, repeat: -1 });
@@ -339,8 +431,9 @@ export class WerwarsScene extends Phaser.Scene {
       const pos = authorPos as { x: number; y: number; h: number } | null;
       this.time.delayedCall(550, () => {
         if (pos) this.juice.burst(pos.x, pos.y - pos.h, 'confetti', r.bonus === 'hidden' ? 70 : 40);
-        if (r.bonus === 'hidden') (this.juice.flash(0xffe9a0, 160), this.juice.shake(1));
+        if (r.bonus === 'hidden') (this.juice.flash(0xffd08a, 160), this.juice.shake(1));
         this.juice.zoomPunch(0.04);
+        this.flare(r.bonus === 'hidden');
       });
     }
   }
@@ -382,6 +475,7 @@ export class WerwarsScene extends Phaser.Scene {
       this.time.delayedCall(400, () => {
         this.juice.burst(130, top + h, 'confetti', 50);
         this.juice.burst(350, top + h, 'confetti', 50);
+        this.flare(true);
       });
     }
   }
