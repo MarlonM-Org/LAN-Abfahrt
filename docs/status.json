@@ -1,11 +1,20 @@
 {
-  "updated": "2026-11-30T10:34+00:00",
+  "updated": "2026-11-30T10:42+00:00",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [],
+  "inProgress": [
+    {
+      "type": "in Arbeit · Claude",
+      "kind": "wackel",
+      "title": "Wackel-Prügelei: zwei neue Bühnen ohne Wasser + Bühnenwahl mit Vorschaubild",
+      "detail": "Marlon (30.11.): beide Karten bauen – „Baugerüst im Wind“ und „Güterzug-Dach“ – und zur Auswahl mit Vorschaubild anbieten (VIP wählt in der Aufwärmrunde, Vorschau am Handy und TV).",
+      "branch": "claude/magical-faraday-f881v6",
+      "since": "2026-11-30"
+    }
+  ],
   "queue": [
     {
       "area": "Lobby / Framing",
@@ -13,9 +22,8 @@
       "size": "S–M",
       "kind": null,
       "title": "Neues Framing: Minispiel-Sammlung mit Handy-Controllern statt „Urlaubs-Edition“ + Arcade-Lobby am TV",
-      "detail": "Marlon (24.11.): „Es ist keine Urlaubs-Edition mehr, sondern eine Minispiel-Sammlung mit Handy-Controllern. Das Framing weg. Arcade und Party sind der Standard, Date Night als Story framen. Die Startseite ist so ein Urlaubs-Haus – lieber was Arcade-Cooles, das ein paar der Minispiele zeigt, bisschen wie die Astro’s-Playroom-Lobby.“ – Stufe 1+2 (Texte, Handy-Reiter, Arcade-Halle am TV) in #120; offen: Spiel-Titel und frei laufende Figuren.",
+      "detail": "Marlon (24.11.): „Es ist keine Urlaubs-Edition mehr, sondern eine Minispiel-Sammlung mit Handy-Controllern. Das Framing weg. Arcade und Party sind der Standard, Date Night als Story framen. Die Startseite ist so ein Urlaubs-Haus – lieber was Arcade-Cooles, das ein paar der Minispiele zeigt, bisschen wie die Astro’s-Playroom-Lobby.“ – Stufe 1+2 (Texte, Handy-Reiter, Arcade-Halle am TV) in #120; Spiel-Titel in #129; offen: frei laufende Figuren.",
       "steps": [
-        "Stufe 3 · Spiel-Titel ohne Urlaubs-Vorsilbe prüfen (Urlaubsflieger, Urlaubs-Fangen, Urlaubs-Minigolf, „… im Ferienhaus“) – Entscheidung von Marlon, Feedback-Notizen nennen die alten Namen.",
         "Stufe 4 · Lobby-Figuren laufen frei durch die Halle (à la Astro’s Playroom): Joystick am Handy bewegt die eigene Figur, vor einem Automaten stehen = Stimme für dieses Spiel."
       ]
     },
@@ -144,7 +152,7 @@
       "title": "Eigener Stil pro Spiel statt Strand-Thema überall",
       "detail": "Marlon (29.11.): „Das Strand-Theme finde ich overall eher nervig. Alle Maps und Spiele sollten den eigenen Stil haben.“ Umgesetzt: Bomben-Arena + Parcours (#127), Smash-Bühnen (#128), Texte, Items und 30 Kulissen (#129). Bewusst geblieben: Liegestuhl-Sprint und Kofferpacken (Urlaubsfahrt ist das Spiel), Smash-Bühne „Strandbar“ als eine von fünf, Hafen in Kart und Wackel-Prügelei.",
       "steps": [
-        "Optional: Wackel-Prügelei mit einer Bühne ohne Wasser (Baugerüst im Wind oder Güterzug-Dach)",
+        "Wackel-Prügelei: zwei Bühnen ohne Wasser (Baugerüst im Wind, Güterzug-Dach) + Bühnenwahl mit Vorschaubild ← Claude",
         "Optional: Rest-Texte „Ferienhaus“ in Geisterjagd, Süßigkeiten-Klau, Angeln, Aufräumen!, Grill-Chaos, Umzugschaos prüfen (laut Bestandsaufnahme dürfen sie bleiben)"
       ]
     }
