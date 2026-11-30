@@ -3,7 +3,7 @@ import type { GameState, Team } from '../../shared/types';
 import { lookKey } from '../../shared/avatar';
 import { WORLD, TEAM_INFO } from '../../shared/flunky';
 import { KB, KB_WORDS, type KbField, type KbKind, type KbState, kbDir, kbField, kbMode } from '../../shared/kopfball';
-import { kopfBall, kopfBody, kopfGoal, kopfHoop, kopfHudPix, kopfLeg, kopfLines, kopfLinesTop, kopfMarker, kopfWall } from '../art/kopfball';
+import { kopfBall, kopfBody, kopfGoal, kopfHoop, kopfHudPix, kopfLeg, kopfLines, kopfLinesTop, kopfMarker, kopfStar, kopfSweat, kopfWall } from '../art/kopfball';
 import { bus, getState, playerById } from './store';
 import { ensurePortrait } from './textures';
 import { pcol } from './playerColor';
@@ -32,6 +32,15 @@ interface Fig {
   /** Zeitpunkt (Szenenzeit) des letzten Schusses – für die Bein- bzw. Wurf-Animation */
   kickT: number;
   h: number;
+  /** Treten: zuletzt gesehener Tritt-Zähler, Zeitpunkt und Richtung des letzten Tritts (Taumeln), K.O. gerade an */
+  kd: number;
+  hitT: number;
+  hitDir: number;
+  ko: boolean;
+  /** Kreisende Sterne im K.O., Schweißtropfen in der Vorstufe – eigene Ebene über dem Tornetz (folgt der Figur) */
+  fx: Phaser.GameObjects.Container;
+  stars: Phaser.GameObjects.Image[];
+  sweat: Phaser.GameObjects.Image[];
 }
 
 const TEAMS: Team[] = ['A', 'B'];
@@ -188,10 +197,19 @@ export class KopfballScene extends Phaser.Scene {
     const head = this.add.image(0, -KB.HEAD_Y, ensurePortrait(this, pl.look)).setScale(3).setOrigin(0.5, 10 / 15);
     const marker = this.add.image(0, -KB.HEAD_Y - KB.HEAD_R - 12, ensureTex(this, 'kb_marker', kopfMarker)).setTint(pcol(id).num);
     const name = txt(this, 0, -KB.HEAD_Y - KB.HEAD_R - 22, tagName(pl.name), { size: 8, color: pcol(id).hex }).setScale(0.6);
+    const starTex = ensureTex(this, 'kb_star', kopfStar);
+    const stars = [0, 1, 2].map(() => this.add.image(0, 0, starTex).setVisible(false));
+    // Schweißtropfen an der Stirn (Blickrichtung = Spielrichtung)
+    const sweatTex = ensureTex(this, 'kb_sweat', kopfSweat);
+    const sweat = [0, 1].map(() => this.add.image(0, 0, sweatTex).setScale(1.3).setVisible(false));
     const root = this.add.container(p.x, p.y, [body, leg, head, marker, name]).setDepth(p.t === 'A' ? 300 : 290);
+    const fx = this.add.container(p.x, p.y, [...sweat, ...stars]).setDepth(465);
     addSymbol(root, this, id, -name.displayWidth / 2 - 4, name.y + 2.5, 6);
     const shadow = this.add.ellipse(p.x, KB.GROUND + 1, 22, 5, 0x000000, 0.25).setStrokeStyle(1, TEAM_INFO[p.t].colorNum, 0.9).setDepth(45);
-    const f: Fig = { root, body, leg, head, marker, name, shadow, team: p.t, x: p.x, y: p.y, air: p.air, ks: p.ks, kickT: -1e9, h: p.h };
+    const f: Fig = {
+      root, body, leg, head, marker, name, shadow, team: p.t, x: p.x, y: p.y, air: p.air, ks: p.ks, kickT: -1e9, h: p.h,
+      kd: p.kd ?? 0, hitT: -1e9, hitDir: 0, ko: !!p.ko, fx, stars, sweat,
+    };
     this.figs.set(id, f);
     return f;
   }
@@ -231,19 +249,25 @@ export class KopfballScene extends Phaser.Scene {
       const vis = !p.out;
       g.root.setVisible(vis);
       g.shadow.setVisible(vis);
+      g.fx.setVisible(vis);
       if (!vis) continue;
       const pa = a.players[id] ?? p;
       g.x = lerpJump(pa.x, p.x, f, 50);
       g.y = lerpJump(pa.y, p.y, f, 50);
-      g.root.setPosition(g.x, g.y).setAlpha(p.off ? 0.45 : 1);
+      // Schutz nach dem K.O.: blinkt
+      const blink = p.inv && Math.floor(now / 90) % 2 === 0;
+      g.root.setPosition(g.x, g.y).setAlpha(p.off ? 0.45 : blink ? 0.3 : 1);
+      g.fx.setPosition(g.x, g.y);
       g.shadow.setPosition(g.x, KB.GROUND + 1).setScale(Math.max(0.45, 1 - (KB.GROUND - g.y) / 90));
       g.name.setVisible(showNames);
       const d = kbDir(p.t);
-      const running = Math.abs(p.vx) > 20 && !p.air;
-      // Bein: Schuss = schneller Tritt nach vorn, Laufen = Pendeln, Sprung = angewinkelt
+      const ko = !!p.ko;
+      const running = Math.abs(p.vx) > 20 && !p.air && !ko;
+      // Bein: Schuss = schneller Tritt nach vorn, Laufen = Pendeln, Sprung = angewinkelt, K.O. = sitzt mit Bein vorn
       const kt = now - g.kickT;
       let legA = 0;
-      if (!korb && kt < KB.KICK_MS) {
+      if (ko) legA = -1.35;
+      else if (!korb && kt < KB.KICK_MS) {
         const u = kt / KB.KICK_MS;
         legA = u < 0.45 ? Phaser.Math.Linear(0.5, -1.7, u / 0.45) : Phaser.Math.Linear(-1.7, 0, (u - 0.45) / 0.55);
       } else if (p.air) legA = -0.5;
@@ -252,8 +276,31 @@ export class KopfballScene extends Phaser.Scene {
       // Wurf: Körper streckt sich, Kopf nickt nach hinten
       const throwing = korb && kt < 260;
       const bob = running ? Math.abs(Math.sin(now / 55)) * -1.5 : 0;
-      g.head.setY(-KB.HEAD_Y + bob + (throwing ? -3 : 0)).setRotation(throwing ? -0.25 * d : p.air ? 0.08 * d : Math.sin(now / 55) * (running ? 0.05 : 0));
-      g.body.setScale(1, throwing ? 1.15 : 1);
+      // Vorstufe (der nächste Tritt sitzt): Kopf zittert, Schweißtropfen rinnt
+      const shaky = !ko && p.kc === KB.KO_HITS - 1;
+      g.head.setX(shaky ? Math.sin(now / 28) * 0.7 : 0);
+      if (ko) g.head.setY(-KB.HEAD_Y + 3).setRotation(Math.sin(now / 210) * 0.3);
+      else g.head.setY(-KB.HEAD_Y + bob + (throwing ? -3 : 0)).setRotation(throwing ? -0.25 * d : p.air ? 0.08 * d : Math.sin(now / 55) * (running ? 0.05 : 0));
+      g.body.setScale(1, throwing ? 1.15 : ko ? 0.8 : 1);
+      // Schweißtropfen links und rechts an der Stirn, versetzt
+      g.sweat.forEach((sw, i) => {
+        sw.setVisible(shaky);
+        if (!shaky) return;
+        const u = ((now + i * 350) % 700) / 700;
+        sw.setPosition((i ? -d * 13 : d * 15), -KB.HEAD_Y - 12 + u * 12).setAlpha(u < 0.75 ? 1 : (1 - u) * 4);
+      });
+      // Getreten: kippt kurz gegen die Flugrichtung; K.O.: schwankt im Sitzen, Sterne kreisen über dem Kopf
+      const ht = now - g.hitT;
+      g.root.setRotation(ko ? Math.sin(now / 170) * 0.14 : ht < KB.TAUMEL_MS ? -g.hitDir * 0.45 * (1 - ht / KB.TAUMEL_MS) : 0);
+      g.marker.setVisible(!ko);
+      for (let i = 0; i < g.stars.length; i++) {
+        const st = g.stars[i];
+        st.setVisible(ko);
+        if (!ko) continue;
+        const a = now / 230 + (i * Math.PI * 2) / g.stars.length;
+        const front = Math.sin(a) > 0;
+        st.setPosition(Math.cos(a) * 17, -KB.HEAD_Y - KB.HEAD_R - 5 + Math.sin(a) * 5).setScale(front ? 1.4 : 1).setAlpha(front ? 1 : 0.85).setRotation(now / 160);
+      }
       // Landung: kleine Staubwolke
       if (g.air && !p.air) this.puff(g.x, KB.GROUND, 3);
       g.air = p.air;
@@ -306,6 +353,17 @@ export class KopfballScene extends Phaser.Scene {
           g.kickT = this.time.now;
           sfx('whoosh', { x: g.x, vol: 0.35, pitch: 1.4 });
         });
+      }
+      // Treten: Zähler statt Ereignis (ein ausgefallener Stand verschluckt nichts)
+      const kd = p.kd ?? 0;
+      if (kd > g.kd) {
+        g.kd = kd;
+        const dir = Math.sign(p.vx) || -kbDir(p.t);
+        this.buf.after(st.t, () => this.onTritt(g, dir));
+      }
+      if (!!p.ko !== g.ko) {
+        g.ko = !!p.ko;
+        if (g.ko) this.buf.after(st.t, () => this.onKo(g, id));
       }
     }
     const tc = st.touch;
@@ -396,6 +454,44 @@ export class KopfballScene extends Phaser.Scene {
     } else sfx('bonk', { x, vol: 0.4, pitch: 0.7 });
     const ring = this.add.circle(x, y, KB.BALL_R).setStrokeStyle(1, 0xffffff, 0.9).setDepth(410);
     this.tweens.add({ targets: ring, scale: 2, alpha: 0, duration: 220, onComplete: () => ring.destroy() });
+  }
+
+  /** Tritt-Treffer: Aufprall am Getroffenen – Funken, kurz weiß aufblitzen, dumpfer Schlag */
+  private onTritt(g: Fig, dir: number) {
+    g.hitT = this.time.now;
+    g.hitDir = dir;
+    const x = g.x - dir * 8;
+    const y = g.y - 14;
+    sfx('hit', { x, vol: 0.9, pitch: 0.75 });
+    this.juice.hitStop(35);
+    this.juice.burst(x, y, 'spark', 8);
+    // Comic-Aufprall: gelber Zackenstern mit weißem Kern, poppt auf und verblasst
+    const pow = this.add.container(x, y, [
+      this.add.star(0, 0, 8, 5, 12, 0xffd25e, 1).setStrokeStyle(1.5, 0x2d1b12),
+      this.add.star(0, 0, 8, 2.5, 6, 0xffffff, 1),
+    ]).setDepth(470).setScale(0.4).setAngle(Math.random() * 40);
+    this.tweens.add({ targets: pow, scale: 1.25, duration: 110, ease: 'Back.Out' });
+    this.tweens.add({ targets: pow, alpha: 0, scale: 1.5, delay: 220, duration: 160, onComplete: () => pow.destroy() });
+    for (const o of [g.head, g.body]) o.setTintFill(0xffffff);
+    this.time.delayedCall(90, () => {
+      g.head.clearTint();
+      g.body.clearTint();
+    });
+  }
+
+  /** K.O.: Sterne (in update), Knall, kurzes Banner (nicht während des Tor-Jubels) */
+  private onKo(g: Fig, id: string) {
+    sfx('ko', { x: g.x, vol: 0.9 });
+    this.juice.shake(1);
+    this.juice.burst(g.x, g.y - KB.HEAD_Y - KB.HEAD_R, 'spark', 10);
+    const name = playerById(id)?.name ?? '';
+    if (this.latest?.sub !== 'play') return;
+    this.tweens.killTweensOf([this.banner, this.sub]);
+    this.banner.setAlpha(1).setText('💫 K.O.!').setColor(GOLD).setFontSize(16);
+    this.sub.setAlpha(1).setText(tagName(name));
+    this.tweens.add({ targets: this.banner, scale: { from: 1.6, to: 1 }, duration: 240, ease: 'Back.out' });
+    this.tweens.add({ targets: [this.banner, this.sub], alpha: 0, delay: 1200, duration: 300, onComplete: () => (this.banner.setText(''), this.sub.setText('')) });
+    if (name) say(`${spokenName(name)} ist K.O.!`, { rate: 1.2 });
   }
 
   private onGoal(st: KbState, g: NonNullable<KbState['lastGoal']>) {

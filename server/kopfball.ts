@@ -51,6 +51,15 @@ interface P extends KbPlayer {
   /** Kontakt im letzten Teilschritt (Kontakte zählen nur am Anfang einer Berührung) */
   touching: boolean;
   lastTouchAt: number;
+  kd: number;
+  /** Gegner, die dieser Schuss schon getreten hat (ein Druck trifft jeden höchstens einmal) */
+  trat: Set<string>;
+  /** Zeitpunkte der kassierten Tritte im K.O.-Fenster */
+  hits: number[];
+  /** Taumeln, K.O. und Schutz bis (Serverzeit) */
+  stagUntil: number;
+  koUntil: number;
+  safeUntil: number;
 }
 
 /**
@@ -60,6 +69,9 @@ interface P extends KbPlayer {
  * Anstoß bzw. Einwurf: am Anfang per Los, nach jedem Tor/Korb das Team, das kassiert hat – der Ball schwebt in
  * seiner Hälfte, bis ihn jemand berührt, die Gegner bleiben so lange drüben.
  * 2 Minuten oder bis 5 Tore / 15 Punkte; bei Gleichstand Golden Goal (max. 1 Minute), danach Unentschieden.
+ * Treten (nur Kopfball-Duell, Marlons Wunsch): SCHUSS trifft im selben Fenster auch Gegner vor dem Fuß – Rückstoß und
+ * kurzes Taumeln; 3 Tritte in 6 s = K.O. für 2 s (keine Eingaben), danach 2 s unverwundbar. Jeder Anstoß setzt das zurück.
+ * Kopf-Korb bleibt ohne Treten (ginge mit `trittCheck()` genauso).
  * Aufwärmrunde (`ctx.practice`): keine Uhr, kein Spielende – Tore zählen nur zum Spaß.
  */
 export class KopfballGame implements MiniGame {
@@ -107,6 +119,7 @@ export class KopfballGame implements MiniGame {
         this.players.set(id, {
           id, t: team, slot, x: 0, y: KB.GROUND, vx: 0, vy: 0, air: false, ks: 0, cd: 0, g: 0, h: 0,
           inp: NO_INP(), jumpAt: 0, kickAt: 0, readyAt: 0, kicked: true, touching: false, lastTouchAt: 0,
+          kd: 0, trat: new Set(), hits: [], stagUntil: 0, koUntil: 0, safeUntil: 0,
         });
       });
     }
@@ -146,10 +159,18 @@ export class KopfballGame implements MiniGame {
       p.jumpAt = 0;
       p.kicked = true;
       p.touching = false;
+      this.clearTritt(p);
     }
     this.ball = { ...kbHoldSpot(this.field, this.kick), vx: 0, vy: 0 };
     this.lastTouch = null;
     this.teamTouch = { A: null, B: null };
+  }
+
+  /** Anstoß bzw. Rückkehr ins Feld: kein K.O., kein Taumeln, Tritt-Zähler auf 0 */
+  private clearTritt(p: P) {
+    p.trat.clear();
+    p.hits = [];
+    p.stagUntil = p.koUntil = p.safeUntil = 0;
   }
 
   private kickoff(now: number) {
@@ -202,6 +223,7 @@ export class KopfballGame implements MiniGame {
         p.y = KB.GROUND;
         p.vx = p.vy = 0;
         p.air = false;
+        this.clearTritt(p);
       }
     }
     if (this.ctx.practice || this.sub === 'over') return false;
@@ -298,6 +320,7 @@ export class KopfballGame implements MiniGame {
       let touched = false;
       for (const p of list) if (this.contact(p, now)) touched = true;
       for (const p of list) if (this.kickCheck(p, now)) touched = true;
+      if (this.mode === 'fuss') for (const p of list) this.trittCheck(p, list, now);
       if (this.hold) {
         if (touched || now >= this.holdUntil) this.hold = false;
         else {
@@ -317,11 +340,17 @@ export class KopfballGame implements MiniGame {
     const f = this.field;
     const bo = this.boost[p.t];
     const inp = p.inp;
-    const want = clamp(inp.x, -1, 1) * KB.RUN * bo.run;
-    const acc = (p.air ? KB.AIR_ACC : KB.ACC) * dt;
-    p.vx += clamp(want - p.vx, -acc, acc);
+    // Getreten (Taumeln) oder K.O.: keine Steuerung – in der Luft fliegt er weiter, am Boden rutscht er aus
+    const lame = now < p.stagUntil || now < p.koUntil;
+    if (lame) {
+      if (!p.air) p.vx -= clamp(p.vx, -KB.ACC * 0.5 * dt, KB.ACC * 0.5 * dt);
+    } else {
+      const want = clamp(inp.x, -1, 1) * KB.RUN * bo.run;
+      const acc = (p.air ? KB.AIR_ACC : KB.ACC) * dt;
+      p.vx += clamp(want - p.vx, -acc, acc);
+    }
     const held = inp.jump || inp.y < -KB.STICK_JUMP;
-    if (!p.air && (held || (p.jumpAt && now - p.jumpAt <= KB.JUMP_BUFFER_MS))) {
+    if (!lame && !p.air && (held || (p.jumpAt && now - p.jumpAt <= KB.JUMP_BUFFER_MS))) {
       p.vy = -KB.JUMP_V * bo.jump;
       p.air = true;
       p.jumpAt = 0;
@@ -499,6 +528,47 @@ export class KopfballGame implements MiniGame {
     return true;
   }
 
+  /**
+   * Treten (nur Kopfball-Duell): derselbe SCHUSS trifft im Trefferfenster außer dem Ball auch jeden Gegner in
+   * Fußreichweite – vor dem eigenen Fuß auf ungefähr gleicher Höhe, im Sprung über dem Fuß oder von oben auf den Kopf.
+   * Jeden Gegner höchstens einmal pro Druck; keine Mitspieler, niemand ohne Verbindung, im K.O. oder im Schutz – und
+   * niemand, der gerade noch vom letzten Tritt taumelt (sonst zählen zwei Treter im selben Moment doppelt).
+   */
+  private trittCheck(p: P, list: P[], now: number) {
+    if (now - p.kickAt > KB.KICK_HIT_MS || now < p.koUntil) return;
+    const d = kbDir(p.t);
+    for (const q of list) {
+      if (q.t === p.t || q.off || p.trat.has(q.id) || now < q.stagUntil || now < q.koUntil || now < q.safeUntil) continue;
+      const fwd = (q.x - p.x) * d;
+      const up = p.y - q.y;
+      if (fwd < KB.TRITT_FWD[0] || fwd > KB.TRITT_FWD[1] || up < KB.TRITT_UP[0] || up > KB.TRITT_UP[1]) continue;
+      p.trat.add(q.id);
+      this.tritt(p, q, now);
+    }
+  }
+
+  /** Getroffen: Rückstoß vom Treter weg und leicht nach oben, kurz taumeln; der dritte Tritt im Fenster = K.O. */
+  private tritt(p: P, q: P, now: number) {
+    const dx = q.x - p.x;
+    const dir = Math.abs(dx) > 2 ? Math.sign(dx) : kbDir(p.t);
+    q.vx = dir * KB.TRITT_V;
+    q.vy = Math.min(q.vy, -KB.TRITT_VY);
+    q.air = true;
+    q.jumpAt = 0;
+    q.stagUntil = now + KB.TAUMEL_MS;
+    q.kd++;
+    q.hits = q.hits.filter((t) => now - t < KB.KO_WINDOW_MS);
+    q.hits.push(now);
+    if (q.hits.length < KB.KO_HITS) return;
+    q.hits = [];
+    q.koUntil = now + KB.KO_MS;
+    q.safeUntil = q.koUntil + KB.SAFE_MS;
+    // Ein laufender Schuss des K.O.-Getretenen trifft nichts mehr
+    q.kicked = true;
+    q.kickAt = 0;
+    this.ctx.log?.('ko', { p: p.id, o: q.id });
+  }
+
   private noteTouch(p: P, now: number, how: KbTouch['how'], fresh: boolean) {
     this.lastTouch = { id: p.id, team: p.t, x: p.x, at: now, how, air: p.air };
     this.teamTouch[p.t] = { id: p.id, at: now };
@@ -575,12 +645,14 @@ export class KopfballGame implements MiniGame {
     const kick = pl.kick === true;
     const wasJump = p.inp.jump || p.inp.y < -KB.STICK_JUMP;
     const isJump = jump || y < -KB.STICK_JUMP;
-    const live = this.sub === 'play' || this.sub === 'goal';
+    // K.O.: weder springen noch schießen (gehaltene Knöpfe/Stick gelten danach wieder)
+    const live = (this.sub === 'play' || this.sub === 'goal') && now >= p.koUntil;
     if (isJump && !wasJump && live) p.jumpAt = now;
     if (kick && !p.inp.kick && live && now >= p.readyAt) {
       p.kickAt = now;
       p.readyAt = now + KB.KICK_CD_MS;
       p.kicked = false;
+      p.trat.clear();
       p.ks++;
     }
     // Gilt auch im Countdown bzw. in der Anstoß-Pause (die Figuren stehen dann still) – danach sofort
@@ -635,6 +707,7 @@ export class KopfballGame implements MiniGame {
         t: p.t, x: r1(p.x), y: r1(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), air: p.air, ks: p.ks, cd: Math.round(p.cd), g: p.g, h: p.h,
         ...(p.off ? { off: true } : {}),
         ...(p.out ? { out: true } : {}),
+        ...this.trittSnap(p, now),
       };
     }
     const b = this.ball;
@@ -661,6 +734,18 @@ export class KopfballGame implements MiniGame {
       winner: this.winner,
     };
     return this.kind === 'kopfkorb' ? { kind: 'kopfkorb', state } : { kind: 'kopfball', state };
+  }
+
+  /** Treten im Snapshot: nur was gerade gilt (alles weggelassen = 0/aus) */
+  private trittSnap(p: P, now: number): Partial<KbPlayer> {
+    if (this.mode !== 'fuss') return {};
+    const o: Partial<KbPlayer> = {};
+    if (p.kd) o.kd = p.kd;
+    if (now < p.koUntil) o.ko = Math.ceil((p.koUntil - now) / 100) * 100;
+    else if (now < p.safeUntil) o.inv = true;
+    const kc = p.hits.filter((t) => now - t < KB.KO_WINDOW_MS).length;
+    if (kc) o.kc = kc;
+    return o;
   }
 
   dispose() {
@@ -729,7 +814,16 @@ export class KopfballGame implements MiniGame {
           g.tick(t, KB.TICK_MS / 1000);
         }
       },
-      snapshot: () => g.snapshot().state as KbState,
+      /** Stand zur Testuhr (Restzeiten wie K.O. rechnet der Snapshot mit `Date.now()`) */
+      snapshot() {
+        const realNow = Date.now;
+        Date.now = () => t;
+        try {
+          return g.snapshot().state as KbState;
+        } finally {
+          Date.now = realNow;
+        }
+      },
     };
   }
 }
