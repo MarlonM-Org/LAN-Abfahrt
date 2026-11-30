@@ -15,7 +15,7 @@
  * 3. **Best of**: Jede Wiederholung wird nebenbei als kleine Bildfolge (WebP) mit einer Wertung gespeichert. Vor der
  *    Siegerehrung einer Party/eines Turniers bzw. am Laptop mit H („Highlights des Abends“) laufen die 5 besten.
  *
- * Laptop: Enter/Leertaste überspringt Wiederholung bzw. Clip, Esc beendet das Best of (hostControls.ts).
+ * Laptop: Enter überspringt Wiederholung bzw. Clip, Esc beendet das Best of (hostControls.ts).
  */
 import Phaser from 'phaser';
 import type { MiniKind } from '../../shared/types';
@@ -271,7 +271,7 @@ export class Replay {
 /** Nur im echten Spiel – nicht in der Aufwärmrunde (Phase `intro`), nicht im Ergebnis */
 export const replaysAllowed = () => getState()?.phase === 'mini';
 
-/** Laptop (Enter/Leertaste): laufende Wiederholung, Bild im Bild bzw. Best-of-Clip überspringen → true, wenn etwas lief */
+/** Laptop (Enter): laufende Wiederholung, Bild im Bild bzw. Best-of-Clip überspringen → true, wenn etwas lief */
 export function skipReplay(): boolean {
   if (current) {
     current.stop();

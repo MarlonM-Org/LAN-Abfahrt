@@ -9,20 +9,23 @@ import { playersLabel, playersPanelOpen, togglePlayersPanel } from './playersPan
 
 /**
  * Steuerung direkt am Laptop (Maus + Tastatur), falls kein Handy-VIP mehr da ist.
- * Unauffälliges Overlay oben links: erscheint beim Start, bei Mausbewegung oder Tastendruck, verschwindet nach ein paar
- * Sekunden. Enthält auch „Spieler (P)“ (Panel aus `playersPanel.ts`) – solange das Panel offen ist, bleibt es zu.
+ * Overlay oben links: Leertaste oder Knopf „☰ Steuerung“ (oben links – in der Lobby immer, im Spiel nach einer
+ * Mausbewegung) öffnen es, offen bleibt es bis Leertaste, Esc oder X. Beim Start und nach Tastenbefehlen (Enter, S, F, H …)
+ * erscheint es kurz als Rückmeldung und verschwindet nach ein paar Sekunden von selbst.
+ * Enthält auch „Spieler (P)“ (Panel aus `playersPanel.ts`) – solange das Panel offen ist, bleibt es zu.
  * Der Server nimmt die Befehle nur von Verbindungen an, die vom Laptop selbst (localhost) kommen.
  *
+ *   Leertaste       Steuerung auf/zu (bleibt offen)
  *   P               Spieler-Panel (online/offline, entfernen, VIP, Profile)
  *   M               Musik-Menü (main.ts)
- *   Esc (2×)        Spiel abbrechen → Lobby
- *   Enter / Leertaste  Weiter (wie „Weiter“ des VIP) – im Ergebnis eines Einzelspiels: Nochmal
+ *   Esc (2×)        Spiel abbrechen → Lobby (ist die Steuerung per Leertaste offen: erst schließen)
+ *   Enter           Weiter (wie „Weiter“ des VIP) – im Ergebnis eines Einzelspiels: Nochmal
  *   A               Arcade-Auswahl: beliebiges Spiel per Maus/Tastatur starten (im Ergebnis: anderes Spiel)
  *   L               Lobby: Leaderboard des Abends groß ein-/ausblenden
  *   S               Zug/Phase überspringen (wie das VIP-Menü am Handy) – nur in Zug-/Warte-Phasen
  *   F               Farbsicht-Modus weiterschalten (Normal → Deuteranopie → Protanopie → Tritanopie → Hoher Kontrast)
  *   H               Highlights des Abends: Best of der 5 besten Wiederholungen (Lobby/Ergebnis)
- *   Enter / Leertaste  während einer Wiederholung bzw. im Best of: überspringen (Esc beendet das Best of)
+ *   Enter           während einer Wiederholung bzw. im Best of: überspringen (Esc beendet das Best of)
  *   Auflösung ×1/×2  Render-Auflösung der TV-Seite (hd.ts) – lädt die Seite neu
  */
 const HIDE_MS = 3500;
@@ -47,6 +50,12 @@ body.hc-idle { cursor: none; }
 #host-ctl button.armed, #host-ctl button.armed:hover { background: #e2574c; color: #fff4d6; }
 #host-ctl .hc-keys { margin-top: 1.2vh; opacity: 0.8; font-size: 1.1vh; line-height: 1.7; }
 #host-ctl .hc-msg { margin-top: 0.8vh; min-height: 1.4vh; color: #f7c948; }
+#host-ctl .hc-title { display: flex; justify-content: space-between; align-items: center; gap: 2vh; }
+#host-ctl button.hc-close { padding: 0.5vh 0.8vh; }
+#hc-open { position: fixed; left: 2vh; top: 2vh; z-index: 10; padding: 0.8vh 1.2vh; font: 1.2vh 'Press Start 2P', monospace; color: #3d2414; background: #f7e4b5; border: 0.4vh solid #8d5629; box-shadow: 0 0 0 0.25vh #2d1b12; cursor: pointer; opacity: 0.55; }
+#hc-open:hover, #hc-open.warn { opacity: 1; }
+#hc-open.warn { color: #a8342a; }
+#hc-open[hidden] { display: none; }
 `;
 
 export function installHostControls(socket: Socket) {
@@ -57,7 +66,7 @@ export function installHostControls(socket: Socket) {
   const root = document.createElement('div');
   root.id = 'host-ctl';
   root.innerHTML = `
-    <div class="hc-title">Laptop-Steuerung</div>
+    <div class="hc-title"><span>Laptop-Steuerung</span><button class="hc-close" tabindex="-1" title="Schließen (Leertaste/Esc)">X</button></div>
     <div class="hc-row">
       <button data-local="players" tabindex="-1" title="Spieler online/offline, entfernen, zum VIP machen, Profile">Spieler (P)</button>
       <button data-cmd="abort" tabindex="-1">Spiel abbrechen</button>
@@ -75,20 +84,40 @@ export function installHostControls(socket: Socket) {
       <button data-local="bestof" tabindex="-1" title="Die 5 besten Wiederholungen des Abends (Taste H)">Best of (H)</button>
       <button data-local="hd" tabindex="-1" title="Render-Auflösung: ×2 = 960 × 540 (glattere Bewegung, Welt bleibt 480 × 270) – lädt die TV-Seite neu">Auflösung ×${hdFactor()}</button>
     </div>
-    <div class="hc-keys">P = Spieler · M = Musik · Esc 2× = abbrechen · Enter = weiter / jetzt starten / nochmal / Wiederholung überspringen · S = überspringen · A = Spiel wählen · L = Leaderboard · H = Best of · F = Farbsicht</div>
+    <div class="hc-keys">Leertaste = Steuerung auf/zu · P = Spieler · M = Musik · Esc 2× = abbrechen · Enter = weiter / jetzt starten / nochmal / Wiederholung überspringen · S = überspringen · A = Spiel wählen · L = Leaderboard · H = Best of · F = Farbsicht</div>
     <div class="hc-msg"></div>
   `;
-  document.body.append(root);
+  // Knopf zum Öffnen (oben links: in der Lobby immer, im Spiel kurz nach einer Mausbewegung; nie, solange die Steuerung
+  // offen ist) – ersetzt dort den Spieler-Knopf
+  const opener = document.createElement('button');
+  opener.id = 'hc-open';
+  opener.tabIndex = -1;
+  opener.title = 'Laptop-Steuerung öffnen (Leertaste)';
+  document.body.append(root, opener);
+  document.body.classList.add('hc-on');
   const btn = (c: Cmd) => root.querySelector<HTMLButtonElement>(`button[data-cmd="${c}"]`)!;
   const msgEl = root.querySelector<HTMLDivElement>('.hc-msg')!;
 
   let hideTimer: number | undefined;
   let hovered = false;
+  /** Per Leertaste/Knopf geöffnet: bleibt offen, bis Leertaste, Esc oder X */
+  let pinned = false;
+  /** Bis wann der Knopf nach einer Mausbewegung im Spiel sichtbar bleibt */
+  let peekUntil = 0;
+  const syncOpener = () => {
+    const lobby = (getState()?.phase ?? 'lobby') === 'lobby';
+    opener.hidden = (!lobby && Date.now() > peekUntil) || root.classList.contains('show') || playersPanelOpen();
+    const pl = playersLabel();
+    opener.textContent = pl.warn ? `☰ Steuerung · ${pl.text.replace(/^Spieler · | \(P\)$/g, '')}` : '☰ Steuerung (Leertaste)';
+    opener.classList.toggle('warn', pl.warn);
+  };
   /** Steuerung zu – `idle`: auch den Mauszeiger ausblenden (nicht, solange das Spieler-Panel offen ist) */
   const hide = (idle = true) => {
     clearTimeout(hideTimer);
+    pinned = false;
     root.classList.remove('show');
     document.body.classList.toggle('hc-idle', idle);
+    syncOpener();
   };
   const show = () => {
     // Spieler-Panel offen: liegt an derselben Stelle – Steuerung bleibt zu, Mauszeiger bleibt
@@ -96,18 +125,38 @@ export function installHostControls(socket: Socket) {
     root.classList.add('show');
     document.body.classList.remove('hc-idle');
     clearTimeout(hideTimer);
+    syncOpener();
     hideTimer = window.setTimeout(() => {
-      if (hovered || armedUntil > Date.now()) return show();
-      root.classList.remove('show');
-      document.body.classList.add('hc-idle');
+      if (hovered || pinned || armedUntil > Date.now()) return show();
+      hide();
     }, HIDE_MS);
   };
+  /** Leertaste / Knopf: offen halten bzw. wieder schließen */
+  const togglePinned = () => {
+    if (pinned) return hide(false);
+    pinned = true;
+    show();
+  };
+  opener.addEventListener('click', togglePinned);
+  root.querySelector<HTMLButtonElement>('button.hc-close')!.addEventListener('click', () => hide(false));
   root.addEventListener('pointerenter', () => (hovered = true));
   root.addEventListener('pointerleave', () => (hovered = false));
-  window.addEventListener('mousemove', show);
+  // Maus bewegt: Mauszeiger und Knopf „☰ Steuerung“ zeigen (nicht gleich die ganze Steuerung – die läge sonst über dem Knopf)
+  let idleTimer: number | undefined;
+  window.addEventListener('mousemove', () => {
+    peekUntil = Date.now() + HIDE_MS;
+    document.body.classList.remove('hc-idle');
+    syncOpener();
+    clearTimeout(idleTimer);
+    idleTimer = window.setTimeout(() => {
+      if (!root.classList.contains('show') && !playersPanelOpen()) document.body.classList.add('hc-idle');
+      syncOpener();
+    }, HIDE_MS + 50);
+  });
   const playersBtn = root.querySelector<HTMLButtonElement>('button[data-local="players"]')!;
   playersBtn.addEventListener('click', () => {
     hovered = false;
+    pinned = false;
     togglePlayersPanel();
   });
   bus.on('playersPanel', (open: boolean) => (open ? hide(false) : show()));
@@ -211,8 +260,14 @@ export function installHostControls(socket: Socket) {
     if (e.key === 'Escape') {
       e.preventDefault();
       if (stopBestOf()) return;
+      // Per Leertaste offen gehaltene Steuerung: Esc schließt erst sie (Abbrechen bleibt Esc 2×)
+      if (pinned && armedUntil <= Date.now()) return hide(false);
       abort();
-    } else if (e.key === 'Enter' || e.key === ' ') {
+    } else if (e.key === ' ') {
+      if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable]')) return;
+      e.preventDefault();
+      togglePinned();
+    } else if (e.key === 'Enter') {
       e.preventDefault();
       show();
       cont();
@@ -247,6 +302,7 @@ export function installHostControls(socket: Socket) {
     const pl = playersLabel();
     playersBtn.textContent = pl.text;
     playersBtn.classList.toggle('warn', pl.warn);
+    syncOpener();
     const sp = s?.mini?.kind === 'stillepost' ? s.mini.state : null;
     const waits =
       (phase === 'results' && !!s?.results) ||
