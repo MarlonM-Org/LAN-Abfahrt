@@ -28,7 +28,7 @@ import { spionBot } from './spionbot';
 import { maexBot } from './maexchenbot';
 import { werwarsBot } from './werwarsbot';
 import { busBotTipp } from '../shared/busfahrer';
-import { WACKEL, type WackelPlatform, type WackelState, wackelPlatformUnder, wackelStage, wackelSurfaceY } from '../shared/wackel';
+import { WACKEL, type WackelPlatform, type WackelStage, type WackelState, wackelPlatformUnder, wackelStage, wackelSurfaceY } from '../shared/wackel';
 import { POST, POST_COLORS, POST_PROMPTS } from '../shared/stillepost';
 import type { PostDrawing } from '../shared/types';
 import { WALK_TILES, bfsFrom, distAt, isWalkTile, nextStepTowards, tileCenter, tileOf } from '../shared/fangen';
@@ -2852,7 +2852,10 @@ interface WackelBotMemory {
   hangSince: number;
 }
 
-const wackelBotMem = new WeakMap<Bot, WackelBotMemory>();
+/** Was der Wackel-Bot vom Bot braucht (im Test reicht ein Ersatz-Objekt) */
+export type WackelBotHost = { id: string; send(action: string, payload?: unknown): void };
+
+const wackelBotMem = new WeakMap<WackelBotHost, WackelBotMemory>();
 
 /** Nächste Kante der Plattform (x) in Richtung dir */
 function wackelEdgeX(p: WackelPlatform, dir: number) {
@@ -2863,8 +2866,10 @@ function wackelEdgeX(p: WackelPlatform, dir: number) {
  * Wackel-Bot: torkelt zum nächsten Gegner, haut zu, wenn er nah ist, packt ihn ab und zu und
  * schleppt ihn zur nächsten Kante, wo er ihn ins Wasser wirft. Hängt er selbst an einer Kante,
  * klettert er mit SPRINGEN hoch; am Rand ohne Beute dreht er um.
+ * Baugerüst: stemmt sich gegen Böen (nah an der Kante oder ganz oben duckt er sich). Güterzug: duckt sich, wenn eine
+ * Brücke kommt. Bretter/Waggons, die im Sudden Death gleich wegbrechen, verlässt er.
  */
-function wackelBot(bot: Bot, st: WackelState) {
+export function wackelBot(bot: WackelBotHost, st: WackelState) {
   let mem = wackelBotMem.get(bot);
   if (!mem) wackelBotMem.set(bot, (mem = { nextAt: 0, moving: false, grabbing: false, holdSince: 0, dragDir: 1, slop: rand(0.05, 0.3), aggro: rand(0.3, 0.8), lastJump: 0, lastPunch: 0, hangSince: 0 }));
   const me = st.players[bot.id];
@@ -2884,7 +2889,10 @@ function wackelBot(bot: Bot, st: WackelState) {
   mem.nextAt = now + rand(90, 150);
   if (me.stun) return stop();
 
-  const stage = wackelStage(st.stage);
+  // Bretter/Waggons, die gleich wegbrechen (oder schon weg sind), gibt es für den Bot nicht
+  const full = wackelStage(st.stage);
+  const doomed = new Set((st.drop ?? []).map((d) => full.platforms[d.i]));
+  const stage: WackelStage = doomed.size ? { ...full, platforms: full.platforms.filter((p) => !doomed.has(p)) } : full;
   const tilt = (st.tilt * Math.PI) / 1800;
   const mx = me.parts[0];
   const my = me.parts[1];
@@ -2893,6 +2901,50 @@ function wackelBot(bot: Bot, st: WackelState) {
     mem!.moving = true;
     bot.send('stick', { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 });
   };
+  const grabOff = () => {
+    if (!mem!.grabbing) return;
+    mem!.grabbing = false;
+    bot.send('btn', { b: 'grab', down: false, x: 0, y: 0 });
+  };
+
+  // Güterzug: Brücke kommt → loslassen und ducken, bis sie vorbei ist (wer an der Kante hängt, bleibt unten)
+  const br = st.bridge;
+  if (br && (br[1] > 0 ? br[1] < 1400 : br[0] > mx - 40)) {
+    if (me.grab === 2) return;
+    grabOff();
+    send(0, 1);
+    return;
+  }
+  // Baugerüst: Böe (kurz vorher und solange sie weht) – dagegenstemmen; nah an der Kante bzw. ganz oben ducken
+  const wind = st.wind;
+  if (wind && wind[1] < 500 && me.grab === 0) {
+    const dir = wind[0];
+    const edgeDist = plat ? (dir > 0 ? plat.x + plat.w - mx : mx - plat.x) : 0;
+    const top = !!plat && !stage.platforms.some((p) => p.y < plat.y - 10);
+    grabOff();
+    if (!plat || edgeDist < 70 || top) send(-dir * 0.35, 1);
+    else send(-dir * 0.9, 0);
+    return;
+  }
+  // Steht auf einem Brett/Waggon, das gleich wegbricht → zur nächsten sicheren Plattform (Lücken überspringen)
+  const onDoomed = [...doomed].some((p) => {
+    const sy = wackelSurfaceY(p, mx);
+    return sy !== null && Math.abs(sy - (my + WACKEL.STAND_H)) < 14;
+  });
+  if (onDoomed && me.grab !== 2) {
+    const safe = stage.platforms.map((p) => ({ p, d: Math.abs(p.x + p.w / 2 - mx) + Math.abs(p.y - my) })).sort((a, b) => a.d - b.d)[0]?.p;
+    if (safe) {
+      const dirX = Math.sign(safe.x + safe.w / 2 - mx) || 1;
+      const edge = dirX > 0 ? safe.x - mx : mx - (safe.x + safe.w);
+      grabOff();
+      if (edge < 34 && edge > -10 && now - mem.lastJump > 700) {
+        mem.lastJump = now;
+        bot.send('btn', { b: 'jump', down: true, x: dirX, y: -1 });
+      }
+      send(dirX, 0);
+      return;
+    }
+  }
   const grab = (on: boolean, x = 0, y = 0) => {
     if (mem!.grabbing === on) return;
     mem!.grabbing = on;
@@ -2946,8 +2998,8 @@ function wackelBot(bot: Bot, st: WackelState) {
   let wantX = Math.sign(dx) || me.f;
   let wantY = 0;
 
-  // Wasser steigt: hoch hinaus
-  if (st.sudden && plat) {
+  // Wasser steigt: hoch hinaus (Gerüst/Zug haben keine Flut)
+  if (st.sudden && plat && stage.fallY === undefined) {
     const higher = stage.platforms.filter((p) => p.y < plat.y - 10).sort((a, b) => Math.abs(a.x + a.w / 2 - mx) - Math.abs(b.x + b.w / 2 - mx))[0];
     if (higher) {
       const cx = higher.x + higher.w / 2;
@@ -2959,15 +3011,17 @@ function wackelBot(bot: Bot, st: WackelState) {
     }
   }
 
-  // Randvermeidung: vor der Kante umdrehen, außer der Gegner steht gleich dahinter (springen)
+  // Randvermeidung: vor der Kante umdrehen, außer der Gegner steht gleich dahinter (springen).
+  // Über dem Abgrund (Gerüst/Zug) schaut der Bot weiter voraus und springt Lücken entschlossen mit Anlauf.
   if (plat) {
-    const ahead = mx + wantX * 14;
+    const abyss = stage.fallY !== undefined;
+    const ahead = mx + wantX * (abyss ? 24 : 14);
     const sy = wackelSurfaceY(plat, ahead, tilt);
     if (sy === null) {
-      const landing = wackelPlatformUnder(stage, mx + wantX * 30, my + WACKEL.STAND_H, tilt, 60);
-      if (landing && Math.abs(dx) > 20 && now - mem.lastJump > 900 && Math.random() < 0.5) {
+      const landing = wackelPlatformUnder(stage, mx + wantX * (abyss ? 44 : 30), my + WACKEL.STAND_H, tilt, 60);
+      if (landing && Math.abs(dx) > 20 && now - mem.lastJump > 900 && (abyss || Math.random() < 0.5)) {
         mem.lastJump = now;
-        bot.send('btn', { b: 'jump', down: true, x: wantX, y: -1 });
+        bot.send('btn', { b: 'jump', down: true, x: wantX, y: abyss ? -0.5 : -1 });
       } else if (Math.abs(dx) > 16 || dist > 26) wantX = -wantX * 0.6;
       else wantX *= 0.3;
     }
