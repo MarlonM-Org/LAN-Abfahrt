@@ -227,6 +227,9 @@ export function defaultSongForScene(scene: string): string {
     // Stirnraten: Spieleabend-Wohnzimmer, Party-Stil
     case 'stirn':
       return 'poolparty';
+    // Flohmarkt-Auktion: lockerer Party-Groove auf dem Hinterhof (statt „Vollgas“ als Standard)
+    case 'auktion':
+      return 'poolparty';
     case 'story': case 'stars': case 'rhythm':
       return 'romantic';
     // Stille Post: in Ruhe malen und raten

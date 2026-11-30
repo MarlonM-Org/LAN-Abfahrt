@@ -33,6 +33,7 @@
     "test:siegerbuehne": "tsx scripts/test-siegerbuehne.ts",
     "test:parcours": "tsx scripts/test-parcours.ts",
     "test:uboot": "tsx scripts/test-uboot.ts",
+    "test:auktion": "tsx scripts/test-auktion.ts",
     "check:texte": "tsx scripts/check-texte.ts",
     "test:stirn": "tsx scripts/test-stirn.ts"
   },
