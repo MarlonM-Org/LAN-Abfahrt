@@ -2,20 +2,25 @@
  * Tests ohne Browser fürs Gespräch (`rhythm`): `npm run test:rhythmus`
  * - Song + Spuren: jede Note ist ein Melodieton des Songs und liegt exakt auf dem Sechzehntel-Raster; im
  *   gerenderten Ton setzt an jeder Notenzeit wirklich ein Ton ein; Achtel, Synkopen, Läufe; Story-Aufteilung
- * - Wertung (perfekt/gut/zu früh/Fehltipp/verpasst), Fein-Abgleich
+ * - Halte-Noten: nur auf langen Tönen (Story sparsam, Wettkampf öfter), Anfang und Ende exakt auf dem Raster, der Ton
+ *   klingt beim Halten noch und keine andere Melodie setzt ein, Pause vor der nächsten Note
+ * - Wertung (perfekt/gut/zu früh/Fehltipp/verpasst), Loslassen (perfekt/gut/zu früh mit Teilpunkten/zu lang),
+ *   Fein-Abgleich
  * - Soundcheck: Versatz aus Tipps (auch nahe der Rastergrenze), Raum-Versatz
  * - Uhrabgleich: Simulation WLAN mit Stromsparmodus, alter gegen neuen Abgleich (Fehler in ms)
  * - Modell „Nachschlag“: wie die alte Wertung einen Spieler behandelt, der nach Gehör spielt, gegen die neue
  * - kompletter Ablauf auf simulierter Uhr: Soundcheck → gespeicherter Versatz → Song → Gewinner nach Trefferquote,
- *   Story mit Herzen, neu einmessen mitten im Song, späte Tipps (WLAN), Fehltipps
+ *   Story mit Herzen, neu einmessen mitten im Song, späte Tipps (WLAN), Fehltipps; Halte-Noten im Ablauf (halten,
+ *   zu früh/nie losgelassen, Anschlag verpasst, spätes Loslassen übers WLAN); Bots spielen und halten
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  RH, type RhythmState, feinAbgleich, imTakt, kalAuswerten, kalPhase, markAt, raumVersatz, rhBeatMs, rhSong, rhSongMs, rhStepMs, rhStepTime, rhythmusNoten,
-  rhythmusPhrasen, tippWerten, trefferQuote, verpassteNoten,
+  RH, type RhNote, type RhythmState, endeAt, feinAbgleich, haltenVorbei, halteListe, imTakt, kalAuswerten, kalPhase, loslassenWerten, markAt, raumVersatz,
+  rhBeatMs, rhSong, rhSongMs, rhStepMs, rhStepTime, rhWertungen, rhythmusNoten, rhythmusPhrasen, tippWerten, trefferQuote, verpassteNoten,
 } from '../shared/rhythmus';
+import type { GameState } from '../shared/types';
 import { UHR, Uhrabgleich } from '../shared/zeitabgleich';
 import { renderSong } from './musicRender';
 import type { MiniCtx, MiniResult } from '../server/minigame';
@@ -116,6 +121,69 @@ ok(`kaum gleiche Taste im Sechzehntel-Abstand (${quickSame})`, quickSame <= 2);
   ok(`Story: beide haben zu tun (${a.length} / ${b.length} Noten)`, a.length >= 60 && b.length >= 60);
 }
 
+// ---------------------------------------------------------------- Halte-Noten
+console.log('Halte-Noten');
+/** Längster Melodieton, der an diesem Schritt beginnt (Sechzehntel) – wie die Spur ihn sieht (höchster Ton) */
+const tonAt = (step: number) => {
+  const ns = song.lead.notes.filter((n) => n.step === step);
+  return ns.length ? ns.reduce((a, b) => (b.midi > a.midi ? b : a)).len : 0;
+};
+const leadSorted = [...leadSteps].sort((x, y) => x - y);
+function halteCheck(name: string, c: RhNote[], wettkampf: boolean) {
+  const hs = halteListe(c);
+  ok(`${name}: Halte-Noten durchnummeriert, Wertungen = Noten + Halte-Noten`, hs.every((n, k) => n.h === k) && rhWertungen(c) === c.length + hs.length);
+  ok(
+    `${name}: nur auf langen Melodietönen (ab 2 Schlägen${wettkampf ? ', oder 1 Schlag mit Pause danach' : ''})`,
+    hs.every((n) => {
+      const i = c.indexOf(n);
+      const ton = tonAt(n.step);
+      const next = c[i + 1]?.step ?? song.bars * 16;
+      return leadSteps.has(n.step) && (ton >= RH.HOLD_STEPS || (wettkampf && ton >= RH.HOLD_STEPS_W && next >= n.step + ton + RH.HOLD_PAUSE_STEPS));
+    }),
+  );
+  ok(`${name}: Anfang und Ende exakt auf dem Sechzehntel-Raster`, hs.every((n) => Number.isInteger(n.endStep) && n.t === Math.round(rhStepTime(song, n.step)) && n.t + n.len! === Math.round(rhStepTime(song, n.endStep!))));
+  ok(
+    `${name}: halten 1 Schlag bis 1 Takt (${Math.min(...hs.map((n) => n.len!))}–${Math.max(...hs.map((n) => n.len!))} ms)`,
+    hs.every((n) => n.len! >= RH.HOLD_MIN_STEPS * stepMs - 1 && n.len! <= RH.HOLD_MAX_STEPS * stepMs + 1),
+  );
+  ok(`${name}: der Ton klingt bis zum Loslassen (Ende ≤ Tonende)`, hs.every((n) => n.endStep! <= n.step + tonAt(n.step)));
+  ok(`${name}: beim Halten setzt kein anderer Melodieton ein`, hs.every((n) => !leadSorted.some((st) => st > n.step && st < n.endStep!)));
+  ok(`${name}: mindestens eine Achtel Luft bis zur nächsten eigenen Note`, hs.every((n) => {
+    const next = c[c.indexOf(n) + 1];
+    return !next || next.step - n.endStep! >= RH.HOLD_PAUSE_STEPS;
+  }));
+  return hs;
+}
+const holdsW = halteCheck('Wettkampf', chart, true);
+const longTones = song.lead.notes.filter((n) => n.len >= RH.HOLD_STEPS && leadSteps.has(n.step) && tonAt(n.step) === n.len).length;
+ok(`Wettkampf: ${holdsW.length} Halte-Noten, moderat (≤ 15 % von ${chart.length} Noten), jeder Ton ab 2 Schlägen dabei (${longTones})`, holdsW.length >= longTones && holdsW.length >= 6 && holdsW.length <= chart.length * 0.15);
+{
+  const order = ['A', 'B'];
+  const ha = halteCheck('Story A', rhythmusNoten(order, 'A', false), false);
+  const hb = halteCheck('Story B', rhythmusNoten(order, 'B', false), false);
+  ok(`Story sparsamer: A ${ha.length}, B ${hb.length} Halte-Noten (Wettkampf ${holdsW.length})`, ha.length >= 2 && hb.length >= 2 && ha.length < holdsW.length && hb.length < holdsW.length);
+  const solo = halteListe(rhythmusNoten(['A'], 'A', false));
+  ok(`Story allein: nur Töne ab 2 Schlägen (${solo.length})`, solo.length === longTones);
+}
+// Hörbar: der Ton klingt beim Halten noch (Mitte des Haltens), und kein neuer Melodie-Einsatz stört
+{
+  const r = renderSong(song, 22050);
+  const lead = r.channels.lead;
+  const rms = (a: number, b: number) => {
+    let s = 0;
+    const i0 = Math.max(0, Math.floor(a * r.sr));
+    const i1 = Math.min(lead.length, Math.floor(b * r.sr));
+    for (let i = i0; i < i1; i++) s += lead[i] * lead[i];
+    return Math.sqrt(s / Math.max(1, i1 - i0));
+  };
+  const klingt = holdsW.filter((n) => {
+    const t = n.t / 1000;
+    const mid = (n.t + n.len! / 2) / 1000;
+    return rms(mid - 0.01, mid + 0.01) > 0.02 * rms(t + 0.003, t + 0.03);
+  }).length;
+  ok(`gerenderter Ton: klingt in der Mitte von ${klingt}/${holdsW.length} Halte-Noten noch`, klingt === holdsW.length);
+}
+
 // ---------------------------------------------------------------- Wertung
 console.log('Wertung');
 {
@@ -145,6 +213,24 @@ console.log('Wertung');
   eq('Fein-Abgleich: Median der Abweichungen', feinAbgleich([40, 42, 38, 41, 39, 40], 0), 40);
   eq('Fein-Abgleich: höchstens ±80 ms', feinAbgleich([200, 200, 200, 200, 200, 200], 0), RH.FEIN_MAX);
   eq('Fein-Abgleich: wenige Tipps nur anteilig', feinAbgleich([60], 0), 10);
+
+  // Loslassen: Halte-Note 1000 → 2200 ms (zwei Schläge), Achtel = 300 ms
+  const hn: RhNote = { t: 1000, lane: 1, step: 0, len: 1200, endStep: 8, h: 0 };
+  const los = (t: number) => loslassenWerten(song, hn, t);
+  eq('Loslassen genau am Ende → perfekt, 4 Achtel gehalten', [los(2200).ende, los(2200).ticks, los(2200).teil], ['p', 4, 0]);
+  eq('±90 ms → perfekt (großzügiger als der Anschlag)', [los(2290).ende, los(2110).ende], ['p', 'p']);
+  eq('±180 ms → gut', [los(2380).ende, los(2020).ende, los(2020).ticks], ['g', 'g', 4]);
+  const k = los(2019);
+  eq('181 ms zu früh → zu früh losgelassen, Teilpunkte nach gehaltenem Anteil (0,8 × 1019/1200)', [k.ende, k.teil, k.ticks], ['k', 0.68, 3]);
+  eq('nach einer Achtel losgelassen → 0,2 Teilpunkte, 1 Achtel', [los(1300).ende, los(1300).teil, los(1300).ticks], ['k', 0.2, 1]);
+  eq('sofort losgelassen → keine Teilpunkte', [los(1000).teil, los(990).teil, los(990).ticks], [0, 0, 0]);
+  const l = los(2381);
+  eq('181 ms zu lang gehalten → zu lang, halbe Wertung, alle Achtel', [l.ende, l.teil, l.ticks], ['l', RH.TEIL_LANG, 4]);
+  eq('„zu lang“ erst nach dem Fenster', [haltenVorbei(hn, 2380), haltenVorbei(hn, 2381), haltenVorbei(hn, 2500, 200)], [false, true, false]);
+  eq('Trefferquote mit Teilpunkten', trefferQuote(10, 5, 20, 1.6), 83);
+  ok('im Takt mit Teilpunkten (wie „gut“ anteilig)', Math.abs(imTakt(10, 10, 20, 2) - 0.8) < 1e-9);
+  eq('Wertungen: Note + Halte-Note zählt doppelt', rhWertungen([hn, { t: 3000, lane: 0, step: 16 }]), 3);
+  eq('endeAt liest die Zeichen', ['.xklgp'].flatMap((s) => [0, 1, 2, 3, 4, 5].map((h) => endeAt(s, h))), [null, 'x', 'k', 'l', 'g', 'p']);
 }
 
 // ---------------------------------------------------------------- Soundcheck
@@ -354,23 +440,40 @@ const stateOf = (g: InstanceType<typeof RhythmGame>) => (g.snapshot() as { state
   const saved = ladeVersatz();
   ok(`Versatz raumweit gespeichert (${saved?.versatz} ms aus ${saved?.handys} Handys)`, saved?.versatz === s.versatz && saved?.handys === 2 && fs.existsSync(process.env.RHYTHMUS_FILE!));
 
-  // Song: Ana präzise (±20 ms), Ben schlampig (±70 ms, manchmal falsche Taste), Cem spielt nur die erste Hälfte
+  // Song: Ana präzise (±20 ms), Ben schlampig (±70 ms, manchmal falsche Taste oder zu früh losgelassen), Cem spielt
+  // nur die erste Hälfte, seine Tipps und sein Loslassen kommen 300 ms später an (WLAN)
   const V = s.versatz;
   const notes = rhythmusNoten(s.order, 'Ana', true);
-  const plan: { at: number; id: string; l: number; t: number }[] = [];
+  const plan: { at: number; id: string; l: number; t: number; los?: number }[] = [];
   notes.forEach((n, i) => {
     const err = (sd: number) => Math.max(-250, Math.min(250, g() * sd));
+    const end = n.t + (n.len ?? 0);
     const a = err(20);
     plan.push({ at: s.startAt + V + n.t + a, id: 'Ana', l: n.lane, t: n.t + a });
+    if (n.len) {
+      const ae = err(25);
+      plan.push({ at: s.startAt + V + end + ae, id: 'Ana', l: n.lane, t: end + ae, los: i });
+    }
     const b = err(70);
     plan.push({ at: s.startAt + V + n.t + b, id: 'Ben', l: rnd() < 0.08 ? (n.lane + 1) % 4 : n.lane, t: n.t + b });
-    if (n.t < s.duration / 2) plan.push({ at: s.startAt + V + n.t + 300 /* WLAN: kommt 300 ms später an */, id: 'Cem', l: n.lane, t: n.t + err(25) });
+    if (n.len) {
+      const be = n.h! % 3 === 1 ? -n.len * 0.4 : err(80);
+      plan.push({ at: s.startAt + V + end + be, id: 'Ben', l: n.lane, t: end + be, los: i });
+    }
+    if (n.t < s.duration / 2) {
+      plan.push({ at: s.startAt + V + n.t + 300 /* WLAN: kommt 300 ms später an */, id: 'Cem', l: n.lane, t: n.t + err(25) });
+      if (n.len) {
+        const ce = err(25);
+        plan.push({ at: s.startAt + V + end + ce + 300, id: 'Cem', l: n.lane, t: end + ce, los: i });
+      }
+    }
     if (i % 20 === 5) plan.push({ at: s.startAt + V + n.t + 40, id: 'Ana', l: (n.lane + 2) % 4, t: n.t + 40 }); // Fehltipp
   });
   plan.sort((x, y) => x.at - y.at);
   for (const p of plan) {
     clock.advanceTo(p.at);
-    game.input(p.id, 'tipp', { l: p.l, t: p.t });
+    if (p.los !== undefined) game.input(p.id, 'los', { i: p.los, t: p.t });
+    else game.input(p.id, 'tipp', { l: p.l, t: p.t });
   }
   // Tipp aus der „Zukunft“ wird verworfen
   const before = JSON.stringify(stateOf(game).players.Ana);
@@ -379,12 +482,18 @@ const stateOf = (g: InstanceType<typeof RhythmGame>) => (g.snapshot() as { state
   clock.advanceTo(s.startAt + s.duration + RH.END_MS + RH.NET_GRACE_MS + 100);
   s = stateOf(game);
   ok('Song vorbei', s.sub === 'over');
-  const q = (id: string) => trefferQuote(s.players[id].perfect, s.players[id].good, notes.length);
-  console.log(`   Ana ${q('Ana')} % (${s.players.Ana.perfect} perfekt, ${s.players.Ana.fehl} Fehltipps) · Ben ${q('Ben')} % · Cem ${q('Cem')} %`);
-  ok('jede Note bewertet', ids.every((id) => !s.players[id].marks.includes('.')) && ids.every((id) => s.players[id].perfect + s.players[id].good + s.players[id].miss === notes.length));
-  ok('präzise Ana ≥ 95 %, meist perfekt', q('Ana') >= 95 && s.players.Ana.perfect > notes.length * 0.9);
+  const total = rhWertungen(notes);
+  const q = (id: string) => trefferQuote(s.players[id].perfect, s.players[id].good, total, s.players[id].teil);
+  console.log(`   Ana ${q('Ana')} % (${s.players.Ana.perfect} perfekt, ${s.players.Ana.fehl} Fehltipps, Halten ${s.players.Ana.ends}) · Ben ${q('Ben')} % (Halten ${s.players.Ben.ends}, Teilpunkte ${s.players.Ben.teil}) · Cem ${q('Cem')} % (Halten ${s.players.Cem.ends})`);
+  ok(
+    `jede Note und jedes Loslassen bewertet (${total} Wertungen)`,
+    ids.every((id) => !s.players[id].marks.includes('.') && !s.players[id].ends.includes('.') && s.players[id].perfect + s.players[id].good + s.players[id].miss === total),
+  );
+  ok('präzise Ana ≥ 95 %, meist perfekt, alles gehalten', q('Ana') >= 95 && s.players.Ana.perfect > total * 0.9 && /^[pg]+$/.test(s.players.Ana.ends) && s.players.Ana.halt === -1);
+  ok(`Ben lässt manchmal zu früh los → Teilpunkte (${s.players.Ben.teil})`, s.players.Ben.ends.includes('k') && s.players.Ben.teil > 0);
   ok(`Fehltipps gezählt, kosten keine Note (${s.players.Ana.fehl})`, s.players.Ana.fehl >= 5);
   ok('späte Tipps (300 ms WLAN) zählen noch', q('Cem') >= 40 && q('Cem') <= 60);
+  ok('spätes Loslassen (300 ms WLAN) zählt noch: erste Hälfte gehalten, zweite verpasst', /^[pg]+x+$/.test(s.players.Cem.ends));
   clock.advance(3000);
   const r = out.result;
   ok('Ergebnis gemeldet', !!r);
@@ -428,17 +537,125 @@ const stateOf = (g: InstanceType<typeof RhythmGame>) => (g.snapshot() as { state
   game.input('Bot', 'ready', {});
   s = stateOf(game);
   const V = s.versatz;
-  const plan = ['Mara', 'Bot'].flatMap((id) => rhythmusNoten(s.order, id, false).map((n) => ({ id, n, at: s.startAt + V + n.t + 10 }))).sort((x, y) => x.at - y.at);
+  const plan = ['Mara', 'Bot']
+    .flatMap((id) =>
+      rhythmusNoten(s.order, id, false).flatMap((n, i) => [
+        { id, n, i, los: false, at: s.startAt + V + n.t + 10 },
+        ...(n.len ? [{ id, n, i, los: true, at: s.startAt + V + n.t + n.len + 20 }] : []),
+      ]),
+    )
+    .sort((x, y) => x.at - y.at);
   for (const p of plan) {
     clock.advanceTo(p.at);
-    game.input(p.id, 'tipp', { l: p.n.lane, t: p.n.t + 10 });
+    if (p.los) game.input(p.id, 'los', { i: p.i, t: p.n.t + p.n.len! + 20 });
+    else game.input(p.id, 'tipp', { l: p.n.lane, t: p.n.t + 10 });
   }
   clock.advanceTo(s.startAt + s.duration + 6000);
   s = stateOf(game);
   ok(`Sympathie ${s.sympathy} % bei sauberem Spiel`, s.sympathy >= 95);
+  ok(`Story: Halte-Noten beider gehalten (${s.players.Mara.ends} / ${s.players.Bot.ends})`, /^p+$/.test(s.players.Mara.ends + s.players.Bot.ends));
   const r = out.result;
   ok('Story: eine Gruppe (gemeinsam) + Herzen', !!r && r.groups.length === 1 && r.groups[0].length === 2 && r.hearts === 10);
   ok('Story: Details „% im Takt“', !!r && r.details.Mara.endsWith('% im Takt'));
+  game.dispose();
+}
+
+{
+  // Halte-Noten im Ablauf: Ana hält genau, Dora lässt nie los, Eli lässt nach der Hälfte los, Gabi verpasst jeden Anschlag
+  console.log('Halte-Noten im Ablauf');
+  const ids = ['Ana', 'Dora', 'Eli', 'Gabi'];
+  const { ctx, out } = makeCtx('arcade');
+  const game = new RhythmGame(ids, ctx);
+  for (const id of ids) game.input(id, 'ready', {});
+  let s = stateOf(game);
+  const V = s.versatz;
+  const notes = rhythmusNoten(s.order, 'Ana', true);
+  const hs = halteListe(notes);
+  const plan: { at: number; id: string; i: number; t: number; los: boolean }[] = [];
+  notes.forEach((n, i) => {
+    for (const id of ids) if (!(id === 'Gabi' && n.len)) plan.push({ at: s.startAt + V + n.t, id, i, t: n.t, los: false });
+    if (n.len) {
+      plan.push({ at: s.startAt + V + n.t + n.len, id: 'Ana', i, t: n.t + n.len, los: true });
+      plan.push({ at: s.startAt + V + n.t + n.len / 2, id: 'Eli', i, t: n.t + n.len / 2, los: true });
+    }
+  });
+  plan.sort((x, y) => x.at - y.at || Number(x.los) - Number(y.los));
+  let haltSichtbar = 0;
+  let haltWeg = 0;
+  for (const p of plan) {
+    clock.advanceTo(p.at);
+    if (p.los) {
+      game.input(p.id, 'los', { i: p.i, t: p.t });
+      if (p.id === 'Ana' && stateOf(game).players.Ana.halt === -1) haltWeg++;
+    } else {
+      game.input(p.id, 'tipp', { l: notes[p.i].lane, t: p.t });
+      if (p.id === 'Ana' && notes[p.i].len && stateOf(game).players.Ana.halt === p.i) haltSichtbar++;
+    }
+  }
+  ok(`während des Haltens sieht der TV, wer welche Note hält (${haltSichtbar}/${hs.length}), danach nicht mehr`, haltSichtbar === hs.length && haltWeg === hs.length);
+  clock.advanceTo(s.startAt + s.duration + RH.END_MS + RH.NET_GRACE_MS + 100);
+  s = stateOf(game);
+  const P = s.players;
+  const voll = hs.reduce((sum, n) => sum + loslassenWerten(song, n, n.t + n.len!).ticks, 0);
+  eq('Ana: alles perfekt gehalten', P.Ana.ends, 'p'.repeat(hs.length));
+  eq(`Ana: Serie = Noten + Loslassen + gehaltene Achtel (${notes.length} + ${hs.length} + ${voll})`, P.Ana.best, notes.length + hs.length + voll);
+  ok(`Dora: nie losgelassen → zu lang, halbe Wertung (${P.Dora.ends}, Teilpunkte ${P.Dora.teil})`, P.Dora.ends === 'l'.repeat(hs.length) && Math.abs(P.Dora.teil - hs.length * RH.TEIL_LANG) < 1e-9 && P.Dora.halt === -1);
+  ok(`Eli: nach der Hälfte losgelassen → zu früh, Teilpunkte 0,4 je Note (${P.Eli.ends}, ${P.Eli.teil})`, P.Eli.ends === 'k'.repeat(hs.length) && Math.abs(P.Eli.teil - hs.length * 0.4) < 1e-6);
+  ok(`Gabi: Anschlag verpasst → Halten auch weg (${P.Gabi.ends})`, P.Gabi.ends === 'x'.repeat(hs.length) && P.Gabi.teil === 0);
+  clock.advance(3000);
+  eq('Platzierung: genau gehalten > zu lang > zu früh > verpasst', out.result?.groups, [['Ana'], ['Dora'], ['Eli'], ['Gabi']]);
+  game.dispose();
+}
+
+{
+  // Bots (server/rhythmusbot.ts) spielen den ganzen Song auf der simulierten Uhr – und halten die Halte-Noten
+  console.log('Bots');
+  const { rhythmusBot } = await import('../server/rhythmusbot');
+  const noise: Record<string, number> = { Profi: 0, Normal: 0.1, Leicht: 0.22 };
+  const ids = Object.keys(noise);
+  const { ctx, out } = makeCtx('arcade', ids);
+  const game = new RhythmGame(ids, ctx);
+  const los: Record<string, number> = { Profi: 0, Normal: 0, Leicht: 0 };
+  const hosts = ids.map((id) => {
+    const busy = new Set<string>();
+    return {
+      id,
+      state: { mini: game.snapshot() } as unknown as GameState,
+      send(action: string, payload?: unknown) {
+        if (action === 'los') los[id]++;
+        game.input(id, action, payload);
+      },
+      once(key: string, fn: () => Promise<void> | void) {
+        if (busy.has(key)) return;
+        busy.add(key);
+        void Promise.resolve(fn()).finally(() => busy.delete(key));
+      },
+    };
+  });
+  const flush = async () => {
+    for (let k = 0; k < 8; k++) await Promise.resolve();
+  };
+  const t0 = clock.now;
+  while (!out.result && clock.now - t0 < 120_000) {
+    for (const h of hosts) {
+      h.state = { mini: game.snapshot() } as unknown as GameState;
+      rhythmusBot(h, stateOf(game), noise[h.id]);
+    }
+    clock.advance(5);
+    await flush();
+  }
+  const s = stateOf(game);
+  const notes = rhythmusNoten(s.order, 'Profi', true);
+  const hs = halteListe(notes);
+  const total = rhWertungen(notes);
+  const q = (id: string) => trefferQuote(s.players[id].perfect, s.players[id].good, total, s.players[id].teil);
+  const gehalten = (id: string) => [...s.players[id].ends].filter((c) => c === 'p' || c === 'g').length;
+  console.log(`   ${ids.map((id) => `${id} ${q(id)} % (Halten ${s.players[id].ends}, ${los[id]}× losgelassen)`).join(' · ')}`);
+  ok('Bots spielen bis zum Ergebnis', !!out.result && s.sub === 'over');
+  ok('alle Wertungen der Bots vergeben', ids.every((id) => !s.players[id].marks.includes('.') && !s.players[id].ends.includes('.')));
+  ok(`Profi-Bot ≥ 95 % und hält fast alles (${gehalten('Profi')}/${hs.length})`, q('Profi') >= 95 && gehalten('Profi') >= hs.length - 1);
+  ok(`normaler Bot hält die meisten Halte-Noten (${gehalten('Normal')}/${hs.length})`, gehalten('Normal') >= hs.length * 0.5 && los.Normal > 0);
+  ok(`Bot-Stärken in der richtigen Reihenfolge (Profi ${q('Profi')}, Normal ${q('Normal')} > Leicht ${q('Leicht')})`, q('Profi') > q('Leicht') && q('Normal') > q('Leicht'));
   game.dispose();
 }
 

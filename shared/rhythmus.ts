@@ -5,6 +5,8 @@
  * - der Song (Song-Format v2, eigens komponiert, 100 BPM, gerade Achtel ohne Swing),
  * - die Notenspuren: jede Note ist ein Melodieton des Songs, ihre Zeit kommt exakt aus dem Sechzehntel-Raster
  *   (`rhStepTime`), die Spur (4 Tasten) aus der Tonhöhe – höher = weiter rechts, wie am Klavier,
+ * - Halte-Noten: lange Melodietöne werden zu Balken – Anschlag wie jede Kachel, dazu das Loslassen am Ende
+ *   (`loslassenWerten`), das Ende exakt auf dem Raster; Story sparsam, Wettkampf öfter,
  * - die Wertung eines Tipps (perfekt/gut/daneben) und die Trefferquote,
  * - der Soundcheck: Tipps im Takt eines Klicks vom TV → Ton-Versatz des TVs (AirPlay, HDMI, Bluetooth …).
  *
@@ -51,6 +53,25 @@ export const RH = {
   KAL_MAX_MS: 550,
   /** Fein-Abgleich am Handy während des Songs (Touch-Verzögerung je Gerät): höchstens ± so viel (ms) */
   FEIN_MAX: 80,
+  // ---------------------------------------------------------------- Halte-Noten
+  /** Melodietöne ab dieser Länge (Sechzehntel) werden zu Halte-Noten – 8 = zwei Schläge */
+  HOLD_STEPS: 8,
+  /** Wettkampf zusätzlich: Töne ab einem Schlag, die in eine Pause ausklingen */
+  HOLD_STEPS_W: 4,
+  /** Das Halten endet spätestens so viele Sechzehntel vor der nächsten eigenen Note (eine Achtel: Finger braucht Luft) */
+  HOLD_PAUSE_STEPS: 2,
+  /** Mindestens so viele Sechzehntel halten (ein Schlag) – kürzer wäre es nur ein Tipp mit Zittern */
+  HOLD_MIN_STEPS: 4,
+  /** Höchstens so viele Sechzehntel halten (ein Takt) */
+  HOLD_MAX_STEPS: 16,
+  /** Loslassen am Ende: etwas großzügiger als der Anschlag (± ms) */
+  REL_PERFECT_MS: 90,
+  REL_GOOD_MS: 180,
+  /** Combo +1 je so vielen gehaltenen Sechzehnteln (2 = jede Achtel) */
+  HOLD_TICK_STEPS: 2,
+  /** Teilpunkte (Anteil einer Wertung): zu früh losgelassen → gehaltener Anteil × TEIL_FRUEH, zu lang gehalten → TEIL_LANG */
+  TEIL_FRUEH: 0.8,
+  TEIL_LANG: 0.5,
 };
 
 export const RH_SONG_ID = 'erstes-gespraech';
@@ -142,7 +163,15 @@ export interface RhNote {
   lane: number;
   /** Sechzehntel-Schritt im Song */
   step: number;
+  /** Halte-Note: so lange halten (ms ab `t`) – das Ende liegt exakt auf dem Raster (Schritt `endStep`) */
+  len?: number;
+  endStep?: number;
+  /** Halte-Note: Platz ihrer Loslassen-Wertung in `RhythmPlayer.ends` */
+  h?: number;
 }
+
+/** Note beim Ausrechnen der Spur: mit der Länge ihres Melodietons in Sechzehnteln (0 = Nicken auf der Bassdrum) */
+type Ton = { t: number; lane: number; step: number; ton: number };
 
 /** Bahn nach Tonhöhe: Rang des Tons unter den Tönen seines 2-Takt-Abschnitts (höher = weiter rechts) */
 function pitchLanes(evs: { step: number; midi: number }[]): number[] {
@@ -170,18 +199,43 @@ function pitchLanes(evs: { step: number; midi: number }[]): number[] {
   return lanes;
 }
 
-/** Alle Melodietöne als Noten (gleichzeitige Töne → höchster) */
-function leadChart(song: Song): RhNote[] {
-  const by = new Map<number, number>();
-  for (const n of song.lead.notes) by.set(n.step, Math.max(by.get(n.step) ?? 0, n.midi));
-  const evs = [...by].map(([step, midi]) => ({ step, midi })).sort((a, b) => a.step - b.step);
+/** Alle Melodietöne als Noten (gleichzeitige Töne → höchster, mit seiner Länge) */
+function leadChart(song: Song): Ton[] {
+  const by = new Map<number, { midi: number; len: number }>();
+  for (const n of song.lead.notes) {
+    const o = by.get(n.step);
+    if (!o || n.midi > o.midi) by.set(n.step, { midi: n.midi, len: n.len });
+  }
+  const evs = [...by].map(([step, o]) => ({ step, midi: o.midi, len: o.len })).sort((a, b) => a.step - b.step);
   const lanes = pitchLanes(evs);
-  return evs.map((e, i) => ({ t: Math.round(rhStepTime(song, e.step)), lane: lanes[i], step: e.step }));
+  return evs.map((e, i) => ({ t: Math.round(rhStepTime(song, e.step)), lane: lanes[i], step: e.step, ton: e.len }));
 }
 
 /** „Nicken“ beim Zuhören: die Bassdrum – Eins auf der linken, die anderen auf der rechten Mitteltaste */
-function nodChart(song: Song): RhNote[] {
-  return [...song.drums.kick].sort((a, b) => a - b).map((step) => ({ t: Math.round(rhStepTime(song, step)), lane: step % 16 === 0 ? 1 : 2, step }));
+function nodChart(song: Song): Ton[] {
+  return [...song.drums.kick].sort((a, b) => a - b).map((step) => ({ t: Math.round(rhStepTime(song, step)), lane: step % 16 === 0 ? 1 : 2, step, ton: 0 }));
+}
+
+/**
+ * Halte-Noten: lange Melodietöne der eigenen Spur werden zu Balken. Story (gemeinsam) sparsam – nur Töne ab zwei
+ * Schlägen; Wettkampf öfter – dazu Töne ab einem Schlag, die in eine Pause ausklingen. Das Halten endet mit dem Ton,
+ * spätestens eine Achtel vor der nächsten eigenen Note, immer auf dem Sechzehntel-Raster. Nicken hält nie.
+ */
+function halteNoten(song: Song, toene: Ton[], wettkampf: boolean): RhNote[] {
+  const songEnd = song.bars * 16;
+  let h = 0;
+  return toene.map((n, i) => {
+    const out: RhNote = { t: n.t, lane: n.lane, step: n.step };
+    const next = toene[i + 1]?.step ?? songEnd;
+    const lang = n.ton >= RH.HOLD_STEPS || (wettkampf && n.ton >= RH.HOLD_STEPS_W && next >= n.step + n.ton + RH.HOLD_PAUSE_STEPS);
+    const endStep = Math.min(n.step + n.ton, next - RH.HOLD_PAUSE_STEPS, n.step + RH.HOLD_MAX_STEPS, songEnd);
+    if (n.ton && lang && endStep - n.step >= RH.HOLD_MIN_STEPS) {
+      out.endStep = endStep;
+      out.len = Math.round(rhStepTime(song, endStep)) - out.t;
+      out.h = h++;
+    }
+    return out;
+  });
 }
 
 /** Story: Abschnitte, in denen jeweils einer redet (abwechselnd, `PHRASE_BARS` Takte) */
@@ -203,21 +257,28 @@ const chartCache = new Map<string, RhNote[]>();
  */
 export function rhythmusNoten(order: string[], id: string, wettkampf: boolean, song = rhSong()): RhNote[] {
   const solo = wettkampf || order.length < 2;
-  const key = solo ? `${song.id}:alle` : `${song.id}:${order.join(',')}:${id}`;
+  const key = solo ? `${song.id}:${wettkampf ? 'w' : 's'}:alle` : `${song.id}:${order.join(',')}:${id}`;
   const hit = chartCache.get(key);
   if (hit) return hit;
   const lead = leadChart(song);
-  let notes: RhNote[];
-  if (solo) notes = lead;
+  let toene: Ton[];
+  if (solo) toene = lead;
   else {
     const len = RH.PHRASE_BARS * 16;
     const last = (song.bars - 1) * 16;
     const speaks = (step: number) => step >= last || order[Math.floor(step / len) % order.length] === id;
-    notes = [...lead.filter((n) => speaks(n.step)), ...nodChart(song).filter((n) => !speaks(n.step))].sort((a, b) => a.t - b.t);
+    toene = [...lead.filter((n) => speaks(n.step)), ...nodChart(song).filter((n) => !speaks(n.step))].sort((a, b) => a.t - b.t);
   }
+  const notes = halteNoten(song, toene, wettkampf);
   chartCache.set(key, notes);
   return notes;
 }
+
+/** Halte-Noten einer Spur (in Reihenfolge, Index = `h`) */
+export const halteListe = (chart: RhNote[]) => chart.filter((n) => n.len);
+
+/** Wertungen einer Spur: jede Note einmal (Anschlag), jede Halte-Note dazu ihr Loslassen */
+export const rhWertungen = (chart: RhNote[]) => chart.reduce((s, n) => s + (n.len ? 2 : 1), 0);
 
 // ------------------------------------------------------------------ Wertung
 
@@ -256,14 +317,50 @@ export function verpassteNoten(chart: RhNote[], marks: ArrayLike<number>, t: num
   return out;
 }
 
-/** Trefferquote in Prozent: getroffene Noten (perfekt oder gut) von allen */
-export const trefferQuote = (perfect: number, good: number, total: number) => (total ? Math.round(((perfect + good) / total) * 100) : 0);
+/**
+ * Loslassen einer Halte-Note: '.' offen, 'x' Anschlag verpasst (Halten weg), 'k' zu früh losgelassen, 'l' zu lang
+ * gehalten, 'g' gut, 'p' perfekt
+ */
+export type RhEnde = 'x' | 'k' | 'l' | 'g' | 'p';
+export const ENDE_CHARS = ['.', 'x', 'k', 'l', 'g', 'p'] as const;
+export const endeAt = (s: string, h: number): RhEnde | null => {
+  const c = s[h];
+  return c && c !== '.' && (ENDE_CHARS as readonly string[]).includes(c) ? (c as RhEnde) : null;
+};
+/** Das Loslassen als Wertung: perfekt 3, gut 2, sonst 1 = daneben (bei 'k'/'l' mit Teilpunkten) */
+export const endeMark = (e: RhEnde): Exclude<RhMark, 0> => (e === 'p' ? 3 : e === 'g' ? 2 : 1);
+
+const zwei = (x: number) => Math.round(x * 100) / 100;
+
+/**
+ * Loslassen einer Halte-Note zur (korrigierten) Songzeit `t` – dieselbe Uhr wie beim Anschlag (Ton-Versatz,
+ * Fein-Abgleich). Am Ende ± `REL_PERFECT_MS` perfekt, ± `REL_GOOD_MS` gut; früher losgelassen: Teilpunkte nach dem
+ * gehaltenen Anteil, länger gehalten: halbe Wertung. `ticks`: gehaltene Achtel (je +1 Combo).
+ */
+export function loslassenWerten(song: Pick<Song, 'bpm'>, n: RhNote, t: number): { ende: Exclude<RhEnde, 'x'>; teil: number; ticks: number; d: number } {
+  const len = n.len ?? 0;
+  const d = t - (n.t + len);
+  const tick = rhStepMs(song) * RH.HOLD_TICK_STEPS;
+  const held = Math.max(0, Math.min(len, t - n.t));
+  const voll = Math.floor((len + 1) / tick);
+  const a = Math.abs(d);
+  if (a <= RH.REL_PERFECT_MS) return { ende: 'p', teil: 0, ticks: voll, d };
+  if (a <= RH.REL_GOOD_MS) return { ende: 'g', teil: 0, ticks: voll, d };
+  if (d < 0) return { ende: 'k', teil: len ? zwei((RH.TEIL_FRUEH * held) / len) : 0, ticks: Math.floor((held + 1) / tick), d };
+  return { ende: 'l', teil: RH.TEIL_LANG, ticks: voll, d };
+}
+
+/** Noch gehalten, obwohl das Loslassen-Fenster zur Songzeit `t` (plus `frist`) vorbei ist → „zu lang gehalten“ */
+export const haltenVorbei = (n: RhNote, t: number, frist = 0) => t > n.t + (n.len ?? 0) + RH.REL_GOOD_MS + frist;
+
+/** Trefferquote in Prozent: Treffer (perfekt oder gut, dazu Teilpunkte beim Halten) von allen Wertungen */
+export const trefferQuote = (perfect: number, good: number, total: number, teil = 0) => (total ? Math.round(((perfect + good + teil) / total) * 100) : 0);
 
 /** Wert für die Rangliste im Wettkampf: Trefferquote zuerst, bei Gleichstand mehr „perfekt“ */
-export const wettkampfWert = (perfect: number, good: number, total: number) => trefferQuote(perfect, good, total) * 1000 + perfect;
+export const wettkampfWert = (perfect: number, good: number, total: number, teil = 0) => trefferQuote(perfect, good, total, teil) * 1000 + perfect;
 
-/** „Im Takt“ (Story, gemeinsam): perfekt 2 Punkte, gut 1 – Anteil an den möglichen Punkten (0–1) */
-export const imTakt = (perfect: number, good: number, total: number) => (total ? (perfect * 2 + good) / (total * 2) : 0);
+/** „Im Takt“ (Story, gemeinsam): perfekt 2 Punkte, gut 1, Teilpunkte wie „gut“ anteilig – Anteil an den möglichen Punkten (0–1) */
+export const imTakt = (perfect: number, good: number, total: number, teil = 0) => (total ? (perfect * 2 + good + teil) / (total * 2) : 0);
 
 // ------------------------------------------------------------------ Soundcheck
 
@@ -343,10 +440,16 @@ export interface RhythmPlayer {
   fehl: number;
   combo: number;
   best: number;
-  /** Bewertung jeder Note der eigenen Spur: '.' offen, 'x' daneben, 'g' gut, 'p' perfekt */
+  /** Bewertung jeder Note der eigenen Spur (Anschlag): '.' offen, 'x' daneben, 'g' gut, 'p' perfekt */
   marks: string;
-  /** Zuletzt bewertet (für Effekte am TV) */
-  last: { i: number; m: 1 | 2 | 3; seq: number } | null;
+  /** Loslassen jeder Halte-Note (Reihenfolge `RhNote.h`): '.' offen, sonst `RhEnde` */
+  ends: string;
+  /** Teilpunkte aus zu früh losgelassenen oder zu lang gehaltenen Halte-Noten (Summe, je < 1) */
+  teil: number;
+  /** Hält gerade die Note mit diesem Index (der Balken am TV füllt sich), sonst -1 */
+  halt: number;
+  /** Zuletzt bewertet (für Effekte am TV); `los` = das Loslassen einer Halte-Note */
+  last: { i: number; m: 1 | 2 | 3; seq: number; los?: RhEnde } | null;
 }
 
 export interface RhythmState {

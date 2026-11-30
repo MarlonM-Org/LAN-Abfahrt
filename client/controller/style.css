@@ -286,6 +286,7 @@ button.report { background: #f0973a; }
 .rh-key.rh-k2 { background: #4fb3e8; box-shadow: inset 0 3px 0 #8fd2f5, inset 0 -5px 0 #2d7fb8, 0 3px 0 var(--outline); }
 .rh-key.rh-k3 { background: #7cc04a; box-shadow: inset 0 3px 0 #a6dd7a, inset 0 -5px 0 #4a8a2c, 0 3px 0 var(--outline); }
 .rh-key.down { transform: translateY(2px); filter: brightness(1.15); }
+.rh-key.hold { filter: brightness(1.3) saturate(1.2); outline: 3px solid #fff8e6; outline-offset: -6px; }
 canvas.wheel { width: 100%; max-width: 320px; align-self: center; image-rendering: pixelated; }
 .recipe { display: flex; justify-content: center; gap: 4px; }
 .recipe canvas { width: 32px; height: 32px; image-rendering: pixelated; opacity: 0.35; border: 2px solid transparent; }

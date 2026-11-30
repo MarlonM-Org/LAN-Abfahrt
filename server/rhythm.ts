@@ -1,7 +1,8 @@
 import type { MiniSnapshot, SkipInfo } from '../shared/types';
 import {
-  RH, RHYTHM_TOPICS, type RhMark, type RhNote, type RhythmPlayer, type RhythmState, MARK_CHARS, imTakt, kalAuswerten, kalPhase, raumVersatz, rhBeatMs, rhSong,
-  rhSongMs, rhythmusNoten, rhythmusPhrasen, tippWerten, trefferQuote, verpassteNoten, wettkampfWert,
+  RH, RHYTHM_TOPICS, type RhEnde, type RhMark, type RhNote, type RhythmPlayer, type RhythmState, MARK_CHARS, endeMark, haltenVorbei, halteListe, imTakt,
+  kalAuswerten, kalPhase, loslassenWerten, raumVersatz, rhBeatMs, rhSong, rhSongMs, rhWertungen, rhythmusNoten, rhythmusPhrasen, tippWerten, trefferQuote,
+  verpassteNoten, wettkampfWert,
 } from '../shared/rhythmus';
 import { type MiniCtx, type MiniGame, Timers, asRecord, groupByScore, phaseTimer, shuffle } from './minigame';
 import { ladeVersatz, speichereVersatz } from './rhythmusVersatz';
@@ -9,7 +10,7 @@ import { ladeVersatz, speichereVersatz } from './rhythmusVersatz';
 /** Warten auf „Bereit“: `null` = kein Limit – der VIP/Laptop kann starten */
 export const RHYTHM_READY_MS: number | null = null;
 
-const leer = (n: number): RhythmPlayer => ({
+const leer = (chart: RhNote[]): RhythmPlayer => ({
   ready: false,
   kal: { n: 0, wert: null, streu: 0, stabil: false },
   perfect: 0,
@@ -18,7 +19,10 @@ const leer = (n: number): RhythmPlayer => ({
   fehl: 0,
   combo: 0,
   best: 0,
-  marks: '.'.repeat(n),
+  marks: '.'.repeat(chart.length),
+  ends: '.'.repeat(halteListe(chart).length),
+  teil: 0,
+  halt: -1,
   last: null,
 });
 
@@ -33,6 +37,10 @@ const leer = (n: number): RhythmPlayer => ({
  * Tipp mit seiner Songzeit (synchronisierte Uhr − Ton-Versatz − eigener Fein-Abgleich); gewertet wird hier mit
  * derselben reinen Funktion wie am Handy – die Laufzeit Handy → Server spielt keine Rolle, nur für „verpasst“
  * wartet der Server `NET_GRACE_MS` auf späte Tipps.
+ *
+ * Halte-Noten: Trifft der Anschlag (perfekt/gut), hält der Spieler (`halt` → Balken am TV füllt sich), bis das Handy
+ * `los` mit der Songzeit des Loslassens schickt – gewertet mit `loslassenWerten` wie am Handy. Kommt kein `los`, bis
+ * das Loslassen-Fenster plus Netz-Puffer vorbei ist, gilt die Note als zu lang gehalten.
  */
 export class RhythmGame implements MiniGame {
   readonly kind = 'rhythm' as const;
@@ -41,6 +49,8 @@ export class RhythmGame implements MiniGame {
   private timers = new Timers();
   private charts = new Map<string, RhNote[]>();
   private marks = new Map<string, Uint8Array>();
+  /** Gerade gehaltene Halte-Note je Spieler (Index in der Spur) */
+  private aktiv = new Map<string, number>();
   /** Soundcheck: Lage der letzten Tipps im Klick-Raster */
   private phasen = new Map<string, number[]>();
   /** In diesem Spiel neu gemessen (→ beim Start speichern) */
@@ -74,7 +84,7 @@ export class RhythmGame implements MiniGame {
       duration: Math.round(rhSongMs(this.song)),
       playSeq: 0,
       order,
-      players: Object.fromEntries(ids.map((id) => [id, leer(this.charts.get(id)!.length)])),
+      players: Object.fromEntries(ids.map((id) => [id, leer(this.charts.get(id)!)])),
       phrases: wettkampf || ids.length < 2 ? [] : rhythmusPhrasen(order, this.song).map((p, i) => ({ ...p, topic: topics[i % topics.length] })),
       sympathy: 50,
     };
@@ -120,6 +130,7 @@ export class RhythmGame implements MiniGame {
         else this.ctx.onChange();
       }
     } else if (s.sub === 'play' && action === 'tipp') this.tipp(id, Number(d.l), Number(d.t));
+    else if (s.sub === 'play' && action === 'los') this.los(id, Number(d.i), Number(d.t));
   }
 
   // ---------------------------------------------------------------- Soundcheck
@@ -152,11 +163,12 @@ export class RhythmGame implements MiniGame {
       s.sub = 'ready';
       s.startAt = 0;
       for (const id of this.ids) this.marks.get(id)!.fill(0);
+      this.aktiv.clear();
       s.sympathy = 50;
     }
     for (const id of this.ids) {
       this.phasen.set(id, []);
-      s.players[id] = leer(this.charts.get(id)!.length);
+      s.players[id] = leer(this.charts.get(id)!);
     }
     s.pflicht = true;
     s.kalAt = Date.now() + 300;
@@ -200,12 +212,34 @@ export class RhythmGame implements MiniGame {
     // Zeitstempel aus der Zukunft (über Uhr-Ungenauigkeit + Fein-Abgleich hinaus) oder uralt → verwerfen
     if (t > now + RH.FEIN_MAX + 300 || t < now - 5000) return;
     const p = this.state.players[id];
-    const r = tippWerten(this.charts.get(id)!, this.marks.get(id)!, lane, t);
+    const chart = this.charts.get(id)!;
+    const r = tippWerten(chart, this.marks.get(id)!, lane, t);
     if (!r) {
       p.fehl += 1;
       p.combo = 0;
-    } else this.bewerte(id, r.i, r.mark);
+    } else {
+      // Neue Halte-Note, obwohl die vorige nie losgelassen wurde (kein `los` kam) → die vorige war zu lang gehalten
+      const alt = this.aktiv.get(id);
+      if (chart[r.i].len && r.mark > 1 && alt !== undefined) this.zuLang(id, alt);
+      this.bewerte(id, r.i, r.mark);
+    }
     this.ctx.onChange();
+  }
+
+  /** Halte-Note losgelassen (Songzeit wie beim Tipp) */
+  private los(id: string, i: number, t: number) {
+    if (this.aktiv.get(id) !== i || !Number.isFinite(t)) return;
+    const now = this.songNow();
+    if (t > now + RH.FEIN_MAX + 300 || t < now - 5000) return;
+    const r = loslassenWerten(this.song, this.charts.get(id)![i], t);
+    this.ende(id, i, r.ende, r.teil, r.ticks);
+    this.ctx.onChange();
+  }
+
+  private zuLang(id: string, i: number) {
+    const n = this.charts.get(id)![i];
+    const r = loslassenWerten(this.song, n, n.t + (n.len ?? 0) + RH.REL_GOOD_MS + 1);
+    this.ende(id, i, r.ende, r.teil, r.ticks);
   }
 
   private bewerte(id: string, i: number, mark: Exclude<RhMark, 0>) {
@@ -219,26 +253,68 @@ export class RhythmGame implements MiniGame {
     p.combo = mark > 1 ? p.combo + 1 : 0;
     p.best = Math.max(p.best, p.combo);
     p.last = { i, m: mark, seq: ++this.seq };
-    if (!s.wettkampf) {
-      let pf = 0;
-      let gd = 0;
-      let n = 0;
-      for (const o of this.ids) {
-        const q = s.players[o];
-        pf += q.perfect;
-        gd += q.good;
-        n += q.perfect + q.good + q.miss;
-      }
-      s.sympathy = Math.round(imTakt(pf, gd, n) * 100);
+    // Halte-Note: getroffen → halten; daneben → das Halten ist auch weg
+    if (this.charts.get(id)![i].len) {
+      if (mark > 1) {
+        this.aktiv.set(id, i);
+        p.halt = i;
+      } else this.ende(id, i, 'x', 0, 0);
     }
+    this.sympathie();
   }
 
-  /** Verpasste Noten (Fenster + Fein-Abgleich + Netz-Puffer vorbei, kein Tipp kam) */
+  /** Loslassen einer Halte-Note werten (eine eigene Wertung neben dem Anschlag) */
+  private ende(id: string, i: number, e: RhEnde, teil: number, ticks: number) {
+    const p = this.state.players[id];
+    const h = this.charts.get(id)![i].h ?? -1;
+    if (h < 0 || (p.ends[h] ?? '.') !== '.') return;
+    p.ends = p.ends.slice(0, h) + e + p.ends.slice(h + 1);
+    if (this.aktiv.get(id) === i) this.aktiv.delete(id);
+    if (p.halt === i) p.halt = -1;
+    const mark = endeMark(e);
+    if (mark === 3) p.perfect++;
+    else if (mark === 2) p.good++;
+    else p.miss++;
+    p.teil = Math.round((p.teil + teil) * 100) / 100;
+    // Jede gehaltene Achtel zählt zur Serie – auch wenn das Loslassen danebengeht
+    if (e !== 'x') p.combo += ticks;
+    p.best = Math.max(p.best, p.combo);
+    p.combo = mark > 1 ? p.combo + 1 : 0;
+    p.best = Math.max(p.best, p.combo);
+    p.last = { i, m: mark, seq: ++this.seq, los: e };
+    this.sympathie();
+  }
+
+  /** Story: gemeinsame Sympathie aus allen bisherigen Wertungen */
+  private sympathie() {
+    const s = this.state;
+    if (s.wettkampf) return;
+    let pf = 0;
+    let gd = 0;
+    let n = 0;
+    let teil = 0;
+    for (const o of this.ids) {
+      const q = s.players[o];
+      pf += q.perfect;
+      gd += q.good;
+      teil += q.teil;
+      n += q.perfect + q.good + q.miss;
+    }
+    s.sympathy = Math.round(imTakt(pf, gd, n, teil) * 100);
+  }
+
+  /** Verpasste Noten (Fenster + Fein-Abgleich + Netz-Puffer vorbei, kein Tipp kam) und nie losgelassene Halte-Noten */
   private tick() {
     const t = this.songNow();
     let changed = false;
     for (const id of this.ids) {
-      for (const i of verpassteNoten(this.charts.get(id)!, this.marks.get(id)!, t, RH.FEIN_MAX + RH.NET_GRACE_MS)) {
+      const chart = this.charts.get(id)!;
+      const h = this.aktiv.get(id);
+      if (h !== undefined && haltenVorbei(chart[h], t, RH.FEIN_MAX + RH.NET_GRACE_MS)) {
+        this.zuLang(id, h);
+        changed = true;
+      }
+      for (const i of verpassteNoten(chart, this.marks.get(id)!, t, RH.FEIN_MAX + RH.NET_GRACE_MS)) {
         this.bewerte(id, i, 1);
         changed = true;
       }
@@ -250,8 +326,13 @@ export class RhythmGame implements MiniGame {
     const s = this.state;
     if (s.sub !== 'play') return;
     this.timers.clear();
-    // Nie gemeldete Noten (Handy weg, Bildschirm aus) zählen als verpasst
-    for (const id of this.ids) this.marks.get(id)!.forEach((m, i) => !m && this.bewerte(id, i, 1));
+    for (const id of this.ids) {
+      // Noch gehalten → zu lang; nie gemeldete Noten (Handy weg, Bildschirm aus) zählen als verpasst
+      const h = this.aktiv.get(id);
+      if (h !== undefined) this.zuLang(id, h);
+      this.marks.get(id)!.forEach((m, i) => !m && this.bewerte(id, i, 1));
+      for (const n of halteListe(this.charts.get(id)!)) this.ende(id, this.charts.get(id)!.indexOf(n), 'x', 0, 0);
+    }
     s.sub = 'over';
     this.ctx.onChange();
     this.timers.later(2500, () => this.finish());
@@ -259,28 +340,30 @@ export class RhythmGame implements MiniGame {
 
   private finish() {
     const s = this.state;
-    const total = (id: string) => this.charts.get(id)!.length;
-    const quote = (id: string) => trefferQuote(s.players[id].perfect, s.players[id].good, total(id));
+    const total = (id: string) => rhWertungen(this.charts.get(id)!);
+    const quote = (id: string) => trefferQuote(s.players[id].perfect, s.players[id].good, total(id), s.players[id].teil);
     if (!s.wettkampf) {
       let pf = 0;
       let gd = 0;
       let n = 0;
+      let teil = 0;
       for (const id of this.ids) {
         pf += s.players[id].perfect;
         gd += s.players[id].good;
+        teil += s.players[id].teil;
         n += total(id);
       }
-      const ratio = imTakt(pf, gd, n);
+      const ratio = imTakt(pf, gd, n, teil);
       const hearts = Math.max(0, Math.min(10, Math.round(ratio * 10 + 0.5)));
       this.ctx.finish({
         groups: [this.ids],
-        details: Object.fromEntries(this.ids.map((id) => [id, `${Math.round(imTakt(s.players[id].perfect, s.players[id].good, total(id)) * 100)} % im Takt`])),
+        details: Object.fromEntries(this.ids.map((id) => [id, `${Math.round(imTakt(s.players[id].perfect, s.players[id].good, total(id), s.players[id].teil) * 100)} % im Takt`])),
         subtitle: ratio > 0.75 ? 'Ihr redet, als würdet ihr euch ewig kennen.' : ratio > 0.45 ? 'Ein paar Pausen – aber das Lachen war echt.' : 'Ähm ... schönes Wetter heute, oder?',
         hearts: this.ctx.mode === 'date' ? hearts : undefined,
       });
       return;
     }
-    const groups = groupByScore(this.ids, (id) => wettkampfWert(s.players[id].perfect, s.players[id].good, total(id)));
+    const groups = groupByScore(this.ids, (id) => wettkampfWert(s.players[id].perfect, s.players[id].good, total(id), s.players[id].teil));
     const top = groups[0] ?? [];
     const q = top.length ? quote(top[0]) : 0;
     const flavor = q >= 90 ? 'Taktgefühl pur!' : q >= 70 ? 'Da springt der Funke über.' : q >= 45 ? 'Ein bisschen holprig – aber charmant.' : 'Ähm ... schönes Wetter heute, oder?';
