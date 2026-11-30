@@ -80,7 +80,7 @@ import { pickKugel, pickSkisprung, pickTeppich } from './screens/balance';
 import { pickBand } from './screens/band';
 import { onboardingScreen } from './onboarding';
 import { remapSnapshotColors } from '../../shared/farbsicht';
-import { deltaMemo, restoreLive, syncThrottle } from '../../shared/netdelta';
+import { ackState, deltaMemo, restoreLive, syncThrottle } from '../../shared/netdelta';
 import { syncPhoneColorMode } from './farbsicht';
 
 initZoomGuard();
@@ -198,6 +198,8 @@ socket.on('meta', (m: GameMeta) => {
   if (live) onState({ ...m, ...live });
 });
 socket.on('state', (l: PhoneLive) => {
+  // Flusskontrolle (Ticket 6): sofort bestätigen – nach einem Funkloch schickt der Server dann nur den neuesten Stand
+  ackState(socket, l);
   if (restoreLive(delta, l) && store.joined && syncOk()) send('sync');
   remapSnapshotColors(l.mini);
   live = l;

@@ -97,6 +97,7 @@ import { WerwolfGame } from './werwolf';
 import { WolfrundeGame } from './wolfrunde';
 import { reviewedKinds } from './reviewed';
 import { LobbyHall } from './lobbyHall';
+import { FLOW_FULL_AFTER_MS, StateFlow } from './netflow';
 import { LOBBY } from '../shared/lobby';
 import { SpruecheGame } from './sprueche';
 import { PixelGame } from './pixel';
@@ -236,6 +237,10 @@ export class Room {
   private metaKey = '';
   /** Socket-ID → zuletzt gesendetes `private` (JSON) – unverändert wird nicht nochmal geschickt */
   private privKeys = new Map<string, string>();
+  /** Laufende Nummer der Stände (`GameLive.stateSeq`) – TV und Handys bestätigen sie (Flusskontrolle, Ticket 6) */
+  private stateSeq = 0;
+  /** Flusskontrolle: Wer zu viele unbestätigte Stände unterwegs hat, bekommt erst nach der Bestätigung den neuesten */
+  private flow = new StateFlow();
   /** Spieler-ID → Timer der Gnadenfrist (playerDisconnected erst nach DISCONNECT_GRACE_MS) */
   private graceTimers = new Map<string, NodeJS.Timeout>();
   /** Gehaltene Eingaben: `${Spieler}|${Aktion}` → wann zuletzt gekommen */
@@ -332,6 +337,13 @@ export class Room {
     const inCouple = () => !!playerId && !!this.dateRun?.state.couple.includes(playerId);
 
     socket.emit('server:hello', { boot: BOOT_ID, kinds: MINI_KINDS } satisfies ServerHello);
+    // Flusskontrolle (Lasttest-Ticket 6): TV und Handys bestätigen jeden Stand – wer im Rückstand war, bekommt danach den neuesten
+    socket.on('state:ack', (n: unknown) => {
+      if (!socket.connected) return;
+      const resume = this.flow.ack(socket.id, Number(n));
+      if (resume) this.catchUp(socket, resume.heldMs);
+    });
+    socket.on('disconnect', () => this.flow.drop(socket.id));
     // Einmal komplett: seltene Daten (meta) + laufender Zustand – danach kommen nur noch Änderungen
     // (`full`: auch Felder, die sonst nur als Änderung im Stand stehen, z. B. die Krater der Waschbär-Bande).
     // Noch ist offen, ob das ein Handy wird – also die Handy-Fassung; TV und Bots melden sich gleich und bekommen den vollen.
@@ -2207,12 +2219,14 @@ export class Room {
   private live(opts?: SnapOpts): GameLive {
     return {
       phase: this.phase,
+      stateSeq: this.stateSeq,
       partyActive: !!this.board,
       mode: this.mode,
       date: this.dateRun?.state ?? null,
       drinkActive: !!this.drinkRun,
       arcadeActive: this.arcadeActive,
-      board: this.board?.view() ?? null,
+      // Brett (≈ 5 KB) nur auf dem Brett – Regelkarte, Minispiel und Ergebnis lesen es nicht (Lasttest-Ticket 1)
+      board: this.phase === 'board' ? (this.board?.view() ?? null) : null,
       mini: this.liveGame()?.snapshot(opts) ?? null,
       miniSeq: this.miniSeq,
       results: this.results,
@@ -2261,23 +2275,50 @@ export class Room {
       this.metaKey = key;
       this.io.emit('meta', meta);
     }
+    // Flusskontrolle (Ticket 6): Verbindungen mit vollem Fenster (WLAN-Loch, App im Hintergrund) bekommen diesen Stand
+    // nicht – nach ihrer Bestätigung gleich den neuesten (`catchUp`). `meta` oben geht trotzdem an alle.
+    const held = this.flow.hold(now);
     // Geheime bzw. eigene Infos (Rolle im Mörderspiel, eigene Leben/Munition …) nur an den jeweiligen Spieler – und nur,
     // wenn sie sich geändert haben. Vor dem Stand, damit ein Handy-Screen beides zusammen vorfindet.
     const seen = new Set<string>();
     for (const p of this.players.values()) {
       if (!p.socketId) continue;
       seen.add(p.socketId);
-      const boardPriv = this.phase === 'board' ? this.board?.privateFor(p.id) : null;
-      const priv: PrivateState = boardPriv ? { kind: 'board', state: boardPriv } : (this.liveGame()?.privateFor?.(p.id) ?? null);
-      const json = JSON.stringify(priv);
-      if (this.privKeys.get(p.socketId) === json) continue;
-      this.privKeys.set(p.socketId, json);
-      this.io.to(p.socketId).emit('private', priv);
+      // Angehalten: auch `private` erst mit dem Nachschub – dann der neueste (ersetzt die verpassten vollständig)
+      if (!held.has(p.socketId)) this.pushPrivate(p);
     }
     for (const sid of this.privKeys.keys()) if (!seen.has(sid)) this.privKeys.delete(sid);
     // Voller Stand an TV und Bots, Handy-Fassung an alle anderen (zwei Sendungen statt einer, Lasttest-Ticket 3)
+    this.stateSeq++;
     const tv = this.live();
-    this.io.to(FULL_STATE_ROOMS).emit('state', tv);
-    this.io.except(FULL_STATE_ROOMS).emit('state', this.phoneLive(tv));
+    const skip = [...held];
+    this.io.to(FULL_STATE_ROOMS).except(skip).emit('state', tv);
+    this.io.except([...FULL_STATE_ROOMS, ...skip]).emit('state', this.phoneLive(tv));
+    this.flow.sent(this.stateSeq);
+  }
+
+  /** `private` an einen Spieler – nur, wenn es sich seit der letzten Sendung an seine Verbindung geändert hat */
+  private pushPrivate(p: Player) {
+    if (!p.socketId) return;
+    const boardPriv = this.phase === 'board' ? this.board?.privateFor(p.id) : null;
+    const priv: PrivateState = boardPriv ? { kind: 'board', state: boardPriv } : (this.liveGame()?.privateFor?.(p.id) ?? null);
+    const json = JSON.stringify(priv);
+    if (this.privKeys.get(p.socketId) === json) return;
+    this.privKeys.set(p.socketId, json);
+    this.io.to(p.socketId).emit('private', priv);
+  }
+
+  /**
+   * Flusskontrolle (Ticket 6): Eine angehaltene Verbindung hat bestätigt und ist wieder frei → sofort der neueste Stand
+   * (vorher `private`, falls geändert). Auch in einer ruhigen Phase, in der sonst nichts mehr käme – der letzte Stand geht
+   * nie verloren. War sie länger angehalten, als Delta-Felder im Stand stehen, als Schlüsselbild (`full`).
+   */
+  private catchUp(socket: Socket, heldMs: number) {
+    if (!socket.connected) return;
+    for (const p of this.players.values()) if (p.socketId === socket.id) this.pushPrivate(p);
+    const opts: SnapOpts | undefined = heldMs >= FLOW_FULL_AFTER_MS ? { full: true } : undefined;
+    const tv = this.live(opts);
+    socket.emit('state', FULL_STATE_ROOMS.some((r) => socket.rooms.has(r)) ? tv : this.phoneLive(tv, opts));
+    this.flow.sentTo(socket.id, this.stateSeq);
   }
 }

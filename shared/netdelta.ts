@@ -66,6 +66,16 @@ export function restoreLive(memo: DeltaMemo, live: { mini?: { kind: string; stat
   return missing;
 }
 
+/**
+ * Flusskontrolle (Lasttest-Ticket 6): jeden empfangenen Stand sofort bestätigen – TV (`client/host/main.ts`) und Handy
+ * (`client/controller/main.ts`), als Erstes im `state`-Handler. Bleiben die Bestätigungen aus (WLAN-Loch, eingefrorene
+ * Seite), schickt der Server nach ein paar Ständen keine weiteren und danach gleich den neuesten (`server/netflow.ts`).
+ * Wer nie bestätigt (Bots, Test-Clients), bekommt wie bisher jeden Stand.
+ */
+export function ackState(socket: { emit(ev: string, ...args: unknown[]): unknown }, live: { stateSeq?: number }) {
+  if (typeof live.stateSeq === 'number') socket.emit('state:ack', live.stateSeq);
+}
+
 /** Drossel für Schlüsselbild-Anfragen: höchstens alle `ms` (Standard 800 ms) */
 export function syncThrottle(ms = 800): () => boolean {
   let last = -Infinity;

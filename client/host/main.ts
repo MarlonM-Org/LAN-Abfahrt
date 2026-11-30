@@ -86,7 +86,7 @@ import { KartoffelScene } from './KartoffelScene';
 import { installBalanceBoard } from './balanceBoard';
 import { hdFactor, installHd } from './hd';
 import { remapSnapshotColors } from '../../shared/farbsicht';
-import { deltaMemo, restoreLive, syncThrottle } from '../../shared/netdelta';
+import { ackState, deltaMemo, restoreLive, syncThrottle } from '../../shared/netdelta';
 import { initFarbsichtTv, syncTvColorMode } from './farbsicht';
 
 import { StirnScene } from './StirnScene';
@@ -187,6 +187,8 @@ async function start() {
   const delta = deltaMemo();
   const syncOk = syncThrottle();
   socket.on('state', (l: GameLive) => {
+    // Flusskontrolle (Ticket 6): sofort bestätigen – hing der TV, schickt der Server danach nur den neuesten Stand
+    ackState(socket, l);
     if (restoreLive(delta, l) && syncOk()) socket.emit('host:mini', 'sync');
     remapSnapshotColors(l.mini);
     show(mergeLive(l));

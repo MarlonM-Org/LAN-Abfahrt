@@ -5,7 +5,7 @@ import {
   malerHint, malerHintCount, malerHintTimes, malerLetterIdx, malerMatch, strokePoints,
 } from '../shared/maler';
 import { possessive } from '../shared/players';
-import { type MiniCtx, type MiniGame, Timers, asRecord, endsIn, groupByScore, shuffle } from './minigame';
+import { type MiniCtx, type MiniGame, type SnapOpts, Timers, asRecord, endsIn, groupByScore, shuffle } from './minigame';
 
 interface Mine {
   text: string;
@@ -20,7 +20,8 @@ interface Mine {
  *
  * Striche: Der Server führt die Strichliste des Bilds und ein Op-Protokoll (`MalerInk`). Der Snapshot trägt nur die
  * jüngsten Ops; wer zurückhängt (neuer TV, Neuverbindung), bekommt ein Schlüsselbild aller Striche – alle paar
- * Sekunden, in der Auflösung immer und auf Anfrage (TV: `host:mini` „sync“, Handy: Eingabe `sync`).
+ * Sekunden, in der Auflösung immer, auf Anfrage (TV: `host:mini` „sync“, Handy: Eingabe `sync`) und im Stand für
+ * Neuankömmlinge bzw. nach einem Rückstand (`SnapOpts.full`, Flusskontrolle server/netflow.ts).
  * Das Maler-Handy zählt seine Ops mit; passt der Zähler nicht (verlorene Nachrichten nach einem Aussetzer), bittet
  * der Server per `need` um das ganze Bild.
  */
@@ -260,14 +261,14 @@ export class MalerGame implements MiniGame {
     this.ctx.onChange();
   }
 
-  private ink(): MalerInk {
+  private ink(keyframe = false): MalerInk {
     const s = this.state;
     if (s.sub === 'choose' || s.sub === 'over') return { seq: 0, from: 0, ops: [], full: null };
     const now = Date.now();
     let i = this.log.length;
     while (i > 0 && now - this.log[i - 1].at <= MALER.OPS_WINDOW_MS) i--;
     const ops = this.log.slice(i).map((e) => e.op);
-    const full = s.sub === 'reveal' || now < this.keyUntil ? cloneStrokes(this.strokes) : null;
+    const full = keyframe || s.sub === 'reveal' || now < this.keyUntil ? cloneStrokes(this.strokes) : null;
     return { seq: this.seq, from: this.seq - ops.length, ops, full };
   }
 
@@ -350,8 +351,8 @@ export class MalerGame implements MiniGame {
 
   // ---------------------------------------------------------------- Schnittstelle
 
-  snapshot(): MiniSnapshot {
-    return { kind: 'maler', state: { ...this.state, endsIn: endsIn(this.deadline), ink: this.ink() } };
+  snapshot(opts?: SnapOpts): MiniSnapshot {
+    return { kind: 'maler', state: { ...this.state, endsIn: endsIn(this.deadline), ink: this.ink(!!opts?.full) } };
   }
 
   privateFor(id: string): PrivateState {

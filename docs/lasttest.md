@@ -6,7 +6,12 @@ Der Teil mit echten Handys im WLAN steht noch aus – Anleitung ganz unten, die 
 > **Update 30.11. nachmittags:** Netz-Tickets 2–5 sind umgesetzt ([Umsetzung der Netz-Tickets](#umsetzung-der-netz-tickets)).
 > Bomben-Arena mit 12 Handys jetzt **25 statt 134 kB/s pro Handy, gesamt ≈ 3,5 statt 14,2 Mbit/s**; Smash 19 statt 151 kB/s,
 > Süßigkeiten-Klau 24 statt 108, Wackel 27 statt 92, Waschbär-Bande 53 statt 142 (TV 82 statt 142). Die Werte unten bis
-> „Tickets“ beschreiben den Stand **vor** der Umsetzung. Ticket 1 (Brett aus den Party-Ständen) baut der Spielbrett-Helfer.
+> „Tickets“ beschreiben den Stand **vor** der Umsetzung.
+>
+> **Update 30.11. abends:** Tickets 1 und 6 sind umgesetzt ([Ticket 1](#ticket-1--brett-nur-auf-dem-brett-), [Ticket 6](#ticket-6--flusskontrolle-nach-funklöchern-)).
+> Party-Minispiele ohne Brett im Stand: Drachenboot mit 12 Handys **49 statt 199 kB/s pro Gerät** (Stand 2,1 statt 8,6 KB).
+> Nach einem 10-s-WLAN-Loch kommen **27 statt 233 Stände (93 statt 524 KB)** in der ersten Sekunde, Bomben-Arena mit 12
+> Spielern **35 statt 314 (23 statt 263 KB)** – das ist fast nur der normale Fluss. Offen ist nur noch Ticket 7.
 
 ## Kurzfazit
 
@@ -23,13 +28,14 @@ Der Teil mit echten Handys im WLAN steht noch aus – Anleitung ganz unten, die 
 - **Reconnect klappt in allen 8 Szenarien** (WLAN-Loch 2/10/60 s, WLAN am Handy aus, App-Wechsel, Bildschirm aus 30/90 s,
   Tab neu geladen): gleiche ID, Name, Farbe, Rolle, VIP, kein Doppel-Spieler, wieder im laufenden Spiel **≤ 3,4 s** nach
   Rückkehr des Netzes, der Stick steuert danach wieder die Figur. Einzige Beobachtung: Nach Lücken kommen alle aufgestauten
-  Stände auf einmal (185 in der ersten Sekunde nach einem 10-s-Loch).
+  Stände auf einmal (185 in der ersten Sekunde nach einem 10-s-Loch) – seit Ticket 6 nur noch ≤ 4 alte + der neueste.
 - **25-min-Dauerlauf** (Arcade-Zufall, 8 Bots, 11 Spiele): kein Hänger, keine Fehler, kein Speicherleck erkennbar
   (RSS nach dem Anlauf flach bei ≈ 128 MB, Heap 44–52 MB ohne Trend).
 - **Auffällig:** In der Party steckt das ganze Brett (≈ 5,5 KB) in jedem Minispiel-Stand – in Drachenboot 69 % der Bytes;
-  die Waschbär-Bande schickt während der Wiederholung 41 KB Aufzeichnung in jedem Stand an jedes Handy.
+  die Waschbär-Bande schickt während der Wiederholung 41 KB Aufzeichnung in jedem Stand an jedes Handy. (Beides behoben:
+  Tickets 1 und 2.)
 - Größte Hebel (Tickets unten): Brett aus den Minispiel-Ständen, Waschbär-Bande entschlacken, Handys einen schlanken Stand
-  schicken (−80…90 % Funkzeit) – 2–5 inzwischen umgesetzt, siehe Update oben.
+  schicken (−80…90 % Funkzeit) – 1–6 inzwischen umgesetzt, siehe Updates oben.
 
 ## Aufbau und Rechner-Last
 
@@ -161,7 +167,9 @@ Letzter Lauf (14:18, Rechner frei, alle 8 ✅; zwei frühere Läufe ebenso, bis 
 - **Stau nach Lücken:** Nach einem 10-s-Loch liefert TCP alle aufgestauten Stände auf einmal – **185 Stände in der ersten
   Sekunde** statt 22 (Verräter in der Villa, ≈ 20/s). Nach einem App-Wechsel arbeitet die aufgetaute Seite 166 liegengebliebene
   Stände ab. Am Laptop-Chromium dauert das Sekundenbruchteile; auf schwachen Handys kann es kurz ruckeln (Ticket 6).
-  Sonst wurde **kein Fehler** gefunden.
+  Sonst wurde **kein Fehler** gefunden. **Seit Ticket 6** (Flusskontrolle): 27 statt 233 Stände nach 10 s Loch, nach dem
+  App-Wechsel 20 statt 117 (nur die ≤ 4, die vor dem Einfrieren unterwegs waren, + der normale Fluss) – Tabelle in
+  [Ticket 6](#ticket-6--flusskontrolle-nach-funklöchern-).
 
 ## Dauerlauf (25 min, Arcade-Zufall, 8 Bots)
 
@@ -191,12 +199,12 @@ Vorschläge mit Messwerten, sortiert nach Nutzen pro Aufwand. Umgesetzt (✅) si
 
 | # | Ticket | Aufwand | Effekt (12 Spieler) |
 |---|---|---|---|
-| 1 | **Party: `board` nicht in Minispiel-Ständen.** `live()` schickt `board` nur in den Phasen `board`/`results` (bzw. separat bei Änderung). Vorher prüfen: `BoardScene` liest `getState()?.board` auch in verzögerten Callbacks (≈ Zeilen 671/779) – dort mit `null` rechnen; mit dem Spielbrett-Helfer abstimmen. | S | −5,2…5,6 KB pro Stand in jedem Party-Minispiel; Drachenboot −69 % (≈ −130 kB/s pro Gerät) |
+| 1 ✅ | **Party: `board` nicht in Minispiel-Ständen.** `live()` schickt `board` nur in den Phasen `board`/`results` (bzw. separat bei Änderung). Vorher prüfen: `BoardScene` liest `getState()?.board` auch in verzögerten Callbacks (≈ Zeilen 671/779) – dort mit `null` rechnen; mit dem Spielbrett-Helfer abstimmen. | S | −5,2…5,6 KB pro Stand in jedem Party-Minispiel; Drachenboot −69 % (≈ −130 kB/s pro Gerät) |
 | 2 ✅ | **Waschbär-Bande schlanker:** `best` (41 KB) nur im ersten Stand der Phase `replay` bzw. als eigenes Ereignis an `hosts`; `ops` nur neue Einträge + Zähler (Neuabgleich wie bei Montagsmaler mit `need`); `ammo`/`weapons`/`fuse` nur bei Änderung oder nur für den aktiven Spieler; `fx` nur die der letzten ≈ 1 s. | S–M | Stand 12,5 → ≈ 5 KB, Spitzen 55 → ≈ 6 KB |
 | 3 ✅ | **Handys bekommen einen schlanken Stand.** Der Raum schickt `state` an die TV-Räume (`hosts`) komplett, an `players` eine Handy-Fassung: optional `MiniGame.phoneSnapshot()` (Standard = wie bisher), z. B. Arena nur `sub/round/winRounds/floodActive/roundWinner/endsIn` + den eigenen Spieler. Zwei Broadcasts pro Flush statt einer – kostet kaum CPU. Spiel für Spiel umstellbar, Echtzeit-Spiele zuerst (Arena, Igel, Süßigkeiten-Klau, Smash, Kart, Wackel). Zuschauer-Leiste (`spectator`) mitdenken. | M (pro Spiel S) | Funkzeit der Handys −80…90 %: Arena 139 → ≈ 15 kB/s pro Handy, gesamt 14,8 → ≈ 2,6 Mbit/s |
 | 4 ✅ | **Effekt-Ringpuffer kürzen:** Smash/Wackel/Igel schicken die letzten 14–40 `fx` immer mit; nur Effekte der letzten ≈ 1 s senden (die Szenen erkennen neue an `seq`). | S je Spiel | −1,2…2,3 KB pro Stand |
 | 5 ✅ | **`inGame` in `meta`** (ändert sich nur beim Spielstart) – die Clients setzen `meta` + `state` ohnehin zusammen. Achtung: `scripts/test-onboarding.ts` und `lasttest-reconnect.ts` lesen `live.inGame`. Dasselbe für `spectator.bets/bonus` prüfen. | S | −0,3…0,5 KB pro Stand (Arena −14 kB/s pro Gerät) |
-| 6 | **Veraltete Stände nach einem WLAN-Loch verwerfen:** Stände sind Vollbilder – ein Handy, das 10 s hing, braucht nur den letzten (gemessen: 185 Stände in der ersten Sekunde danach). Z. B. pro Socket „erst senden, wenn der vorige raus ist“ (oder `volatile`), mit Nachschub-Timer, damit der letzte Stand einer ruhigen Phase nie verloren geht. Am Handy zusätzlich `render()` pro Animationsframe bündeln. | M | kein Schwall (Arena: ≈ 1,4 MB nach 10 s Loch) nach Funklöchern |
+| 6 ✅ | **Veraltete Stände nach einem WLAN-Loch verwerfen:** Stände sind Vollbilder – ein Handy, das 10 s hing, braucht nur den letzten (gemessen: 185 Stände in der ersten Sekunde danach). Z. B. pro Socket „erst senden, wenn der vorige raus ist“ (oder `volatile`), mit Nachschub-Timer, damit der letzte Stand einer ruhigen Phase nie verloren geht. Am Handy zusätzlich `render()` pro Animationsframe bündeln. | M | kein Schwall (Arena: ≈ 1,4 MB nach 10 s Loch) nach Funklöchern |
 | 7 | **Kurze Spieler-IDs im Netzformat** (Index statt UUID in Maps/Listen) | L | −10…20 % in spielerlastigen Ständen |
 
 **Kein Hänger, kein Absturz, kein Speicherleck gefunden** – deshalb keine Fehler-Tickets und keine Änderung am Spiel-Code.
@@ -204,7 +212,7 @@ Am Lasttest selbst behoben: Bots treten gestaffelt bei (Leader zuerst), sonst wi
 
 ## Umsetzung der Netz-Tickets
 
-30.11. nachmittags, Tickets 2 → 4 → 5 → 3 (Ticket 1 baut der Spielbrett-Helfer). Gemessen wie oben mit `npm run lasttest`,
+30.11. nachmittags, Tickets 2 → 4 → 5 → 3; abends 1 und 6 (eigene Abschnitte unten, eigene Messläufe auf Port 3564). Gemessen wie oben mit `npm run lasttest`,
 12 Bots (Smash/Wackel 8), je 90 s, eigener Server (`--server --port=3562`, Prod-Server), Rechner geteilt (3–90 % belegt –
 betrifft Latenz und CPU-Werte, nicht die Bytes; Server-CPU blieb bei 2,5–4,5 % eines Kerns, RSS 112–152 MB).
 „vorher“ = frischer Lauf um 14:33 mit dem Stand vor den Tickets (gleiche Dauer; weicht leicht von der Tabelle oben ab,
@@ -328,15 +336,107 @@ weil jede Partie anders läuft). Bytes sind vom Rechner unabhängig.
   gleiche ID/Rolle/Punkte/VIP, Stick steuert. Der Schwall nach einem 10-s-Loch bleibt (232 Stände in der 1. s, jetzt aber
   kleinere) – das ist Ticket 6.
 
+### Ticket 1 – Brett nur auf dem Brett ✅
+
+- `Room.live()` schickt `board` nur noch in Phase `board`; in Regelkarte/Aufwärmrunde, Minispiel und Ergebnis einer Party ist
+  es `null` (`partyActive` bleibt `true`). Dass gerade eine Party läuft, lesen TV (Ergebnis-Szene: Münzen statt Punkte,
+  „Weiter zum Spielbrett“, Best of), Handy (Ergebnis „+N Münzen“) und Bots weiter aus `partyActive`, die Münzen des
+  Minispiels stehen in `results.rows[].coins`.
+- **Alle Leser geprüft** (drei Bretter, `shared/boards.ts`): Brett-Szene (`BoardScene` läuft nur in Phase `board`, `create()`
+  liest das Brett aus dem ersten Stand der Phase; die verzögerten Aufrufe – Team-Karten, Roulette nach 1,7 s – lesen
+  `getState()?.board` schon mit `?.`, und Phaser räumt sie beim Szenenwechsel ab), `boardShow.ts`/Moderator (nur aus der
+  Brett-Szene), Handy-Screens `screens/board.ts` (nur über `pickScreen()` in Phase `board`, Taps/Blitz-Schleife mit `?.`),
+  Lobby-Brettwahl (`partyBoard`/`partyResume`, nicht `board`), Bots (`botclient.ts` liest `s.board` nur bei
+  `phase === 'board'`; die Log-Zeile „Ergebnis … +Münzen“ nimmt jetzt `partyActive`), `brettbot.ts` (rechnet am Server),
+  `test-brett`/`test-party` (lesen in Phase `board` bzw. das Brett direkt). Im Minispiel zeigt niemand Brett-Infos – Münzen,
+  Cocktails, Zwischenstand, Roulette, Blitz/Showdown sind Brett-Phasen (`sub`).
+- **Messung** (`BRETT_SPIELE=drache,suess npm run lasttest -- 12 --spiele=party:300 --server --port=3564`, je 2 Runden
+  Drachenboot; vorher = derselbe Lauf auf dem Stand vor dem Ticket):
+
+| Abschnitt (12 Spieler) | `state` Ø / 95 % / max vorher | nachher | ↓ pro Gerät vorher | nachher |
+|---|---|---|---:|---:|
+| 🎲 Brett | 6 244 / 7 432 / 9 283 B | 5 938 / 6 742 / 6 824 B | 6,8 kB/s | 6,9 kB/s (unverändert) |
+| 🐉 Party: Drachenboot | 8 624 / 8 986 / 9 026 B (Brett 6 825) | **2 112 / 2 185 / 2 239 B** | 199,6 kB/s | **49,7 kB/s (−75 %)** |
+| 🏆 Party: Ergebnis | 8 307 B Ø | **2 190 B Ø** | 75,2 kB/s | **18,9 kB/s** |
+
+  Für alle 13 Geräte im Drachenboot: 21,3 → 5,3 Mbit/s. Süßigkeiten-Klau (vorher 10,8 KB, davon Brett 5,2 KB) verliert
+  ebenso das ganze Brett (in diesen Läufen nicht ausgelost, nicht neu gemessen). Der genaue Lauf `npm run lasttest -- 12 --spiele=party,arena --dauer=60` erreicht in 60 s nur
+  das Brett (vorher 5 377 / nachher 5 593 B Ø – je nach Feldern) und Arena (unverändert 3,9–4,0 KB TV, 0,7 KB Handy).
+- **Geprüft:** `npm run test:netz` (Party im echten Raum: Brett-Phase mit Brett an TV/Handy/Bot/Zuschauer, Regelkarte,
+  Minispiel und Ergebnis ohne, zurück auf dem Brett mit den neuen Münzen), `test:brett`, `test:party`; Bot-Partys bis zum
+  Ende auf Gartenfest und Hafenstadt; Playwright mit TV + Handy + 2 Bots durch Brett → Roulette → Regelkarte → Minispiel →
+  Ergebnis → Brett (Screenshots, keine Konsolenfehler).
+
+### Ticket 6 – Flusskontrolle nach Funklöchern ✅
+
+- **Warum nicht über den Engine.IO-Puffer (`drain`/`writeBuffer`):** Ein hängendes Handy fällt dort erst auf, wenn die
+  TCP-Puffer im Kernel voll sind – Server-Sendepuffer plus, was unterwegs ist. Das sind Sekunden an Ständen (im Test über
+  localhost: alle 233). Nur der Empfänger weiß, was wirklich angekommen ist.
+- **Bestätigung pro Stand:** Jeder Stand trägt `stateSeq` (`GameLive`); TV und Handy bestätigen ihn sofort im
+  `state`-Handler (`ackState()` in `shared/netdelta.ts` → `state:ack`). `server/netflow.ts` (`StateFlow`) zählt pro
+  Verbindung die unbestätigten Stände. Sind **4** unterwegs (`FLOW_WINDOW`, mit `NET_WINDOW=<n>` änderbar – bei 30 Hz
+  ≈ 130 ms, das Zehnfache einer normalen WLAN-Antwortzeit), ist die Verbindung **angehalten**: `Room.flush()` schickt ihr
+  keinen Stand und kein `private` (`except()` mit ihrer Socket-ID, beide Sendungen bleiben Broadcasts). `meta` geht immer.
+- **Nachschub:** Kommt die Bestätigung, ist sie sofort wieder frei und bekommt **direkt den neuesten Stand** (`catchUp`,
+  vorher `private`, falls geändert) – auch in einer ruhigen Phase, in der sonst nichts mehr gesendet würde; andere Geräte
+  bekommen dafür keinen zusätzlichen Stand. War sie länger als 1 s angehalten, als Schlüsselbild (`snapshot({ full })`):
+  Waschbär-Krater und Montagsmaler-Striche (die Maler-Szene nimmt `full` jetzt auch an, wie die Waschbär-Bande) stehen nur
+  ≈ 1,5 s als Änderung im Stand – so entsteht keine Lücke, die erst per `sync` nachgefordert werden müsste. Kürzere
+  Aussetzer lösen über die vorhandenen Zähler (`restoreLive()`, Maler `ink.from`) wie bisher einen Neuabgleich aus;
+  Effekt-Fenster (`FxWindow`) zeigen nach einem Stau nur die Effekte der letzten Sekunde – wie bei einem TV, der hing.
+- **Wer nie bestätigt, wird nicht gebremst:** Bots, Mess- und Test-Clients, alter Handy-Code bekommen jeden Stand wie
+  bisher. Ohne Stau ändert sich nichts: Im Test bekommen Handy, TV, Bot und ein Client ohne Bestätigung gleich viele Stände
+  (30/s). Am Handy wird ohnehin schon pro Animationsframe gerendert (`render()` mit `requestAnimationFrame`).
+- **Kosten:** eine Bestätigung ≈ 26 B hoch pro Stand – Arena-Handy 0,2 → 1,0 kB/s hoch (12 Handys zusammen ≈ 0,1 Mbit/s);
+  im WLAN hängt sie sich an die TCP-Bestätigung, die das Handy sowieso schickt. Server-CPU im Rauschen (Arena 3,9 → 4,3 %).
+- **Messung** `npm run lasttest:reconnect` (Prod-Build, Port 3564, Handy hinter dem TCP-Proxy, Stände in der ersten Sekunde
+  nach dem Störungsende, Handy/TV; der TV-Mess-Client bestätigt dort nicht und zeigt den normalen Fluss):
+
+| Szenario | vorher | nachher |
+|---|---|---|
+| WLAN-Loch 2 s (Verräter in der Villa, 6 Spieler) | 38/20 Stände (84 KB) | 26/22 (69 KB) |
+| **WLAN-Loch 10 s** (Verräter in der Villa) | **233/22 (524 KB)** | **27/22 (93 KB)** |
+| **WLAN-Loch 10 s, Bomben-Arena mit 12 Spielern** | **314/32 (263 KB)** | **35/31 (23 KB)** |
+| App-Wechsel 15 s (Seite eingefroren, Netz bleibt) | 117/20 (398 KB) | 20/20 (68 KB) |
+
+  „Nachher“ ist also der normale Fluss plus höchstens 4 alte Stände und der Nachschub (ein früherer Lauf: 27/23, 29/24 –
+  die Werte schwanken mit der Runde). Alle 8 Szenarien ✅ (letzter Lauf 17:29: gleiche ID/Name/Farbe/Rolle/Punkte/VIP, kein
+  Doppel-Spieler, wieder im Spiel nach 0,0–1,0 s, Stick steuert; die Server-Seite merkt stumme Löcher wie bisher nach
+  17–19 s).
+- **Geprüft:** `npm run test:netz` – `StateFlow` ohne Netz (Fenster, Anhalten, Freigabe mit Stau-Dauer, Unsinn, Trennen);
+  im echten Raum: ohne Stau keine Bremse, 2 s gestaut in der Bomben-Arena (30 Hz) → 4 Stände unterwegs statt 61, danach
+  sofort der neueste (Handy-Fassung) und wieder 30/s; gestauter TV bekommt den neuesten **vollen** Stand; `meta` kommt auch
+  gestaut an; ruhige Lobby: 7 Änderungen im Stau, die letzte kommt nach der Bestätigung nach – nur an den Gestauten;
+  Montagsmaler: 3 s Stau mit 30 Strich-Ops und 5 Tipps → 4 Stände und 1 `private` unterwegs, danach Striche lückenlos ohne
+  `sync` und genau ein `private` (der neueste, 5 Tipps). Dazu alle `test:*`/`check:*`, `npm run lasttest:reconnect`
+  (alle 8 Szenarien ✅), Bot-Partien und Playwright wie bei Ticket 1.
+- `lasttest-reconnect.ts` erkennt „wieder im Spiel“ jetzt auch an `stateSeq`: In einer ruhigen Phase hat das Handy nach dem
+  Auftauen den neuesten Stand schon (die ≤ 4 gestauten), es kommt aber kein *neuer* – vorher wartete das Skript dann bis zur
+  nächsten Änderung (gemessen 8,9 s, obwohl alles da war). `lasttest.ts`: Mess-Client und Mess-Handy bestätigen wie TV und
+  Handy, „Handy ↑“ enthält die Bestätigungen.
+
 ## Entscheidungen für Marlon
 
-1. **WLAN:** Vor den Tickets gingen mit 12 Handys in Arena/Igel/Party-Action 15–22 Mbit/s an die Handys, jetzt (ohne
-   Ticket 1) 2–6 Mbit/s in Arena/Smash/Süßigkeiten-Klau/Wackel/Igel; Kart bleibt bei ≈ 8 Mbit/s (Verfolger-Ansicht am Handy).
-   Party-Minispiele tragen bis Ticket 1 weiter das Brett. 5 GHz für die Handys bleibt die einfachste Absicherung.
-2. **Reihenfolge der Tickets** – umgesetzt 2 → 4 → 5 → 3; offen: 1 (Spielbrett-Helfer), 6/7. **Meine Empfehlung jetzt:**
-   Ticket 7 (kurze Spieler-IDs) ist der nächste Hebel für die Handys – in der Handy-Fassung sind die UUID-Listen
-   (`spectator.alive`, Teams, Punkte pro Spieler) inzwischen der größte Posten (Arena-Handy: ≈ 0,5 von 0,8 KB). Ticket 6
-   weiter erst, wenn der echte WLAN-Test Ruckler nach Funklöchern zeigt.
+1. **WLAN:** Vor den Tickets gingen mit 12 Handys in Arena/Igel/Party-Action 15–22 Mbit/s an die Handys, jetzt
+   2–6 Mbit/s in Arena/Smash/Süßigkeiten-Klau/Wackel/Igel und in Party-Minispielen ohne Brett (Drachenboot 21 → 5 Mbit/s,
+   Ticket 1); Kart bleibt bei ≈ 8 Mbit/s (Verfolger-Ansicht am Handy). 5 GHz für die Handys bleibt die einfachste
+   Absicherung.
+2. **Reihenfolge der Tickets** – umgesetzt 2 → 4 → 5 → 3 → 1 → 6; offen nur noch 7. **Meine Empfehlung:** Ticket 7 (kurze
+   Spieler-IDs) ist der nächste Hebel für die Handys – in der Handy-Fassung sind die UUID-Listen (`spectator.alive`, Teams,
+   Punkte pro Spieler) inzwischen der größte Posten (Arena-Handy: ≈ 0,5 von 0,8 KB); im Drachenboot (noch ohne
+   Handy-Fassung) sind `players` 1,2 von 2,1 KB.
+2b. **Flusskontrolle (Ticket 6) – zum Entscheiden:**
+   - **Fenster 4 Stände** statt „höchstens einer ausstehend“: Mit nur einem bremst schon eine normale WLAN-Spitze
+     (> 33 ms Antwortzeit bei 30 Hz) den Fluss und der TV müsste mit Lücken interpolieren. 4 ≈ 130 ms bei 30 Hz; nach einem
+     Loch kommen höchstens 4 alte Stände + der neueste (gemessen: 27 statt 233 in der ersten Sekunde, fast nur der normale
+     Fluss). Mit `NET_WINDOW=1` … `8` am Server ausprobierbar – beim echten WLAN-Test lohnt ein Blick, ob Handys mit
+     schwachem Empfang sichtbar weniger Stände bekommen (dann größer).
+   - **Bestätigung pro Stand** kostet je Handy ≈ 1 kB/s hoch (bei 30 Hz). Sparvariante, falls das echte WLAN es zeigt: nur
+     jeden 2. Stand bestätigen und das Fenster auf 6 stellen.
+   - **Der TV bestätigt auch** – hängt ein WLAN-TV, bekommt er danach den neuesten vollen Stand statt einer Wiederholung im
+     Zeitraffer. Bots bestätigen nicht (sie hängen nie im WLAN) und bekommen weiter jeden Stand.
+   - Neue Regel für Spiele (steht in CLAUDE.md): Ein Stand kann bei einem gestauten Empfänger ausfallen – Ereignisse also
+     nie nur in einem einzigen Stand, sondern mit Zähler/Zeitfenster und `full`-Pfad (wie Krater, Striche, Effekte).
 3. **Handy-Fassung weiterer Spiele:** Umgestellt sind die sechs Echtzeit-Spiele mit dem größten Effekt. Andere Spiele schicken
    weiter den vollen Stand (nur ohne Emotes/`inGame`) – umstellen geht Spiel für Spiel (`phoneSnapshot()` + Typ in
    `PhoneMiniSnapshot` + Screen auf den Typ, der Compiler zeigt, was fehlt). Kandidaten nach Bytes: Drachenboot,
@@ -369,13 +469,16 @@ weil jede Partie anders läuft). Bytes sind vom Rechner unabhängig.
 
 - `scripts/lasttest.ts` (`npm run lasttest`): Bots wie `npm run bots` (der erste ist Leader/VIP und startet die Spiele,
   „Nochmal“ hält das Spiel am Laufen), ein TV-Client, ein Mess-Handy (verbunden, nicht beigetreten – bekommt die
-  Handy-Fassung; seit Ticket 3 bekommen Bots den vollen Stand wie der TV), Zähler an jedem Engine.IO-Paket (rein/raus, je Ereignis), `/proc` des
+  Handy-Fassung; seit Ticket 3 bekommen Bots den vollen Stand wie der TV; TV-Client und Mess-Handy bestätigen jeden Stand
+  wie die echten Geräte, Ticket 6), Zähler an jedem Engine.IO-Paket (rein/raus, je Ereignis), `/proc` des
   Server-Prozesses (CPU, RSS) jede Sekunde, `time:ping` alle 250 ms. Messung pro Abschnitt (Spielphase); Ausgabe als
   Markdown-Tabelle, JSON (mit Aufschlüsselung der größten Pakete) und – im Dauerlauf – CSV unter `data/lasttest/`.
 - `server/lagprobe.ts`: abschaltbarer Messpunkt (`LAG_PROBE=1` bzw. `=<ms>`), nur Logzeilen `[lag] {…}` mit Event-Loop-Verzögerung
   (`monitorEventLoopDelay`, über dem 10-ms-Takt), CPU, RSS, Heap.
 - `scripts/lasttest-reconnect.ts` (`npm run lasttest:reconnect`): Playwright + TCP-Proxy, siehe oben. Braucht den Prod-Build
   (`npm run build && npm start`): Im Dev-Modus lädt Vites HMR-Client die Seite nach jedem Verbindungsabbruch neu.
+  „Stände 1. s danach“ zählt Stände und Bytes am Handy; „wieder im Spiel“ heißt: verbunden und ein Stand nach dem
+  Störungsende – oder schon der neueste (`stateSeq` wie beim TV-Mess-Client, ruhige Phase mit Flusskontrolle).
 
 ## Rohdaten
 

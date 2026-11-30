@@ -199,7 +199,7 @@ const INIT = (name: string) => `(() => {
   let hidden = false;
   Object.defineProperty(Document.prototype, 'visibilityState', { get: () => (hidden ? 'hidden' : 'visible'), configurable: true });
   Object.defineProperty(Document.prototype, 'hidden', { get: () => hidden, configurable: true });
-  const lt = { states: 0, lastStateAt: 0, lastPrivate: null, lastPrivAt: 0, opened: 0, open: 0 };
+  const lt = { states: 0, stateBytes: 0, lastStateAt: 0, lastSeq: -1, lastPrivate: null, lastPrivAt: 0, opened: 0, open: 0 };
   lt.setHidden = (h) => {
     hidden = h;
     document.dispatchEvent(new Event('visibilitychange'));
@@ -217,8 +217,11 @@ const INIT = (name: string) => `(() => {
       this.addEventListener('message', (e) => {
         const d = e.data;
         if (typeof d !== 'string') return;
-        if (d.startsWith('42["state"')) { lt.states++; lt.lastStateAt = Date.now(); }
-        else if (d.startsWith('42["private"')) { lt.lastPrivate = d.slice(13, -1); lt.lastPrivAt = Date.now(); }
+        if (d.startsWith('42["state"')) {
+          lt.states++; lt.stateBytes += d.length; lt.lastStateAt = Date.now();
+          const m = d.match(/"stateSeq":(\\d+)/);
+          if (m) lt.lastSeq = Number(m[1]);
+        } else if (d.startsWith('42["private"')) { lt.lastPrivate = d.slice(13, -1); lt.lastPrivAt = Date.now(); }
       });
     }
   };
@@ -227,7 +230,11 @@ const INIT = (name: string) => `(() => {
 
 interface PageLt {
   states: number;
+  /** Zeichen aller empfangenen Stände (≈ Bytes, Stände sind fast nur ASCII) */
+  stateBytes: number;
   lastStateAt: number;
+  /** `stateSeq` des zuletzt empfangenen Stands (Flusskontrolle, Ticket 6; −1 = Server ohne Nummer) */
+  lastSeq: number;
   lastPrivate: string | null;
   lastPrivAt: number;
   opened: number;
@@ -239,7 +246,7 @@ let cdp: Any;
 async function lt(): Promise<PageLt> {
   return page.evaluate(() => {
     const x = (window as unknown as { __lt: PageLt }).__lt;
-    return { states: x.states, lastStateAt: x.lastStateAt, lastPrivate: x.lastPrivate, lastPrivAt: x.lastPrivAt, opened: x.opened, open: x.open };
+    return { states: x.states, stateBytes: x.stateBytes, lastStateAt: x.lastStateAt, lastSeq: x.lastSeq, lastPrivate: x.lastPrivate, lastPrivAt: x.lastPrivAt, opened: x.opened, open: x.open };
   });
 }
 async function setHidden(h: boolean) {
@@ -467,11 +474,12 @@ async function runScenario(sc: Scenario, proxy: FlakyProxy): Promise<Result> {
   const restoredAt = Date.now();
   // Stau: Wie viele Stände kommen in der ersten Sekunde danach am Handy an (TCP liefert Aufgestautes nach) – im Vergleich zum TV
   const tv0 = tvStates;
-  const s0 = await lt()
-    .then((l) => l.states)
-    .catch(() => 0);
+  const l0 = await lt().catch(() => ({ states: 0, stateBytes: 0 }));
   const burst = sleep(1000)
-    .then(async () => `${(await lt()).states - s0}/${tvStates - tv0}`)
+    .then(async () => {
+      const l1 = await lt();
+      return `${l1.states - l0.states}/${tvStates - tv0} (${((l1.stateBytes - l0.stateBytes) / 1024).toFixed(1)} KB)`;
+    })
     .catch(() => '?');
 
   // Erholung: Server sieht das Handy verbunden, die Seite bekommt frische Stände und zeigt keinen Warte-/Fehlerbildschirm
@@ -481,7 +489,9 @@ async function runScenario(sc: Scenario, proxy: FlakyProxy): Promise<Result> {
       const p = meta?.players.find((x) => x.id === id);
       const l = await lt();
       text = await appText();
-      return !!p?.connected && l.lastStateAt > restoredAt && !BAD_TEXT.test(text);
+      // Aktuell = nach dem Störungsende ein Stand angekommen – oder (ruhige Phase, Flusskontrolle) der neueste schon da
+      const current = l.lastStateAt > restoredAt || (l.lastSeq >= 0 && l.lastSeq >= (live?.stateSeq ?? Infinity));
+      return !!p?.connected && current && !BAD_TEXT.test(text);
     },
     60_000,
     250,

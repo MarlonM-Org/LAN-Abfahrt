@@ -9,6 +9,12 @@
  *   allen Feldern, die Screen und Zuschauer-Leiste lesen (die Typen in `PhoneMiniSnapshot` prüft der Compiler gegen die
  *   Screens), eigene Werte per `privateFor()`; im echten Raum (Socket.IO) bekommen TV und Bots den vollen Stand, Handys die
  *   Handy-Fassung ohne Emotes, `inGame` steht in `meta` (Ticket 5).
+ * - Ticket 1 – Party: `board` (≈ 5 KB) nur in der Brett-Phase; Regelkarte, Minispiel und Ergebnis ohne (TV, Handy, Bot),
+ *   danach wieder auf dem Brett mit den neuen Münzen.
+ * - Ticket 6 – Flusskontrolle (`StateFlow`, server/netflow.ts): Verbindungen, die bestätigen (`state:ack`), bekommen höchstens
+ *   `FLOW_WINDOW` unbestätigte Stände; ein gestauter Socket bekommt nach dem Loch nur den neuesten (+ `meta` jederzeit,
+ *   `private` als neuester), auch in einer ruhigen Phase; nach langem Stau als Schlüsselbild (Montagsmaler-Striche lückenlos);
+ *   wer nie bestätigt (Bots), bekommt wie bisher jeden Stand.
  * Aufruf: `npm run test:netz`
  */
 import http from 'node:http';
@@ -23,9 +29,11 @@ import { IgelGame } from '../server/igel';
 import { SmashGame } from '../server/smash';
 import { WackelGame } from '../server/wackel';
 import { FX_WINDOW_MS, FxWindow } from '../server/fxwindow';
+import { FLOW_FULL_AFTER_MS, FLOW_WINDOW, StateFlow } from '../server/netflow';
+import { type MalerOp, type MalerPrivate, type MalerState, applyInkOp } from '../shared/maler';
 import type { MiniCtx, MiniResult } from '../server/minigame';
-import { deltaMemo, restoreLive } from '../shared/netdelta';
-import type { GameLive, GameMeta, IgelPrivate, IgelReplay, IgelState, MiniSnapshot, PhoneMiniSnapshot, PrivateState, SmashFx, SmashState } from '../shared/types';
+import { ackState, deltaMemo, restoreLive } from '../shared/netdelta';
+import type { GameLive, GameMeta, IgelPrivate, IgelReplay, IgelState, MiniSnapshot, PhoneMiniSnapshot, PostStroke, PrivateState, SmashFx, SmashState } from '../shared/types';
 import type { WackelState } from '../shared/wackel';
 
 let failed = 0;
@@ -477,6 +485,294 @@ console.log('Im Raum (Socket.IO): TV/Bots voll, Handys schlank, inGame in meta:'
   await sleep(100);
   Date.now = realNow;
 }
+
+// ================================================================== Ticket 6: Flusskontrolle ohne Netz
+
+console.log('Flusskontrolle (StateFlow):');
+{
+  const f = new StateFlow(4);
+  let seq = 0;
+  /** Wie Room.flush(): erst anhalten, wer voll ist, dann an alle anderen senden */
+  const flush = (t: number) => {
+    const held = f.hold(t);
+    f.sent(++seq);
+    return held;
+  };
+  for (let i = 0; i < 10; i++) flush(0);
+  check(f.hold(0).size === 0 && f.pending('a') === 0, 'ohne Bestätigung keine Bremse (Bots, Test-Clients bekommen alles wie bisher)');
+  check(f.ack('a', seq, 0) === null && f.pending('a') === 0, 'erste Bestätigung schaltet die Flusskontrolle ein');
+  const skipped: number[] = [];
+  for (let i = 0; i < 6; i++) if (flush(100 + i).has('a')) skipped.push(seq);
+  check(f.pending('a') === 4 && skipped.join() === '15,16' && f.isHeld('a'), `höchstens 4 unbestätigt unterwegs, danach angehalten (ausgelassen: ${skipped.join(', ')})`);
+  const r = f.ack('a', 11, 300);
+  check(!!r && r.heldMs === 196 && !f.isHeld('a') && f.pending('a') === 3, 'Bestätigung → wieder frei, meldet die Stau-Dauer (→ neuester Stand als Nachschub)');
+  f.sentTo('a', seq);
+  check(f.pending('a') === 4, 'Nachschub zählt als unterwegs');
+  check(f.ack('a', seq, 310) === null && f.pending('a') === 0, 'alles bestätigt → leer, kein zweiter Nachschub');
+  check(f.ack('a', Number.NaN, 320) === null && f.ack('a', 3, 330) === null && f.pending('a') === 0, 'Unsinn und alte Bestätigungen ändern nichts');
+  f.drop('a');
+  for (let i = 0; i < 6; i++) flush(400);
+  check(f.hold(500).size === 0, 'getrennt → vergessen');
+  check(FLOW_WINDOW >= 1 && FLOW_FULL_AFTER_MS >= 1000, `Fenster ${FLOW_WINDOW} Stände (NET_WINDOW), Schlüsselbild nach ${FLOW_FULL_AFTER_MS} ms Stau`);
+}
+
+// ================================================================== Im echten Raum: Party (Ticket 1) und Flusskontrolle (Ticket 6)
+
+/** Eigener Server + Raum pro Abschnitt (echte Uhr) */
+async function realRoom() {
+  const httpServer = http.createServer();
+  const ioServer = new Server(httpServer);
+  await new Promise<void>((r) => httpServer.listen(0, '127.0.0.1', () => r()));
+  const url = `http://127.0.0.1:${(httpServer.address() as AddressInfo).port}`;
+  const room = new Room(ioServer, `${url}/`, url);
+  ioServer.on('connection', (sock) => room.handle(sock));
+  return {
+    url,
+    room: room as any,
+    close: () => {
+      ioServer.close();
+      httpServer.close();
+    },
+  };
+}
+type Ev = 'state' | 'meta' | 'private';
+/**
+ * Empfänger mit Stau-Schalter: `ack` = bestätigt wie TV/Handy (`ackState`); `stalled` = beim Programm kommt nichts an
+ * (WLAN-Loch, eingefrorene Seite) – Nachrichten stauen sich in `queue`, `release()` arbeitet sie danach ab wie TCP.
+ */
+interface FlowClient {
+  s: Socket;
+  id: string;
+  live: GameLive | null;
+  meta: GameMeta | null;
+  priv: PrivateState;
+  n: Record<Ev, number>;
+  stalled: boolean;
+  queue: { ev: Ev; data: unknown }[];
+  onState?: (l: GameLive) => void;
+  release(): void;
+}
+function flowClient(url: string, ack: boolean): FlowClient {
+  const s = io(url, { transports: ['websocket'], forceNew: true });
+  const c: FlowClient = { s, id: '', live: null, meta: null, priv: null, n: { state: 0, meta: 0, private: 0 }, stalled: false, queue: [], release() {} };
+  const take = (ev: Ev, data: unknown) => {
+    c.n[ev]++;
+    if (ev === 'state') {
+      const l = data as GameLive;
+      if (ack) ackState(s, l);
+      c.live = l;
+      c.onState?.(l);
+    } else if (ev === 'meta') c.meta = data as GameMeta;
+    else c.priv = data as PrivateState;
+  };
+  for (const ev of ['state', 'meta', 'private'] as const) s.on(ev, (d: unknown) => (c.stalled ? c.queue.push({ ev, data: d }) : take(ev, d)));
+  c.release = () => {
+    c.stalled = false;
+    const q = c.queue;
+    c.queue = [];
+    for (const x of q) take(x.ev, x.data);
+  };
+  return c;
+}
+async function flowJoin(url: string, name: string, ack: boolean, bot = false) {
+  const c = flowClient(url, ack);
+  c.id = await new Promise<string>((ok) => c.s.on('connect', () => c.s.emit('player:join', { name, bot }, (r: { playerId: string }) => ok(r.playerId))));
+  return c;
+}
+const sleepMs = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function until(cond: () => boolean, ms = 3000) {
+  const end = performance.now() + ms;
+  while (performance.now() < end && !cond()) await sleepMs(20);
+  return cond();
+}
+const cmd = (c: FlowClient, ev: 'host:cmd' | 'host:start', what: string) => new Promise((ok) => c.s.emit(ev, what, ok));
+const realNowNetz = Date.now;
+Date.now = () => performance.timeOrigin + performance.now();
+
+console.log('Im Raum: Brett nur in der Brett-Phase (Ticket 1):');
+{
+  const { url, room, close } = await realRoom();
+  const anna = await flowJoin(url, 'Anna', true);
+  const ben = await flowJoin(url, 'Ben', true);
+  const bot = await flowJoin(url, 'Bot Lena', false, true);
+  const tv = flowClient(url, true);
+  const lurker = flowClient(url, false);
+  await sleepMs(150);
+  tv.s.emit('host:hello');
+  await sleepMs(100);
+  anna.s.emit('vip:start', { mode: 'party', kurzparty: true });
+  await until(() => anna.live?.phase === 'board' && !!tv.live?.board);
+  const all = [anna, ben, bot, tv, lurker];
+  check(all.every((c) => c.live?.phase === 'board' && !!c.live.board), 'Brett-Phase: TV, Handys, Bot und Zuschauer bekommen das Brett');
+  const boardBytes = bytes(tv.live!.board);
+  const coins0 = tv.live!.board!.coins[anna.id] ?? 0;
+  room.startMini('sprint');
+  await until(() => tv.live?.phase === 'intro');
+  check(all.every((c) => c.live?.phase === 'intro' && c.live.board === null && c.live.partyActive), 'Regelkarte einer Party: ohne Brett, partyActive bleibt');
+  for (let i = 0; i < 4 && tv.live?.phase !== 'mini'; i++) {
+    tv.s.emit('host:cmd', 'continue');
+    await until(() => tv.live?.phase === 'mini', 800);
+  }
+  await sleepMs(600);
+  check(
+    all.every((c) => c.live?.phase === 'mini' && c.live.board === null && c.live.partyActive),
+    `Party-Minispiel: kein Brett im Stand (TV ${bytes(tv.live)} B, Handy ${bytes(anna.live)} B – das Brett allein sind ${boardBytes} B) [${all.map((c) => `${c.live?.phase}/${c.live?.board === null ? '-' : 'Brett'}`).join(' ')}]`,
+  );
+  room.finishMini('sprint', { groups: [[anna.id], [ben.id, bot.id]], details: {}, subtitle: '🏆 Anna' } satisfies MiniResult);
+  await until(() => tv.live?.phase === 'results');
+  const gain = tv.live?.results?.rows.find((r) => r.playerId === anna.id)?.coins ?? 0;
+  check(all.every((c) => c.live?.phase === 'results' && c.live.board === null && c.live.partyActive) && gain > 0, `Ergebnis einer Party: ohne Brett, Münzen stehen im Ergebnis (+${gain})`);
+  tv.s.emit('host:cmd', 'continue');
+  await until(() => tv.live?.phase === 'board' && !!anna.live?.board);
+  check(all.every((c) => c.live?.phase === 'board' && !!c.live.board), 'zurück auf dem Brett: Brett wieder im Stand');
+  check(tv.live?.board?.coins[anna.id] === coins0 + gain && anna.live?.board?.coins[anna.id] === coins0 + gain, `… mit den neuen Münzen (${coins0} → ${coins0 + gain})`);
+  await cmd(tv, 'host:cmd', 'abort');
+  for (const c of all) c.s.disconnect();
+  close();
+  await sleepMs(100);
+}
+
+console.log('Im Raum: Flusskontrolle – gestaute Sockets bekommen danach nur den neuesten Stand (Ticket 6):');
+{
+  const { url, room, close } = await realRoom();
+  const anna = await flowJoin(url, 'Anna', true);
+  const ben = await flowJoin(url, 'Ben', true);
+  const cleo = await flowJoin(url, 'Cleo', true);
+  const bot = await flowJoin(url, 'Bot Lena', false, true);
+  const tv = flowClient(url, true);
+  const lurker = flowClient(url, false);
+  await sleepMs(150);
+  tv.s.emit('host:hello');
+  await sleepMs(100);
+  const seqOf = (c: FlowClient) => c.live?.stateSeq ?? -1;
+  const queued = (c: FlowClient, ev: Ev) => c.queue.filter((x) => x.ev === ev);
+
+  // --- Echtzeit-Spiel (Bomben-Arena, Aufwärmrunde, 30 Hz)
+  await cmd(tv, 'host:start', 'arena');
+  await until(() => tv.live?.phase === 'intro' && !!tv.live.mini);
+  await sleepMs(300);
+  let c0 = { anna: anna.n.state, tv: tv.n.state, bot: bot.n.state, lurker: lurker.n.state };
+  await sleepMs(1000);
+  const rate = lurker.n.state - c0.lurker;
+  const near = (a: number) => Math.abs(a - rate) <= 2;
+  check(
+    rate > 20 && near(anna.n.state - c0.anna) && near(tv.n.state - c0.tv) && near(bot.n.state - c0.bot),
+    `ohne Stau keine Bremse: Handy ${anna.n.state - c0.anna}, TV ${tv.n.state - c0.tv}, Bot ${bot.n.state - c0.bot}, ohne Bestätigung ${rate} Stände/s`,
+  );
+  anna.stalled = true;
+  c0 = { anna: anna.n.state, tv: tv.n.state, bot: bot.n.state, lurker: lurker.n.state };
+  await sleepMs(2000);
+  const stuck = queued(anna, 'state').length;
+  const all2s = lurker.n.state - c0.lurker;
+  check(stuck <= FLOW_WINDOW && all2s > 40 && bot.n.state - c0.bot > 40, `2 s Stau: höchstens ${FLOW_WINDOW} Stände unterwegs (${stuck}) – ohne Bestätigung ${all2s}, Bot ${bot.n.state - c0.bot}`);
+  check(room.flow.isHeld(anna.s.id) && !room.flow.isHeld(tv.s.id), 'nur der gestaute Socket ist angehalten');
+  anna.release();
+  await sleepMs(25);
+  check(seqOf(anna) >= seqOf(lurker) - 1 && anna.live?.phase === 'intro', `nach dem Loch sofort der neueste Stand (Handy #${seqOf(anna)}, aktuell #${seqOf(lurker)})`);
+  check(anna.n.state - c0.anna <= FLOW_WINDOW + 2, `kein Schwall: ${anna.n.state - c0.anna} Stände statt ${lurker.n.state - c0.lurker}`);
+  const st = anna.live?.mini?.state as unknown as Record<string, unknown> | undefined;
+  check(!!st && !('grid' in st) && 'spectator' in st, '… in der Handy-Fassung');
+  c0 = { anna: anna.n.state, tv: tv.n.state, bot: bot.n.state, lurker: lurker.n.state };
+  await sleepMs(1000);
+  check(Math.abs(anna.n.state - c0.anna - (lurker.n.state - c0.lurker)) <= 2 && !room.flow.isHeld(anna.s.id), `danach fließt es wieder normal (${anna.n.state - c0.anna}/${lurker.n.state - c0.lurker} Stände/s)`);
+  // TV gestaut: Nachschub ist der volle Stand
+  tv.stalled = true;
+  await sleepMs(1500);
+  const tvStuck = queued(tv, 'state').length;
+  tv.release();
+  await sleepMs(25);
+  const tst = tv.live?.mini?.state as unknown as Record<string, unknown> | undefined;
+  check(tvStuck <= FLOW_WINDOW && seqOf(tv) >= seqOf(lurker) - 1 && typeof tst?.grid === 'string', `TV gestaut (${tvStuck} Stände in 1,5 s): danach der neueste volle Stand (Feld, Figuren)`);
+  // meta geht auch im Stau raus (wird nie verworfen): Cleo verliert die Verbindung → Spielerliste ändert sich
+  anna.stalled = true;
+  await sleepMs(600);
+  cleo.s.disconnect();
+  await sleepMs(300);
+  const cleoOff = (m: GameMeta | null | undefined) => m?.players.find((p) => p.id === cleo.id)?.connected === false;
+  check(queued(anna, 'meta').some((x) => cleoOff(x.data as GameMeta)), 'meta kommt auch beim gestauten Socket an (wird nicht angehalten)');
+  anna.release();
+  await sleepMs(25);
+  check(cleoOff(anna.meta) && seqOf(anna) >= seqOf(lurker) - 1, '… und danach der neueste Stand');
+  cleo.s.connect();
+  cleo.s.emit('player:join', { name: 'Cleo', playerId: cleo.id });
+  await until(() => lurker.meta?.players.find((p) => p.id === cleo.id)?.connected === true);
+  await cmd(tv, 'host:cmd', 'abort');
+  await until(() => lurker.live?.phase === 'lobby');
+
+  // --- Ruhige Phase (Lobby): der letzte Stand geht nicht verloren
+  await sleepMs(300);
+  anna.stalled = true;
+  for (let i = 0; i < FLOW_WINDOW + 3; i++) {
+    await cmd(tv, 'host:cmd', 'board');
+    await sleepMs(70);
+  }
+  await sleepMs(500);
+  const want = lurker.live?.showBoard;
+  const inQueue = queued(anna, 'state').map((x) => x.data as GameLive);
+  check(inQueue.length <= FLOW_WINDOW && inQueue[inQueue.length - 1]?.showBoard !== want, `ruhige Phase: ${FLOW_WINDOW + 3} Änderungen im Stau, ${inQueue.length} unterwegs – der letzte fehlt noch`);
+  const lurkerBefore = lurker.n.state;
+  anna.release();
+  await until(() => anna.live?.showBoard === want, 500);
+  check(anna.live?.showBoard === want && seqOf(anna) === seqOf(lurker), 'nach dem Loch kommt der letzte Stand nach (ohne neue Änderung am Server)');
+  check(lurker.n.state === lurkerBefore, '… nur an den Gestauten (kein zusätzlicher Stand für alle)');
+  if (want) await cmd(tv, 'host:cmd', 'board');
+
+  // --- Montagsmaler: Delta-Striche + private im Stau
+  await cmd(tv, 'host:start', 'maler');
+  for (let i = 0; i < 4 && tv.live?.phase !== 'mini'; i++) {
+    tv.s.emit('host:cmd', 'continue');
+    await until(() => tv.live?.phase === 'mini', 800);
+  }
+  const game = room.mini;
+  const m0 = tv.live?.mini?.state as unknown as MalerState;
+  game.input(m0.drawer, 'choose', { round: m0.round, index: 0 });
+  await until(() => (tv.live?.mini?.state as unknown as MalerState)?.sub === 'draw');
+  const round = m0.round;
+  const guesser = [anna, ben, cleo].find((c) => c.id !== m0.drawer)!;
+  const mirror = { strokes: [] as PostStroke[], applied: 0, gaps: 0 };
+  // Wie MalerScene.syncInk am TV: Ops anhängen, bei Lücke das Schlüsselbild nehmen – fehlt es, wäre ein „sync“ nötig
+  guesser.onState = (l) => {
+    if (l.mini?.kind !== 'maler') return;
+    const ink = (l.mini.state as MalerState).ink;
+    if (ink.seq <= mirror.applied) return;
+    if (ink.from <= mirror.applied) {
+      for (let i = mirror.applied - ink.from; i < ink.ops.length; i++) applyInkOp(mirror.strokes, ink.ops[i]);
+      mirror.applied = ink.seq;
+    } else if (ink.full) {
+      mirror.strokes = wire(ink.full);
+      mirror.applied = ink.seq;
+    } else mirror.gaps++;
+  };
+  let opN = 0;
+  const draw = (ops: MalerOp[]) => {
+    game.input(m0.drawer, 'ink', { round, n: opN, ops });
+    opN += ops.length;
+  };
+  draw([{ t: 's', c: 0, w: 2, p: [10, 10, 20, 20] }]);
+  await sleepMs(150);
+  check(mirror.applied === game.seq && mirror.gaps === 0, 'Montagsmaler: Striche kommen beim Rater an');
+  guesser.stalled = true;
+  const p0 = guesser.n.private;
+  for (let i = 0; i < 30; i++) {
+    draw([{ t: 'a', p: [20 + i, 20 + (i % 7)] }]);
+    if (i % 6 === 0) game.input(guesser.id, 'guess', { round, text: `falsch${i}` });
+    await sleepMs(100);
+  }
+  const qs = queued(guesser, 'state').length;
+  const qp = queued(guesser, 'private').length;
+  check(qs <= FLOW_WINDOW && qp <= 2, `3 s Stau mit 30 Strich-Ops und 5 Tipps: ${qs} Stände, ${qp} private unterwegs`);
+  const pBefore = guesser.n.private + qp;
+  guesser.release();
+  await sleepMs(150);
+  check(mirror.gaps === 0 && mirror.applied === game.seq && JSON.stringify(mirror.strokes) === JSON.stringify(game.strokes), `Nachschub als Schlüsselbild: Striche lückenlos ohne „sync“ (${game.seq} Ops)`);
+  const mp = guesser.priv?.kind === 'maler' ? (guesser.priv.state as MalerPrivate) : null;
+  check(mp?.tries === 5 && guesser.n.private - pBefore === 1, `private: nur der neueste kommt nach (${mp?.tries ?? '?'} Tipps, ${guesser.n.private - pBefore}× nach dem Loch, ${p0} vorher)`);
+  await cmd(tv, 'host:cmd', 'abort');
+  for (const c of [anna, ben, cleo, bot, tv, lurker]) c.s.disconnect();
+  close();
+  await sleepMs(100);
+}
+Date.now = realNowNetz;
 
 if (failed) {
   console.log(`\n${failed} Fehler`);

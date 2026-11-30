@@ -903,7 +903,7 @@ export class Bot {
         this.resultCount++;
         const drink = this.opts.game === 'drink';
         const cur = this.state ?? s;
-        if (cur.board && cur.results && !cur.results.final) {
+        if (cur.partyActive && cur.results && !cur.results.final) {
           const rows = cur.results.rows.map((r) => `${r.place}. ${cur.players.find((p) => p.id === r.playerId)?.name ?? r.playerId} +${r.coins}`).join(' | ');
           this.opts.log?.(`Ergebnis ${cur.results.title}: ${cur.results.subtitle} – ${rows}`);
         }

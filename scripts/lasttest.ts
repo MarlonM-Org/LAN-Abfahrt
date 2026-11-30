@@ -2,6 +2,8 @@
  * Lasttest: N Bots spielen echte Spiele, ein zusätzlicher Mess-Client hängt wie ein TV am Server, ein „Mess-Handy“
  * (verbunden, aber nicht beigetreten) bekommt, was der Raum an alle Handys schickt (Handy-Fassung, Ticket 3 – Bots bekommen
  * wie der TV den vollen Stand). „Handy ↓“ = Mess-Handy + was ein Bot nur für sich bekommt (`private`, Toasts …).
+ * Mess-Client und Mess-Handy bestätigen jeden Stand wie TV und Handys (`state:ack`, Flusskontrolle Ticket 6), die Bots
+ * nicht; „Handy ↑“ = Eingaben eines Bots + die Bestätigungen des Mess-Handys.
  * Gemessen wird pro Spiel(-phase): Snapshots/s, Bytes pro Snapshot (Ø/95 %/max, getrennt `state`, `meta`, `private`),
  * Bytes/s pro Gerät (TV, Handys runter/hoch), Antwortzeit des Servers (`time:ping`), Server-CPU und -Speicher
  * (aus /proc, wenn der Server auf diesem Rechner läuft) und – mit LAG_PROBE – die Verzögerung seines Event-Loops.
@@ -29,6 +31,7 @@ import { fileURLToPath } from 'node:url';
 import { io, type Socket } from 'socket.io-client';
 import { Bot } from '../server/botclient';
 import { MINI_INFO } from '../shared/games';
+import { ackState } from '../shared/netdelta';
 import type { GameLive, GameMeta, MiniKind } from '../shared/types';
 
 // ------------------------------------------------------------------ Parameter
@@ -297,6 +300,8 @@ class Acc {
   tvOther = new Map<string, { n: number; bytes: number }>();
   /** Mess-Handy: verbindet wie ein Handy, tritt aber nicht bei – bekommt genau die Sendungen an alle Handys */
   probeDown = 0;
+  /** Mess-Handy hoch: Bestätigungen der Stände (`state:ack`, Flusskontrolle Ticket 6) – wie jedes echte Handy */
+  probeUp = 0;
   probeState: number[] = [];
   priv: number[] = [];
   phones = new Map<string, PhoneAcc>();
@@ -368,6 +373,8 @@ obs.on('connect', () => obs.emit('host:hello'));
 obs.on('host:info', (i: { local: boolean }) => (local = !!i.local));
 obs.on('meta', (m: GameMeta) => (meta = m));
 obs.on('state', (l: GameLive) => {
+  // Wie der echte TV: jeden Stand bestätigen (Flusskontrolle, Ticket 6)
+  ackState(obs, l);
   live = l;
   liveAt = Date.now();
   setBucket(bucketOf(l));
@@ -410,6 +417,8 @@ hookBytes(
 // Mess-Handy (Lasttest-Ticket 3): Handys bekommen eine schlankere Fassung des Stands als TV und Bots. Diese Verbindung
 // tritt nicht bei (zählt also nicht als Spieler), bekommt aber genau das, was der Raum an alle Handys schickt.
 const probe = io(URL, { transports: ['websocket'], forceNew: true });
+// Wie ein echtes Handy: jeden Stand bestätigen (Flusskontrolle, Ticket 6) – die Bytes zählen bei „Handy ↑“ mit
+probe.on('state', (l: GameLive) => ackState(probe, l));
 hookBytes(
   probe,
   (ev, bytes, p) => {
@@ -421,7 +430,10 @@ hookBytes(
       if (bytes > a.big.phone.b) a.big.phone = { b: bytes, raw: String(p.data) };
     }
   },
-  () => {},
+  (_ev, bytes) => {
+    const a = acc();
+    if (a) a.probeUp += bytes;
+  },
 );
 // Antwortzeit des Servers: alle 250 ms `time:ping` (der Server antwortet sofort – Verzögerung = Event-Loop + Netz)
 setInterval(() => {
@@ -728,7 +740,8 @@ function rows(r: Run): Row[] {
       tvKBs: kb(a.tvDown / s),
       phoneKBs: kb(down.reduce((x, y) => x + y, 0) / Math.max(1, down.length)),
       phoneKBsMax: kb(Math.max(0, ...down)),
-      phoneUpKBs: kb(phones.reduce((x, p) => x + p.up, 0) / Math.max(1, phones.length) / s),
+      // Eingaben eines Bots + Bestätigungen der Stände (Mess-Handy; Bots bestätigen nicht)
+      phoneUpKBs: kb((phones.reduce((x, p) => x + p.up, 0) / Math.max(1, phones.length) + a.probeUp) / s),
       srvCpu: a.srvMs ? r1((a.srvTicks / CLK_TCK / (a.srvMs / 1000)) * 100) : null,
       rss: dist(a.rss),
       lagP99: lags.length ? r1(pct(lags.map((l) => l.p99), 0.5)) : null,

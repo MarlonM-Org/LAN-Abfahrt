@@ -2624,7 +2624,17 @@ export interface GameLive {
   /** Trinkspiel läuft */
   drinkActive: boolean;
   arcadeActive: boolean;
+  /**
+   * Spielbrett – nur in Phase `board` (Lasttest-Ticket 1: ≈ 5 KB, gelesen nur von Brett-Szene, Brett-Screens und Bots auf
+   * dem Brett). Während Regelkarte, Minispiel und Ergebnis einer Party null – dort zählt `partyActive`.
+   */
   board: BoardState | null;
+  /**
+   * Laufende Nummer des Stands (Lasttest-Ticket 6, Flusskontrolle): TV und Handys bestätigen sie mit `state:ack`.
+   * Wer mit `FLOW_WINDOW` Ständen im Rückstand ist (WLAN-Loch, App im Hintergrund), bekommt keine weiteren – nach der
+   * Bestätigung gleich den neuesten (server/room.ts).
+   */
+  stateSeq?: number;
   /** Laufendes Minispiel – in Phase `intro` mit `intro.warm` das Übungsspiel der Aufwärmrunde */
   mini: MiniSnapshot | null;
   /**
