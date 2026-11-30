@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30T12:31+00:00",
+  "updated": "2026-11-30T12:50+00:00",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
@@ -10,7 +10,7 @@
       "type": "in Arbeit · Claude",
       "kind": null,
       "title": "Neues Spiel: Bombenentschärfer",
-      "detail": "Koop-Rätsel: einer sieht die Bombe, die anderen haben das Handbuch auf dem Handy (à la Keep Talking)",
+      "detail": "fertig auf dem Branch, kommt mit dem nächsten PR · Koop-Rätsel: einer sieht die Bombe, die anderen haben das Handbuch auf dem Handy (à la Keep Talking)",
       "branch": "claude/magical-faraday-f881v6",
       "since": "2026-11-30"
     },
@@ -18,7 +18,7 @@
       "type": "in Arbeit · Claude",
       "kind": null,
       "title": "Neues Spiel: Blitz-Chaos",
-      "detail": "5-Sekunden-Mikrospiele am Handy, alle gleichzeitig, 3 Leben (à la WarioWare)",
+      "detail": "fertig auf dem Branch, kommt mit dem nächsten PR · 5-Sekunden-Mikrospiele am Handy, alle gleichzeitig, 3 Leben (à la WarioWare)",
       "branch": "claude/magical-faraday-f881v6",
       "since": "2026-11-30"
     },
@@ -35,6 +35,22 @@
       "kind": null,
       "title": "Text-Diät Stufe 4: Hinweise im Spiel",
       "detail": "Banner und Ergebnis-Texte kürzen, Icons/Pfeile/Sprecher statt Text",
+      "branch": "claude/magical-faraday-f881v6",
+      "since": "2026-11-30"
+    },
+    {
+      "type": "in Arbeit · Claude",
+      "kind": null,
+      "title": "Neues Spiel: Heiße Kartoffel",
+      "detail": "Glühende Kartoffel per Wisch an den Nachbarn weitergeben, bevor sie platzt (aus der alten Roadmap „Sonnencreme-Kartoffel“)",
+      "branch": "claude/magical-faraday-f881v6",
+      "since": "2026-11-30"
+    },
+    {
+      "type": "in Arbeit · Claude",
+      "kind": null,
+      "title": "Lasttest (lokal) + Netz-Robustheit",
+      "detail": "12 Bots, Paketgrößen und -raten, Server-CPU/Speicher, Reconnect-Szenarien automatisiert; Messung mit echten Handys bleibt für Marlon",
       "branch": "claude/magical-faraday-f881v6",
       "since": "2026-11-30"
     }
@@ -84,7 +100,7 @@
       "size": "S–M",
       "kind": null,
       "title": "Lasttest 12 Handys + Netz-Robustheit (freigegeben)",
-      "detail": "Bots über echtes WLAN statt localhost (zweiter Rechner oder Handys als Bot-Clients), 12 Spieler in Bomben-Arena, Smash, Kart, Igel und einer Party: Paketgrößen und -raten messen (Review-Werte als Vergleich: Arena ≈ 6 KB/Snapshot bei 20 Hz), Reconnect-Szenarien (Bildschirm aus, App-Wechsel, WLAN-Loch 2 s / 10 s / 60 s) automatisiert mit Playwright, CPU/Speicher des Servers über 2 Stunden; Ergebnis als Tabelle in docs/, gefundene Hänger als eigene Tickets.",
+      "detail": "← Claude (lokaler, automatisierter Teil). Bots über echtes WLAN statt localhost (zweiter Rechner oder Handys als Bot-Clients), 12 Spieler in Bomben-Arena, Smash, Kart, Igel und einer Party: Paketgrößen und -raten messen (Review-Werte als Vergleich: Arena ≈ 6 KB/Snapshot bei 20 Hz), Reconnect-Szenarien (Bildschirm aus, App-Wechsel, WLAN-Loch 2 s / 10 s / 60 s) automatisiert mit Playwright, CPU/Speicher des Servers über 2 Stunden; Ergebnis als Tabelle in docs/, gefundene Hänger als eigene Tickets.",
       "prio": 8
     },
     {
