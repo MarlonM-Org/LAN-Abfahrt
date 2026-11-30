@@ -9,7 +9,7 @@
     {
       "type": "in Arbeit · Claude",
       "kind": null,
-      "title": "Eigener Stil pro Spiel: Text-Paket + 33 neue Kulissen – fertig, wartet auf Merge",
+      "title": "Eigener Stil pro Spiel: Text-Paket + 30 neue Kulissen – fertig, wartet auf Merge",
       "detail": "Texte: Teamnamen „Team Gelb/Team Blau“, Titel ohne Urlaubs-Vorsilbe (Chaos-Cockpit 🚀, Phantom-Jagd, Minigolf, Mäxchen, Garagen-Band, Mord im Herrenhaus, Verräter in der Villa 🕯️, Werwölfe im Dorf), Rollen (Gast, Dorfbewohner, Phantom), Items (Bombe/Krähe, Holzschild/Farbbeutel-Pfeil, Nudelholz/Korkenpistole/Kerzenleuchter, Angler/Reiher, Gartenmöbel, Bergsachen), Spielbrett „Gartenfest“ mit Kiosk und Schutzschild, Songtitel, Inhaltslisten. Kulissen: Bowlingcenter der 70er, Dorfplatz Provence (Boule), englischer Pub (Darts), Schwarzlicht-Minigolf, Flutlicht-Stadion (Kopfball), Streetball-Hinterhof (Kopf-Korb), Neon-Arena (Auto-Fußball), Festival-Zeltplatz (Flunkyball), Silvester auf dem Dach (Sektkorken), 80er-Quizshow (Schätzkönig), Stammtisch (Mäxchen), Lagerfeuer (Wer war’s?), Bahnhofshalle (Tourist), Raumfrachter (Chaos-Cockpit), Garagen-Proberaum (Band), Comedy-Club (Sprüche-Duell), Schilfteich im Morgennebel (Ententeich), Schlossgarten bei Nacht (Phantom-Jagd), Funkerbude (Funkfrequenz), Koi-Teich (Sumo), Herrenhaus bei Gewitter (Mord/Verräter), Landhaus (Versteckspiel), Maskenball im Schloss (Spion), Burgruine + Baumhaus-Dorf (Bogen), Bergfluss (SUP), Alpen-Baustelle (Wackelturm), Neon-City + Bergpass (Kart), Reihenhaus-Einfahrt (Kofferpacken). Alle Tests grün.",
       "branch": "claude/magical-faraday-f881v6",
       "since": "2026-11-29"
@@ -991,7 +991,7 @@
       "status": "umgesetzt"
     },
     {
-      "title": "Strand-Thema nicht mehr übergreifend – jedes Spiel und jede Karte mit eigenem Stil – Bomben-Arena und Fallen-Parcours (#127), Smash-Bühnen (#128), dazu Texte und 33 Kulissen fertig auf dem Branch (wartet auf Merge)",
+      "title": "Strand-Thema nicht mehr übergreifend – jedes Spiel und jede Karte mit eigenem Stil – Bomben-Arena und Fallen-Parcours (#127), Smash-Bühnen (#128), dazu Texte und 30 Kulissen fertig auf dem Branch (wartet auf Merge)",
       "status": "in Arbeit"
     },
     {
