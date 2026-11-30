@@ -303,7 +303,8 @@ const BERG = makeBoard({
   teleport: { fields: [4, 16], name: 'Seilbahn', icon: '🚡', desc: 'zur anderen Station – Tal ↔ Gipfel' },
   firstBar: [5, 8],
   panel: { x1: 120, x2: 88, y: 100 },
-  planExtraMin: 0,
+  // Die Gabelung liegt früh (Feld 8): im Schnitt rund eine Entscheidung mehr pro Runde als im Gartenfest
+  planExtraMin: 0.1,
 });
 
 export const BOARDS: Record<BoardId, BoardDef> = { garten: GARTEN, hafen: HAFEN, berg: BERG };
