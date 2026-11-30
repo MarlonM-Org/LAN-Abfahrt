@@ -4,13 +4,15 @@ import { WORLD } from '../../shared/flunky';
 import { TURM, turmCellOffsets, turmCom } from '../../shared/games';
 import { C } from '../art/palette';
 import { heart } from '../art/objects';
-import { paintSky, paintWater } from '../art/ground';
-import { gustStreak, summitCross, turmPiece } from '../art/turm';
+import { Pix } from '../art/pix';
+import { gustStreak, turmPiece } from '../art/turm';
+import { type AlpenPlan, GONDOLA_H, WATER_DROP, cableY, cow, craneLoad, gondola, hazed, paintAlpen, paintLakeFront, planAlpen, summitCross } from '../art/turmAlpen';
 import { bus, getState, playerById } from './store';
 import { pcol } from './playerColor';
 import { GOLD, background, ensureTex, ink, panel, txt } from './ui';
 import { Juice } from './juice';
 import { sfx } from './sfx';
+import { clouds, sway, twinkle } from './ambient';
 
 const B = TURM.BLOCK;
 const HUD = 22;
@@ -73,6 +75,8 @@ interface Sprite {
   tx: number;
   ty: number;
   ta: number;
+  /** Schon im See gelandet (Platsch gespielt) */
+  wet: boolean;
 }
 
 interface LaneView {
@@ -84,7 +88,30 @@ interface LaneView {
   lostSeq: number;
   key: string;
   gustAt: number;
+  /** Zeitpunkt des letzten Platschers (sonst platscht der Verlust-Zähler noch einmal) */
+  splashAt: number;
 }
+
+/** Materialseilbahn: pendelt ab und zu mit Baumaterial zwischen den Bergflanken */
+interface Gondola {
+  img: Phaser.GameObjects.Image;
+  cable: NonNullable<AlpenPlan['cable']>;
+  /** Fortschritt der Fahrt 0–1 (nur wenn `wait` ≤ 0) */
+  t: number;
+  dir: 1 | -1;
+  /** ms bis zur nächsten Fahrt */
+  wait: number;
+  load: number;
+}
+
+/** Grasende Kuh mit Glocke */
+interface Cow {
+  img: Phaser.GameObjects.Image;
+  up: boolean;
+  next: number;
+}
+
+const GONDOLA_MS = 17000;
 
 export class TurmScene extends Phaser.Scene {
   private views = new Map<string, LaneView>();
@@ -101,6 +128,8 @@ export class TurmScene extends Phaser.Scene {
   /** Pro Bahn: letztes aktives Teil, Platz, Böe, eingefroren (für Effekte) */
   private laneFx = new Map<string, { active: number | null; place: number; gust: number; frozen: boolean }>();
   private lastSub = '';
+  private gondola: Gondola | null = null;
+  private cow: Cow | null = null;
 
   constructor() {
     super('turm');
@@ -113,6 +142,8 @@ export class TurmScene extends Phaser.Scene {
     this.hudKey = '';
     this.laneFx.clear();
     this.lastSub = '';
+    this.gondola = null;
+    this.cow = null;
     this.juice = new Juice(this, { depth: 900 });
     this.g = this.add.graphics().setDepth(5);
     this.fg = this.add.graphics().setDepth(12);
@@ -133,35 +164,41 @@ export class TurmScene extends Phaser.Scene {
     const s = geo.s;
     this.cell = Phaser.Math.Clamp(Math.round(B * s), 4, 16);
     const platW = Math.round(TURM.PLATFORM_W * B * s);
-    const rows = new Set(geo.lanes.map((l) => l.baseY));
-    background(this, `turm_${n}_${st.lanes.map((l, i) => pcol(l.id, i).index).join('.')}`, WORLD.W, WORLD.H, (p) => {
-      paintSky(p, 0, 0, WORLD.W, WORLD.H, ['#7cc4f0', '#a8dcf5', '#d6effa', '#fbe7bd']);
-      p.disc(420, 40, 14, '#fff1b0').disc(420, 40, 11, '#ffe27a');
-      for (const baseY of rows) {
-        const lane = geo.lanes.find((l) => l.baseY === baseY)!;
-        const rowBottom = lane.labelY + LABEL;
-        paintWater(p, 0, baseY + 3, WORLD.W, rowBottom - baseY - 3, 900 + baseY);
-        for (let x = 0; x < WORLD.W; x += 2) p.px(x, baseY + 3, C.foam);
-        // Namensleiste: Sandstreifen
-        p.rect(0, lane.labelY, WORLD.W, LABEL, C.sand).hline(0, lane.labelY, WORLD.W, C.sandDark);
-      }
-      geo.lanes.forEach((l, i) => {
-        const x0 = l.cx - platW / 2;
-        // Steg: Planke + Pfähle ins Wasser
-        p.rect(x0, l.baseY, platW, Math.max(3, Math.round(B * s * 0.6)), C.wood);
-        p.hline(x0, l.baseY, platW, C.woodLight).hline(x0, l.baseY + Math.max(3, Math.round(B * s * 0.6)) - 1, platW, C.woodDarker);
-        for (const px of [x0 + 1, x0 + platW / 2 - 1, x0 + platW - 3]) p.rect(px, l.baseY + 3, 2, l.labelY - l.baseY - 3, C.woodDark);
-        // Ziellinie (gestrichelt)
+    // Alpen-Kulisse je Reihe: Felsplateaus im Bergsee, Alm, Tannen, Bergpanorama, Seilbahn
+    const rowsBy = new Map<number, number[]>();
+    geo.lanes.forEach((l, i) => rowsBy.set(l.baseY, [...(rowsBy.get(l.baseY) ?? []), i]));
+    const rowIdx = [...rowsBy.values()];
+    const plan = planAlpen(
+      rowIdx.map((ids, ri) => {
+        const l0 = geo.lanes[ids[0]];
+        return { y0: ri === 0 ? 0 : l0.top, baseY: l0.baseY, labelY: l0.labelY, lanes: ids.map((i) => ({ cx: geo.lanes[i].cx, laneW: geo.lanes[i].laneW })) };
+      }),
+      platW,
+      LABEL,
+    );
+    background(this, `turmAlp_${n}`, WORLD.W, WORLD.H, (p) => {
+      paintAlpen(p, plan);
+      geo.lanes.forEach((l) => {
+        // Ziellinie: rot-weiß wie eine Wegmarkierung, mit leichtem Schatten (auch vor Schnee lesbar)
         const gy = Math.round(l.baseY - TURM.GOAL * B * s);
         const half = Math.round((l.laneW - 8) / 2);
-        for (let x = l.cx - half; x < l.cx + half; x += 6) p.rect(x, gy, 3, 1, x % 12 < 6 ? C.red : C.white);
+        for (let x = l.cx - half; x < l.cx + half; x += 6) p.rect(x, gy, 3, 1, x % 12 < 6 ? C.red : C.white).rect(x, gy + 1, 3, 1, 'rgba(40,52,74,0.35)');
         // Bahn-Trenner
-        if (l.cx - l.laneW / 2 > 1) for (let y = l.top + 2; y < l.labelY; y += 4) p.px(Math.round(l.cx - l.laneW / 2), y, 'rgba(255,255,255,0.45)');
-        // Farbmarke der Bahn
-        p.rect(l.cx - l.laneW / 2 + 2, l.labelY + 2, 3, LABEL - 4, pcol(st.lanes[i]?.id, i).hex);
+        if (l.cx - l.laneW / 2 > 1) for (let y = l.top + 2; y < l.labelY - WATER_DROP; y += 4) p.px(Math.round(l.cx - l.laneW / 2), y, 'rgba(255,255,255,0.5)');
       });
     });
-    const crossKey = ensureTex(this, 'summitCross', summitCross);
+    // Vordergrund: Wasserkante (dahinter versinken heruntergefallene Teile) + Steg mit Farbmarken
+    const fgKey = ensureTex(this, `turmAlpFg_${n}_${st.lanes.map((l, i) => pcol(l.id, i).index).join('.')}`, () => {
+      const p = new Pix(WORLD.W, WORLD.H);
+      paintLakeFront(p, plan, (ri, li) => {
+        const i = rowIdx[ri][li];
+        return pcol(st.lanes[i]?.id, i).hex;
+      });
+      return p;
+    });
+    this.add.image(0, 0, fgKey).setOrigin(0, 0).setDepth(11);
+    this.ambient(plan);
+    const crossKey = ensureTex(this, 'turm_summitCross', summitCross);
     geo.lanes.forEach((l, i) => {
       const gy = Math.round(l.baseY - TURM.GOAL * B * s);
       this.add.image(Math.round(l.cx + (l.laneW - 8) / 2 - 6), gy + 1, crossKey).setOrigin(0.5, 1).setScale(s < 0.45 ? 0.5 : 1).setDepth(4);
@@ -172,8 +209,81 @@ export class TurmScene extends Phaser.Scene {
       const info = ink(this, l.cx + 2, l.labelY + 11, '').setDepth(20);
       const hearts: Phaser.GameObjects.Image[] = [];
       const badge = txt(this, l.cx, l.top + 8, '', { size: 16, color: GOLD }).setDepth(30);
-      this.views.set(lane.id, { sprites: new Map(), name, info, hearts, badge, lostSeq: lane.lostSeq, key: '', gustAt: 0 });
+      this.views.set(lane.id, { sprites: new Map(), name, info, hearts, badge, lostSeq: lane.lostSeq, key: '', gustAt: 0, splashAt: -1e9 });
     });
+  }
+
+  /** Bewegte Kleinigkeiten in der Kulisse: Wolken, Funkeln auf dem See, Seilbahn, Kranlast, Kuh */
+  private ambient(plan: AlpenPlan) {
+    const top = plan.rows[0];
+    clouds(this, { n: 3, y: [top.y0 + top.F * 0.12, top.y0 + top.F * 0.36], depth: -960, alpha: 0.85 });
+    for (const row of plan.rows) twinkle(this, { n: 7, y: [row.shoreY + 4, row.labelY - WATER_DROP - 2], color: 0xffffff, depth: -950, w: 2 });
+    if (plan.cable) {
+      const img = this.add.image(0, 0, ensureTex(this, 'turm_gondola0', () => gondola(0))).setOrigin(0.5, 1.5 / GONDOLA_H).setDepth(-900).setVisible(false);
+      this.gondola = { img, cable: plan.cable, t: 0, dir: -1, wait: 4000 + Math.random() * 6000, load: Math.floor(Math.random() * 3) };
+    }
+    if (plan.craneTip) {
+      const key = ensureTex(this, `turm_craneLoad${plan.craneHaze}`, () => hazed(craneLoad(), plan.craneHaze));
+      const load = this.add.image(plan.craneTip.x, plan.craneTip.y, key).setOrigin(0.5, 0).setDepth(-900);
+      sway(this, [load], { angle: 2.5, ms: 2600 });
+    }
+    if (plan.cow) {
+      ensureTex(this, 'turm_cow1', () => cow(1));
+      const img = this.add.image(plan.cow.x, plan.cow.y + 2, ensureTex(this, 'turm_cow0', () => cow(0))).setOrigin(5 / 12, 1).setDepth(-900);
+      this.cow = { img, up: false, next: 2000 + Math.random() * 3000 };
+    }
+  }
+
+  /** Seilbahn fahren lassen: anfahren, pendeln, abbremsen – dann eine Weile Pause */
+  private rideGondola(dt: number) {
+    const gd = this.gondola;
+    if (!gd) return;
+    if (gd.wait > 0) {
+      gd.wait -= dt;
+      if (gd.wait > 0) return;
+      gd.t = 0;
+      gd.dir = gd.dir > 0 ? -1 : 1;
+      gd.load = (gd.load + 1) % 3;
+      gd.img.setTexture(ensureTex(this, `turm_gondola${gd.load}`, () => gondola(gd.load))).setVisible(true);
+    }
+    gd.t = Math.min(1, gd.t + dt / GONDOLA_MS);
+    const e = 0.5 - 0.5 * Math.cos(Math.PI * gd.t);
+    const a = gd.cable.x0 + 6;
+    const b = gd.cable.x1 - 6;
+    const x = gd.dir > 0 ? a + (b - a) * e : b - (b - a) * e;
+    // Beim Anfahren hängt die Last zurück, beim Bremsen schwingt sie vor – dazu leichtes Pendeln
+    const ang = gd.dir * 7 * Math.sin(2 * Math.PI * gd.t) + 1.5 * Math.sin(this.time.now / 480);
+    gd.img.setPosition(Math.round(x), Math.round(cableY(gd.cable, x))).setAngle(ang).setAlpha(Math.min(1, gd.t * 14, (1 - gd.t) * 14));
+    if (gd.t >= 1) {
+      gd.img.setVisible(false);
+      gd.wait = 16000 + Math.random() * 14000;
+    }
+  }
+
+  /** Kuh hebt ab und zu den Kopf – manchmal bimmelt dabei leise die Glocke */
+  private grazeCow(dt: number) {
+    const c = this.cow;
+    if (!c) return;
+    c.next -= dt;
+    if (c.next > 0) return;
+    c.up = !c.up;
+    c.img.setTexture(c.up ? 'turm_cow1' : 'turm_cow0');
+    c.next = c.up ? 1400 + Math.random() * 2200 : 3500 + Math.random() * 6000;
+    if (c.up && Math.random() < 0.45) {
+      sfx('catch', { x: c.img.x, pitch: 0.6, vol: 0.1 });
+      sfx('catch', { x: c.img.x, pitch: 0.56, vol: 0.07, delay: 0.34 });
+    }
+  }
+
+  /** Teil fällt in den See: Spritzer, Ring auf dem Wasser, Platsch */
+  private splash(view: LaneView, lay: LaneLayout, x: number) {
+    const y = lay.labelY - WATER_DROP;
+    const cx = Math.round(Phaser.Math.Clamp(x, lay.cx - lay.laneW / 2 + 4, lay.cx + lay.laneW / 2 - 4));
+    view.splashAt = this.time.now;
+    this.juice.burst(cx, y, 'splash', 12);
+    const ring = this.add.ellipse(cx, y + 1, 10, 3).setStrokeStyle(1, 0xe9f8fa, 0.95).setDepth(12);
+    this.tweens.add({ targets: ring, scaleX: 2.6, scaleY: 1.3, alpha: 0, duration: 650, ease: 'Quad.Out', onComplete: () => ring.destroy() });
+    sfx('splash', { x: cx, vol: 0.85 });
   }
 
   private texFor(shape: number, v: number) {
@@ -190,7 +300,7 @@ export class TurmScene extends Phaser.Scene {
         .setOrigin(com.x / com.cols, com.y / com.rows)
         .setScale((B * this.geo!.s) / this.cell)
         .setDepth(10);
-      sp = { img, x, y, a, tx: x, ty: y, ta: a };
+      sp = { img, x, y, a, tx: x, ty: y, ta: a, wet: false };
       view.sprites.set(id, sp);
     }
     sp.tx = x;
@@ -221,8 +331,10 @@ export class TurmScene extends Phaser.Scene {
       if (fx.active !== null && fx.active !== (a?.id ?? null) && st.sub === 'play') {
         const sp = view.sprites.get(fx.active);
         if (sp && p.some((_, k) => k % 6 === 0 && p[k] === fx.active)) {
-          sfx('bonk', { x: sp.tx, pitch: 1.1 + Math.random() * 0.3, vol: 0.45 });
-          this.juice.burst(sp.tx, sp.ty + 4, 'wood', 4);
+          // Bahn-Koordinaten → Bildschirm (sonst flogen die Späne oben links aus dem Bild)
+          const sx = lay.cx + sp.tx * geo.s;
+          sfx('bonk', { x: sx, pitch: 1.1 + Math.random() * 0.3, vol: 0.45 });
+          this.juice.burst(sx, lay.baseY - sp.ty * geo.s + 4, 'wood', 4);
         }
       }
       if (lane.place && !fx.place) {
@@ -242,20 +354,21 @@ export class TurmScene extends Phaser.Scene {
       for (const [id, sp] of view.sprites) {
         if (seen.has(id)) continue;
         view.sprites.delete(id);
+        // Vom Server entfernt, bevor es sichtbar eingetaucht ist → jetzt platschen
+        if (!sp.wet && sp.ty < -B) {
+          sp.wet = true;
+          this.splash(view, lay, lay.cx + sp.tx * geo.s);
+        }
         this.tweens.add({ targets: sp.img, alpha: 0, y: sp.img.y + 10, duration: 400, onComplete: () => sp.img.destroy() });
       }
-      // Teil verloren → Platsch + "-♥"
+      // Teil verloren → "-1" + Krachen (der Platsch kommt beim Eintauchen, sonst hier)
       if (lane.lostSeq !== view.lostSeq) {
         view.lostSeq = lane.lostSeq;
-        const splash = this.add.circle(lay.cx, lay.baseY + 8, 3, 0xeaf8ff, 0.9).setDepth(15);
-        this.tweens.add({ targets: splash, scale: 3, alpha: 0, duration: 500, onComplete: () => splash.destroy() });
         const minus = txt(this, lay.cx, lay.baseY - 30, '-1', { color: C.red }).setDepth(40);
         this.tweens.add({ targets: minus, y: minus.y - 18, alpha: 0, duration: 900, onComplete: () => minus.destroy() });
-        // Einsturz: Krachen + Platsch
         this.juice.shake(1);
-        this.juice.burst(lay.cx, lay.baseY + 6, 'splash', 10);
         sfx('crack', { x: lay.cx, pitch: 0.8 });
-        sfx('splash', { x: lay.cx, delay: 0.15 });
+        if (this.time.now - view.splashAt > 1500) this.splash(view, lay, lay.cx);
       }
       this.updateLabel(lane, view, lay, geo.s);
     });
@@ -396,15 +509,23 @@ export class TurmScene extends Phaser.Scene {
     const g = this.g;
     g.clear();
     this.fg.clear();
+    this.rideGondola(dtMs);
+    this.grazeCow(dtMs);
     st.lanes.forEach((lane, i) => {
       const view = this.views.get(lane.id);
       const lay = geo.lanes[i];
       if (!view || !lay) return;
+      const water = lay.labelY - WATER_DROP;
       for (const sp of view.sprites.values()) {
         sp.x += (sp.tx - sp.x) * k;
         sp.y += (sp.ty - sp.y) * k;
         sp.a += Phaser.Math.Angle.Wrap(sp.ta - sp.a) * k;
         this.place(sp, lay.cx + sp.x * s, lay.baseY - sp.y * s);
+        // Taucht in den See ein (Schwerpunkt unter der Wasserlinie)
+        if (!sp.wet && lay.baseY - sp.y * s > water + 1) {
+          sp.wet = true;
+          this.splash(view, lay, lay.cx + sp.x * s);
+        }
       }
       // Bestmarke
       const color = pcol(lane.id, i).num;
@@ -415,7 +536,7 @@ export class TurmScene extends Phaser.Scene {
         for (let x = lay.cx - half; x < lay.cx + half; x += 4) g.fillRect(Math.round(x), by, 2, 1);
       }
       // Fall-Vorschau (wie der Schatten bei Tricky Towers): blasse Spalten unter jeder Zellspalte bis zur
-      // Landestelle + Umriss des Teils dort. Fällt es ins Meer, sind die Spalten rötlich.
+      // Landestelle + Umriss des Teils dort. Fällt es in den See, sind die Spalten rötlich.
       const a = lane.active;
       const sp = a && view.sprites.get(a.id);
       if (a && sp && st.sub === 'play') this.drawGuide(a, sp, lay, s);

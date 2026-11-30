@@ -132,18 +132,6 @@ export function turmPiece(shape: number, v: number, cell: number): Pix {
   return p;
 }
 
-/** Gipfelkreuz mit Fähnchen (Ursprung: Fuß unten Mitte) */
-export function summitCross(): Pix {
-  const p = new Pix(15, 20);
-  p.rect(6, 2, 3, 18, C.woodDark).rect(2, 6, 11, 3, C.woodDark);
-  p.overlayOn(() => p.vline(6, 2, 18, C.woodLight).hline(2, 6, 11, C.woodLight));
-  p.outline(C.outline);
-  const out = new Pix(22, 21);
-  out.draw(p, 0, 0);
-  out.map(9, 1, ['rrrrrr', 'rWWrr.', 'rrrr..'], { r: C.red, W: C.white });
-  return out;
-}
-
 /** Kleine Windböen-Schliere */
 export function gustStreak(): Pix {
   const p = new Pix(18, 7);
