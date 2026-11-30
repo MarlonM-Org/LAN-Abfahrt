@@ -14,6 +14,7 @@ import { Juice } from './juice';
 import { SelectionPanel } from './selectionPanel';
 import { SnapBuffer, lerpJump } from './interp';
 import { type SfxName, type SfxOpts, sfx } from './sfx';
+import { addOnboardingBadge, onboardingLabel } from './onboardingBadge';
 
 /** Bis 8 Spieler: 2 Reihen à 4; ab 9 Spielern: 2 Reihen à 6 im Zickzack (Platz für 12) */
 const SLOTS = 8;
@@ -296,7 +297,7 @@ export class LobbyScene extends Phaser.Scene {
     const scores = scored ? new Map(s.session.rows.map((r) => [r.id, r])) : null;
     const key =
       s.mode +
-      players.map((p) => `${p.id}${p.connected}${p.isVip}${p.name}${JSON.stringify(p.look)}${p.connected ? '' : offMin(p)}`).join('|') +
+      players.map((p) => `${p.id}${p.connected}${p.isVip}${p.onboarding ? '🎓' : ''}${p.name}${JSON.stringify(p.look)}${p.connected ? '' : offMin(p)}`).join('|') +
       (s.showBoard ? `S${JSON.stringify(s.session)}` : scores ? `P${s.session.rows.map((r) => `${r.id}:${r.rank}:${r.points}`).join('|')}` : '');
     if (key === this.renderedPlayers) return;
     this.renderedPlayers = key;
@@ -328,10 +329,13 @@ export class LobbyScene extends Phaser.Scene {
       const img = f.getData('img') as Phaser.GameObjects.Image;
       this.tweens.add({ targets: img, y: -3, duration: 380 + i * 41, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       this.playerLayer.add(f);
+      // Macht am Handy gerade die Handy-Übung → Sprechblase mit Doktorhut + „übt noch“ (onboardingBadge.ts)
+      if (p.onboarding) addOnboardingBadge(this, f, 2);
       this.playerLayer.add(nameTag(this, x, y + 4, p.name.slice(0, 8)));
       if (p.isVip) this.playerLayer.add(this.crown(x, y - 59));
       // Offline: grau + Hinweis (nach ein paar Minuten fliegt er automatisch raus)
       if (!p.connected) this.playerLayer.add(txt(this, x, y + 19, offMin(p) ? `offline ${offMin(p)}m` : 'offline', { color: '#ff8aa8' }));
+      else if (p.onboarding) this.playerLayer.add(onboardingLabel(this, x, y + 19));
       else if (scores) {
         const r = scores.get(p.id);
         const lead = r?.rank === 1 && r.points > 0;
@@ -366,6 +370,7 @@ export class LobbyScene extends Phaser.Scene {
       const x = prev?.x ?? f?.[0] ?? slots[i].x;
       const y = prev?.y ?? f?.[1] ?? slots[i].y;
       const fig = figure(this, p.look, x, y, LOBBY.SCALE).setDepth(200 + y);
+      if (p.onboarding) addOnboardingBadge(this, fig, LOBBY.SCALE);
       const tag = nameTag(this, x, y + 2, p.name.slice(0, 8), undefined, tagW).setDepth(340 + y / 10);
       const board = (tag.list[0] as Phaser.GameObjects.Image).width;
       let ptsW = 0;

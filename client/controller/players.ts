@@ -18,7 +18,7 @@ const visiblePlayers = (): PlayerPublic[] => store.state?.players.filter((p) => 
 
 const offlineMs = (p: PlayerPublic) => (p.offlineMs ?? 0) + (performance.now() - stateAt);
 
-const statusText = (p: PlayerPublic) => (p.connected ? (p.bot ? 'Bot' : 'online') : offlineLabel(offlineMs(p)));
+const statusText = (p: PlayerPublic) => (p.connected ? (p.bot ? 'Bot' : p.onboarding ? '🎓 übt noch' : 'online') : offlineLabel(offlineMs(p)));
 
 function kick(p: PlayerPublic) {
   if (!confirm(`${p.name} wirklich aus der Runde entfernen?`)) return;
@@ -49,7 +49,7 @@ function fillList(list: HTMLElement, players: PlayerPublic[], kickable: (p: Play
 }
 
 const listKey = (players: PlayerPublic[], vip: boolean) =>
-  `${vip}|${activeColorMode()}|${players.map((p) => `${p.id}${p.name}${p.connected}${p.isVip}${p.connected ? '' : statusText(p)}`).join('|')}`;
+  `${vip}|${activeColorMode()}|${players.map((p) => `${p.id}${p.name}${p.connected}${p.isVip}${p.onboarding ? '🎓' : ''}${p.connected ? '' : statusText(p)}`).join('|')}`;
 
 /**
  * Spielerliste für die Lobby. Gibt Element + Updater zurück; die Liste wird nur neu gebaut,

@@ -10,6 +10,7 @@ import { lobbyPlayerList } from '../players';
 import { BOT_SKILLS, BOT_SKILL_LABEL } from '../../../shared/players';
 import { loadFavorites, toggleFavorite } from '../../favorites';
 import { sessionPanel } from './leaderboard';
+import { onboardingButton } from '../onboarding';
 import { farbsichtPanel, symbolHtml } from '../farbsicht';
 import { lobbyTabs, walkAvailable } from './lobbyWalk';
 
@@ -429,6 +430,8 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
     });
   });
   q(root, '[data-act=edit]').addEventListener('click', onEdit);
+  // Handy-Übung für neue Gäste jederzeit wieder (onboarding.ts)
+  q(root, '[data-act=edit]').after(onboardingButton());
   // Farbsicht (Farbenblind-Modus): eigenes Handy, VIP zusätzlich den Fernseher
   const farb = farbsichtPanel(vip);
   q(root, '.bot-row').before(farb.root);

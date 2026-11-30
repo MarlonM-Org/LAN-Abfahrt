@@ -74,6 +74,7 @@ import { initButtonHaptics } from './haptic';
 import { pickFunk } from './screens/funk';
 import { pickKugel, pickSkisprung, pickTeppich } from './screens/balance';
 import { pickBand } from './screens/band';
+import { onboardingScreen } from './onboarding';
 import { remapSnapshotColors } from '../../shared/farbsicht';
 import { syncPhoneColorMode } from './farbsicht';
 
@@ -294,6 +295,9 @@ function pickScreen(): Screen {
 
   switch (s.phase) {
     case 'lobby':
+      // Erster Beitritt dieses Handys: erst die kurze Handy-Übung (onboarding.ts), sonst das Lobby-Menü
+      const ob = onboardingScreen();
+      if (ob) return ob;
       // Arcade: Reiter „🕹️ Laufen“ – eigene Figur in der Halle am TV (vor einem Automaten stehen = Stimme)
       if (lobbyTab(vip) === 'walk') return [`lobby-walk-${vip}`, () => buildLobbyWalk(vip, render)];
       return [`lobby-${vip}-${s.mode}-${s.mode === 'arcade' && s.arcadeVote ? 'vote' : ''}`, () => buildLobby(vip, () => ((store.editing = true), render()), render)];
