@@ -159,16 +159,18 @@ export class SupGame implements MiniGame {
       byId.set(b.left, score(b));
       byId.set(b.right, score(b));
     }
+    const groups = groupByScore(this.ids, (id) => byId.get(id) ?? 0);
     this.timers.later(2500, () =>
       this.ctx.finish({
-        groups: groupByScore(this.ids, (id) => byId.get(id) ?? 0),
+        groups,
         details: Object.fromEntries(
           this.boards.flatMap((b) => {
-            const text = b.finished ? `im Ziel nach ${((b.finishMs ?? 0) / 1000).toFixed(1)}s` : `${Math.round((b.x / SUP.LENGTH) * 100)}% der Strecke`;
+            // 🏁 Zeit im Ziel bzw. 🛶 geschaffter Anteil der Strecke
+            const text = b.finished ? `🏁 ${((b.finishMs ?? 0) / 1000).toFixed(1)} s` : `🛶 ${Math.round((b.x / SUP.LENGTH) * 100)} %`;
             return [[b.left, text], [b.right, text]];
           }),
         ),
-        subtitle: 'Wer synchron paddelt, kommt weiter!',
+        subtitle: groups[0]?.length ? `🏆 ${groups[0].map((id) => this.ctx.nameOf(id)).join(' & ')} · synchron gepaddelt` : '🛶 Synchron paddeln gewinnt',
       }),
     );
   }
@@ -546,8 +548,8 @@ export class TidyGame implements MiniGame {
     this.timers.later(2500, () =>
       this.ctx.finish({
         groups: win ? groupByScore(this.ids, (id) => (teamOf(id) === win ? 1 : 0)) : [this.ids],
-        details: Object.fromEntries(this.ids.map((id) => [id, `${TEAM_INFO_SAFE[teamOf(id)]}: ${this.score[teamOf(id)]} Teile`])),
-        subtitle: solo ? `${this.score.A} Teile aufgeräumt!` : win ? `${TEAM_INFO_SAFE[win]} hat am meisten aufgeräumt!` : 'Unentschieden – beide gleich ordentlich!',
+        details: Object.fromEntries(this.ids.map((id) => [id, `${solo ? '' : `${TEAM_INFO_SAFE[teamOf(id)].replace('Team ', '')} `}🧹 ${this.score[teamOf(id)]} Teile`])),
+        subtitle: solo ? `🧹 ${this.score.A} Teile aufgeräumt!` : win ? `🏆 ${TEAM_INFO_SAFE[win]} ${this.score[win]}:${this.score[win === 'A' ? 'B' : 'A']}` : `🤝 ${this.score.A}:${this.score.B} – gleich ordentlich`,
         coins: win ? [10, 3] : [6],
       }),
     );

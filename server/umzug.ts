@@ -752,7 +752,7 @@ export class UmzugGame implements MiniGame {
       result = {
         groups,
         details,
-        subtitle: `${starTxt} – ${h.delivered.length} von ${h.delivered.length + h.left + h.brokenCount} Sachen im Laster${all ? ', nichts kaputt' : h.brokenCount ? `, ${h.brokenCount} zerbrochen` : ''}${h.bonus ? ` (+${h.bonus} Zeitbonus)` : ''}!`,
+        subtitle: `${starTxt} · 🚚 ${h.delivered.length}/${h.delivered.length + h.left + h.brokenCount}${all ? ' · nichts kaputt' : h.brokenCount ? ` · 💔 ${h.brokenCount}` : ''}${h.bonus ? ` · ⏱ +${h.bonus}` : ''}`,
         coins: groups.map((_, i) => Math.max(1, 3 + this.stars * 2 - i * 2)),
       };
     } else {
@@ -766,8 +766,8 @@ export class UmzugGame implements MiniGame {
         groups: win ? groupByScore(this.ids, (id) => (teamOf(id) === win ? 1 : 0)) : [this.ids],
         details,
         subtitle: win
-          ? `${TEAM_INFO[win].name} räumt schneller: ${score[win]}:${score[win === 'A' ? 'B' : 'A']}${A.score === B.score ? ' (mehr Sachen)' : ''}!`
-          : `Unentschieden – ${A.score}:${B.score}!`,
+          ? `🏆 ${TEAM_INFO[win].name} ${score[win]}:${score[win === 'A' ? 'B' : 'A']}${A.score === B.score ? ' · mehr Sachen' : ''}`
+          : `🤝 ${A.score}:${B.score}`,
         coins: win ? [10, 3] : [6],
       };
     }

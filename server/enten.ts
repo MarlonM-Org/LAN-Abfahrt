@@ -403,13 +403,13 @@ export class EntenGame implements MiniGame {
     const top = [...list].sort((a, b) => b[1].score - a[1].score)[0];
     const sharp = [...list].filter(([, p]) => p.shots >= 5).sort((a, b) => acc(b[1]) - acc(a[1]))[0];
     const subtitle = top
-      ? `${this.ctx.nameOf(top[0])} ist Teich-König!${sharp ? ` Beste Quote: ${this.ctx.nameOf(sharp[0])} (${acc(sharp[1])}%)` : ''}`
-      : 'Der Teich ist wieder ruhig.';
+      ? `🏆 ${this.ctx.nameOf(top[0])}${sharp ? ` · 🎯 beste Quote: ${this.ctx.nameOf(sharp[0])} ${acc(sharp[1])} %` : ''}`
+      : '🦆 Der Teich ist wieder ruhig';
     this.timers.later(2800, () => {
       this.timers.clear();
       this.ctx.finish({
         groups: groupByScore(this.ids, (id) => this.players.get(id)?.score ?? 0),
-        details: Object.fromEntries(list.map(([id, p]) => [id, `${p.score} Punkte · ${p.hits} Treffer (${acc(p)}%)`])),
+        details: Object.fromEntries(list.map(([id, p]) => [id, `⭐${p.score} · 🎯${p.hits} (${acc(p)}%)`])),
         subtitle,
       });
     });

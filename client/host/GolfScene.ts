@@ -11,6 +11,7 @@ import { Countdown, GOLD, LIGHT, RED_INK, ensureTex, ink, panel, tagName, txt } 
 import { Juice } from './juice';
 import { sfx } from './sfx';
 import { crowd, twinkle } from './ambient';
+import { introFacts } from './hinweis';
 
 /** Schwarzlicht-Halle: Textfarben auf den dunklen Neon-Tafeln */
 const N_PINK = '#ff6fb4';
@@ -488,15 +489,10 @@ export class GolfScene extends Phaser.Scene {
     if (!want) return;
     this.bg.setTexture(this.holeTex(0));
     this.intro.add(panel(this, 70, 58, 340, 150));
-    this.intro.add(ink(this, 240, 70, 'MINIGOLF', { size: 16, color: RED_INK }));
-    this.intro.add(
-      ink(
-        this,
-        240,
-        96,
-        `${st.holes} Löcher – alle putten gleichzeitig!\nHandy quer, vom Ball zurückziehen wie\neine Schleuder, loslassen = Schlag.\nBälle stoßen sich an! Schleim = +1,\nmax. ${GOLF.MAX_STROKES} Schläge pro Loch.\nWenigste Schläge gewinnen!`,
-      ),
-    );
+    this.intro.add(ink(this, 240, 88, 'MINIGOLF', { size: 16, color: RED_INK }));
+    // Text-Diät: Ziel-Piktogramme + Fakten statt sechs Zeilen Erklärung (Steuerung stand auf der Regelkarte)
+    const facts = [['⛳', `${st.holes} Löcher`], ['👥', 'alle gleichzeitig'], ['🔢', `max. ${GOLF.MAX_STROKES} pro Loch`], ['🟢', 'Schleim = +1']] as const;
+    this.intro.add(introFacts(this, 'golf', 240, 110, facts, { maxW: 320 }).objs);
   }
 
   /** Dunkle Tafel mit Neonrand (Schwarzlicht-Halle) */

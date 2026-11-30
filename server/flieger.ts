@@ -269,10 +269,10 @@ export class FliegerGame implements MiniGame {
     const score = (id: string) => (s.done[id] ?? 0) + (this.gotDone.get(id) ?? 0);
     const subtitle =
       how === 'arrived'
-        ? `Ziel erreicht: ${R[R.length - 1]}! ${s.okCount} Anweisungen erledigt.`
+        ? `🛬 ${R[R.length - 1]} erreicht! ✅ ${s.okCount} Anweisungen`
         : s.stage === 0
-          ? 'Absturz kurz nach dem Start – nicht mal aus der Umlaufbahn raus!'
-          : `Absturz zwischen ${R[s.stage]} und ${R[s.stage + 1]} – Etappe ${s.stage + 1}/${this.stages}.`;
+          ? '💥 Absturz kurz nach dem Start!'
+          : `💥 Absturz vor ${R[s.stage + 1]} · Etappe ${s.stage + 1}/${this.stages}`;
     // Koop-Münzen: alle bekommen dasselbe nach Ergebnis (Ziel 8, je fehlender Etappe weniger, Absturz am Start 1),
     // wer die meisten Anweisungen ausgeführt hat (MVP), +2.
     const base = how === 'arrived' ? 8 : Math.max(1, Math.round(1 + (6 * s.stage) / Math.max(1, this.stages - 1)));
@@ -288,7 +288,8 @@ export class FliegerGame implements MiniGame {
       this.ctx.finish({
         groups,
         details: Object.fromEntries(
-          this.ids.map((id) => [id, `${s.done[id] ?? 0}× ausgeführt · ${this.gotDone.get(id) ?? 0} eigene erledigt${split && mvp.includes(id) ? ' · MVP' : ''}`]),
+          // TV-Zeile: ✅ ausgeführt · 📢 eigene Anweisungen erledigt (bekommen) · ⭐ MVP
+          this.ids.map((id) => [id, `✅${s.done[id] ?? 0} · 📢${this.gotDone.get(id) ?? 0}${split && mvp.includes(id) ? ' · ⭐MVP' : ''}`]),
         ),
         subtitle,
         coins,

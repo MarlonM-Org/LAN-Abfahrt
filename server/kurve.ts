@@ -406,11 +406,8 @@ export class KurveGame implements MiniGame {
     this.timers.later(2500, () =>
       this.ctx.finish({
         groups,
-        details: Object.fromEntries(this.ids.map((id) => [id, `${score(id)} Punkte${this.bets.detail(id)}`])),
-        subtitle:
-          best.length === 1
-            ? `${this.ctx.nameOf(best[0])} fährt die schärfsten Kurven!`
-            : `Gleichstand an der Spitze: ${best.map((id) => this.ctx.nameOf(id)).join(' & ')}`,
+        details: Object.fromEntries(this.ids.map((id) => [id, `⭐${score(id)}${this.bets.detail(id)}`])),
+        subtitle: best.length === 1 ? `🏆 ${this.ctx.nameOf(best[0])} fährt die schärfsten Kurven!` : `🤝 ${best.map((id) => this.ctx.nameOf(id)).join(' & ')}`,
       }),
     );
   }

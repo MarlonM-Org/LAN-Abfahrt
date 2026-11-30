@@ -314,8 +314,8 @@ export class GeheimcodeGame implements MiniGame {
     const loser = gcOther(winner);
     const subtitle =
       why === 'alarm'
-        ? `${TEAM_INFO[loser].name} löst den ALARM aus – ${TEAM_INFO[winner].name} gewinnt!`
-        : `${TEAM_INFO[winner].name} hat alle ${s.total[winner]} Agenten gefunden!`;
+        ? `🚨 ${TEAM_INFO[loser].name}: ALARM · 🏆 ${TEAM_INFO[winner].name}`
+        : `🏆 ${TEAM_INFO[winner].name} · 🕵️ ${s.total[winner]}/${s.total[winner]} Agenten`;
     this.timers.later(GEHEIM.OVER_MS, () =>
       this.ctx.finish({
         groups: [s.teams[winner], s.teams[loser]].filter((g) => g.length),

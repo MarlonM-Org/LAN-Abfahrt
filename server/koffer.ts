@@ -588,7 +588,7 @@ export class KofferGame implements MiniGame {
     const score = (id: string) => carOf.get(id)?.liters ?? -1;
     const best = [...this.cars].sort((a, b) => b.liters - a.liters)[0];
     const names = (c: Car) => c.owners.map((o) => this.ctx.nameOf(o)).join(' & ');
-    const subtitle = !best || best.liters <= 0 ? 'Leerer Kofferraum – dann eben ohne Gepäck!' : `${names(best)} ${best.owners.length > 1 ? 'packen' : 'packt'} am meisten ein: ${best.liters} Liter!`;
+    const subtitle = !best || best.liters <= 0 ? '🧳 Leerer Kofferraum – ohne Gepäck!' : `🏆 ${names(best)} · 🧳 ${best.liters} Liter`;
     this.timers.later(KOFFER.OVER_MS, () =>
       this.ctx.finish({
         groups: groupByScore(this.ids, score),

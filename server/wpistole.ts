@@ -433,13 +433,14 @@ export class WpistoleGame implements MiniGame {
     for (const id of this.ids) {
       const p = this.players.get(id)!;
       const parts: string[] = [];
-      if (id === a || id === b) parts.push(`${this.rounds ? 'Finale' : 'Duelle'} ${p.fw}:${(id === a ? pb : pa).fw}`);
-      if (this.rounds) parts.push(`${p.wins} ${p.wins === 1 ? 'Sieg' : 'Siege'}`);
-      parts.push(`Bestzeit ${wpSec(p.best)}`);
-      if (p.fouls) parts.push(`${p.fouls}× Frühstart`);
+      // TV-Zeile: ⚔ Finale/Duelle · 🏆 Siege · ⚡ Bestzeit · 💦 Frühstarts
+      if (id === a || id === b) parts.push(`⚔${p.fw}:${(id === a ? pb : pa).fw}`);
+      if (this.rounds) parts.push(`🏆${p.wins}`);
+      parts.push(`⚡${wpSec(p.best)}`);
+      if (p.fouls) parts.push(`💦${p.fouls}`);
       details[id] = parts.join(' · ');
     }
-    const subtitle = `${this.ctx.nameOf(champ)} zieht am schnellsten im ganzen Garten!${fastest ? ` Schnellster Treffer: ${this.ctx.nameOf(fastest)} (${wpSec(this.players.get(fastest)!.best)})` : ''}`;
+    const subtitle = `🏆 ${this.ctx.nameOf(champ)} zieht am schnellsten!${fastest ? ` · ⚡ ${this.ctx.nameOf(fastest)} ${wpSec(this.players.get(fastest)!.best)}` : ''}`;
     this.timers.later(WP.OVER_MS, () => {
       this.timers.clear();
       this.ctx.finish({ groups, details, subtitle });

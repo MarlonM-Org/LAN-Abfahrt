@@ -170,17 +170,18 @@ export class SpionGame implements MiniGame {
     const score = (id: string) => this.ps.get(id)!.score;
     const best = [...this.ids].sort((a, b) => score(b) - score(a))[0];
     const hunter = [...this.ids].sort((a, b) => this.ps.get(b)!.unmasks - this.ps.get(a)!.unmasks)[0];
-    const extra = this.ps.get(hunter)!.unmasks > 0 ? ` Schärfster Blick: ${this.ctx.nameOf(hunter)}.` : '';
+    const extra = this.ps.get(hunter)!.unmasks > 0 ? ` · 🎊 ${this.ctx.nameOf(hunter)}` : '';
     this.timers.later(SPION.OVER_MS, () =>
       this.ctx.finish({
         groups: groupByScore(this.ids, score),
         details: Object.fromEntries(
           this.ids.map((id) => {
+            // TV-Zeile: ⭐ Punkte · ✅ Aufträge · 🎊 enttarnt
             const p = this.ps.get(id)!;
-            return [id, `${p.score} Pkt · ${p.tasksTotal} Aufträge · ${p.unmasks} enttarnt`];
+            return [id, `⭐${p.score} · ✅${p.tasksTotal} · 🎊${p.unmasks}`];
           }),
         ),
-        subtitle: `${this.ctx.nameOf(best)} ist Meisterspion!${extra}`,
+        subtitle: `🏆 ${this.ctx.nameOf(best)} – Meisterspion!${extra}`,
       }),
     );
   }

@@ -212,17 +212,18 @@ export class VersteckGame implements MiniGame {
     const score = (id: string) => this.ps.get(id)!.score;
     const best = [...this.ids].sort((a, b) => score(b) - score(a))[0];
     const hider = [...this.ids].sort((a, b) => this.ps.get(b)!.survived - this.ps.get(a)!.survived)[0];
-    const sneaky = this.ps.get(hider)!.survived > 0 ? ` Meister der Tarnung: ${this.ctx.nameOf(hider)}.` : '';
+    const sneaky = this.ps.get(hider)!.survived > 0 ? ` · 🪴 ${this.ctx.nameOf(hider)}` : '';
     this.timers.later(VS.OVER_MS, () =>
       this.ctx.finish({
         groups: groupByScore(this.ids, score),
         details: Object.fromEntries(
           this.ids.map((id) => {
+            // TV-Zeile: ⭐ Punkte · 🔍 gefunden · 🪴 unentdeckt geblieben
             const p = this.ps.get(id)!;
-            return [id, `${p.score} Pkt · ${p.finds} gefunden · ${p.survived}× unentdeckt`];
+            return [id, `⭐${p.score} · 🔍${p.finds} · 🪴${p.survived}`];
           }),
         ),
-        subtitle: `${this.ctx.nameOf(best)} hat die meisten Punkte!${sneaky}`,
+        subtitle: `🏆 ${this.ctx.nameOf(best)}${sneaky}`,
       }),
     );
   }

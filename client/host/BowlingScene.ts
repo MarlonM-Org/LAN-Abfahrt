@@ -11,6 +11,7 @@ import { pcol } from './playerColor';
 import { GOLD, LIGHT, RED_INK, background, ensureTex, fitText, ink, panel, tagName, txt } from './ui';
 import { Juice } from './juice';
 import { sfx } from './sfx';
+import { introFacts } from './hinweis';
 
 // ------------------------------------------------------------------ Pseudo-3D-Projektion
 
@@ -922,15 +923,8 @@ export class BowlingScene extends Phaser.Scene {
     if (!want) return;
     this.intro.add(panel(this, 20, 70, 260, 94));
     this.intro.add(ink(this, CX, 82, 'BOWLING', { size: 16, color: RED_INK }));
-    this.intro.add(
-      ink(
-        this,
-        CX,
-        108,
-        `${st.frames} Frames pro Person.\nHandy halten, schwingen,\nloslassen – oder wischen.\nStrike: alle 10 Pins!`,
-        { wrap: 240 },
-      ),
-    );
+    // Text-Diät: Ziel-Piktogramme der Regelkarte + Fakten dieser Partie statt Erklärsätzen (Steuerung stand auf der Regelkarte)
+    this.intro.add(introFacts(this, 'bowling', CX, 104, [['🎳', `${st.frames} Frames`], ['💥', '10 Pins = STRIKE']], { maxW: 252 }).objs);
     // Neonrahmen um die Regelkarte
     this.intro.addAt(this.add.image(13, 63, ensureTex(this, 'bowl_neon_intro', () => neonFrame(274, 108))).setOrigin(0, 0), 0);
   }

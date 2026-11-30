@@ -78,9 +78,10 @@ export class WrapGame implements MiniGame {
       this.ctx.finish({
         groups: coop ? [this.ids] : groupByScore(this.ids, score),
         details: Object.fromEntries(
-          players.map(([id, p]) => [id, p.done ? `fertig in ${((p.doneMs ?? 0) / 1000).toFixed(1)}s · ${p.mistakes} Patzer` : `${p.step}/${WRAP_RECIPE.length} Zutaten`]),
+          // ⏱ fertig nach … · ❌ Patzer (bzw. 🌯 Zutaten geschafft)
+          players.map(([id, p]) => [id, p.done ? `⏱ ${((p.doneMs ?? 0) / 1000).toFixed(1)} s · ❌${p.mistakes}` : `🌯 ${p.step}/${WRAP_RECIPE.length}`]),
         ),
-        subtitle: hearts >= 8 ? 'Perfekte Wraps – mit extra viel Sriracha-Mayo!' : hearts >= 5 ? 'Lecker – auch wenn nicht alles ganz drin blieb.' : 'Kreative Wraps ... sagen wir mal so.',
+        subtitle: hearts >= 8 ? '🌯 Perfekte Wraps – extra Sriracha!' : hearts >= 5 ? '🌯 Lecker – fast alles drin' : '🌯 Kreative Wraps … sagen wir mal so',
         hearts: coop ? hearts : undefined,
       }),
     );

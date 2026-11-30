@@ -267,11 +267,8 @@ export class ParcoursGame implements MiniGame {
     this.timers.later(3000, () =>
       this.ctx.finish({
         groups: groupByScore(this.ids, (id) => this.points[id]),
-        details: Object.fromEntries(this.ids.map((id) => [id, `${this.points[id]} Punkte`])),
-        subtitle:
-          winner.length === 1
-            ? `${this.ctx.nameOf(winner[0])} ist Parcours-König(in) nach ${this.round} Runden (${this.map.name})!`
-            : `Gleichstand nach ${this.round} Runden (${this.map.name})!`,
+        details: Object.fromEntries(this.ids.map((id) => [id, `⭐ ${this.points[id]}`])),
+        subtitle: `${winner.length === 1 ? `🏆 ${this.ctx.nameOf(winner[0])}` : '🤝 Gleichstand'} · ${this.round} Runden · ${this.map.name}`,
       }),
     );
   }

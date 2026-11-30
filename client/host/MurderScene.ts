@@ -86,7 +86,7 @@ export class MurderScene extends Phaser.Scene {
     this.renderHud(m);
     switch (m.sub) {
       case 'roles':
-        this.card('Mord im Herrenhaus', 'Schaut heimlich auf eure Handys –\ndort steht eure Rolle!\n\nTote reden nicht. Mörder lügen.');
+        this.card('Mord im Herrenhaus', '🤫 Rolle heimlich am 📱\n\n💀 Tote reden nicht · 🔪 Mörder lügen');
         break;
       case 'tasks':
         this.renderMap(m);
@@ -154,11 +154,11 @@ export class MurderScene extends Phaser.Scene {
     } else {
       this.layer.add(ink(this, WORLD.W / 2, 140, 'Niemand ist gestorben ... noch.'));
     }
-    this.layer.add(ink(this, WORLD.W / 2, 204, 'Diskutiert! Wer war wo?\n(VIP kann zur Abstimmung springen)', { color: '#7a5a3a', wrap: 310 }));
+    this.layer.add(ink(this, WORLD.W / 2, 204, '🗣️ Wer war wo?\n(VIP: weiter zur Abstimmung)', { color: '#7a5a3a', wrap: 310 }));
   }
 
   private renderVote(s: GameState, m: MurderState) {
-    this.card('Abstimmung', 'Stimmt am Handy ab, wen ihr rauswerft.', 200);
+    this.card('Abstimmung', '📱 Wen werft ihr raus?', 200);
     const alive = s.players.filter((p) => m.alive[p.id]);
     // Ab 9 Spielern zwei Reihen (versetzt), sonst überlappen Figuren und Namensschilder
     const rows = alive.length > 8 ? 2 : 1;

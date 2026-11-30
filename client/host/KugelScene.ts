@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { GameState } from '../../shared/types';
-import { type KugelCourse, type KugelState, kugelCourse, wrapAng } from '../../shared/kugel';
+import { KUG, type KugelCourse, type KugelState, kugelCourse, wrapAng } from '../../shared/kugel';
 import { KugelRenderer, WORLD_H, WORLD_W } from '../kugel3d/render';
 import { bus, getState, playerById } from './store';
 import { ink, panel, tagName, txt, INK, RED_INK } from './ui';
@@ -109,7 +109,7 @@ export class KugelScene extends Phaser.Scene {
           sfx('whoosh', { pitch: 0.6 });
           sfx('error', { delay: 0.1 });
           this.juice.shake(2);
-          this.flashHint('Abgestürzt! +4 s – zurück zum Kontrollpunkt');
+          this.flashHint(`💀 +${KUG.FALL_PEN_S} s · zurück zum 🔥`);
         });
       }
       if (st.cp > sn.cp) {
@@ -154,7 +154,8 @@ export class KugelScene extends Phaser.Scene {
     // Rekorde unter den Bestzeiten dieses Abends (links, nur zwischen den Versuchen)
     this.recPanel.update(st.records, fmtS, st.sub === 'ready' || st.sub === 'done', 6, 124);
     if (this.time.now > this.hintUntil) {
-      const h = st.sub === 'countdown' ? 'Ruhig stehen – gleich rollt die Kugel!' : st.sub === 'roll' && st.ft < 9 ? 'Wie ein Hoverboard: vorn = Gas · seitlich = drehen · hinten = bremsen' : '';
+      // Text-Diät: dieselben Symbole wie die Regelkarte (Lehnen wie auf einem Hoverboard)
+      const h = st.sub === 'countdown' ? '🧍 Ruhig stehen …' : st.sub === 'roll' && st.ft < 9 ? '⬆️ Gas · ↪️ drehen · 🛑 bremsen' : '';
       if (this.hint.text !== h) this.hint.setText(h);
     }
 

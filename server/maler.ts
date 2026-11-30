@@ -200,7 +200,7 @@ export class MalerGame implements MiniGame {
     const subtitle = this.best && this.best.share >= 1
       ? `${possessive(this.ctx.nameOf(this.best.by))} „${this.best.word}“ haben alle erraten!`
       : first
-        ? `Schnellste Rate-Nase: ${this.ctx.nameOf(first[0])} (${first[1]}× zuerst)`
+        ? `⚡ Schnellste Rate-Nase: ${this.ctx.nameOf(first[0])} · ${first[1]}×`
         : 'Kunst ist eben Geschmackssache!';
     this.timers.later(800, () =>
       this.ctx.finish({

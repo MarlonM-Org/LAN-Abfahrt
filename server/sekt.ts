@@ -198,10 +198,10 @@ export class SektGame implements MiniGame {
     const top = [...list].sort((a, b) => b[1].best - a[1].best)[0];
     const bursts = list.reduce((n, [, p]) => n + p.throws.filter((m) => m < 0).length, 0);
     const subtitle = top && top[1].best > 0
-      ? `Weitester Korken: ${this.ctx.nameOf(top[0])} mit ${fmtM(top[1].best)}!`
+      ? `🏆 ${this.ctx.nameOf(top[0])} · 🍾 ${fmtM(top[1].best)}`
       : bursts
-        ? 'Alle Flaschen geplatzt – was für eine Sauerei!'
-        : 'Kein einziger Korken ist geflogen …';
+        ? '💥 Alle Flaschen geplatzt – Sauerei!'
+        : '🍾 Kein Korken ist geflogen …';
     this.timers.later(SEKT.OVER_MS, () => {
       this.ctx.finish({
         // Gleichstand beim besten Wurf: der zweitbeste entscheidet
@@ -214,7 +214,7 @@ export class SektGame implements MiniGame {
         details: Object.fromEntries(
           list.map(([id, p]) => {
             const n = p.throws.filter((m) => m < 0).length;
-            return [id, `${p.best > 0 ? fmtM(p.best) : '0 m'}${n ? ` · ${n}× PENG` : ''}`];
+            return [id, `🍾 ${p.best > 0 ? fmtM(p.best) : '0 m'}${n ? ` · 💥${n}` : ''}`];
           }),
         ),
         subtitle,

@@ -361,23 +361,24 @@ export class DracheGame implements MiniGame {
     const w = this.winner;
     const ids = this.ids.filter((id) => this.ps.has(id));
     const details: Record<string, string> = {};
-    for (const p of this.ps.values()) details[p.id] = p.beats ? `${Math.round((100 * p.hit) / p.beats)} % im Takt` : 'nicht gepaddelt';
+    // 🥁 = Anteil der Trommelschläge, auf die man im Takt gepaddelt hat
+    for (const p of this.ps.values()) details[p.id] = p.beats ? `🥁 ${Math.round((100 * p.hit) / p.beats)} % im Takt` : '🥁 –';
     const A = this.boats.A;
     const B = this.boats.B;
-    if (w === 'draw' || w === null) return { groups: [ids], details, subtitle: 'Totes Rennen – beide Boote gleichauf!', coins: [6] };
+    if (w === 'draw' || w === null) return { groups: [ids], details, subtitle: '🤝 Totes Rennen – gleichauf!', coins: [6] };
     const l = other(w);
     const wb = this.boats[w];
     const lb = this.boats[l];
     let subtitle: string;
     if (wb.fin !== null && lb.fin !== null) {
       const ms = lb.fin - wb.fin;
-      subtitle = ms <= DRACHE.PHOTO_MS ? `Fotofinish! ${TEAM_INFO[w].name} vorn – um ${drSeconds(ms)}` : `${TEAM_INFO[w].name} gewinnt mit ${drSeconds(ms)} Vorsprung!`;
+      subtitle = ms <= DRACHE.PHOTO_MS ? `📸 Fotofinish! ${TEAM_INFO[w].name} vorn – ${drSeconds(ms)}` : `🏆 ${TEAM_INFO[w].name} · ${drSeconds(ms)} Vorsprung`;
     } else if (wb.fin !== null) {
       // Abstand im Moment des Zieleinlaufs (Zielfoto), nicht beim Abpfiff
       const behind = this.photo ? this.len - this.photo[l] : this.len - lb.x;
-      subtitle = `${TEAM_INFO[w].name} gewinnt – ${Math.max(1, Math.round(behind))} m vor ${TEAM_INFO[l].name}!`;
+      subtitle = `🏆 ${TEAM_INFO[w].name} · ${Math.max(1, Math.round(behind))} m vorn`;
     } else {
-      subtitle = `Zeit um – ${TEAM_INFO[w].name} lag ${Math.max(1, Math.round(Math.abs(A.x - B.x)))} m vorn!`;
+      subtitle = `⏱ Zeit um – ${TEAM_INFO[w].name} ${Math.max(1, Math.round(Math.abs(A.x - B.x)))} m vorn`;
     }
     const teamOf = (id: string) => this.ps.get(id)!.t;
     return {

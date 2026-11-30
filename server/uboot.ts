@@ -507,22 +507,22 @@ export class UbootGame implements MiniGame {
     this.winner = groups[0]?.length === 1 ? groups[0][0] : null;
     this.ctx.onChange();
     const timeUp = this.aliveIds().length > 1;
-    const shots = (n: number) => (n === 1 ? '1 Abschuss' : `${n} Abschüsse`);
     this.timers.later(UBOOT.END_MS, () =>
       this.ctx.finish({
         groups,
         details: Object.fromEntries(
           this.ids.map((id) => {
+            // TV-Zeile: ❤ Rumpf übrig (bzw. 💀 gesunken) · 💥 Abschüsse · 🎯 Treffer
             const b = this.boats.get(id)!;
-            const base = b.alive ? `überlebt ${b.hp}/${UBOOT.HP}` : 'gesunken';
-            return [id, `${base} · ${shots(b.kills)} · ${b.hits} Treffer${this.bets.detail(id)}`];
+            const base = b.alive ? `❤${b.hp}/${UBOOT.HP}` : '💀';
+            return [id, `${base} · 💥${b.kills} · 🎯${b.hits}${this.bets.detail(id)}`];
           }),
         ),
         subtitle: this.winner
-          ? `${this.ctx.nameOf(this.winner)} beherrscht die Tiefe!`
+          ? `🏆 ${this.ctx.nameOf(this.winner)} beherrscht die Tiefe!`
           : timeUp
-            ? 'Zeit um! Mehr Rumpf und Treffer gewinnen.'
-            : 'Alle versenkt – Unentschieden!',
+            ? '⏱ Zeit um – mehr ❤ und 🎯 gewinnen'
+            : '💀 Alle versenkt – unentschieden',
       }),
     );
   }

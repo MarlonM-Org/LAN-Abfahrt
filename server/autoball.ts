@@ -388,10 +388,10 @@ export class AutoballGame implements MiniGame {
       ? {
           groups: [ids.filter((id) => teamOf(id) === winner), ids.filter((id) => teamOf(id) !== winner)].filter((g) => g.length),
           details,
-          subtitle: `${TEAM_INFO[winner].name} gewinnt ${this.score[winner]}:${this.score[other(winner)]}${golden ? ' per Golden Goal' : ''}!`,
+          subtitle: `🏆 ${TEAM_INFO[winner].name} ${this.score[winner]}:${this.score[other(winner)]}${golden ? ' · Golden Goal' : ''}`,
           coins: [10, 3],
         }
-      : { groups: [ids], details, subtitle: `Unentschieden ${sA}:${sB} – auch nach der Verlängerung!`, coins: [6] };
+      : { groups: [ids], details, subtitle: `🤝 ${sA}:${sB} – auch nach Verlängerung`, coins: [6] };
     this.timers.later(AFB.END_MS, () => {
       this.timers.clear();
       this.ctx.finish(result);

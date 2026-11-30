@@ -544,7 +544,8 @@ export class GrillGame implements MiniGame {
       p.moving = p.working = false;
     }
     const ps = [...this.players.values()];
-    const details = Object.fromEntries(ps.map((p) => [p.id, `${p.served}× serviert · ${p.chops}× geschnippelt`]));
+    // TV-Zeile: 🍽️ serviert · 🔪 geschnippelt
+    const details = Object.fromEntries(ps.map((p) => [p.id, `🍽️${p.served} · 🔪${p.chops}`]));
     let result: Parameters<MiniCtx['finish']>[0];
     if (!this.teams) {
       const k = this.kitchens[0];
@@ -556,7 +557,7 @@ export class GrillGame implements MiniGame {
       result = {
         groups: [this.ids],
         details: coopDetails,
-        subtitle: `${k.score} Punkte, ${k.served} Gerichte – ${starTxt}!`,
+        subtitle: `⭐ ${k.score} · 🍽️ ${k.served} Gerichte – ${starTxt}!`,
         coins: [STAR_COINS[Math.min(this.stars, STAR_COINS.length - 1)]],
       };
     } else {
@@ -570,8 +571,8 @@ export class GrillGame implements MiniGame {
         groups: win ? groupByScore(this.ids, (id) => (teamOf(id) === win ? 1 : 0)) : [this.ids],
         details,
         subtitle: win
-          ? `${TEAM_INFO[win].name} gewinnt ${score[win]}:${score[win === 'A' ? 'B' : 'A']}${A.score === B.score ? ' (mehr Gerichte)' : ''}!`
-          : `Unentschieden – ${A.score}:${B.score}!`,
+          ? `🏆 ${TEAM_INFO[win].name} ${score[win]}:${score[win === 'A' ? 'B' : 'A']}${A.score === B.score ? ' · mehr Gerichte' : ''}`
+          : `🤝 ${A.score}:${B.score}`,
         coins: win ? [10, 3] : [6],
       };
     }

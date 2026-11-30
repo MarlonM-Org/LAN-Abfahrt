@@ -79,7 +79,7 @@ export class UmzugScene extends Phaser.Scene {
     this.juice = new Juice(this, { depth: 1050 });
     this.hud = this.add.container(0, 0).setDepth(1000);
     this.banner = txt(this, WORLD.W / 2, 104, '', { size: 24, color: C.gold }).setDepth(1101);
-    this.helpBg = panel(this, 50, 92, 380, 132, 'dark').setDepth(1100).setVisible(false);
+    this.helpBg = panel(this, 60, 92, 360, 86, 'dark').setDepth(1100).setVisible(false);
     this.help = txt(this, WORLD.W / 2, 128, '', { color: C.white, wrap: 360 }).setDepth(1101);
     this.overLayer = this.add.container(0, 0).setDepth(1200);
 
@@ -178,11 +178,8 @@ export class UmzugScene extends Phaser.Scene {
     this.helpBg.setVisible(st.sub === 'countdown');
     if (st.sub === 'countdown') {
       this.banner.setText(String(Math.max(1, Math.ceil(st.endsIn / 1000)))).setY(98);
-      this.help.setText(
-        `${st.teams ? `${TEAM_INFO.A.name} gegen ${TEAM_INFO.B.name} – wer hat zuerst leer?` : 'Räumt das Ferienhaus aus, bevor der Vermieter kommt!'}\n` +
-          'Joystick: laufen · GREIFEN halten: tragen\nWERFEN: werfen (auch durchs Fenster!)\n' +
-          'Schweres packt ihr zu zweit an den Enden an.\nZerbrechliches lieber nicht werfen …',
-      );
+      // Text-Diät: Modus + Symbole statt Steuer-Sätzen (Steuerung zeigt die Regelkarte)
+      this.help.setText(`${st.teams ? `${TEAM_INFO.A.name} gegen ${TEAM_INFO.B.name}` : '👥 Alle zusammen'}\n📦 → 🚚 · 🏋️ Schweres zu zweit\n🥂 Zerbrechliches nicht werfen!`);
     } else {
       this.banner.setText('');
       this.help.setText('');

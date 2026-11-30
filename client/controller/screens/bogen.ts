@@ -97,11 +97,12 @@ export function pickBogen(s: BogenState): Screen {
       else if (p.shield) title = BOGEN_POWERS.schild.name;
       q(root, '.bg-title').textContent = title;
       let hint = '';
-      if (st.sub === 'countdown') hint = `Runde ${st.round} startet gleich … Ein Treffer und du bist raus – auch ein Sprung auf den Kopf!`;
-      else if (st.sub === 'roundOver') hint = st.roundWinner === id ? 'Rundensieg! Du hast als Letzte(r) überlebt!' : st.roundWinner ? `${nameOf(st.roundWinner)} gewinnt die Runde.` : 'Unentschieden!';
-      else if (p.arrows === 0) hint = 'Köcher leer! Lauf über steckende Pfeile, um sie aufzusammeln.';
-      else if (p.dash) hint = 'Ausweichen! Pfeile, die dich jetzt treffen, fängst du.';
-      else hint = 'Joystick-Richtung = Schussrichtung. DASH im richtigen Moment fängt Pfeile!';
+      // Text-Diät: Symbol + Stichwort statt Sätzen
+      if (st.sub === 'countdown') hint = `Runde ${st.round} … 🎯 1 Treffer = raus (auch 🦘 Kopfsprung)`;
+      else if (st.sub === 'roundOver') hint = st.roundWinner === id ? '🏆 Rundensieg – du stehst als Letzte(r)!' : st.roundWinner ? `🏆 ${nameOf(st.roundWinner)}` : '🤝 Unentschieden';
+      else if (p.arrows === 0) hint = '🏹 Köcher leer → über steckende Pfeile laufen!';
+      else if (p.dash) hint = '💨 Ausweichen – Pfeile jetzt fangen!';
+      else hint = '🕹 = Schussrichtung · DASH fängt Pfeile';
       q(root, '.bg-hint').textContent = hint;
       const dash = q(root, '.bg-dash');
       (q(root, '.bg-dash .cd') as HTMLElement).style.height = `${Math.min(1, p.cd / BOGEN.DASH_CD_MS) * 100}%`;

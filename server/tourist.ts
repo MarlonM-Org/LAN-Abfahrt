@@ -277,7 +277,7 @@ export class TouristGame implements MiniGame {
             return [id, `${s.points[id]} ${s.points[id] === 1 ? 'Punkt' : 'Punkte'}${n ? ` · ${n}× Tourist` : ''}`];
           }),
         ),
-        subtitle: 'Punkte fürs Entlarven, Erraten und Durchmogeln.',
+        subtitle: '⭐ fürs Entlarven, Erraten, Durchmogeln',
       }),
     );
   }

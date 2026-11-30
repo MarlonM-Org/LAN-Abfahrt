@@ -19,6 +19,7 @@ import { CameraRig } from './camera';
 import { sway } from './ambient';
 import { Replay } from './replay';
 import { spokenName } from './speech';
+import { roundGoal, roundScore } from './hinweis';
 
 const T = SUMO.TILE;
 const hexNum = (h: string) => parseInt(h.slice(1), 16);
@@ -404,7 +405,8 @@ export class SumoScene extends Phaser.Scene {
       },
       title: 'PLATSCH!',
       color: '#a8e0c0',
-      sub: pusher ? `${pusher} schubst ${victim} vom Steg${winner ? ` – ${winner} gewinnt!` : ''}` : `${victim} fällt allein ins Wasser${winner ? ` – ${winner} gewinnt!` : ''}`,
+      // Den Hergang sagt der Sprecher – die Unterzeile zeigt nur Pfeil + Rundensieger
+      sub: `${pusher ? `💦 ${pusher} → ${victim}` : `💦 ${victim} fällt allein`}${winner ? ` · 🏆 ${winner}` : ''}`,
       say: pusher ? `Der letzte Rauswurf: ${spokenName(pusher)} schubst ${spokenName(victim)} ins Wasser!` : `${spokenName(victim)} fällt ganz allein ins Wasser!`,
       score: last ? 60 : 48,
     });
@@ -469,9 +471,10 @@ export class SumoScene extends Phaser.Scene {
     this.sub.setAlpha(1);
     if (st.sub === 'countdown') {
       this.banner.setText('3');
-      this.sub.setText(`Runde ${st.round} – schubst alle ins Wasser!\nWer zuerst ${st.winRounds} Runden gewinnt, ist Steg-Champion.`);
+      // Text-Diät: Ziel als Symbole (wie Regelkarte), so viele Pokale wie Rundensiege nötig
+      this.sub.setText(`Runde ${st.round} · 🤼 → 🌊\n${roundGoal(st.winRounds)} = Steg-Champion`);
     } else if (st.sub === 'play') {
-      this.flash('LOS!', 'Joystick laufen · REMPELN schubsen');
+      this.flash('LOS!', '');
     } else if (st.sub === 'roundOver' || st.sub === 'over') {
       const w = st.roundWinner ? playerById(st.roundWinner)?.name ?? '?' : null;
       this.banner.setText(w ? `${w} gewinnt!` : 'Alle im Wasser!');
@@ -481,7 +484,7 @@ export class SumoScene extends Phaser.Scene {
         const wf = st.roundWinner ? this.figs.get(st.roundWinner) : undefined;
         if (wf) this.juice.burst(wf.x, wf.y - 14, 'confetti', 30);
       }
-      this.sub.setText(st.sub === 'over' ? 'Sumo-Steg vorbei!' : w ? 'Rundensieg – als Letzte(r) auf dem Steg!' : 'Unentschieden – diese Runde zählt nicht.');
+      this.sub.setText(st.sub === 'over' ? 'Sumo-Steg vorbei!' : roundScore(st.roundWinner ? st.players[st.roundWinner]?.wins : null, st.winRounds));
     }
   }
 

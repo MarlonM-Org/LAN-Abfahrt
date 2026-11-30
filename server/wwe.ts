@@ -139,13 +139,13 @@ export class WweGame implements MiniGame {
           ? {
               groups: groupByScore(this.ids, (id) => this.totalSips[id]),
               details: Object.fromEntries(this.ids.map((id) => [id, `${this.totalSips[id]} Schlücke`])),
-              subtitle: 'Wer am häufigsten gewählt wurde, hat getrunken.',
+              subtitle: '🍺 Am häufigsten gewählt = getrunken',
               sips: this.totalSips,
             }
           : {
               groups: groupByScore(this.ids, (id) => s.points[id]),
               details: Object.fromEntries(this.ids.map((id) => [id, `${s.points[id]} Punkte`])),
-              subtitle: 'Punkte gab’s fürs Stimmen mit der Mehrheit.',
+              subtitle: '⭐ Punkte fürs Stimmen mit der Mehrheit',
             },
       ),
     );

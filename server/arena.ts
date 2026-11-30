@@ -205,10 +205,11 @@ export class ArenaGame implements MiniGame {
         details: Object.fromEntries(
           this.ids.map((id) => {
             const p = this.players.get(id)!;
-            return [id, `${p.wins} ${p.wins === 1 ? 'Sieg' : 'Siege'} · ${p.kills} Treffer${this.bets.detail(id)}`];
+            // Ergebnis-Zeile am TV: 🏆 Rundensiege · 💥 andere weggesprengt
+            return [id, `🏆${p.wins} · 💥${p.kills}${this.bets.detail(id)}`];
           }),
         ),
-        subtitle: champ ? `${champ} übersteht jede Explosion!` : 'Alle weggesprengt – Unentschieden!',
+        subtitle: champ ? `🏆 ${champ} übersteht jede Explosion!` : '💥 Alle weggesprengt – unentschieden',
       }),
     );
   }

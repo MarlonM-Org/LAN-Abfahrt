@@ -99,8 +99,8 @@ export class StarsGame implements MiniGame {
     this.timers.later(2500, () =>
       this.ctx.finish({
         groups: [this.ids],
-        details: Object.fromEntries(this.ids.map((id) => [id, `${s.completed}/${s.rounds} Sternbilder`])),
-        subtitle: s.completed === s.rounds ? 'Ihr habt sogar euer Herz am Himmel gefunden.' : 'Die Sterne waren schön – egal welche es waren.',
+        details: Object.fromEntries(this.ids.map((id) => [id, `✨ ${s.completed}/${s.rounds} Bilder`])),
+        subtitle: s.completed === s.rounds ? '💖 Sogar euer Herz am Himmel gefunden' : '✨ Die Sterne waren schön – egal welche',
         hearts: this.ctx.mode === 'date' ? hearts : undefined,
       }),
     );

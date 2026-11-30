@@ -176,10 +176,11 @@ export class BogenGame implements MiniGame {
         details: Object.fromEntries(
           this.ids.map((id) => {
             const p = this.players.get(id)!;
-            return [id, `${p.wins} ${p.wins === 1 ? 'Sieg' : 'Siege'} · ${p.kills} ${p.kills === 1 ? 'Treffer' : 'Treffer'}${this.bets.detail(id)}`];
+            // Ergebnis-Zeile am TV: 🏆 Rundensiege · 🎯 Treffer
+            return [id, `🏆${p.wins} · 🎯${p.kills}${this.bets.detail(id)}`];
           }),
         ),
-        subtitle: champ ? `${champ} ist Meisterschütze der Bogen-Arena!` : 'Unentschieden in der Bogen-Arena!',
+        subtitle: champ ? `🏆 ${champ} – Meisterschütze!` : '🤝 Unentschieden',
       }),
     );
   }

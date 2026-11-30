@@ -1371,18 +1371,19 @@ export class SmashGame implements MiniGame {
     this.winner = groups[0]?.length === 1 ? groups[0][0] : null;
     this.ctx.onChange();
     const timeUp = all.filter((f) => f.state !== 'out').length > 1;
-    const ko = (n: number) => (n === 1 ? '1 K.O.' : `${n} K.O.s`);
+    // TV-Zeile: ❤ Leben (bzw. 💀 raus), Schaden in %, 💥 K.O.s
+    const ko = (n: number) => `💥${n}`;
     this.timers.later(SMASH.END_MS, () =>
       this.ctx.finish({
         groups,
         details: Object.fromEntries(
-          all.map((f) => [f.id, (f.state === 'out' ? `raus · ${ko(f.kos)}` : `${f.stocks} Leben, ${Math.round(f.pct)}% · ${ko(f.kos)}`) + this.bets.detail(f.id)]),
+          all.map((f) => [f.id, (f.state === 'out' ? `💀 · ${ko(f.kos)}` : `❤${f.stocks} · ${Math.round(f.pct)}% · ${ko(f.kos)}`) + this.bets.detail(f.id)]),
         ),
         subtitle: this.winner
-          ? `${this.ctx.nameOf(this.winner)} beherrscht ${this.stage.acc}!`
+          ? `🏆 ${this.ctx.nameOf(this.winner)} beherrscht ${this.stage.acc}!`
           : timeUp
-            ? 'Zeit um! Die meisten Leben gewinnen.'
-            : 'Unentschieden!',
+            ? '⏱ Zeit um – die meisten ❤ gewinnen'
+            : '🤝 Unentschieden',
       }),
     );
   }

@@ -325,7 +325,8 @@ export class ResultsScene extends Phaser.Scene {
       if (p) rc.add(this.add.image(x + 44, ry + rowH - 3, ensurePortrait(this, p.look)).setOrigin(0.5, 1));
       addSymbol(rc, this, row.playerId, x + 52, ry + rowH - 6);
       rc.add(ink(this, x + 58, ry + 6, p?.name ?? '?', { origin: [0, 0], color }));
-      rc.add(ink(this, x + 156, ry + 6, row.detail.slice(0, r.hearts !== undefined ? 24 : 16), { origin: [0, 0], color: '#7a5a3a' }));
+      // Nach Zeichen kürzen, nicht nach UTF-16-Einheiten: sonst zerreißt ein Emoji („🏆2 · 💥3“) am Rand
+      rc.add(ink(this, x + 156, ry + 6, [...row.detail].slice(0, r.hearts !== undefined ? 24 : 16).join(''), { origin: [0, 0], color: '#7a5a3a' }));
       let gain: { t: Phaser.GameObjects.Text; n: number; fmt: (v: number) => string } | null = null;
       if (s.partyActive) {
         rc.add(this.add.image(x + w - 46, ry + 9, ensureTex(this, 'coin', O.coinIcon)));

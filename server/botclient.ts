@@ -73,6 +73,7 @@ import { dracheBot } from './drachebot';
 import { stirnBot } from './stirnbot';
 import { entschaerferBot } from './entschaerferbot';
 import { blitzBot } from './blitzbot';
+import { kartoffelBot } from './kartoffelbot';
 import { type BotSkill, asBotSkill } from '../shared/players';
 import { LOBBY, LOBBY_CABINET_X } from '../shared/lobby';
 
@@ -1595,6 +1596,7 @@ export class Bot {
     if (m.kind === 'geheimcode') geheimcodeBot(this, m.state);
     if (m.kind === 'entschaerfer') entschaerferBot(this, m.state);
     if (m.kind === 'blitz') blitzBot(this, m.state, this.human.miss);
+    if (m.kind === 'kartoffel') kartoffelBot(this, m.state, this.human);
 
     if (m.kind === 'murder') {
       const ms = m.state;

@@ -403,7 +403,8 @@ export class EntenScene extends Phaser.Scene {
     let sub = '';
     if (st.sub === 'intro') {
       title = 'ENTENTEICH';
-      sub = 'Zielen & abdrücken!\nNicht auf die Angler!';
+      // Text-Diät: Symbole statt zwei Sätzen
+      sub = '🎯 🦆 ja · 🎣 Angler nein!';
     } else if (st.sub === 'banner') {
       title = `WELLE ${st.wave}`;
       sub = st.waveName;

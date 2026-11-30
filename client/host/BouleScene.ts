@@ -11,6 +11,7 @@ import { Juice } from './juice';
 import { sfx } from './sfx';
 import { crowd, daylight } from './ambient';
 import { bouleKulisse } from './bouleKulisse';
+import { type Fact, introFacts } from './hinweis';
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 const MAX_BALLS = 16;
@@ -115,7 +116,7 @@ export class BouleScene extends Phaser.Scene {
     if (st.sub === 'place' && this.placeEnd !== st.end) {
       this.placeEnd = st.end;
       this.placeT0 = this.time.now;
-      this.showBanner(`AUFNAHME ${st.end}`, st.end === st.maxEnds ? 'Letzte Aufnahme!' : `Bis ${st.target} Punkte · max. ${st.maxEnds} Aufnahmen`, GOLD);
+      this.showBanner(`AUFNAHME ${st.end}`, st.end === st.maxEnds ? 'Letzte Aufnahme!' : `🏆 ${st.target} Punkte · von ${st.maxEnds}`, GOLD);
     }
     if (st.sub === 'aim' && this.banner.text.startsWith('AUFNAHME')) this.hideBanner();
     if (st.sub === 'measure' && this.measureEnd !== st.end) {
@@ -128,7 +129,7 @@ export class BouleScene extends Phaser.Scene {
       this.overShown = true;
       const best = [...st.sides].sort((a, b) => b.score - a.score);
       const tie = best.length > 1 && best[0].score === best[1].score;
-      this.showBanner('ENDSTAND', tie ? 'Unentschieden!' : `${best[0].name} gewinnt!`, GOLD);
+      this.showBanner('ENDSTAND', tie ? '🤝 Unentschieden' : `🏆 ${best[0].name} ${best[0].score}:${best[1]?.score ?? 0}`, GOLD);
       sfx('fanfare');
       this.fans?.cheer();
       this.guests?.cheer();
@@ -264,7 +265,7 @@ export class BouleScene extends Phaser.Scene {
     if (!r.side) {
       if (this.measureShown === 0 && t > 500) {
         this.measureShown = 1;
-        this.showBanner('GLEICHSTAND', 'Keiner punktet in dieser Aufnahme', LIGHT);
+        this.showBanner('GLEICHSTAND', 'Keiner punktet · 0:0', LIGHT);
         sfx('lose', { vol: 0.5 });
       }
       return;
@@ -368,12 +369,12 @@ export class BouleScene extends Phaser.Scene {
     if (want === this.intro.visible && this.intro.length) return;
     this.intro.removeAll(true).setVisible(want);
     if (!want) return;
-    this.intro.add(panel(this, 80, 80, 320, 112));
-    this.intro.add(ink(this, 240, 92, 'BOULE', { size: 16, color: RED_INK }));
-    const mode = st.teams ? `${TEAM_INFO.A.name} gegen ${TEAM_INFO.B.name}` : 'Jeder gegen jeden';
-    this.intro.add(
-      ink(this, 240, 118, `${mode}.\nKugeln ans Schweinchen legen!\nWer NICHT vorn liegt, wirft.\nLegen = Bogen · Schießen = hart\nBis ${st.target} Punkte, max. ${st.maxEnds} Aufnahmen.`),
-    );
+    this.intro.add(panel(this, 80, 72, 320, 110));
+    this.intro.add(ink(this, 240, 84, 'BOULE', { size: 16, color: RED_INK }));
+    // Text-Diät: Piktogramme + Fakten statt fünf Zeilen (Legen/Schießen stand auf der Regelkarte)
+    const mode: Fact = st.teams ? [`${TEAM_INFO.A.dot}${TEAM_INFO.B.dot}`, 'Gelb gegen Blau'] : ['👥', 'jeder gegen jeden'];
+    const facts: Fact[] = [mode, ['🐷', 'nah ran'], ['🔙', 'hinten wirft'], ['🏆', `${st.target} Pkt · max. ${st.maxEnds}×`]];
+    this.intro.add(introFacts(this, 'boule', 240, 104, facts, { maxW: 300 }).objs);
   }
 
   private renderHud(st: BouleState) {

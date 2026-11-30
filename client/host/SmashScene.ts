@@ -186,7 +186,7 @@ export class SmashScene extends Phaser.Scene {
         return { x: v.x, y: v.y - 16 };
       },
       title: 'K.O.!',
-      sub: killer ? `${killer} haut ${victim} von der Bühne!` : `${victim} fliegt von der Bühne!`,
+      sub: killer ? `🥊 ${killer} → ${victim}` : `💥 ${victim} fliegt raus!`,
       say: killer ? `Nochmal in Zeitlupe: ${spokenName(killer)} haut ${spokenName(victim)} raus!` : `Nochmal in Zeitlupe: ${spokenName(victim)} fliegt raus!`,
       score: 80,
     });
@@ -348,7 +348,8 @@ export class SmashScene extends Phaser.Scene {
     if (st.sub === 'countdown') {
       const stage = smashStage(st.stage);
       this.banner.setText(String(Math.max(1, Math.ceil(st.endsIn / 1000)))).setAlpha(1);
-      this.subline.setText(`Smash-Arena: ${stage.name}\nHau alle von der Bühne!`);
+      // Text-Diät: Bühnenname + Ziel als Symbole (wie die Regelkarte)
+      this.subline.setText(`${stage.name}\n🥊 → 💥 → 🏆`);
     } else if (st.sub === 'fight') this.subline.setText('');
 
     const secs = Math.ceil(st.endsIn / 1000);

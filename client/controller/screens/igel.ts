@@ -50,11 +50,10 @@ export function pickIgel(s: IgelState): Screen {
   if (s.sub === 'countdown') {
     const n = s.hogs.filter((h) => h.owner === id).length;
     const sq = squadOf(s, id);
-    const team = sq >= 0 ? ` Du spielst für Team ${s.squads![sq].name} – mit ${s.squads![sq].members.filter((m) => m !== id).map(nameOf).join(', ') || 'dir allein'}.` : '';
-    const mode = s.simul
-      ? 'ALLE GLEICHZEITIG: 15 s zielen, FEUER drücken – dann fliegt alles zugleich!'
-      : 'Wenn du dran bist: mit dem Stick links laufen (nach oben = Sprung), Waffe wählen, im Zielfeld ziehen (Richtung = Winkel, Länge = Kraft), dann FEUER.';
-    return ['ig-count', countdownCard(s.theme, `Du hast ${n === 1 ? 'einen Waschbären' : `${n} Waschbären`} auf der ${s.w > IGEL.W ? 'großen ' : ''}Campinginsel.${team} ${mode} Wäscheleine, Regenschirm und Schaufel beenden den Zug nicht. See = raus!`)];
+    // Text-Diät: Symbol + Stichwort statt eines ganzen Absatzes (die Steuerung zeigt die Regelkarte)
+    const team = sq >= 0 ? ` · Team ${s.squads![sq].name}${s.squads![sq].members.length > 1 ? ` mit ${s.squads![sq].members.filter((m) => m !== id).map(nameOf).join(', ')}` : ''}` : '';
+    const mode = s.simul ? '👥 ALLE GLEICHZEITIG zielen → FEUER' : '🕹 laufen · 🎯 Zielfeld ziehen → FEUER';
+    return ['ig-count', countdownCard(s.theme, `🦝 ×${n}${team} · ${mode} · ☂️ Leine/Schirm/Schaufel: Zug geht weiter · 🌊 See = raus!`)];
   }
   if (s.sub === 'replay') return ['ig-over-replay', message('Schuss des Abends!', 'Die Wiederholung läuft am Fernseher.')];
   if (s.sub === 'over') {

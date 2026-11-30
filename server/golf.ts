@@ -435,10 +435,9 @@ export class GolfGame implements MiniGame {
     this.timers.later(4000, () =>
       this.ctx.finish({
         groups: groupByScore(this.ids, (id) => -this.total(id)),
-        details: Object.fromEntries(this.ids.map((id) => [id, `${this.total(id)} Schläge (${rel(this.total(id))})`])),
-        subtitle: tie
-          ? `Gleichstand mit ${this.total(best)} Schlägen!`
-          : `${this.ctx.nameOf(best)} gewinnt mit ${this.total(best)} Schlägen${aces ? ` · ${aces}× Hole-in-one` : ''}!`,
+        // ⛳ Schläge (Par-Bilanz) – weniger ist besser
+        details: Object.fromEntries(this.ids.map((id) => [id, `⛳ ${this.total(id)} (${rel(this.total(id))})`])),
+        subtitle: tie ? `🤝 Gleichstand · ⛳ ${this.total(best)}` : `🏆 ${this.ctx.nameOf(best)} · ⛳ ${this.total(best)} Schläge${aces ? ` · ${aces}× Hole-in-one` : ''}`,
       }),
     );
   }

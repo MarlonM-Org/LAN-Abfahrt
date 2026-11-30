@@ -329,7 +329,7 @@ export class LiederGame implements MiniGame {
     this.timers.clear();
     this.ctx.onChange();
     const b = this.best;
-    const subtitle = b ? `Schnellstes Ohr: ${this.ctx.nameOf(b.id)} (${(b.ms / 1000).toFixed(1).replace('.', ',')} s bei „${b.title}“)` : 'Diesmal hat keiner einen Song erkannt …';
+    const subtitle = b ? `👂 Schnellstes Ohr: ${this.ctx.nameOf(b.id)} · ⚡ ${(b.ms / 1000).toFixed(1).replace('.', ',')} s` : '🎵 Keiner hat einen Song erkannt …';
     this.timers.later(600, () =>
       this.ctx.finish({
         groups: groupByScore(this.ids, (id) => s.points[id] ?? 0),

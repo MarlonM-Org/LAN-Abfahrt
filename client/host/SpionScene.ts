@@ -9,6 +9,7 @@ import { bus, getState, playerById } from './store';
 import { GOLD, INK, RED_INK, background, ensureTex, ink, nameTag, panel, txt } from './ui';
 import { Juice } from './juice';
 import { sfx } from './sfx';
+import { introFacts } from './hinweis';
 
 const fmt = (ms: number) => {
   const s = Math.ceil(ms / 1000);
@@ -383,17 +384,16 @@ export class SpionScene extends Phaser.Scene {
     this.overlay.removeAll(true);
     if (m.sub === 'play') return;
     if (m.sub === 'intro') {
-      this.overlay.add(panel(this, 60, 40, 360, 176));
-      this.overlay.add(ink(this, 240, 52, `SPION UNTER GÄSTEN – RUNDE ${m.round}/${m.rounds}`));
-      this.overlay.add(
-        ink(
-          this,
-          240,
-          74,
-          'Jeder von euch ist einer der Maskierten –\nnur euer Handy verrät, welcher!\n\nTippt auf die Karte, um hinzuschlendern.\nErledigt unauffällig alle 4 Aufträge:\nBuffet, Champagner, Tanzfläche, Quartett.\n\n2 Konfetti-Bomben enttarnen Spione –\nwer einen echten Gast trifft, fliegt auf!',
-          { wrap: 340 },
-        ),
-      );
+      this.overlay.add(panel(this, 60, 50, 360, 140));
+      this.overlay.add(ink(this, 240, 62, `SPION UNTER GÄSTEN – RUNDE ${m.round}/${m.rounds}`));
+      // Text-Diät: Piktogramme + Stichworte statt neun Zeilen (Steuerung zeigt die Regelkarte)
+      const facts = [
+        ['🎭', 'wer du bist: nur dein 📱'],
+        ['✅', `${STATIONS.length} Aufträge: ${STATIONS.map((s) => s.icon).join(' ')}`],
+        ['🎊', '2× enttarnen'],
+        ['❌', 'echter Gast = du fliegst auf'],
+      ] as const;
+      this.overlay.add(introFacts(this, 'spion', 240, 80, facts, { maxW: 340 }).objs);
       return;
     }
     const ids = Object.keys(m.players).sort((a, b) => m.players[b].score - m.players[a].score);

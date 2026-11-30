@@ -171,16 +171,19 @@ export class KugelGame extends BalanceTurnGame<KugelState> {
     this.ctx.onChange();
     this.timers.later(1500, () => {
       const score = (id: string) => -(s.runs[id]?.score ?? 999);
+      const groups = groupByScore(this.ids, score);
+      const top = groups[0]?.length === 1 ? s.runs[groups[0][0]] : undefined;
       this.ctx.finish({
-        groups: groupByScore(this.ids, score),
+        groups,
         details: Object.fromEntries(
           this.ids.map((id) => {
+            // ⏱ Zeit mit Strafsekunden · 💥 Abstürze · ❌ nicht im Ziel
             const r = s.runs[id];
-            if (!r || r.dns) return [id, 'nicht gerollt'];
-            return [id, `${r.score.toFixed(1)} s${r.falls ? ` · ${r.falls}× abgestürzt` : ''}${r.finished ? '' : ' · nicht im Ziel'}`];
+            if (!r || r.dns) return [id, '–'];
+            return [id, `⏱ ${r.score.toFixed(1)} s${r.falls ? ` · 💥${r.falls}` : ''}${r.finished ? '' : ' · ❌'}`];
           }),
         ),
-        subtitle: 'Ruhig bleiben – der Abgrund wartet nicht.',
+        subtitle: top && !top.dns ? `🏆 ${this.ctx.nameOf(groups[0][0])} · ⏱ ${top.score.toFixed(1)} s` : '🔮 Ruhig bleiben – der Abgrund wartet',
       });
     });
   }

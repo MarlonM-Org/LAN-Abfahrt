@@ -368,20 +368,23 @@ export class GeistGame implements MiniGame {
     this.ctx.onChange();
     // Mehr Spieler als Runden: Geister-Punkte nur unter Geistern vergleichen (sonst entscheidet das Los)
     const fair = fairRoleScores(this.ids, this.rounds, this.points, this.ghostPts, this.huntedRounds, this.ghosts);
+    const groups = groupByScore(this.ids, (id) => fair[id]);
+    const top = groups[0] ?? [];
     this.timers.later(3500, () =>
       this.ctx.finish({
-        groups: groupByScore(this.ids, (id) => fair[id]),
+        groups,
         details: Object.fromEntries(
           this.ids.map((id) => {
             const st = this.stats.get(id)!;
-            const parts = [`${Math.round(fair[id])} Pkt`];
-            if (st.scares) parts.push(`${st.scares}x Buh`);
-            if (st.damage >= 1) parts.push(`${Math.round(st.damage)} Licht`);
-            if (st.revives) parts.push(`${st.revives}x gerettet`);
+            // TV-Zeile: ⭐ Punkte · 👻 Buh · 🔦 Licht · 💚 gerettet
+            const parts = [`⭐${Math.round(fair[id])}`];
+            if (st.scares) parts.push(`👻${st.scares}`);
+            if (st.damage >= 1) parts.push(`🔦${Math.round(st.damage)}`);
+            if (st.revives) parts.push(`💚${st.revives}`);
             return [id, parts.join(' · ')];
           }),
         ),
-        subtitle: 'Wer hat am besten gespukt – und wer am mutigsten geleuchtet?',
+        subtitle: `${top.length === 1 ? `🏆 ${this.ctx.nameOf(top[0])}` : '🤝 Gleichstand'} · 👻 Buh gegen 🔦 Licht`,
       }),
     );
   }

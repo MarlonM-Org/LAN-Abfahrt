@@ -15,20 +15,35 @@ import { HOWTO_CTRL_COUNT, HOWTO_CTRL_MAX, HOWTO_GOAL_MAX, howToPlan } from '../
  * - Ziel-Satz höchstens 70 Zeichen, 1–3 Steuer-Zeilen mit höchstens 32 Zeichen, Icon gesetzt
  * - Ziel-Piktogramme (falls gesetzt) 2–3 Stück
  * - jedes Spiel aus `MINI_INFO` hat einen `MINI_HOWTO`-Eintrag; Haltungs-Banner (`ORIENT_TEXT`) ≤ 32 Zeichen
+ * - Im Spiel (Text-Diät Stufe 4): Banner-Unterzeile der TV-Szenen (`showBanner`/`juice.banner`/`flash`) > 40 Zeichen,
+ *   Ergebnis-Untertitel (`subtitle` in `server/`) > 64 Zeichen (mehr als anderthalb Zeilen im Ergebnis)
  * HINWEIS (zählt nicht als Fehler – zum Kürzen, wenn man eh dran ist):
  * - Untertitel (`tagline`, Brett-Karte/Arcade) über 70 Zeichen
- * - Banner der TV-Szenen mit festem Text (`showBanner('…', '…')`): Titel > 24, Unterzeile > 50 Zeichen
- * - feste Ergebnis-Untertitel im Server (`subtitle: '…'`) über 70 Zeichen
+ * - Banner: Titel > 18 Zeichen (24er-Schrift, mehr passt nicht ins Bild), Unterzeile > 32 Zeichen
+ * - Ergebnis-Untertitel > 42 Zeichen (= zweite Zeile), Ergebnis-Details > 16 Zeichen (die TV-Zeile schneidet ab)
+ * - lange feste Texte in TV-Szenen (> 60 Zeichen, meist Erklärsätze – besser Symbol + Pfeil, Sprecher) und am Handy (> 90)
  * - Steuer-Zeilen, die auf der Silhouette nichts zeigen (Art `info`), wenn ALLE Zeilen eines Spiels so sind
+ * Texte mit `${…}` werden geschätzt: Namen ≈ 8 Zeichen, Zahlen ≈ 2, Bedingungen = die längste Alternative.
+ * `-- --alle` zeigt zusätzlich jede gefundene Stelle mit Länge (Bestandsaufnahme).
  */
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PLAN = process.argv.includes('--plan');
+const ALL = process.argv.includes('--alle');
 const TAGLINE_MAX = 70;
-const BANNER_MAX = 24;
-const BANNER_SUB_MAX = 50;
-const SUBTITLE_MAX = 70;
 const ORIENT_MAX = 32;
+/** Banner-Titel in 24er-Pixelschrift: 480 px / 24 = 20 Zeichen, mit Rand ~18 */
+const BANNER_MAX = 18;
+const BANNER_SUB_HINT = 32;
+const BANNER_SUB_MAX = 40;
+/** Ergebnis: Untertitel bricht bei ~42 Zeichen um (340 px), das Feld hat Platz für knapp zwei Zeilen */
+const SUBTITLE_HINT = 42;
+const SUBTITLE_MAX = 64;
+/** Ergebnis-Zeile am TV zeigt höchstens 16 Zeichen Details (`ResultsScene.renderList`) */
+const DETAIL_MAX = 16;
+const SCENE_TEXT_HINT = 60;
+/** Handy-Hinweise in den Spiel-Screens: mehr als ~3 Zeilen am Handy liest keiner */
+const HANDY_TEXT_HINT = 90;
 
 let errors = 0;
 let hints = 0;
@@ -79,21 +94,181 @@ for (const kind of new Set([...kinds, ...(Object.keys(MINI_HOWTO) as MiniKind[])
 }
 for (const [o, t] of Object.entries(ORIENT_TEXT)) if (len(t) > ORIENT_MAX) fail(`Haltung ${o}`, `Banner zu lang (${len(t)} > ${ORIENT_MAX}): ${quote(t)}`);
 
-// ------------------------------------------------------------------ Banner der TV-Szenen + Ergebnis-Untertitel (nur feste Texte)
+// ------------------------------------------------------------------ Im Spiel: Banner, lange Szenen-Texte, Ergebnis (Text-Diät Stufe 4)
 
-const scan = (dir: string, re: RegExp, each: (file: string, m: RegExpMatchArray) => void) => {
-  for (const f of fs.readdirSync(path.join(root, dir)).filter((n) => n.endsWith('.ts')).sort()) {
-    const src = fs.readFileSync(path.join(root, dir, f), 'utf8');
-    for (const m of src.matchAll(re)) each(f.replace(/\.ts$/, ''), m);
+/** Ein String-/Template-Literal im Quelltext: Text (Platzhalter = „…“), geschätzte Länge, Ende (Index des schließenden Zeichens) */
+interface Lit {
+  text: string;
+  est: number;
+  end: number;
+}
+interface Expr {
+  code: string;
+  lits: Lit[];
+  /** Index des Zeichens, an dem der Ausdruck endet (Komma, Klammer, Semikolon …) */
+  end: number;
+}
+/** Platzhalter `${…}` ohne Text darin: sieht nach Name aus → 8 Zeichen, sonst Zahl → 2 */
+const NAME_RE = /name|names|who|winner|champ|loser|title|label|text/i;
+const OPEN: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
+
+function readLit(src: string, i: number): Lit {
+  const q = src[i];
+  let j = i + 1;
+  let text = '';
+  let extra = 0;
+  while (j < src.length && src[j] !== q) {
+    const c = src[j];
+    if (c === '\\') {
+      text += src[j + 1] === 'n' ? '\n' : src[j + 1];
+      j += 2;
+      continue;
+    }
+    if (q === '`' && c === '$' && src[j + 1] === '{') {
+      const e = readExpr(src, j + 2, '}');
+      const best = e.lits.length ? Math.max(...e.lits.map((l) => l.est)) : 0;
+      extra += NAME_RE.test(e.code) ? Math.max(8, best) : best || 2;
+      text += '…';
+      j = e.end + 1;
+      continue;
+    }
+    if (q !== '`' && c === '\n') break;
+    text += c;
+    j++;
   }
-};
-scan('client/host', /showBanner\(\s*'([^'\n]*)'\s*,\s*'([^'\n]*)'/g, (file, m) => {
-  if (len(m[1]) > BANNER_MAX) hint(file, `Banner-Titel lang (${len(m[1])} > ${BANNER_MAX}): ${quote(m[1])}`);
-  if (len(m[2]) > BANNER_SUB_MAX) hint(file, `Banner-Unterzeile lang (${len(m[2])} > ${BANNER_SUB_MAX}): ${quote(m[2])}`);
-});
-scan('server', /subtitle:\s*'([^'\n]*)'/g, (file, m) => {
-  if (len(m[1]) > SUBTITLE_MAX) hint(file, `Ergebnis-Untertitel lang (${len(m[1])} > ${SUBTITLE_MAX}): ${quote(m[1])}`);
-});
+  return { text, est: len(text.replace(/[…\n]/g, '')) + extra, end: j };
+}
+
+/** Liest einen Ausdruck bis zu einem der Zeichen in `stop` auf oberster Ebene; sammelt die Literale darin */
+function readExpr(src: string, i: number, stop: string): Expr {
+  const lits: Lit[] = [];
+  const stack: string[] = [];
+  let j = i;
+  for (; j < src.length && j - i < 4000; j++) {
+    const c = src[j];
+    if (!stack.length && stop.includes(c)) break;
+    if (c === '/' && (src[j + 1] === '/' || src[j + 1] === '*')) {
+      const e = src[j + 1] === '/' ? src.indexOf('\n', j) : src.indexOf('*/', j) + 1;
+      j = e < 1 ? src.length : e;
+      continue;
+    }
+    if (c === "'" || c === '"' || c === '`') {
+      const l = readLit(src, j);
+      lits.push(l);
+      j = l.end;
+      continue;
+    }
+    if (OPEN[c]) stack.push(OPEN[c]);
+    else if (c === stack[stack.length - 1]) stack.pop();
+    else if (')]}'.includes(c)) break;
+  }
+  return { code: src.slice(i, j), lits, end: j };
+}
+const longest = (e: Expr) => e.lits.reduce<Lit | null>((a, l) => (!a || l.est > a.est ? l : a), null);
+const lineOf = (src: string, i: number) => src.slice(0, i).split('\n').length;
+const show = (l: Lit) => quote(l.text.replace(/\n/g, ' ⏎ ').slice(0, 90));
+const tsFiles = (dir: string) => fs.readdirSync(path.join(root, dir)).filter((n) => n.endsWith('.ts')).sort();
+const read = (dir: string, f: string) => fs.readFileSync(path.join(root, dir, f), 'utf8');
+const listed = (what: string, l: Lit) => ALL && console.log(`   · ${what}: ≈${l.est} ${show(l)}`);
+const hasWords = (l: Lit) => /[a-zäöü]{2}/i.test(l.text.replace(/…/g, ''));
+
+/** Szenen außerhalb der Minispiele (Brett, Lobby, Ergebnis …): Banner dort nur als Hinweis, keine langen Texte gemeldet */
+const NOT_IN_GAME = new Set(['BoardScene', 'LobbyScene', 'ResultsScene', 'IntroScene', 'WarmupScene', 'ReplayScene', 'PickFlashScene']);
+
+// Banner der TV-Szenen: showBanner(Titel, Unterzeile) / juice.banner(…) / this.flash(…) – Unterzeile ≤ 40 (Ziel ≤ 32)
+for (const f of tsFiles('client/host')) {
+  const src = read('client/host', f);
+  const inGame = !NOT_IN_GAME.has(f.replace(/\.ts$/, ''));
+  for (const m of src.matchAll(/\b(?:showBanner|juice\.banner|this\.flash)\(/g)) {
+    const at = `${f.replace(/\.ts$/, '')}:${lineOf(src, m.index!)}`;
+    const a = readExpr(src, m.index! + m[0].length, ',)');
+    const title = longest(a);
+    if (title) {
+      listed(`${at} Banner`, title);
+      if (title.est > BANNER_MAX) hint(at, `Banner-Titel lang (≈${title.est} > ${BANNER_MAX}): ${show(title)}`);
+    }
+    if (src[a.end] !== ',') continue;
+    const sub = longest(readExpr(src, a.end + 1, ',)'));
+    if (!sub || !hasWords(sub)) continue;
+    listed(`${at} Unterzeile`, sub);
+    if (sub.est > BANNER_SUB_MAX && inGame) fail(at, `Banner-Unterzeile zu lang (≈${sub.est} > ${BANNER_SUB_MAX}) – kürzen, Symbol/Pfeil im Bild oder say(): ${show(sub)}`);
+    else if (sub.est > BANNER_SUB_HINT) hint(at, `Banner-Unterzeile lang (≈${sub.est} > ${BANNER_SUB_HINT}): ${show(sub)}`);
+  }
+}
+
+// Lange feste Texte in den Spiel-Szenen (Erklärsätze im Bild) – nur Hinweis
+for (const f of tsFiles('client/host').filter((n) => /Scenes?\.ts$/.test(n) && !NOT_IN_GAME.has(n.replace(/\.ts$/, '')))) {
+  const src = read('client/host', f);
+  for (let j = 0; j < src.length; j++) {
+    const c = src[j];
+    if (c === '/' && (src[j + 1] === '/' || src[j + 1] === '*')) {
+      j = src[j + 1] === '/' ? src.indexOf('\n', j) : src.indexOf('*/', j) + 1;
+      if (j < 1) break;
+      continue;
+    }
+    if (c !== "'" && c !== '`') continue;
+    const l = readLit(src, j);
+    const plain = l.text.replace(/…/g, '');
+    if (l.est > SCENE_TEXT_HINT && / /.test(plain) && /[a-zäöü]{3}/.test(plain) && !/px|rgba/.test(plain)) {
+      hint(`${f.replace(/\.ts$/, '')}:${lineOf(src, j)}`, `langer Text im Spiel (≈${l.est} > ${SCENE_TEXT_HINT}) – Symbol + Pfeil, Sprecher oder Regelkarte?: ${show(l)}`);
+    }
+    j = l.end;
+  }
+}
+
+// Lange Hinweise am Handy (Spiel-Screens; ohne HTML-Bausteine) – nur Hinweis
+for (const f of tsFiles('client/controller/screens')) {
+  const src = read('client/controller/screens', f);
+  for (let j = 0; j < src.length; j++) {
+    const c = src[j];
+    if (c === '/' && (src[j + 1] === '/' || src[j + 1] === '*')) {
+      j = src[j + 1] === '/' ? src.indexOf('\n', j) : src.indexOf('*/', j) + 1;
+      if (j < 1) break;
+      continue;
+    }
+    if (c !== "'" && c !== '`') continue;
+    const l = readLit(src, j);
+    const plain = l.text.replace(/…/g, '');
+    if (l.est > HANDY_TEXT_HINT && / /.test(plain) && /[a-zäöü]{3}/.test(plain) && !/[<>]|px|rgba/.test(plain)) {
+      hint(`Handy ${f.replace(/\.ts$/, '')}:${lineOf(src, j)}`, `langer Hinweis (≈${l.est} > ${HANDY_TEXT_HINT}) – Symbol + Stichwort?: ${show(l)}`);
+    }
+    j = l.end;
+  }
+}
+
+// Ergebnis: Untertitel (Ziel eine Zeile ≤ 42, Fehler > 64) und Details (TV schneidet nach 16 Zeichen ab)
+for (const f of tsFiles('server')) {
+  const src = read('server', f);
+  const file = f.replace(/\.ts$/, '');
+  const checkSub = (e: Expr, i: number) => {
+    const at = `${file}:${lineOf(src, i)}`;
+    for (const l of e.lits) {
+      if (!hasWords(l)) continue;
+      listed(`${at} Untertitel`, l);
+      if (l.est > SUBTITLE_MAX) fail(at, `Ergebnis-Untertitel zu lang (≈${l.est} > ${SUBTITLE_MAX}) – Zahl + Symbol statt Satz: ${show(l)}`);
+      else if (l.est > SUBTITLE_HINT) hint(at, `Ergebnis-Untertitel zweizeilig (≈${l.est} > ${SUBTITLE_HINT}): ${show(l)}`);
+    }
+  };
+  for (const m of src.matchAll(/\bsubtitle\s*(?::(?!\s*string\b)|=(?![=>]))\s*/g)) checkSub(readExpr(src, m.index! + m[0].length, ',;}'), m.index!);
+  // Methoden, die den Untertitel bauen (`private subtitle(…) { … return … }`)
+  for (const m of src.matchAll(/\bsubtitle\([^)]*\)[^{;]*\{/g)) {
+    const from = m.index! + m[0].length;
+    const body = readExpr(src, from, '}');
+    for (const r of body.code.matchAll(/\breturn\s+/g)) checkSub(readExpr(src, from + r.index! + r[0].length, ';}'), from + r.index!);
+  }
+  // Details: `details[id] = …` bzw. die Werte `[id, …]` in `details: Object.fromEntries(…)`
+  for (const m of src.matchAll(/\bdetails\s*(\[[^\]\n]*\]\s*=(?!=)|:|=(?![=>]))\s*/g)) {
+    const e = readExpr(src, m.index! + m[0].length, ',;}');
+    const vals = m[1].startsWith('[') ? [e] : [...e.code.matchAll(/\[\s*[\w$.]+\s*,\s*/g)].map((t) => readExpr(e.code, t.index! + t[0].length, ']'));
+    for (const v of vals) {
+      const l = longest(v);
+      if (!l || !hasWords(l)) continue;
+      const at = `${file}:${lineOf(src, m.index!)}`;
+      listed(`${at} Detail`, l);
+      if (l.est > DETAIL_MAX) hint(at, `Ergebnis-Detail lang (≈${l.est} > ${DETAIL_MAX}, TV schneidet ab): ${show(l)}`);
+    }
+  }
+}
 
 console.log(`\n${Object.keys(MINI_HOWTO).length} Regelkarten geprüft – ${errors ? `${errors} Fehler` : 'keine Fehler'}${hints ? `, ${hints} Hinweise` : ''}`);
 process.exit(errors ? 1 : 0);

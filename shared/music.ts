@@ -269,7 +269,8 @@ export function defaultSongForScene(scene: string): string {
       return 'gipfelsturm';
     case 'teppich': case 'kugel':
       return 'zauber';
-    case 'wpistole': case 'enten':
+    // Heiße Kartoffel: Kartoffelfeuer auf dem Acker bei Abendrot – Showdown-Spannung, bis es knallt
+    case 'wpistole': case 'enten': case 'kartoffel':
       return 'western';
     case 'kopfball': case 'kopfkorb': case 'bowling': case 'darts': case 'golf': case 'boule': case 'flunky':
       return 'sport';

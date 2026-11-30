@@ -553,7 +553,7 @@ export class IgelScene extends Phaser.Scene {
     // Phasenwechsel im Simultan-Modus
     if (st.sub !== this.lastSub) {
       if (st.sub === 'aimAll') {
-        this.showBanner('ALLE ZIELEN!', `${Math.round(st.endsIn / 1000)} Sekunden – dann fliegt alles!`, 1500);
+        this.showBanner('ALLE ZIELEN!', `⏱ ${Math.round(st.endsIn / 1000)} s · dann 🚀 alles!`, 1500);
         sfx('whistle');
       } else if (st.sub === 'flightAll') {
         this.showBanner('FEUER!', '', 900);
@@ -566,7 +566,7 @@ export class IgelScene extends Phaser.Scene {
     if (st.sub === 'countdown') {
       this.banner.setText('WASCHBÄR-BANDE!');
       const sq = st.squads ? `${st.squads.map((s) => s.name).join(' · ')}  –  ` : '';
-      this.bannerSub.setText(`${sq}${st.simul ? 'ALLE GLEICHZEITIG  –  ' : ''}Los geht's in ${Math.max(1, Math.ceil(st.endsIn / 1000))} ...`);
+      this.bannerSub.setText(`${sq}${st.simul ? '👥 ALLE GLEICHZEITIG  –  ' : ''}⏱ ${Math.max(1, Math.ceil(st.endsIn / 1000))} …`);
     } else if (this.rp) {
       this.banner.setText('');
       this.bannerSub.setText('');
@@ -575,7 +575,7 @@ export class IgelScene extends Phaser.Scene {
       const squadWin = st.squads ? st.squads.filter((s) => s.members.some((m) => winners.includes(m))) : null;
       const n = squadWin ? squadWin.length : winners.length;
       this.banner.setText(n === 1 ? 'SIEG!' : n === 0 ? 'ALLE NASS!' : 'ZEIT UM!');
-      this.bannerSub.setText(n === 1 ? `${squadWin ? `Team ${squadWin[0].name}` : (playerById(winners[0])?.name ?? '?')} beherrscht den Campingplatz` : '');
+      this.bannerSub.setText(n === 1 ? `🏆 ${squadWin ? `Team ${squadWin[0].name}` : (playerById(winners[0])?.name ?? '?')} · 🏕️` : '');
     } else if (!this.banner.getData('fx')) {
       this.banner.setText('');
       this.bannerSub.setText('');
@@ -648,7 +648,7 @@ export class IgelScene extends Phaser.Scene {
       crop: { x: 72, y: 40, w: 336, h: 189 },
       title: funny ? (shot.selfKo ? 'SELBST VERSENKT!' : 'SELBSTTREFFER!') : shot.kos > 1 ? 'DOPPEL-K.O.!' : shot.kos ? 'VOLLTREFFER – K.O.!' : 'VOLLTREFFER!',
       color: funny ? '#ff8a7a' : undefined,
-      sub: funny ? `${name} erwischt sich selbst${shot.self ? ` (−${shot.self})` : ''}` : `${name} trifft ${list}${shot.enemy ? ` (−${shot.enemy})` : ''}`,
+      sub: funny ? `💥 ${name} → ${name}${shot.self ? ` (−${shot.self})` : ''}` : `🎯 ${name} → ${list}${shot.enemy ? ` (−${shot.enemy})` : ''}`,
       say: funny ? `Das tat weh – ${spokenName(name)} hat sich selbst erwischt!` : undefined,
       score: funny ? 52 + Math.min(25, shot.self / 2) + (shot.selfKo ? 12 : 0) : 40 + Math.min(30, shot.enemy / 3) + shot.kos * 12,
     });
@@ -854,7 +854,7 @@ export class IgelScene extends Phaser.Scene {
         break;
       case 'holy':
         sfx('fanfare');
-        this.showBanner('HALLELUJA!', 'Die Heilige Mülltonne fliegt ...', 1600);
+        this.showBanner('HALLELUJA!', '🗑️ Die Heilige Mülltonne …', 1600);
         this.juice.burst(f.x, f.y, 'spark', 16);
         break;
       case 'shot': {
@@ -1444,7 +1444,7 @@ export class IgelScene extends Phaser.Scene {
       const name = st.active ? (playerById(st.active)?.name ?? '?') : '?';
       const ahs = st.hogs[st.activeHog!];
       // Team-Modus: wer schon raus ist, steuert den Igel eines Mitspielers
-      const sub = ahs && st.active && ahs.owner !== st.active ? `mit ${playerById(ahs.owner)?.name ?? '?'}s Waschbär` : '';
+      const sub = ahs && st.active && ahs.owner !== st.active ? `🦝 von ${playerById(ahs.owner)?.name ?? '?'}` : '';
       this.showBanner(`${name} ist dran`, sub, 1400);
       sfx('select');
     }
