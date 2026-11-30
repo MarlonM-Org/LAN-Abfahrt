@@ -1,33 +1,35 @@
-import { SUESS, type SuessState, roomNameAt, suessSpeedFactor } from '../../../shared/suess';
+import { SUESS, type SuessPhone, type SuessPrivate, roomNameAt, suessSpeedFactor } from '../../../shared/suess';
 import { candySprite } from '../../art/suess';
 import { type Screen, app, el, message, nameOf, q, send, store, tapButton } from '../core';
 import { joystick } from './controller';
 
 const cur = () => (store.state?.mini?.kind === 'suess' ? store.state.mini.state : null);
+/** Eigene Rolle, Beute/Sprint und Statistik – kommen per `private` (nur bei Änderung) */
+const suessMine = (): SuessPrivate | null => (store.priv?.kind === 'suess' ? store.priv.state : null);
 
 const clock = (ms: number) => {
   const s = Math.ceil(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-export function pickSuess(s: SuessState): Screen {
-  const id = store.playerId!;
-  const thief = s.thieves[id];
-  const guard = s.guards[id];
+export function pickSuess(s: SuessPhone): Screen {
+  const my = suessMine();
+  const thief = my?.role === 'thief';
+  const guard = my?.role === 'guard';
   if (!thief && !guard) return ['spectate', message('Du schaust zu', 'Süßigkeiten-Klau läuft – schau auf den Fernseher!')];
   if (s.sub === 'over') return ['su-over', message('Süßigkeiten-Klau vorbei!', 'Schau auf den Fernseher!')];
   if (s.sub === 'roundEnd' && s.outcome) {
     const o = s.outcome;
-    const won = (o.winner === 'thieves') === !!thief;
+    const won = (o.winner === 'thieves') === thief;
     const title = won ? (thief ? 'Geschafft – die Beute ist sicher!' : 'Bewacht! Die Minibar ist gerettet!') : thief ? 'Die Wächter waren zu schnell ...' : 'Die Naschkatzen waren schneller ...';
-    const st = s.stats[id];
+    const st = my?.stats;
     const mine = thief ? `Du hast insgesamt ${st?.delivered ?? 0} Süßes abgeliefert.` : `Du hast insgesamt ${st?.catches ?? 0}x geschnappt.`;
     return [`su-end-${s.round}`, message(title, `${o.total}/${o.target} im Versteck. ${mine}${s.round < s.rounds ? ' Gleich: neue Wächter!' : ''}`)];
   }
   return thief ? [`su-thief-${s.round}`, buildThief] : [`su-guard-${s.round}`, buildGuard];
 }
 
-function progress(root: HTMLElement, s: SuessState) {
+function progress(root: HTMLElement, s: SuessPhone) {
   const frac = Math.min(1, s.total / Math.max(1, s.target));
   q(root, '.su-bar i').style.width = `${Math.round(frac * 100)}%`;
   q(root, '.su-bar span').textContent = `${s.total} / ${s.target} im Versteck`;
@@ -76,7 +78,8 @@ function buildThief() {
   let lastDanger = false;
   return () => {
     const s = cur();
-    const me = s?.thieves[store.playerId!];
+    const my = suessMine();
+    const me = my?.role === 'thief' ? my.thief : null;
     if (!s || !me) return;
     progress(root, s);
     q(root, '.su-count').textContent = String(me.carry);
@@ -133,15 +136,14 @@ function buildGuard() {
   let lastCatches = 0;
   return () => {
     const s = cur();
-    const me = s?.guards[store.playerId!];
+    const my = suessMine();
+    const me = my?.role === 'guard' ? my.guard : null;
     if (!s || !me) return;
     progress(root, s);
-    // dickste Beute auf der Karte
-    const fat = Object.entries(s.thieves)
-      .filter(([, t]) => t.state === 'run' && !t.safe && t.carry > 0)
-      .sort((a, b) => b[1].carry - a[1].carry)[0];
-    q(root, '.su-target b').textContent = fat ? `${nameOf(fat[0]).slice(0, 12)}: ${fat[1].carry}` : '–';
-    q(root, '.su-target small').textContent = fat ? `trägt am meisten (${roomNameAt(fat[1].x, fat[1].y)})` : 'Gerade trägt niemand Beute herum.';
+    // dickste Beute auf der Karte (rechnet der Server aus – die Naschkatzen-Positionen kennt nur der TV)
+    const fat = s.fat;
+    q(root, '.su-target b').textContent = fat ? `${nameOf(fat.id).slice(0, 12)}: ${fat.carry}` : '–';
+    q(root, '.su-target small').textContent = fat ? `trägt am meisten (${roomNameAt(fat.x, fat.y)})` : 'Gerade trägt niemand Beute herum.';
     const left = s.target - s.total;
     q(root, '.su-hint').textContent =
       s.sub === 'intro'
@@ -149,7 +151,7 @@ function buildGuard() {
         : `Noch ${left} bis die Naschkatzen gewinnen – halte durch! Wer geschnappt wird, verliert seine ganze Beute.`;
     sprint.disabled = s.sub !== 'play' || me.sprintLeft > 0;
     sprint.innerHTML = me.sprinting ? 'SPRINT!' : me.sprintLeft > 0 ? `SPRINT<br/><small>${Math.ceil(me.sprintLeft / 1000)}s</small>` : 'SPRINT';
-    const catches = s.stats[store.playerId!]?.catches ?? 0;
+    const catches = my?.stats.catches ?? 0;
     if (catches > lastCatches) navigator.vibrate?.([40, 30, 40]);
     lastCatches = catches;
   };

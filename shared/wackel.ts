@@ -314,6 +314,16 @@ export interface WackelPlayer {
   outs: number;
 }
 
+/**
+ * Wackel-Prügelei am Handy (`phoneSnapshot()`, Lasttest-Ticket 3): Phase, Bühne, Gefahren-Warnung, Bühnenwahl und pro
+ * Spieler nur lebt/Siege (Zuschauer-Leiste, Endstand) – keine Puppen, Effekte, Plattformen.
+ */
+export type WackelPhone = Pick<WackelState, 'sub' | 'endsIn' | 'round' | 'winRounds' | 'stage' | 'sudden' | 'wind' | 'bridge' | 'pick' | 'choose' | 'roundWinner'> & {
+  players: Record<string, Pick<WackelPlayer, 'alive' | 'wins'>>;
+};
+/** Wackel-Prügelei: eigene Puppe (`privateFor`) – `x` = erstes Körperteil (Brücken-Warnung), `swept` = von der Brücke geräumt */
+export type WackelPrivate = Pick<WackelPlayer, 'alive' | 'wins' | 'outs' | 'cd' | 'grab' | 'stun' | 'held' | 'hits' | 'duck'> & { x: number; swept: boolean };
+
 export interface WackelFx {
   seq: number;
   /**

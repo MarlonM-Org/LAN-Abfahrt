@@ -11,12 +11,12 @@ import type { KingsState } from './kingscup';
 import type { WpistoleState } from './wpistole';
 import type { AngelnState } from './angeln';
 import type { KofferState } from './koffer';
-import type { WackelState } from './wackel';
+import type { WackelPhone, WackelPrivate, WackelState } from './wackel';
 import type { SkiState } from './skisprung';
 import type { TepState } from './teppich';
 import type { KugelState } from './kugel';
 import type { BandState } from './band';
-import type { SuessState } from './suess';
+import type { SuessPhone, SuessPrivate, SuessState } from './suess';
 import type { UmzugState } from './umzug';
 import type { SektState } from './sekt';
 import type { MalerPrivate, MalerState } from './maler';
@@ -1365,7 +1365,10 @@ export interface IgelState {
   /** Schwerkraft- und Wind-Faktor der Themenkarte (Zielhilfe am TV, Bots) */
   grav: number;
   windMul: number;
-  /** Nur in der Phase `replay`: die Aufnahme des besten Treffers */
+  /**
+   * Nur in der Phase `replay`: die Aufnahme des besten Treffers. Am Draht nur in den ersten Ständen der Phase –
+   * `restoreLive()` (shared/netdelta.ts) hält sie am Empfänger für die ganze Phase fest.
+   */
   best: IgelReplay | null;
   /** true = Modus „Alle gleichzeitig“ */
   simul: boolean;
@@ -1374,7 +1377,13 @@ export interface IgelState {
   seed: number;
   /** Inselbreite in Welt-Pixeln (480 bis 5 Spieler, dann mit der Spielerzahl bis 960 – `igelWidth()`); Höhe bleibt 270 */
   w: number;
+  /**
+   * Terrain-Operationen. Am Draht nur die jüngsten (ab Index `opsFrom`), beim Verbinden bzw. auf Anfrage alle;
+   * nach `restoreLive()` (shared/netdelta.ts) – also überall, wo Szenen, Screens und Bots lesen – die ganze Liste.
+   */
   ops: IgelOp[];
+  /** Index der ersten Operation in `ops` (0 = vollständig) */
+  opsFrom: number;
   water: number;
   /** −1 … 1, positiv = nach rechts */
   wind: number;
@@ -1391,12 +1400,11 @@ export interface IgelState {
   next: string | null;
   /** Waffe des aktiven Spielers (Rundlauf) */
   weapon: IgelWeapon;
-  /** Gewählte Waffe pro Spieler */
+  /**
+   * Alle gleichzeitig (`aimAll`): Waffe zu jeder Ziellinie in `aims` (sonst leer). Eigene Waffe, Munition und Zünder
+   * bekommt jedes Handy über `privateFor()` (`IgelPrivate`) – nur bei Änderung.
+   */
   weapons: Record<string, IgelWeapon>;
-  /** Wasserbomben-Zünder pro Spieler (1–5 s) */
-  fuse: Record<string, number>;
-  /** Restmunition pro Spieler, −1 = unbegrenzt */
-  ammo: Record<string, Record<IgelWeapon, number>>;
   /** Live-Zielvorschau des aktiven Spielers (für die Ziellinie am TV) */
   aim: IgelAim | null;
   /** Alle gleichzeitig: Zielvorschau pro Spieler */
@@ -1406,6 +1414,7 @@ export interface IgelState {
   /** Schrotflinte: Restschüsse im laufenden Zug (Rundlauf) */
   shotsLeft: number;
   projs: { id: number; type: IgelProjType; x: number; y: number; owner: string }[];
+  /** Effekte der letzten Sekunde (mindestens der jüngste) – neue erkennt man an `seq` */
   fx: IgelFx[];
   suddenDeath: boolean;
   /** ms bis Sudden Death (0 = läuft schon) */
@@ -1417,6 +1426,13 @@ export interface IgelState {
   damage: Record<string, number>;
   /** Ausgeschiedene Spieler in Reihenfolge (bei Teams erst, wenn das ganze Team raus ist) */
   out: string[];
+}
+
+/** Nur fürs eigene Handy (`privateFor`): gewählte Waffe, Wasserbomben-Zünder (1–5 s), Restmunition (−1 = unbegrenzt) */
+export interface IgelPrivate {
+  weapon: IgelWeapon;
+  fuse: number;
+  ammo: Record<IgelWeapon, number>;
 }
 
 // ------------------------------------------------------------------ Controller-Spiele: Smash-Arena
@@ -2497,6 +2513,58 @@ export type MiniSnapshot =
   | { kind: 'blitz'; state: BlitzState }
   | { kind: 'kartoffel'; state: KfState };
 
+// ------------------------------------------------------------------ Handy-Fassung (Lasttest-Ticket 3)
+
+/**
+ * Was die Handys vom laufenden Minispiel bekommen (`MiniGame.phoneSnapshot()`): Der TV (Raum `hosts`) und die Bots
+ * (`bots`, rechnen mit Positionen) bekommen den vollen `MiniSnapshot`, alle anderen Verbindungen diese Fassung. Spiele
+ * ohne `phoneSnapshot()` schicken beiden dasselbe. Was nur der eigene Spieler braucht (Leben, Prozente, Munition …),
+ * kommt per `privateFor()` – nur bei Änderung. Die Handy-Screens sind auf diese Typen geschrieben (`client/controller`,
+ * `PhoneGameState`), der Compiler merkt also, wenn ein Screen ein Feld liest, das nicht mehr mitkommt.
+ */
+export type PhoneMiniSnapshot =
+  | Exclude<MiniSnapshot, { kind: 'arena' | 'smash' | 'igel' | 'suess' | 'wackel' | 'kart' }>
+  | { kind: 'arena'; state: ArenaPhone }
+  | { kind: 'smash'; state: SmashPhone }
+  | { kind: 'igel'; state: IgelPhone }
+  | { kind: 'suess'; state: SuessPhone }
+  | { kind: 'wackel'; state: WackelPhone }
+  | { kind: 'kart'; state: KartPhone };
+
+/** Bomben-Arena am Handy: Phase, Runde, Endspurt, Zuschauer-Leiste (ohne fremde Wetten) – kein Feld, keine Positionen */
+export type ArenaPhone = Pick<ArenaState, 'sub' | 'endsIn' | 'round' | 'winRounds' | 'floodActive' | 'roundWinner'> & {
+  spectator?: import('./spectator').PhoneSpectatorInfo;
+};
+/** Bomben-Arena: eigene Werte (`privateFor`) – Leben, Siege, Power-ups, eigene Wette/Bonus */
+export type ArenaPrivate = Pick<ArenaPlayer, 'alive' | 'wins' | 'bombs' | 'range' | 'speed'> & { spec: import('./spectator').SpectatorOwn };
+
+/** Smash-Arena am Handy: Phase, Figurenwahl offen, Uhr, Sieger, Zuschauer-Leiste (ohne fremde Wetten) */
+export type SmashPhone = Pick<SmashState, 'sub' | 'pick' | 'endsIn' | 'winner'> & { spectator?: import('./spectator').PhoneSpectatorInfo };
+/** Smash-Arena: eigener Kämpfer (`privateFor`) – Prozente, Leben, Abklingzeit, Aufladen, Waffe …, eigene Wette/Bonus */
+export type SmashPrivate = Pick<
+  SmashFighter,
+  'anim' | 'pct' | 'stocks' | 'shield' | 'special' | 'cd' | 'cdMax' | 'char' | 'move' | 'charge' | 'held' | 'load' | 'hold' | 'ammo' | 'state' | 'kos'
+> & { spec: import('./spectator').SpectatorOwn };
+
+/** Waschbär-Bande am Handy: alles für Minikarte, Zug und Teams – ohne Effekte, Ziellinien, Schaden, Aufnahme */
+export type IgelPhone = Pick<
+  IgelState,
+  | 'sub' | 'simul' | 'endsIn' | 'seed' | 'w' | 'ops' | 'opsFrom' | 'water' | 'wind' | 'teams' | 'squads' | 'turn' | 'active' | 'activeHog'
+  | 'next' | 'weapon' | 'locked' | 'shotsLeft' | 'suddenDeath' | 'suddenIn' | 'maxHp' | 'theme'
+> & {
+  hogs: Pick<IgelHog, 'id' | 'owner' | 'x' | 'y' | 'hp' | 'state' | 'rope' | 'chute'>[];
+  objs: Pick<IgelObj, 'type' | 'x' | 'y'>[];
+  projs: { x: number; y: number }[];
+};
+
+/** Kart-Rennen am Handy: die Verfolger-Ansicht braucht fast alles – nur Splitscreen-Aufteilung und Zieleinlauf fallen weg */
+export type KartPhone = Omit<KartState, 'panes' | 'view' | 'finishOrder'>;
+
+/** Laufender Zustand, wie ihn ein Handy bekommt */
+export type PhoneLive = Omit<GameLive, 'mini'> & { mini: PhoneMiniSnapshot | null };
+/** `meta` + Handy-Stand – das, was die Handy-Screens lesen (`store.state`) */
+export type PhoneGameState = GameMeta & PhoneLive;
+
 /**
  * Selten wechselnde Daten (Spielerliste, Leaderboards, Beitritts-Link, Zähler).
  * Kommt als eigenes Event `meta` – nur bei Änderung, beim Verbinden einmal komplett.
@@ -2532,6 +2600,12 @@ export interface GameMeta {
   evening?: EveningStats;
   /** Spiele mit Feedback von Marlon (`docs/status.json`) – Arcade-Sortierung „Getestet zuerst“ (`arcadeSections()`) */
   reviewed: MiniKind[];
+  /**
+   * Wer im laufenden Minispiel (bzw. in der Aufwärmrunde) mitspielt (wer später zurückkommt, schaut zu).
+   * Steht in `meta`, weil es sich nur beim Spielstart ändert (Lasttest-Ticket 5) – die Clients lesen es aus dem
+   * zusammengesetzten `GameState`.
+   */
+  inGame?: string[] | null;
 }
 
 /** Antwort auf `host:hello`: darf diese TV-Seite den Laptop steuern, und läuft sie über den Online-Tunnel? */
@@ -2561,8 +2635,6 @@ export interface GameLive {
   results: ResultsState | null;
   /** Siegerbühne (nur in Phase `results`, wenn es einen Sieger gibt) – wer oben steht und wer gerade hockt */
   winnerStage?: WinnerStageState | null;
-  /** Wer im laufenden Minispiel (bzw. in der Aufwärmrunde) mitspielt (wer später zurückkommt, schaut zu) */
-  inGame?: string[] | null;
   /** Arcade: „Alle dürfen wählen“ – Stimmen der Spieler für das nächste Spiel (null = aus) */
   arcadeVote?: ArcadeVoteState | null;
   /** Lobby-Halle (nur Phase `lobby`): Spiele auf den Automaten, Rampenlicht, im Arcade-Modus die laufenden Figuren */
@@ -2699,6 +2771,11 @@ export type PrivateState =
   | { kind: 'stirn'; state: StirnPrivate }
   | { kind: 'geheimcode'; state: GcPrivate }
   | { kind: 'entschaerfer'; state: EntPrivate }
+  | { kind: 'igel'; state: IgelPrivate }
+  | { kind: 'arena'; state: ArenaPrivate }
+  | { kind: 'smash'; state: SmashPrivate }
+  | { kind: 'suess'; state: SuessPrivate }
+  | { kind: 'wackel'; state: WackelPrivate }
   | { kind: 'board'; state: BoardPrivate }
   | null;
 
