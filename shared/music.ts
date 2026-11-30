@@ -6,7 +6,8 @@
  * (Lead, Bass, optional Begleitung) enthalten freie Töne als { step, midi, len },
  * das Schlagzeug Listen der Schritte, auf denen Kick/Snare/HiHat spielen.
  */
-import { MINI_INFO } from './games';
+import { ARCADE_CATEGORIES, MINI_INFO } from './games';
+import { PAKET_ASSIGN } from './musicPaket';
 
 export const STEPS_PER_BAR = 16;
 /** Höchstens 32 Takte (bei 120 BPM gut eine Minute Loop) */
@@ -109,6 +110,8 @@ export interface SongInfo {
   bpm: number;
   bars: number;
   builtin?: boolean;
+  /** Eingebaut über das Musik-Paket (`shared/musicPaket.ts`, aus der Werkstatt übernommen) */
+  paket?: boolean;
   updated?: number;
   /** ID des eingebauten Songs, den dieser eigene Song ersetzt */
   overrides?: string;
@@ -183,20 +186,45 @@ export function emptySong(id = 'neuer-song', title = 'Neuer Song'): Song {
 
 // ------------------------------------------------------------------ Zuordnung
 
-/** Szenen, denen man Musik zuordnen kann: Standard, Phasen und alle Minispiele */
+/**
+ * Musik pro Kategorie: Die Arcade-Kategorien (`ARCADE_CATEGORIES`) sind eigene Zuordnungs-Schlüssel
+ * `kategorie:<id>`. Ein Minispiel ohne eigene Zuordnung erbt die seiner Kategorie (die erste Gruppe,
+ * in der es steht); Spiele ohne Gruppe und Phasen (Lobby, Spielbrett …) haben keine.
+ */
+export const CATEGORY_PREFIX = 'kategorie:';
+export const categoryKey = (id: string) => `${CATEGORY_PREFIX}${id}`;
+export const isCategoryKey = (key: string) => key.startsWith(CATEGORY_PREFIX);
+const SCENE_CATEGORY = new Map<string, string>();
+for (const g of ARCADE_CATEGORIES) for (const k of g.kinds) if (!SCENE_CATEGORY.has(k)) SCENE_CATEGORY.set(k, g.id);
+/** Kategorien für Musik: ID, Name und die Spiele, die von ihr erben */
+export const MUSIC_CATEGORIES: { id: string; name: string; kinds: string[] }[] = ARCADE_CATEGORIES.map((g) => ({
+  id: g.id,
+  name: g.title,
+  kinds: g.kinds.filter((k) => SCENE_CATEGORY.get(k) === g.id),
+}));
+/** Kategorie-ID einer Szene (nur Minispiele aus `ARCADE_GROUPS`), sonst null */
+export const sceneCategory = (scene: string): string | null => SCENE_CATEGORY.get(scene) ?? null;
+export const categoryName = (id: string) => MUSIC_CATEGORIES.find((c) => c.id === id)?.name ?? id;
+
+/** Szenen, denen man Musik zuordnen kann: Standard, Phasen, Kategorien und alle Minispiele */
 export const ASSIGN_SCENES: { id: string; name: string }[] = [
   { id: 'standard', name: 'Standard (alles ohne eigene Zuordnung)' },
   { id: 'lobby', name: 'Lobby' },
   { id: 'board', name: 'Spielbrett' },
   { id: 'results', name: 'Ergebnisse' },
   { id: 'story', name: 'Story (Date Night) – Geschichte' },
+  ...MUSIC_CATEGORIES.map((c) => ({ id: categoryKey(c.id), name: `Kategorie: ${c.name}` })),
   ...Object.entries(MINI_INFO).map(([id, info]) => ({ id, name: info.title })),
 ];
 
 /**
  * Zuordnungswert: Song-ID (eigener oder eingebauter Song), `style:<stil>` (zufälliger Song
  * dieses Stils, wechselt bei jedem Szenenstart) oder `none` (Stille). Fehlt ein Eintrag,
- * gilt `standard`, sonst der eingebaute Loop der Szene.
+ * gilt der der Kategorie (`kategorie:<id>`, nur Minispiele), dann `standard`, sonst der eingebaute
+ * Loop der Szene.
+ *
+ * Zwei Schichten: die lokale Zuordnung (`data/music/assign.json`, Werkstatt/TV-Menü) und darunter
+ * die des Musik-Pakets (`PAKET_ASSIGN`) als eingebauter Standard – siehe `sceneChoice`.
  */
 export type Assignment = Record<string, string>;
 
@@ -285,12 +313,56 @@ export function defaultSongForScene(scene: string): string {
 }
 
 /**
- * Welcher Song soll für eine Szene laufen? Reihenfolge: Zuordnung der Szene →
- * Zuordnung „standard“ → eingebauter Loop. Bei `style:…` wird reihum ein Song des Stils
- * gewählt (`pick` bekommt die Kandidaten und liefert einen davon). Ergebnis `null` = Stille.
+ * Rohwert der Zuordnung einer Szene samt Herkunft. Zwei Schichten mit derselben Reihenfolge
+ * Szene → Kategorie → „standard“: erst die lokale Zuordnung (Werkstatt/TV-Menü), dann die des
+ * Musik-Pakets, zuletzt der eingebaute Loop. Das Paket ist also der eingebaute Standard – alles,
+ * was lokal eingestellt ist (auch eine Kategorie oder „standard“), gewinnt. `kat`: geerbt von dieser
+ * Kategorie. Kategorie-Schlüssel selbst erben nichts (ohne Eintrag: jedes Spiel nimmt sein eigenes).
  */
-export function resolveSceneSong(scene: string, assign: Assignment, songs: SongInfo[], pick: (ids: string[]) => string): string | null {
-  const raw = assign[scene] ?? assign.standard ?? defaultSongForScene(scene);
+export function sceneChoice(scene: string, assign: Assignment, base: Assignment = PAKET_ASSIGN): SceneChoice {
+  const kat = sceneCategory(scene);
+  const ownOnly = isCategoryKey(scene);
+  for (const [layer, paket] of [[assign, false], [base, true]] as const) {
+    if (layer[scene]) return { raw: layer[scene], via: paket ? 'paket' : 'szene' };
+    if (kat && layer[categoryKey(kat)]) return { raw: layer[categoryKey(kat)], via: paket ? 'paket' : 'kategorie', kat };
+    if (layer.standard) {
+      if (!ownOnly) return { raw: layer.standard, via: paket ? 'paket' : 'standard' };
+      // Eine Kategorie ohne eigenen Eintrag unter einer lokalen Standard-Wahl: die Paket-Schicht ist verdeckt
+      break;
+    }
+  }
+  return { raw: defaultSongForScene(scene), via: 'eingebaut' };
+}
+export interface SceneChoice {
+  raw: string;
+  via: SceneVia;
+  /** Geerbt von dieser Kategorie (lokal oder aus dem Paket) */
+  kat?: string;
+}
+
+/**
+ * Zwei Zuordnungs-Schichten zu einer zusammenfassen, die für jede Szene dasselbe ergibt wie „lokal über
+ * Paket“ (für `npm run musik:paket`): Paket-Einträge, die lokal verdeckt sind, fallen weg.
+ */
+export function flattenAssign(local: Assignment, base: Assignment): Assignment {
+  if (local.standard) return { ...local };
+  const out: Assignment = { ...local };
+  for (const [k, v] of Object.entries(base)) {
+    if (k in out) continue;
+    const kat = sceneCategory(k);
+    if (kat && local[categoryKey(kat)]) continue;
+    out[k] = v;
+  }
+  return out;
+}
+
+/**
+ * Welcher Song soll für eine Szene laufen? Reihenfolge wie `sceneChoice` (lokal → Paket →
+ * eingebauter Loop). Bei `style:…` wird reihum ein Song des Stils gewählt (`pick` bekommt die
+ * Kandidaten und liefert einen davon). Ergebnis `null` = Stille.
+ */
+export function resolveSceneSong(scene: string, assign: Assignment, songs: SongInfo[], pick: (ids: string[]) => string, base: Assignment = PAKET_ASSIGN): string | null {
+  const raw = sceneChoice(scene, assign, base).raw;
   if (raw === 'none') return null;
   if (raw.startsWith('style:')) {
     const ids = styleSongIds(raw.slice(6), songs);
@@ -302,29 +374,30 @@ export function resolveSceneSong(scene: string, assign: Assignment, songs: SongI
 /**
  * Was läuft in einer Szene – für die Übersicht der Werkstatt (ohne Zufall): ein bestimmter Song,
  * ein Stil (Rotation über `ids`), Stille oder – nur bei „standard“ ohne Eintrag – der eingebaute
- * Song jeder Szene. `via`: eigene Zuordnung der Szene, geerbt von „standard“ oder eingebaut.
+ * Song jeder Szene (bei Kategorien: jedes Spiel sein eigener). `via`: eigene Zuordnung der Szene,
+ * geerbt von der Kategorie (`kat`) bzw. „standard“, aus dem Musik-Paket oder eingebaut.
  */
 export type SceneSource =
-  | { kind: 'song'; id: string; via: SceneVia }
-  | { kind: 'style'; style: StyleId; ids: string[]; via: SceneVia }
-  | { kind: 'none'; via: SceneVia }
+  | { kind: 'song'; id: string; via: SceneVia; kat?: string }
+  | { kind: 'style'; style: StyleId; ids: string[]; via: SceneVia; kat?: string }
+  | { kind: 'none'; via: SceneVia; kat?: string }
   | { kind: 'perScene'; via: 'eingebaut' };
-export type SceneVia = 'szene' | 'standard' | 'eingebaut';
+export type SceneVia = 'szene' | 'kategorie' | 'standard' | 'paket' | 'eingebaut';
 
-export function sceneSource(scene: string, assign: Assignment, songs: SongInfo[]): SceneSource {
-  if (scene === 'standard' && !assign.standard) return { kind: 'perScene', via: 'eingebaut' };
-  const own = assign[scene];
-  const via: SceneVia = own ? 'szene' : assign.standard ? 'standard' : 'eingebaut';
-  const raw = own ?? assign.standard ?? defaultSongForScene(scene);
-  if (raw === 'none') return { kind: 'none', via };
+export function sceneSource(scene: string, assign: Assignment, songs: SongInfo[], base: Assignment = PAKET_ASSIGN): SceneSource {
+  const { raw, via, kat } = sceneChoice(scene, assign, base);
+  // „standard“ und Kategorien ohne Eintrag: jede Szene nimmt ihr eigenes
+  if ((scene === 'standard' || isCategoryKey(scene)) && via === 'eingebaut') return { kind: 'perScene', via: 'eingebaut' };
+  const from = kat ? { kat } : {};
+  if (raw === 'none') return { kind: 'none', via, ...from };
   if (raw.startsWith('style:')) {
     const style = raw.slice(6) as StyleId;
     const ids = styleSongIds(style, songs);
-    if (ids.length) return { kind: 'style', style, ids, via };
+    if (ids.length) return { kind: 'style', style, ids, via, ...from };
     return { kind: 'song', id: applyOverride(defaultSongForScene(scene), songs), via: 'eingebaut' };
   }
   const id = songs.some((s) => s.id === raw) ? raw : defaultSongForScene(scene);
-  return { kind: 'song', id: applyOverride(id, songs), via: id === raw ? via : 'eingebaut' };
+  return id === raw ? { kind: 'song', id: applyOverride(id, songs), via, ...from } : { kind: 'song', id: applyOverride(id, songs), via: 'eingebaut' };
 }
 
 export function validateAssignment(raw: unknown, songExists: (id: string) => boolean): { ok: true; assign: Assignment } | { ok: false; error: string } {

@@ -299,13 +299,14 @@ async function restoreOriginal(id: string) {
   const info = library.find((x) => x.id === id);
   const base = info?.overrides;
   if (!info || !base) return;
-  if (!window.confirm(`Deine Änderungen an „${info.title}“ verwerfen und das Original wiederherstellen?`)) return;
+  const pk = !!library.find((x) => x.id === base)?.paket;
+  if (!window.confirm(`Deine Änderungen an „${info.title}“ verwerfen und ${pk ? 'wieder die Fassung aus dem Paket nehmen' : 'das Original wiederherstellen'}?`)) return;
   try {
     stopListening();
     await deleteSong(id);
     await refreshLibrary();
     const where = whereText(base, assignment, library, ctx.scene ?? undefined);
-    status(`Original wiederhergestellt${where ? ` – ${where.replace(/^läuft /, 'läuft wieder ')}` : ''}`, 'ok');
+    status(`${pk ? 'Paket-Fassung' : 'Original'} wiederhergestellt${where ? ` – ${where.replace(/^läuft /, 'läuft wieder ')}` : ''}`, 'ok');
     // Im Editor: frischer Entwurf vom Original
     if (!$('editorView').hidden && store.song.id === id) {
       const { song } = await loadForEdit(base);
@@ -332,6 +333,9 @@ $('delete').addEventListener('click', async () => {
     status((e as Error).message, 'err');
   }
 });
+
+/** Steht der eingebaute Song im Musik-Paket (aus der Werkstatt übernommen, `npm run musik:paket`)? */
+const fromPaket = (id: string | undefined) => !!id && !!library.find((x) => x.id === id)?.paket;
 
 async function refreshLibrary() {
   [library, assignment] = await Promise.all([listSongs(), getAssignment()]);
@@ -462,6 +466,7 @@ function render() {
   ($('pasteBar') as HTMLButtonElement).disabled = !store.hasClip;
   ($('delete') as HTMLButtonElement).disabled = BUILTIN_IDS.has(s.id) || !library.some((x) => x.id === s.id);
   $('restore').hidden = !(s.overrides && library.some((x) => x.id === s.id));
+  $('restore').textContent = fromPaket(s.overrides) ? '↺ Paket-Fassung wiederherstellen' : '↺ Original wiederherstellen';
   document.title = `${store.dirty ? '● ' : ''}${s.title} – Musik-Werkstatt`;
   renderCrumbs();
   $('chName').textContent = `· ${CHANNELS.find((c) => c.id === store.channel)?.name ?? ''}`;
@@ -474,12 +479,13 @@ function renderCrumbs() {
   const s = store.song;
   const row = ctx.scene ? sceneRows().find((r) => r.id === ctx.scene) : null;
   const crumb = $<HTMLAnchorElement>('crumbScene');
-  crumb.textContent = row ? `${row.icon} ${row.name}` : 'Eigene Songs';
+  crumb.textContent = row ? `${row.icon} ${sceneName(row.id)}` : 'Eigene Songs';
   $('crumbSong').textContent = s.title;
   const stored = library.some((x) => x.id === s.id);
   const tag = $('crumbTag');
+  const pk = fromPaket(s.overrides);
   const [label, cls] = s.overrides
-    ? [stored ? 'eingebaut · angepasst' : 'eingebaut', stored ? 'tag-override' : 'tag-builtin']
+    ? [stored ? `${pk ? 'Paket' : 'eingebaut'} · angepasst` : pk ? 'aus dem Paket' : 'eingebaut', stored ? 'tag-override' : pk ? 'tag-paket' : 'tag-builtin']
     : ctx.mode === 'copy' && !stored ? ['neue Kopie', 'tag-own'] : !stored ? ['neu', 'tag-own'] : ['eigen', 'tag-own'];
   tag.textContent = label;
   tag.className = `tag ${cls}`;

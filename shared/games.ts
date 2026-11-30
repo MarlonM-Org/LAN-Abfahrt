@@ -1089,6 +1089,18 @@ export const ARCADE_GROUPS: { title: string; kinds: MiniKind[] }[] = [
 ];
 
 /**
+ * Feste IDs der Arcade-Kategorien – der Titel darf sich ändern, die ID nicht. Gebraucht für Musik pro Kategorie
+ * (Zuordnung `kategorie:<id>`, `shared/music.ts`). Neue Gruppe in `ARCADE_GROUPS` = hier eine ID dazu (prüft test:music).
+ */
+export const ARCADE_GROUP_IDS: Record<string, string> = { Action: 'action', 'Zielen & Werfen': 'zielen', Gemeinsam: 'gemeinsam', 'Geheime Rollen': 'rollen', 'Balance Board': 'balance', Partyklassiker: 'klassiker' };
+/** `ARCADE_GROUPS` mit ID (ohne Eintrag oben: aus dem Titel abgeleitet) */
+export const ARCADE_CATEGORIES: { id: string; title: string; kinds: MiniKind[] }[] = ARCADE_GROUPS.map((g) => ({
+  id: ARCADE_GROUP_IDS[g.title] ?? g.title.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+  title: g.title,
+  kinds: g.kinds,
+}));
+
+/**
  * Sortierung der Arcade-Übersicht (Handy-Lobby + Laptop-Auswahl, jedes Gerät merkt sich seine Wahl):
  * `getestet` (Standard) = Spiele mit Feedback von Marlon oben, der Rest darunter (je A–Z); `az` = alle alphabetisch;
  * `kategorie` = klassisch nach `ARCADE_GROUPS`. Welche Spiele getestet sind, schickt der Server (`GameMeta.reviewed`).

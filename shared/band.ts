@@ -10,7 +10,7 @@
  * dass es am Handy zu dicht wird. Lange Töne werden zu Halte-Noten (Melodie, Bass, Ukulele).
  */
 import { STEPS_PER_BAR, type MelodicChannel, type Song, type SongNote } from './music';
-import { builtinSong } from './musicBuiltin';
+import { baseSong } from './musicBuiltin';
 
 export type BandInst = 'drums' | 'melody' | 'bass' | 'chords' | 'shaker';
 /** Teile des Songs, die der TV einzeln leiser/dumpfer drehen kann (siehe `PlayOptions.out` im Player) */
@@ -169,7 +169,8 @@ const songCache = new Map<string, Song | null>();
  */
 export function bandSong(id: string): Song | null {
   if (songCache.has(id)) return songCache.get(id)!;
-  const src = builtinSong(id);
+  // Songs aus dem Code: Die Spuren sind auf sie abgestimmt – das Musik-Paket ändert nur die Hintergrundmusik
+  const src = baseSong(id);
   if (!src) {
     songCache.set(id, null);
     return null;
