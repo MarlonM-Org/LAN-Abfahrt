@@ -27,6 +27,7 @@ import type { StirnPrivate, StirnState } from './stirn';
 import type { GcPrivate, GcState } from './geheimcode';
 import type { EntPrivate, EntState } from './entschaerfer';
 import type { BlitzState } from './blitz';
+import type { KfState } from './kartoffel';
 
 export interface Look {
   skin: number;
@@ -120,7 +121,8 @@ export type MiniKind =
   | 'stirn'
   | 'geheimcode'
   | 'entschaerfer'
-  | 'blitz';
+  | 'blitz'
+  | 'kartoffel';
 
 export type GameMode = 'party' | 'date' | 'drink' | 'arcade' | 'turnier';
 
@@ -2392,7 +2394,8 @@ export type MiniSnapshot =
   | { kind: 'stirn'; state: StirnState }
   | { kind: 'geheimcode'; state: GcState }
   | { kind: 'entschaerfer'; state: EntState }
-  | { kind: 'blitz'; state: BlitzState };
+  | { kind: 'blitz'; state: BlitzState }
+  | { kind: 'kartoffel'; state: KfState };
 
 /**
  * Selten wechselnde Daten (Spielerliste, Leaderboards, Beitritts-Link, Zähler).
