@@ -1,20 +1,11 @@
 {
-  "updated": "2026-11-30T00:38+00:00",
+  "updated": "2026-11-30T10:34+00:00",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [
-    {
-      "type": "in Arbeit · Claude",
-      "kind": null,
-      "title": "Eigener Stil pro Spiel: Text-Paket + 30 neue Kulissen – fertig, wartet auf Merge",
-      "detail": "Texte: Teamnamen „Team Gelb/Team Blau“, Titel ohne Urlaubs-Vorsilbe (Chaos-Cockpit 🚀, Phantom-Jagd, Minigolf, Mäxchen, Garagen-Band, Mord im Herrenhaus, Verräter in der Villa 🕯️, Werwölfe im Dorf), Rollen (Gast, Dorfbewohner, Phantom), Items (Bombe/Krähe, Holzschild/Farbbeutel-Pfeil, Nudelholz/Korkenpistole/Kerzenleuchter, Angler/Reiher, Gartenmöbel, Bergsachen), Spielbrett „Gartenfest“ mit Kiosk und Schutzschild, Songtitel, Inhaltslisten. Kulissen: Bowlingcenter der 70er, Dorfplatz Provence (Boule), englischer Pub (Darts), Schwarzlicht-Minigolf, Flutlicht-Stadion (Kopfball), Streetball-Hinterhof (Kopf-Korb), Neon-Arena (Auto-Fußball), Festival-Zeltplatz (Flunkyball), Silvester auf dem Dach (Sektkorken), 80er-Quizshow (Schätzkönig), Stammtisch (Mäxchen), Lagerfeuer (Wer war’s?), Bahnhofshalle (Tourist), Raumfrachter (Chaos-Cockpit), Garagen-Proberaum (Band), Comedy-Club (Sprüche-Duell), Schilfteich im Morgennebel (Ententeich), Schlossgarten bei Nacht (Phantom-Jagd), Funkerbude (Funkfrequenz), Koi-Teich (Sumo), Herrenhaus bei Gewitter (Mord/Verräter), Landhaus (Versteckspiel), Maskenball im Schloss (Spion), Burgruine + Baumhaus-Dorf (Bogen), Bergfluss (SUP), Alpen-Baustelle (Wackelturm), Neon-City + Bergpass (Kart), Reihenhaus-Einfahrt (Kofferpacken). Alle Tests grün.",
-      "branch": "claude/magical-faraday-f881v6",
-      "since": "2026-11-29"
-    }
-  ],
+  "inProgress": [],
   "queue": [
     {
       "area": "Lobby / Framing",
@@ -148,17 +139,32 @@
     {
       "area": "Alle Spiele / Look",
       "prio": 13,
-      "size": "L",
+      "size": "S",
       "kind": null,
       "title": "Eigener Stil pro Spiel statt Strand-Thema überall",
-      "detail": "Marlon (29.11.): „Das Strand-Theme finde ich overall eher nervig. Alle Maps und Spiele sollten den eigenen Stil haben – das Strand-Thema muss nicht übergreifend sein.“ Bomben-Arena („Bomben-Werk“) und Fallen-Parcours (vier neue Karten) in #127, Smash-Bühnen und -Spezials in #128 umgesetzt. Bestandsaufnahme mit Screenshots, Befund und Stil-Vorschlag pro Spiel: https://claude.ai/artifact/4AwqJYBGGVJASEaq7V3RwD (29.11.: 22 Spiele stark, 13 mittel, 29 kaum betroffen).",
+      "detail": "Marlon (29.11.): „Das Strand-Theme finde ich overall eher nervig. Alle Maps und Spiele sollten den eigenen Stil haben.“ Umgesetzt: Bomben-Arena + Parcours (#127), Smash-Bühnen (#128), Texte, Items und 30 Kulissen (#129). Bewusst geblieben: Liegestuhl-Sprint und Kofferpacken (Urlaubsfahrt ist das Spiel), Smash-Bühne „Strandbar“ als eine von fünf, Hafen in Kart und Wackel-Prügelei.",
       "steps": [
-        "Stufe 4–6 (Texte + Kulissen für alle stark/mittel betroffenen Spiele) fertig auf dem Branch, wartet auf Merge ← Claude",
-        "Optional danach: Wackel-Prügelei mit einer Bühne ohne Wasser (Baugerüst im Wind oder Güterzug-Dach); Rest-Texte „Ferienhaus“ in Geisterjagd/Süßigkeiten-Klau/Angeln/Aufräumen/Grill/Umzug prüfen (laut Bestandsaufnahme dürfen sie bleiben)"
+        "Optional: Wackel-Prügelei mit einer Bühne ohne Wasser (Baugerüst im Wind oder Güterzug-Dach)",
+        "Optional: Rest-Texte „Ferienhaus“ in Geisterjagd, Süßigkeiten-Klau, Angeln, Aufräumen!, Grill-Chaos, Umzugschaos prüfen (laut Bestandsaufnahme dürfen sie bleiben)"
       ]
     }
   ],
   "done": [
+    {
+      "title": "Eigener Stil pro Spiel – Texte: Team Gelb/Team Blau, Titel ohne Urlaubs-Vorsilbe (Chaos-Cockpit 🚀, Phantom-Jagd, Minigolf, Mäxchen, Garagen-Band, Mord im Herrenhaus, Verräter in der Villa 🕯️, Werwölfe im Dorf), Rollen (Gast, Dorfbewohner, Phantom), Spielbrett „Gartenfest“ mit Kiosk und Schutzschild, Songtitel, Inhaltslisten",
+      "pr": 129,
+      "date": "2026-11-30"
+    },
+    {
+      "title": "Eigener Stil pro Spiel – Items/Requisiten: Bombe + Krähe (Kart), Holzschild + Farbbeutel-Pfeil (Bogen), Kanone (Parcours), Nudelholz/Korkenpistole/Kerzenleuchter (Verräter), Angler + Reiher (Ententeich), Gartenmöbel/Holzkiste/Kürbis (Versteckspiel), Bergsachen (Wackelturm), Konfetti-Bombe (Spion), Treibholz (SUP)",
+      "pr": 129,
+      "date": "2026-11-30"
+    },
+    {
+      "title": "Eigener Stil pro Spiel – 30 neue Kulissen: Bowlingcenter, Dorfplatz Provence, englischer Pub, Schwarzlicht-Minigolf, Flutlicht-Stadion, Streetball-Hinterhof, Neon-Arena, Festival-Zeltplatz, Silvester-Dach, Quizshow-Studio, Stammtisch, Lagerfeuer, Bahnhofshalle, Raumfrachter, Garagen-Proberaum, Comedy-Club, Schilfteich, Schlossgarten, Funkerbude, Koi-Teich, Herrenhaus, Landhaus, Maskenball, Burgruine + Baumhaus-Dorf, Bergfluss, Alpen-Baustelle, Neon-City + Bergpass, Reihenhaus-Einfahrt (Galerie: https://claude.ai/artifact/Hu5oXaTXrssrD77ypD5Gjr)",
+      "pr": 129,
+      "date": "2026-11-30"
+    },
     {
       "title": "Smash-Arena: sechs Figuren zur Auswahl (Du, Finsterfürst, Flitz, Mira, Bolzen, Kniff) mit eigenen Werten, vier Spezialmoves und Pixelgrafik; Gadgets statt Urlaubs-Items",
       "pr": 128,
@@ -834,7 +840,7 @@
     },
     "hilo": {
       "status": "umgesetzt",
-      "notes": "Marlon (29.11.): Pyramidenphase dazu, am Ende Bus-Ankunft (hält, Spieler steigen aus) → umgesetzt (#127) · vorher: Jetzt Busfahrer: alle im Doppeldecker, 4 Karten – Rot/Schwarz (1), Höher/Tiefer/Gleich (2), Dazwischen/Außerhalb/Gleich (3), Symbol schon gehabt? (4 Schlücke), aufgedeckt erst wenn alle getippt haben oder der VIP aufdeckt (#123)"
+      "notes": "Marlon (30.11.): Hinweis „Einer überlegt noch …“ in der Pyramide bleibt so · Marlon (29.11.): Pyramidenphase dazu, am Ende Bus-Ankunft (hält, Spieler steigen aus) → umgesetzt (#127) · vorher: Jetzt Busfahrer: alle im Doppeldecker, 4 Karten – Rot/Schwarz (1), Höher/Tiefer/Gleich (2), Dazwischen/Außerhalb/Gleich (3), Symbol schon gehabt? (4 Schlücke), aufgedeckt erst wenn alle getippt haben oder der VIP aufdeckt (#123)"
     },
     "rhythm": {
       "status": "umgesetzt",
@@ -991,8 +997,8 @@
       "status": "umgesetzt"
     },
     {
-      "title": "Strand-Thema nicht mehr übergreifend – jedes Spiel und jede Karte mit eigenem Stil – Bomben-Arena und Fallen-Parcours (#127), Smash-Bühnen (#128), dazu Texte und 30 Kulissen fertig auf dem Branch (wartet auf Merge)",
-      "status": "in Arbeit"
+      "title": "Strand-Thema nicht mehr übergreifend – jedes Spiel und jede Karte mit eigenem Stil: Bomben-Arena und Fallen-Parcours (#127), Smash-Bühnen (#128), Texte, Items und 30 Kulissen (#129)",
+      "status": "umgesetzt"
     },
     {
       "title": "Stick soll in keinem Spiel mitwandern (Ring bleibt, wo der Daumen aufsetzt) (#127)",
