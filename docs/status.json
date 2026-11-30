@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30T20:22:28.850Z",
+  "updated": "2026-11-30T20:34:39.780Z",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
@@ -73,8 +73,8 @@
       "date": "2026-11-30"
     },
     {
-      "title": "Figur: Accessoires im Charakter-Editor – Kopf (Zylinder, Krone …), Augen (Monokel, Brille …), Gesicht (Nasenring, Tribal-Tattoo …), Schmuck (Ohrringe, Kreolen …), Outfit (Sommerkleid, Hoodie …), Reiter Figur/Style, sichtbar am TV und in den Spielen, test:avatar",
-      "pr": 133,
+      "title": "Figur: Accessoires im Charakter-Editor – eine Zeile „Accessoire“ wie Haut oder Bart, genau eins aus 35: Kopf (Zylinder, Krone …), Augen (Monokel, Brille …), Gesicht (Nasenring, Tribal-Tattoo …), Schmuck (Ohrringe, Kreolen …), Outfit (Sommerkleid, Hoodie …), sichtbar am TV und in den Spielen, test:avatar",
+      "pr": 134,
       "date": "2026-11-30"
     },
     {
