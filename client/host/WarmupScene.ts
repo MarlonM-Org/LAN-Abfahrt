@@ -8,6 +8,7 @@ import { GOLD, fitText, txt } from './ui';
 import { HowToImage, controlRows, howToCycleMs } from './howto';
 import { sfx } from './sfx';
 import { say, spokenName } from './speech';
+import { StagePickStrip, stagePickOf } from './stagePicker';
 
 /** Läuft gerade die Aufwärmrunde (Phase `intro` mit Übungsspiel)? Dann zeigt der TV die echte Szene + diese Leiste. */
 export const isWarmup = (s: GameState) => s.phase === 'intro' && !!s.intro?.warm && !!s.mini && s.mini.kind === s.intro.kind;
@@ -42,6 +43,8 @@ export class WarmupScene extends Phaser.Scene {
   private seq = -1;
   private kind: MiniKind | null = null;
   private readyIds = new Set<string>();
+  /** Bühnenwahl mit Vorschaubildern (z. B. Wackel-Prügelei) unter der Leiste */
+  private pick: StagePickStrip | null = null;
 
   constructor() {
     super('warmup');
@@ -53,6 +56,7 @@ export class WarmupScene extends Phaser.Scene {
     this.readyIds = new Set();
     this.flash = null;
     this.howto = null;
+    this.pick = null;
     this.root = this.add.container(0, 0).setDepth(10);
     const onState = (s: GameState) => this.render(s);
     bus.on('state', onState);
@@ -71,6 +75,7 @@ export class WarmupScene extends Phaser.Scene {
     if (!it) return;
     if (it.seq !== this.seq || it.kind !== this.kind) this.build(it);
     this.update2(it);
+    this.pick?.render(stagePickOf(s));
   }
 
   /** Leiste für eine neue Karte aufbauen (+ Ansage und kurzer Hinweis in der Bildmitte) */
@@ -105,6 +110,8 @@ export class WarmupScene extends Phaser.Scene {
     this.wait = txt(this, 6, y0 + 19, '', { color: GOLD, origin: [0, 0] });
     this.hint = txt(this, WORLD.W - 6 - this.barRight, y0 + 19, '', { color: '#c9b998', origin: [1, 0] });
     this.root.add([plate, line, tagBg, tag, this.title, this.count, this.wait, this.hint, mini.image]);
+    this.pick?.destroy();
+    this.pick = new StagePickStrip(this, bottom ? 0 : BAR_H);
 
     this.buildFlash(it.kind, bottom ? BAR_H + 6 : WORLD.H - BAR_H_FLASH - 6, how?.goal ?? info.tagline);
     sfx('whoosh', { vol: 0.6 });

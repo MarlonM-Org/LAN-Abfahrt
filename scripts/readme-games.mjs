@@ -39,7 +39,9 @@ for (const m of section('export const MINI_INFO').matchAll(/^\s+(\w+): \{ title:
 }
 const length = {};
 for (const m of section('export const MINI_LENGTH').matchAll(/^\s+(\w+): '(\w+)'/gm)) length[m[1]] = m[2];
-const board = new Set(list('BOARD_KINDS'));
+// Brett: die Zufalls-Spiele plus Kopf & Bauch (Pool „Alle“), Kurzformen eigens markiert
+const board = new Set([...list('BOARD_KINDS'), ...list('KOPF_KINDS')]);
+const kurz = new Set([...section('export const KURZFORM').matchAll(/^\s+(\w+): \{ desc:/gm)].map((m) => m[1]));
 const finale = new Set(list('FINALE_KINDS'));
 const drink = list('DRINK_KINDS');
 const date = list('DATE_KINDS');
@@ -60,7 +62,7 @@ if (rest.length) sections.push({ title: 'Zurzeit deaktiviert (nicht in der Auswa
 // ---------------------------------------------------------------- Tabelle
 const ORIENT = { landscape: '↔ quer', portrait: '↕ hochkant', any: 'egal' };
 const players = (i) => (i.max ? (i.min === i.max ? `${i.min}` : `${i.min}–${i.max}`) : `ab ${i.min}`);
-const where = (k) => (finale.has(k) ? 'Finale' : board.has(k) ? '✓' : '–');
+const where = (k) => (finale.has(k) ? 'Finale' : kurz.has(k) ? '✓ kurz' : board.has(k) ? '✓' : '–');
 const rows = [];
 for (const s of sections) {
   rows.push(`| **${s.title}** | | | | | |`);
@@ -72,7 +74,7 @@ for (const s of sections) {
 }
 const table = [
   '<!-- games:start -->',
-  `_Automatisch aus \`shared/games.ts\` erzeugt (\`node scripts/readme-games.mjs\`) – ${Object.keys(info).length} Spiele. Handy: ↔ = quer halten (Stick + Knöpfe), ↕ = hochkant (Sensor, Listen, Text). Dauer bei 8–12 Spielern: kurz ≤ 2 min, mittel ≤ 4 min, lang > 4 min (\`MINI_LENGTH\`). Brett: ✓ = kommt im Party-Modus nach einer Brett-Runde dran (lange nur mit „Lange Spiele“), Finale = Finalspiel, – = nur einzeln/Arcade._`,
+  `_Automatisch aus \`shared/games.ts\` erzeugt (\`node scripts/readme-games.mjs\`) – ${Object.keys(info).length} Spiele. Handy: ↔ = quer halten (Stick + Knöpfe), ↕ = hochkant (Sensor, Listen, Text). Dauer bei 8–12 Spielern: kurz ≤ 2 min, mittel ≤ 4 min, lang > 4 min (\`MINI_LENGTH\`). Brett: ✓ = kommt im Party-Modus nach einer Brett-Runde dran (lange nur mit „Lange Spiele“), ✓ kurz = als Kurzform (\`KURZFORM\`), Finale = Finalspiel, – = nur einzeln/Arcade._`,
   '',
   '| Spiel | Vorbild | Spieler | Handy | Dauer | Brett |',
   '|---|---|---|---|---|---|',

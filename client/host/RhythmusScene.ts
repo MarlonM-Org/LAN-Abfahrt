@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { GameState, Look } from '../../shared/types';
 import { WORLD } from '../../shared/flunky';
 import { AV_H, AV_W, drawAvatar } from '../../shared/avatar';
-import { RH, type RhNote, type RhythmState, rhBeatMs, rhSong, rhythmusNoten, trefferQuote } from '../../shared/rhythmus';
+import { RH, type RhEnde, type RhNote, type RhythmState, endeAt, rhBeatMs, rhSong, rhWertungen, rhythmusNoten, trefferQuote } from '../../shared/rhythmus';
 import * as O from '../art/objects';
 import type { Pix } from '../art/pix';
 import { paintBoulders, paintBridgeUnderside, paintNightSky, paintPillar, paintRiver, paintSkyline, sittingFrom } from '../art/rhine';
@@ -18,6 +18,8 @@ import type { SongPlayer } from '../music/player';
 const PINK_INK = '#b0306a';
 const LANE_COLORS = [0xe46e98, 0xf0b13a, 0x4fb3e8, 0x7cc04a];
 const MARK_TEXT: Record<string, [string, string]> = { p: ['PERFEKT', '#ffd25e'], g: ['GUT', '#9ad65a'], x: ['DANEBEN', '#ff8a7a'] };
+/** Loslassen einer Halte-Note ('x' = Anschlag verpasst – das zeigt schon der Anschlag) */
+const ENDE_TEXT: Partial<Record<RhEnde, [string, string]>> = { p: ['GEHALTEN!', '#ffd25e'], g: ['GEHALTEN', '#9ad65a'], k: ['ZU FRÜH', '#ff8a7a'], l: ['ZU LANG', '#ffb36b'] };
 
 function avatarCanvas(look: Look) {
   const c = document.createElement('canvas');
@@ -170,7 +172,7 @@ export class RhythmScene extends Phaser.Scene {
       const now = performance.now() - toLocalPerf(r.startAt);
       if (now < r.duration - 500) {
         this.player?.stop();
-        this.player = spieleSong(synth, this.uhr!, this.out!, rhSong(), r.startAt);
+        this.player = spieleSong(synth, this.uhr!, this.out!, rhSong(r.song), r.startAt);
         if (this.player) this.songSeq = r.playSeq;
         duckMusic(true);
       }
@@ -207,13 +209,13 @@ export class RhythmScene extends Phaser.Scene {
       const first = !this.lastSeq.has(id);
       this.lastSeq.set(id, last.seq);
       if (first || r.sub !== 'play') continue;
-      this.hitFx(r, id, last.m);
+      this.hitFx(r, id, last.m, last.los);
     }
   }
 
   /** Bahnen + Sitzplätze (ändert sich nur mit Modus/Spielern) */
   private layout(r: RhythmState) {
-    const key = JSON.stringify([r.wettkampf, r.order]);
+    const key = JSON.stringify([r.wettkampf, r.order, r.song]);
     if (key === this.layoutKey) return;
     this.layoutKey = key;
     for (const s of this.seats.values()) s.destroy();
@@ -225,7 +227,7 @@ export class RhythmScene extends Phaser.Scene {
     for (const t of this.pctTexts.values()) t.destroy();
     this.pctTexts.clear();
     this.highways = [];
-    const song = rhSong();
+    const song = rhSong(r.song);
     if (!r.wettkampf) {
       // Story: das Paar sitzt auf den Steinen, die Bahnen am Rand
       r.order.forEach((id, i) => {
@@ -283,6 +285,7 @@ export class RhythmScene extends Phaser.Scene {
       this.hud.add(ink(this, WORLD.W / 2, 50, 'Tippt am Handy im Takt zum Klick\n(oder zum Blitz hier).', { wrap: 330 }));
       const v = r.versatzQuelle === 'keiner' ? 'Ton-Versatz: noch nicht gemessen' : `Ton-Versatz: ${r.versatz} ms (${r.versatzQuelle === 'gemessen' ? 'gerade gemessen' : 'gespeichert'})`;
       this.hud.add(ink(this, WORLD.W / 2, 104, v, { color: r.versatzQuelle === 'keiner' ? RED_INK : PINK_INK }));
+      if (r.wettkampf) this.hud.add(txt(this, WORLD.W / 2, 4, `Song: ${r.songTitle}`, { color: '#ffd2e4' }));
       // Wer ist wie weit?
       const cw = 84;
       r.order.forEach((id, i) => {
@@ -306,7 +309,7 @@ export class RhythmScene extends Phaser.Scene {
       this.hud.add(panel(this, 130, 36, 220, 30));
       this.hud.add(ink(this, WORLD.W / 2, 42, 'Sympathie', { color: PINK_INK }));
     }
-    if (r.sub === 'play' && r.wettkampf) this.hud.add(txt(this, WORLD.W / 2, 4, 'DAS ERSTE GESPRÄCH', { color: '#ffd2e4' }));
+    if (r.sub === 'play' && r.wettkampf) this.hud.add(txt(this, WORLD.W / 2, 4, r.songTitle.toUpperCase(), { color: '#ffd2e4' }));
     if (r.sub === 'over') {
       const best = Math.max(...r.order.map((id) => this.quote(r, id)));
       this.info.setText(r.wettkampf ? `Vorbei! Beste Trefferquote: ${best} %` : r.sympathy > 70 ? 'Da hat es gefunkt!' : 'Schön war’s trotzdem.');
@@ -316,10 +319,11 @@ export class RhythmScene extends Phaser.Scene {
   private quote(r: RhythmState, id: string) {
     const p = r.players[id];
     const hw = this.highways.find((h) => h.id === id);
-    return trefferQuote(p.perfect, p.good, hw?.chart.length ?? p.marks.length);
+    return trefferQuote(p.perfect, p.good, hw ? rhWertungen(hw.chart) : p.marks.length + p.ends.length, p.teil);
   }
 
-  private hitFx(r: RhythmState, id: string, m: 1 | 2 | 3) {
+  private hitFx(r: RhythmState, id: string, m: 1 | 2 | 3, los?: RhEnde) {
+    if (los === 'x') return;
     const hw = this.highways.find((h) => h.id === id);
     const ch = m === 3 ? 'p' : m === 2 ? 'g' : 'x';
     if (!r.wettkampf) {
@@ -333,9 +337,9 @@ export class RhythmScene extends Phaser.Scene {
       }
     }
     if (!hw) return;
-    const [text, color] = MARK_TEXT[ch];
+    const [text, color] = (los && ENDE_TEXT[los]) || MARK_TEXT[ch];
     const t = txt(this, hw.x + hw.w / 2, hw.hitY - 22, text, { color }).setDepth(1600);
-    if (hw.w < 64) t.setScale(Math.max(0.55, hw.w / 64));
+    fitText(t, hw.w + 4, 0.5);
     this.tweens.add({ targets: t, y: t.y - 12, alpha: 0, duration: 600, ease: 'Quad.out', onComplete: () => t.destroy() });
   }
 
@@ -355,7 +359,7 @@ export class RhythmScene extends Phaser.Scene {
     }
     if (r.sub === 'ready') return this.drawSoundcheck(r);
     const now = r.startAt ? performance.now() - toLocalPerf(r.startAt) : -1e9;
-    const beat = rhBeatMs(rhSong());
+    const beat = rhBeatMs(rhSong(r.song));
     // Einzähler
     if (r.sub === 'play' && now < 0 && now > -RH.COUNT_IN * beat - 200) this.bigText.setText(String(Math.min(RH.COUNT_IN, Math.ceil(-now / beat))));
     else this.bigText.setText('');
@@ -380,13 +384,14 @@ export class RhythmScene extends Phaser.Scene {
     const g = this.g;
     const lanes = RH.LANES;
     const lw = hw.w / lanes;
-    const marks = r.players[hw.id]?.marks ?? '';
+    const pl = r.players[hw.id];
+    const marks = pl?.marks ?? '';
     const span = hw.hitY - hw.y0;
     const yOf = (t: number) => hw.hitY - ((t - now) / RH.FALL_MS) * span;
     g.fillStyle(0x161c33, 0.78).fillRect(hw.x - 2, hw.y0 - 2, hw.w + 4, span + 14);
     for (let l = 0; l < lanes; l++) g.fillStyle(l % 2 ? 0x222b4c : 0x1d2544, 0.9).fillRect(hw.x + l * lw, hw.y0, lw, span + 10);
     // Taktlinien
-    const beat = rhBeatMs(rhSong());
+    const beat = rhBeatMs(rhSong(r.song));
     const first = Math.floor((now - 200) / beat);
     for (let b = first; b < first + Math.ceil(RH.FALL_MS / beat) + 2; b++) {
       const y = yOf(b * beat);
@@ -397,12 +402,44 @@ export class RhythmScene extends Phaser.Scene {
     g.fillStyle(0xf7e4b5, 1).fillRect(hw.x, hw.hitY - 1, hw.w, 2);
     const nw = Math.max(5, lw - 3);
     const nh = hw.w < 50 ? 4 : 6;
+    const bw = Math.max(3, Math.round(lw * 0.5));
     for (let i = 0; i < hw.chart.length; i++) {
       const n = hw.chart[i];
       if (n.t - now > RH.FALL_MS + 100) break;
-      if (now - n.t > 400) continue;
+      if (now - n.t - (n.len ?? 0) > 400) continue;
       const m = marks[i] ?? '.';
       const cx = hw.x + n.lane * lw + lw / 2;
+      if (n.len) {
+        // Halte-Note: langer Balken bis zum Ende – hohl, bis jemand hält; dann gefüllt und leuchtend
+        const e = endeAt(pl?.ends ?? '', n.h ?? -1);
+        const held = pl?.halt === i;
+        const yE = yOf(n.t + n.len);
+        if (yE < hw.hitY + 10 && (held || !e || e === 'k' || e === 'x')) {
+          const grey = !held && (e === 'k' || e === 'x' || m === 'x');
+          const top = Math.max(hw.y0, yE);
+          const bot = held || m === 'p' || m === 'g' ? hw.hitY : Math.min(hw.hitY + 10, yOf(n.t));
+          if (bot > top) {
+            const x0 = Math.round(cx - bw / 2);
+            g.fillStyle(0x2d1b12, 1).fillRect(x0 - 1, Math.round(top) - 1, bw + 2, Math.round(bot - top) + 2);
+            if (held) {
+              g.fillStyle(LANE_COLORS[n.lane], 1).fillRect(x0, Math.round(top), bw, Math.round(bot - top));
+              g.fillStyle(0xffffff, 0.5).fillRect(x0 + 1, Math.round(top), 1, Math.round(bot - top));
+              // Glimmen an der Linie
+              g.fillStyle(LANE_COLORS[n.lane], 0.45 + 0.25 * Math.sin(this.time.now / 70)).fillRect(cx - lw / 2, hw.hitY - 6, lw, 12);
+            } else if (grey) g.fillStyle(0x6e6a7e, 0.85).fillRect(x0, Math.round(top), bw, Math.round(bot - top));
+            else {
+              g.fillStyle(0x161c33, 1).fillRect(x0, Math.round(top), bw, Math.round(bot - top));
+              g.fillStyle(LANE_COLORS[n.lane], 0.35).fillRect(x0, Math.round(top), bw, Math.round(bot - top));
+              g.fillStyle(LANE_COLORS[n.lane], 1).fillRect(x0, Math.round(top), 1, Math.round(bot - top)).fillRect(x0 + bw - 1, Math.round(top), 1, Math.round(bot - top));
+            }
+            // Ende: Querstrich
+            if (yE >= hw.y0) {
+              g.fillStyle(0x2d1b12, 1).fillRect(Math.round(cx - nw / 2 - 1), Math.round(yE) - 2, Math.round(nw + 2), 4);
+              g.fillStyle(grey ? 0x6e6a7e : LANE_COLORS[n.lane], 1).fillRect(Math.round(cx - nw / 2), Math.round(yE) - 1, Math.round(nw), 2);
+            }
+          }
+        }
+      }
       if (m === 'p' || m === 'g') {
         // Getroffen: kurzes Aufleuchten an der Linie
         const age = now - n.t;
@@ -457,7 +494,7 @@ export class RhythmScene extends Phaser.Scene {
     const quotes = r.order.map((id) => {
       const p = r.players[id];
       const judged = p.perfect + p.good + p.miss;
-      return judged ? Math.round(((p.perfect + p.good) / judged) * 100) : 0;
+      return judged ? Math.round(((p.perfect + p.good + p.teil) / judged) * 100) : 0;
     });
     const best = Math.max(...quotes);
     const onBeat = now >= 0 && now % beat < 110 && r.sub === 'play';

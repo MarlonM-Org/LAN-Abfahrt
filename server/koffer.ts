@@ -186,7 +186,8 @@ export class KofferGame implements MiniGame {
 
   private start() {
     this.sub = 'play';
-    this.deadline = Date.now() + TIME_MS;
+    // Kurzform vom Spielbrett: 60 s
+    this.deadline = Date.now() + (this.ctx.kurz ? KOFFER.KURZ_MS : TIME_MS);
     for (const car of this.cars) this.spawn(car);
     let last = Date.now();
     let carry = 0;

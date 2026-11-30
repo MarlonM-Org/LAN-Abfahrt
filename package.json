@@ -33,7 +33,13 @@
     "test:siegerbuehne": "tsx scripts/test-siegerbuehne.ts",
     "test:parcours": "tsx scripts/test-parcours.ts",
     "test:uboot": "tsx scripts/test-uboot.ts",
+    "test:auktion": "tsx scripts/test-auktion.ts",
     "check:texte": "tsx scripts/check-texte.ts",
+    "test:drache": "tsx scripts/test-drache.ts",
+    "test:stirn": "tsx scripts/test-stirn.ts",
+    "test:wackel": "tsx scripts/test-wackel.ts",
+    "check:farben": "tsx scripts/farben-check.ts",
+    "test:party": "tsx scripts/test-party.ts",
     "test:onboarding": "tsx scripts/test-onboarding.ts"
   },
   "dependencies": {
