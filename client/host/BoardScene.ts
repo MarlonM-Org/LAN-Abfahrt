@@ -809,7 +809,7 @@ export class BoardScene extends Phaser.Scene {
     this.roundSeen = key;
     if (b.double) {
       const last = b.round === b.maxRounds;
-      this.rig.hud(() => this.juice.banner(last ? 'LETZTE RUNDE!' : 'ENDSPURT!', 'Doppelte Münzen auf allen Feldern', 1800));
+      this.rig.hud(() => this.juice.banner(last ? 'LETZTE RUNDE!' : 'ENDSPURT!', 'Alle Felder zählen doppelt', 1800));
       sfx('drumroll', { vol: 0.7 });
       say(last ? 'Letzte Runde! Doppelte Münzen!' : 'Endspurt! Doppelte Münzen!');
     } else if (!first) {
@@ -951,7 +951,7 @@ export class BoardScene extends Phaser.Scene {
   private teamsFx(teams: MiniTeams, layer = this.introLayer) {
     this.juice.flash(0xfff4d6, 220);
     sfx('drumroll', { vol: 0.7 });
-    this.rig.hud(() => this.juice.banner(`${teams.label.toUpperCase()}!`, 'Rot gegen Blau – wo ihr steht, entscheidet', 1600));
+    this.rig.hud(() => this.juice.banner(`${teams.label.toUpperCase()}!`, 'Rot gegen Blau – nach Feldfarbe', 1600));
     say(`${teams.label}! Rot gegen Blau.`);
     for (const t of ['A', 'B'] as Team[]) {
       for (const id of teams[t]) {
