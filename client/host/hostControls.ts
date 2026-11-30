@@ -5,12 +5,16 @@ import { bus, getState } from './store';
 import { installArcadePicker } from './arcadePicker';
 import { hdFactor, setHdFactor } from './hd';
 import { highlightCount, playBestOf, skipReplay, stopBestOf } from './replay';
+import { playersLabel, playersPanelOpen, togglePlayersPanel } from './playersPanel';
 
 /**
  * Steuerung direkt am Laptop (Maus + Tastatur), falls kein Handy-VIP mehr da ist.
- * Unauffälliges Overlay: erscheint bei Mausbewegung oder Tastendruck, verschwindet nach ein paar Sekunden.
+ * Unauffälliges Overlay oben links: erscheint beim Start, bei Mausbewegung oder Tastendruck, verschwindet nach ein paar
+ * Sekunden. Enthält auch „Spieler (P)“ (Panel aus `playersPanel.ts`) – solange das Panel offen ist, bleibt es zu.
  * Der Server nimmt die Befehle nur von Verbindungen an, die vom Laptop selbst (localhost) kommen.
  *
+ *   P               Spieler-Panel (online/offline, entfernen, VIP, Profile)
+ *   M               Musik-Menü (main.ts)
  *   Esc (2×)        Spiel abbrechen → Lobby
  *   Enter / Leertaste  Weiter (wie „Weiter“ des VIP) – im Ergebnis eines Einzelspiels: Nochmal
  *   A               Arcade-Auswahl: beliebiges Spiel per Maus/Tastatur starten (im Ergebnis: anderes Spiel)
@@ -29,7 +33,7 @@ type Cmd = 'abort' | 'continue' | 'removeBots' | 'pick' | 'again' | 'menu' | 'bo
 /** Eigenes Stylesheet, damit tv.html unangetastet bleibt */
 const CSS = `
 body.hc-idle { cursor: none; }
-#host-ctl { position: fixed; right: 2vh; bottom: 2vh; z-index: 10; padding: 1.2vh 1.4vh; font: 1.2vh 'Press Start 2P', monospace; color: #fff4d6; background: rgba(45, 27, 18, 0.72); border: 0.3vh solid rgba(247, 228, 181, 0.5); opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+#host-ctl { position: fixed; left: 2vh; top: 2vh; z-index: 10; box-sizing: border-box; max-width: min(66vh, calc(100vw - 4vh)); padding: 1.2vh 1.4vh; font: 1.2vh 'Press Start 2P', monospace; color: #fff4d6; background: rgba(45, 27, 18, 0.92); border: 0.3vh solid rgba(247, 228, 181, 0.5); opacity: 0; pointer-events: none; transition: opacity 0.3s; }
 #host-ctl.show { opacity: 1; pointer-events: auto; }
 #host-ctl .hc-title { color: #f7c948; margin-bottom: 1vh; }
 #host-ctl .hc-row { display: flex; gap: 0.8vh; flex-wrap: wrap; max-width: 62vh; }
@@ -39,8 +43,9 @@ body.hc-idle { cursor: none; }
 #host-ctl button { font: inherit; color: #3d2414; background: #f7e4b5; border: 0.3vh solid #8d5629; padding: 0.8vh 1vh; cursor: pointer; }
 #host-ctl button:hover:not(:disabled) { background: #fff4d6; }
 #host-ctl button:disabled { opacity: 0.35; cursor: default; }
+#host-ctl button.warn { color: #a8342a; }
 #host-ctl button.armed, #host-ctl button.armed:hover { background: #e2574c; color: #fff4d6; }
-#host-ctl .hc-keys { margin-top: 1vh; opacity: 0.75; font-size: 1.1vh; }
+#host-ctl .hc-keys { margin-top: 1.2vh; opacity: 0.8; font-size: 1.1vh; line-height: 1.7; }
 #host-ctl .hc-msg { margin-top: 0.8vh; min-height: 1.4vh; color: #f7c948; }
 `;
 
@@ -54,6 +59,7 @@ export function installHostControls(socket: Socket) {
   root.innerHTML = `
     <div class="hc-title">Laptop-Steuerung</div>
     <div class="hc-row">
+      <button data-local="players" tabindex="-1" title="Spieler online/offline, entfernen, zum VIP machen, Profile">Spieler (P)</button>
       <button data-cmd="abort" tabindex="-1">Spiel abbrechen</button>
       <button data-cmd="continue" tabindex="-1">Weiter</button>
       <button data-cmd="skip" tabindex="-1">Zug überspringen (S)</button>
@@ -69,7 +75,7 @@ export function installHostControls(socket: Socket) {
       <button data-local="bestof" tabindex="-1" title="Die 5 besten Wiederholungen des Abends (Taste H)">Best of (H)</button>
       <button data-local="hd" tabindex="-1" title="Render-Auflösung: ×2 = 960 × 540 (glattere Bewegung, Welt bleibt 480 × 270) – lädt die TV-Seite neu">Auflösung ×${hdFactor()}</button>
     </div>
-    <div class="hc-keys">Esc 2× = abbrechen · Enter = weiter / jetzt starten / nochmal / Wiederholung überspringen · S = überspringen · A = Spiel wählen · L = Leaderboard · H = Best of · F = Farbsicht</div>
+    <div class="hc-keys">P = Spieler · M = Musik · Esc 2× = abbrechen · Enter = weiter / jetzt starten / nochmal / Wiederholung überspringen · S = überspringen · A = Spiel wählen · L = Leaderboard · H = Best of · F = Farbsicht</div>
     <div class="hc-msg"></div>
   `;
   document.body.append(root);
@@ -78,7 +84,15 @@ export function installHostControls(socket: Socket) {
 
   let hideTimer: number | undefined;
   let hovered = false;
+  /** Steuerung zu – `idle`: auch den Mauszeiger ausblenden (nicht, solange das Spieler-Panel offen ist) */
+  const hide = (idle = true) => {
+    clearTimeout(hideTimer);
+    root.classList.remove('show');
+    document.body.classList.toggle('hc-idle', idle);
+  };
   const show = () => {
+    // Spieler-Panel offen: liegt an derselben Stelle – Steuerung bleibt zu, Mauszeiger bleibt
+    if (playersPanelOpen()) return hide(false);
     root.classList.add('show');
     document.body.classList.remove('hc-idle');
     clearTimeout(hideTimer);
@@ -91,6 +105,12 @@ export function installHostControls(socket: Socket) {
   root.addEventListener('pointerenter', () => (hovered = true));
   root.addEventListener('pointerleave', () => (hovered = false));
   window.addEventListener('mousemove', show);
+  const playersBtn = root.querySelector<HTMLButtonElement>('button[data-local="players"]')!;
+  playersBtn.addEventListener('click', () => {
+    hovered = false;
+    togglePlayersPanel();
+  });
+  bus.on('playersPanel', (open: boolean) => (open ? hide(false) : show()));
 
   let msgTimer: number | undefined;
   const say = (text: string) => {
@@ -224,6 +244,9 @@ export function installHostControls(socket: Socket) {
 
   function update(s: GameState | null = getState()) {
     const phase = s?.phase ?? 'lobby';
+    const pl = playersLabel();
+    playersBtn.textContent = pl.text;
+    playersBtn.classList.toggle('warn', pl.warn);
     const sp = s?.mini?.kind === 'stillepost' ? s.mini.state : null;
     const waits =
       (phase === 'results' && !!s?.results) ||
