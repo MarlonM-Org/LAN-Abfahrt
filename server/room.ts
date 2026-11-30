@@ -72,7 +72,7 @@ import { AuktionGame } from './auktion';
 import { DracheGame } from './drache';
 import { BlitzGame } from './blitz';
 import { KartoffelGame } from './kartoffel';
-import { type MiniCtx, type MiniGame, type MiniResult, PRACTICE_OUT_MS, asRecord, splitTeams } from './minigame';
+import { type MiniCtx, type MiniGame, type MiniResult, type SnapOpts, PRACTICE_OUT_MS, asRecord, splitTeams } from './minigame';
 import { MurderGame } from './murder';
 import { QuestionStore } from './questions';
 import { SprintGame } from './sprint';
@@ -326,8 +326,9 @@ export class Room {
 
     socket.emit('server:hello', { boot: BOOT_ID, kinds: MINI_KINDS } satisfies ServerHello);
     // Einmal komplett: seltene Daten (meta) + laufender Zustand – danach kommen nur noch Änderungen
+    // (`full`: auch Felder, die sonst nur als Änderung im Stand stehen, z. B. die Krater der Waschbär-Bande)
     socket.emit('meta', this.meta());
-    socket.emit('state', this.live());
+    socket.emit('state', this.live({ full: true }));
 
     // Steuerung am Laptop (TV-Seite): nur von Verbindungen, die vom Laptop selbst kommen – nicht über den Online-Tunnel
     const local = isLaptop(socket.handshake);
@@ -336,7 +337,7 @@ export class Room {
       socket.join('hosts');
       socket.emit('host:info', { local, online } satisfies HostInfo);
       socket.emit('meta', this.meta());
-      socket.emit('state', this.live());
+      socket.emit('state', this.live({ full: true }));
     });
 
     // Laptop: Spiel aus der Arcade-Auswahl (Taste A) starten – gleiche Rechte wie die übrige Laptop-Steuerung
@@ -2164,8 +2165,8 @@ export class Room {
     return this.stage.state();
   }
 
-  /** Laufender Zustand – geht bei jeder Änderung als `state` raus. */
-  private live(): GameLive {
+  /** Laufender Zustand – geht bei jeder Änderung als `state` raus (`full`: für einen einzelnen Neuankömmling, siehe `SnapOpts`). */
+  private live(opts?: SnapOpts): GameLive {
     return {
       phase: this.phase,
       partyActive: !!this.board,
@@ -2174,7 +2175,7 @@ export class Room {
       drinkActive: !!this.drinkRun,
       arcadeActive: this.arcadeActive,
       board: this.board?.view() ?? null,
-      mini: this.liveGame()?.snapshot() ?? null,
+      mini: this.liveGame()?.snapshot(opts) ?? null,
       miniSeq: this.miniSeq,
       results: this.results,
       winnerStage: this.syncStage(),

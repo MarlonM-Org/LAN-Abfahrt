@@ -76,6 +76,7 @@ import { blitzBot } from './blitzbot';
 import { kartoffelBot } from './kartoffelbot';
 import { type BotSkill, asBotSkill } from '../shared/players';
 import { LOBBY, LOBBY_CABINET_X } from '../shared/lobby';
+import { deltaMemo, restoreLive, syncThrottle } from '../shared/netdelta';
 
 export interface BotOptions {
   url: string;
@@ -227,6 +228,9 @@ export class Bot {
     // meta (Spieler, Leaderboards – nur bei Änderung) + state (laufendes Spiel) → ein GameState
     let meta: GameMeta | null = null;
     let live: GameLive | null = null;
+    // Felder, die nur als Änderung kommen (Waschbär-Bande: Krater), wieder zusammensetzen – wie TV und Handy
+    const delta = deltaMemo();
+    const syncOk = syncThrottle();
     const onState = (s: GameState) => {
       this.state = s;
       this.react(s);
@@ -236,6 +240,7 @@ export class Bot {
       if (live) onState({ ...m, ...live });
     });
     this.socket.on('state', (l: GameLive) => {
+      if (restoreLive(delta, l) && this.id && syncOk()) this.socket.emit('mini:input', { action: 'sync' });
       live = l;
       if (meta) onState({ ...meta, ...l });
     });
@@ -2103,6 +2108,9 @@ function shuffleArr<T>(arr: T[]): T[] {
   return a;
 }
 
+/** Eigene Munition (kommt wie am Handy über `private`, nicht im Stand) */
+const igelAmmo = (bot: Bot) => (bot.priv?.kind === 'igel' ? bot.priv.state.ammo : undefined);
+
 /** Igel-Krieg: kurz laufen (gern zu einer Kiste), dann per Simulation zielen und schießen */
 function igelBot(bot: Bot, st: IgelState) {
   const cur = () => (bot.state?.mini?.kind === 'igel' ? bot.state.mini.state : null);
@@ -2137,7 +2145,7 @@ function igelBot(bot: Bot, st: IgelState) {
         const now = still();
         const h = now && myHog(now);
         if (!now || !h) return;
-        await igelShoot(bot, planIgelShot(now, bot.id, h.id));
+        await igelShoot(bot, planIgelShot(now, bot.id, h.id, undefined, igelAmmo(bot)));
       });
     }
     if (st.sub === 'retreatAll') {
@@ -2165,14 +2173,14 @@ function igelBot(bot: Bot, st: IgelState) {
       await igelWalk(bot, s1, s1.hogs[s1.activeHog!]);
       const now = still();
       if (!now) return;
-      const plan = planIgelShot(now, bot.id, now.activeHog!);
+      const plan = planIgelShot(now, bot.id, now.activeHog!, undefined, igelAmmo(bot));
       await igelShoot(bot, plan);
       // Schrotflinte: zweiter Schuss im selben Zug
       if (plan.weapon === 'shotgun') {
         await sleep(900);
         const again = still();
         if (again && again.shotsLeft > 0) {
-          const p2 = planIgelShot(again, bot.id, again.activeHog!, 'shotgun');
+          const p2 = planIgelShot(again, bot.id, again.activeHog!, 'shotgun', igelAmmo(bot));
           bot.send('aim', { angle: p2.angle, power: p2.power });
           await sleep(300);
           bot.send('fire', { angle: p2.angle, power: p2.power });
@@ -2197,7 +2205,7 @@ const igelWantsTool = () => !!process.env.IGEL_BOT_TOOLS || Math.random() < 0.3;
  */
 async function igelTool(bot: Bot, st: IgelState, hogId: number, still: () => IgelState | null) {
   const hog = st.hogs[hogId];
-  const ammo = st.ammo[bot.id];
+  const ammo = igelAmmo(bot);
   if (!hog || !ammo) return;
   const foe = st.hogs.filter((h) => h.state === 'ok' && !sameSide(st, h.owner, bot.id)).sort((a, b) => Math.abs(a.x - hog.x) - Math.abs(b.x - hog.x))[0];
   const toward: 1 | -1 = foe ? (foe.x >= hog.x ? 1 : -1) : hog.x < st.w / 2 ? 1 : -1;
@@ -2319,15 +2327,14 @@ function igelMask(st: IgelState): Mask {
  * Bot-Zielwahl: Bazooka per Simulation (meister Schaden beim Gegner), Schlag bei direktem Nachbarn,
  * Möwen-Luftschlag auf den nächsten Gegner, selten Wasserbombe/Teleport. Teamkameraden werden geschont.
  */
-export function planIgelShot(st: IgelState, me: string, hogId: number, force?: IgelWeapon): IgelPlan {
+export function planIgelShot(st: IgelState, me: string, hogId: number, force?: IgelWeapon, ammo?: Record<IgelWeapon, number>): IgelPlan {
   const hog = st.hogs[hogId];
   const enemies = st.hogs.filter((h) => h.state === 'ok' && !sameSide(st, h.owner, me));
   const friends = st.hogs.filter((h) => h.state === 'ok' && sameSide(st, h.owner, me));
   const near = [...enemies].sort((a, b) => Math.hypot(a.x - hog.x, a.y - hog.y) - Math.hypot(b.x - hog.x, b.y - hog.y))[0];
-  const ammo = st.ammo[me];
   // Zum Testen aller Waffen: IGEL_BOT_CHAOS=1 npm run bots -- 8 --game=igel
   if (!force && process.env.IGEL_BOT_CHAOS && Math.random() < 0.6) {
-    const pool = (Object.keys(ammo ?? {}) as IgelWeapon[]).filter((w) => ammo[w] !== 0 && !isTool(w));
+    const pool = (Object.keys(ammo ?? {}) as IgelWeapon[]).filter((w) => ammo?.[w] !== 0 && !isTool(w));
     const w = pool[Math.floor(Math.random() * pool.length)] ?? 'bazooka';
     const toward = near ? (near.x >= hog.x ? 0 : Math.PI) : 0;
     const angle = toward + (toward ? 0.5 : -0.5) + rand(-0.3, 0.3);

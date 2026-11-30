@@ -1,4 +1,4 @@
-import type { IgelState, IgelThemeId, IgelWeapon } from '../../../shared/types';
+import type { IgelPrivate, IgelState, IgelThemeId, IgelWeapon } from '../../../shared/types';
 import { GRENADE, IGEL, IGEL_TAUNTS, IGEL_THEMES, WEAPONS, WEAPON_ORDER, type Mask, applyOp, buildTerrain, isTool, squadOf, stickRearmed, stickUp, surfaceY, windArrows } from '../../../shared/igel';
 import { type Builder, type Screen, app, colorOfId, el, escapeHtml, message, nameOf, q, send, store, tapButton } from '../core';
 import { themeIconUrl, uiIconUrl, weaponIconUrl } from '../../art/igelIcons';
@@ -6,6 +6,8 @@ import { haptic } from '../haptic';
 import { onInputReset, localPoint, stickZone } from '../stick';
 
 const igel = () => (store.state?.mini?.kind === 'igel' ? store.state.mini.state : null);
+/** Eigene Waffe, Munition und Zünder – kommen nur ans eigene Handy (`privateFor`, nur bei Änderung) */
+const mine = (): IgelPrivate | null => (store.priv?.kind === 'igel' ? store.priv.state : null);
 /** Spielerfarbe des Abends – wie `colorOf` in der IgelScene */
 const teamColor = (st: IgelState, id: string) => colorOfId(id, Math.max(0, st.teams.indexOf(id))).hex;
 const squadColor = (st: IgelState, id: string) => {
@@ -350,7 +352,8 @@ function buildActive(turn: number) {
     const st = igel();
     if (!st || st.turn !== turn) return;
     drawMap(st, aimKind() === 'map' && canAim() ? target : null);
-    const myW = st.weapons[me] ?? 'bazooka';
+    const priv = mine();
+    const myW = priv?.weapon ?? 'bazooka';
     if (myW !== weapon) {
       weapon = myW;
       target = null;
@@ -373,7 +376,7 @@ function buildActive(turn: number) {
       draw();
     }
     const hog = st.simul ? myHog(st, me) : st.activeHog !== null ? st.hogs[st.activeHog] : null;
-    const ammo = st.ammo[me];
+    const ammo = priv?.ammo;
     const aiming = canAim();
     for (const [w, b] of wBtns) {
       const a = ammo?.[w] ?? 0;
@@ -388,7 +391,7 @@ function buildActive(turn: number) {
     }
     // Zünder nur bei der Dosenbombe
     fuseBox.classList.toggle('hidden', weapon !== 'grenade' || !aiming);
-    const fz = st.fuse[me] ?? 3;
+    const fz = priv?.fuse ?? 3;
     fuseBtns.forEach((b, i) => b.classList.toggle('sel', i + GRENADE.FUSE_MIN === fz));
     if (!aiming && ready && !(fired && weapon === 'shotgun' && st.sub === 'aim')) {
       ready = null;

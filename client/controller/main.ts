@@ -1,6 +1,6 @@
 import '@fontsource/press-start-2p/400.css';
 import type { GameLive, GameMeta, GameState, JoinResponse, MiniSnapshot, PrivateState } from '../../shared/types';
-import { type Screen, LS, app, el, kartViewPref, me, message, socket, store, toast } from './core';
+import { type Screen, LS, app, el, kartViewPref, me, message, send, socket, store, toast } from './core';
 import { startTimeSync } from '../timesync';
 import { knownKind, watchServerVersion } from '../version';
 import { buildEdit, buildLobby } from './screens/lobby';
@@ -80,6 +80,7 @@ import { pickKugel, pickSkisprung, pickTeppich } from './screens/balance';
 import { pickBand } from './screens/band';
 import { onboardingScreen } from './onboarding';
 import { remapSnapshotColors } from '../../shared/farbsicht';
+import { deltaMemo, restoreLive, syncThrottle } from '../../shared/netdelta';
 import { syncPhoneColorMode } from './farbsicht';
 
 initZoomGuard();
@@ -188,12 +189,16 @@ socket.on('private', (p: PrivateState) => {
 // die Screens lesen weiter alles aus store.state.
 let meta: GameMeta | null = null;
 let live: GameLive | null = null;
+/** Felder, die nur als Änderung kommen (Waschbär-Bande: Krater), wieder zusammensetzen – Lücke → Schlüsselbild (shared/netdelta.ts) */
+const delta = deltaMemo();
+const syncOk = syncThrottle();
 socket.on('meta', (m: GameMeta) => {
   meta = m;
   syncPhoneColorMode(m.colorMode);
   if (live) onState({ ...m, ...live });
 });
 socket.on('state', (l: GameLive) => {
+  if (restoreLive(delta, l) && store.joined && syncOk()) send('sync');
   remapSnapshotColors(l.mini);
   live = l;
   if (meta) onState({ ...meta, ...l });

@@ -67,9 +67,18 @@ export interface MiniCtx {
   records?(kind: import('../shared/balance').BalanceKind): import('../shared/balance').BoardRecord[];
 }
 
+/**
+ * Optionen für `snapshot()`. `full`: Stand für einen einzelnen Neuankömmling (Verbinden, TV-Anmeldung, Bot-Beitritt) –
+ * Felder, die sonst nur als Änderung im Stand stehen (Waschbär-Bande: Krater `ops`, Aufnahme `best`), komplett.
+ * Die Empfänger setzen solche Felder mit `restoreLive()` (shared/netdelta.ts) wieder zusammen.
+ */
+export interface SnapOpts {
+  full?: boolean;
+}
+
 export interface MiniGame {
   readonly kind: MiniKind;
-  snapshot(): MiniSnapshot;
+  snapshot(opts?: SnapOpts): MiniSnapshot;
   privateFor?(playerId: string): PrivateState;
   input(playerId: string, action: string, payload: unknown): void;
   /** Rückmeldung vom TV (`host:mini`, nur aus dem Heimnetz) – z. B. „Ton geladen“ bei Guess the Song */

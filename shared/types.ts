@@ -1365,7 +1365,10 @@ export interface IgelState {
   /** Schwerkraft- und Wind-Faktor der Themenkarte (Zielhilfe am TV, Bots) */
   grav: number;
   windMul: number;
-  /** Nur in der Phase `replay`: die Aufnahme des besten Treffers */
+  /**
+   * Nur in der Phase `replay`: die Aufnahme des besten Treffers. Am Draht nur in den ersten Ständen der Phase –
+   * `restoreLive()` (shared/netdelta.ts) hält sie am Empfänger für die ganze Phase fest.
+   */
   best: IgelReplay | null;
   /** true = Modus „Alle gleichzeitig“ */
   simul: boolean;
@@ -1374,7 +1377,13 @@ export interface IgelState {
   seed: number;
   /** Inselbreite in Welt-Pixeln (480 bis 5 Spieler, dann mit der Spielerzahl bis 960 – `igelWidth()`); Höhe bleibt 270 */
   w: number;
+  /**
+   * Terrain-Operationen. Am Draht nur die jüngsten (ab Index `opsFrom`), beim Verbinden bzw. auf Anfrage alle;
+   * nach `restoreLive()` (shared/netdelta.ts) – also überall, wo Szenen, Screens und Bots lesen – die ganze Liste.
+   */
   ops: IgelOp[];
+  /** Index der ersten Operation in `ops` (0 = vollständig) */
+  opsFrom: number;
   water: number;
   /** −1 … 1, positiv = nach rechts */
   wind: number;
@@ -1391,12 +1400,11 @@ export interface IgelState {
   next: string | null;
   /** Waffe des aktiven Spielers (Rundlauf) */
   weapon: IgelWeapon;
-  /** Gewählte Waffe pro Spieler */
+  /**
+   * Alle gleichzeitig (`aimAll`): Waffe zu jeder Ziellinie in `aims` (sonst leer). Eigene Waffe, Munition und Zünder
+   * bekommt jedes Handy über `privateFor()` (`IgelPrivate`) – nur bei Änderung.
+   */
   weapons: Record<string, IgelWeapon>;
-  /** Wasserbomben-Zünder pro Spieler (1–5 s) */
-  fuse: Record<string, number>;
-  /** Restmunition pro Spieler, −1 = unbegrenzt */
-  ammo: Record<string, Record<IgelWeapon, number>>;
   /** Live-Zielvorschau des aktiven Spielers (für die Ziellinie am TV) */
   aim: IgelAim | null;
   /** Alle gleichzeitig: Zielvorschau pro Spieler */
@@ -1406,6 +1414,7 @@ export interface IgelState {
   /** Schrotflinte: Restschüsse im laufenden Zug (Rundlauf) */
   shotsLeft: number;
   projs: { id: number; type: IgelProjType; x: number; y: number; owner: string }[];
+  /** Effekte der letzten Sekunde (mindestens der jüngste) – neue erkennt man an `seq` */
   fx: IgelFx[];
   suddenDeath: boolean;
   /** ms bis Sudden Death (0 = läuft schon) */
@@ -1417,6 +1426,13 @@ export interface IgelState {
   damage: Record<string, number>;
   /** Ausgeschiedene Spieler in Reihenfolge (bei Teams erst, wenn das ganze Team raus ist) */
   out: string[];
+}
+
+/** Nur fürs eigene Handy (`privateFor`): gewählte Waffe, Wasserbomben-Zünder (1–5 s), Restmunition (−1 = unbegrenzt) */
+export interface IgelPrivate {
+  weapon: IgelWeapon;
+  fuse: number;
+  ammo: Record<IgelWeapon, number>;
 }
 
 // ------------------------------------------------------------------ Controller-Spiele: Smash-Arena
@@ -2686,6 +2702,7 @@ export type PrivateState =
   | { kind: 'stirn'; state: StirnPrivate }
   | { kind: 'geheimcode'; state: GcPrivate }
   | { kind: 'entschaerfer'; state: EntPrivate }
+  | { kind: 'igel'; state: IgelPrivate }
   | { kind: 'board'; state: BoardPrivate }
   | null;
 

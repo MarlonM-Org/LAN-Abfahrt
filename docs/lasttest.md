@@ -182,12 +182,12 @@ U-Boot-Jagd 50 s, Spion 255 s, Wackelturm 45 s, SUP-Rennen 34 s, Blitz-Chaos 134
 
 ## Tickets
 
-Nichts davon ist umgesetzt – alles Vorschläge mit Messwerten, sortiert nach Nutzen pro Aufwand.
+Vorschläge mit Messwerten, sortiert nach Nutzen pro Aufwand. Umgesetzt (✅) siehe [Umsetzung der Netz-Tickets](#umsetzung-der-netz-tickets).
 
 | # | Ticket | Aufwand | Effekt (12 Spieler) |
 |---|---|---|---|
 | 1 | **Party: `board` nicht in Minispiel-Ständen.** `live()` schickt `board` nur in den Phasen `board`/`results` (bzw. separat bei Änderung). Vorher prüfen: `BoardScene` liest `getState()?.board` auch in verzögerten Callbacks (≈ Zeilen 671/779) – dort mit `null` rechnen; mit dem Spielbrett-Helfer abstimmen. | S | −5,2…5,6 KB pro Stand in jedem Party-Minispiel; Drachenboot −69 % (≈ −130 kB/s pro Gerät) |
-| 2 | **Waschbär-Bande schlanker:** `best` (41 KB) nur im ersten Stand der Phase `replay` bzw. als eigenes Ereignis an `hosts`; `ops` nur neue Einträge + Zähler (Neuabgleich wie bei Montagsmaler mit `need`); `ammo`/`weapons`/`fuse` nur bei Änderung oder nur für den aktiven Spieler; `fx` nur die der letzten ≈ 1 s. | S–M | Stand 12,5 → ≈ 5 KB, Spitzen 55 → ≈ 6 KB |
+| 2 ✅ | **Waschbär-Bande schlanker:** `best` (41 KB) nur im ersten Stand der Phase `replay` bzw. als eigenes Ereignis an `hosts`; `ops` nur neue Einträge + Zähler (Neuabgleich wie bei Montagsmaler mit `need`); `ammo`/`weapons`/`fuse` nur bei Änderung oder nur für den aktiven Spieler; `fx` nur die der letzten ≈ 1 s. | S–M | Stand 12,5 → ≈ 5 KB, Spitzen 55 → ≈ 6 KB |
 | 3 | **Handys bekommen einen schlanken Stand.** Der Raum schickt `state` an die TV-Räume (`hosts`) komplett, an `players` eine Handy-Fassung: optional `MiniGame.phoneSnapshot()` (Standard = wie bisher), z. B. Arena nur `sub/round/winRounds/floodActive/roundWinner/endsIn` + den eigenen Spieler. Zwei Broadcasts pro Flush statt einer – kostet kaum CPU. Spiel für Spiel umstellbar, Echtzeit-Spiele zuerst (Arena, Igel, Süßigkeiten-Klau, Smash, Kart, Wackel). Zuschauer-Leiste (`spectator`) mitdenken. | M (pro Spiel S) | Funkzeit der Handys −80…90 %: Arena 139 → ≈ 15 kB/s pro Handy, gesamt 14,8 → ≈ 2,6 Mbit/s |
 | 4 | **Effekt-Ringpuffer kürzen:** Smash/Wackel/Igel schicken die letzten 14–40 `fx` immer mit; nur Effekte der letzten ≈ 1 s senden (die Szenen erkennen neue an `seq`). | S je Spiel | −1,2…2,3 KB pro Stand |
 | 5 | **`inGame` in `meta`** (ändert sich nur beim Spielstart) – die Clients setzen `meta` + `state` ohnehin zusammen. Achtung: `scripts/test-onboarding.ts` und `lasttest-reconnect.ts` lesen `live.inGame`. Dasselbe für `spectator.bets/bonus` prüfen. | S | −0,3…0,5 KB pro Stand (Arena −14 kB/s pro Gerät) |
@@ -196,6 +196,37 @@ Nichts davon ist umgesetzt – alles Vorschläge mit Messwerten, sortiert nach N
 
 **Kein Hänger, kein Absturz, kein Speicherleck gefunden** – deshalb keine Fehler-Tickets und keine Änderung am Spiel-Code.
 Am Lasttest selbst behoben: Bots treten gestaffelt bei (Leader zuerst), sonst wird ein beliebiger Bot VIP und „Nochmal“ bleibt aus.
+
+## Umsetzung der Netz-Tickets
+
+30.11. nachmittags, Tickets 2 → 4 → 5 → 3 (Ticket 1 baut der Spielbrett-Helfer). Gemessen wie oben mit `npm run lasttest`,
+12 Bots (Smash/Wackel 8), je 90 s, eigener Server (`--server --port=3562`, Prod-Server), Rechner frei (3–40 % belegt).
+„vorher“ = frischer Lauf um 14:33 mit dem Stand vor den Tickets (gleiche Dauer; weicht leicht von der Tabelle oben ab,
+weil jede Partie anders läuft). Bytes sind vom Rechner unabhängig.
+
+| Spiel | Ticket | `state` Ø / 95 % / max vorher | nachher | ↓ pro Gerät vorher | nachher |
+|---|---|---|---|---:|---:|
+| 🦝 Waschbär-Bande (12) | 2 | 11 574 / 12 310 / 43 965 B | 5 838 / 7 061 / 34 439 B | 141,8 kB/s | 83,7 kB/s |
+
+### Ticket 2 – Waschbär-Bande schlanker ✅
+
+- **Krater (`ops`)**: im Stand nur die der letzten 1,5 s plus `opsFrom` (Index der ersten). Wer verbindet (Handy, TV, Bot,
+  auch nach einem Funkloch), bekommt beim Verbinden einen Stand mit allen (`snapshot({ full: true })`, neu in
+  `MiniGame`). Die Empfänger setzen die Liste in `restoreLive()` (`shared/netdelta.ts`) wieder zusammen – TV-Szene,
+  Handy-Minikarte und Bots lesen `st.ops` unverändert als ganze Liste. Fehlt doch etwas (Lücke, z. B. künftig mit Ticket 6),
+  fordert der Empfänger ein Schlüsselbild an (TV `host:mini` „sync“, Handy/Bot Eingabe `sync`), wie beim Montagsmaler.
+- **„Schuss des Abends“ (`best`, 17–41 KB)**: nur in den Ständen der ersten 0,6 s der Phase `replay` (bzw. im Schlüsselbild);
+  `restoreLive()` hält die Aufnahme am TV für die ganze Phase fest. Die Spitze bleibt deshalb einmal pro Partie
+  (1–2 Stände mit ≈ 30–45 KB statt ≈ 10 s lang jeder Stand).
+- **Munition, Zünder, eigene Waffe** (`ammo`/`fuse`/`weapons`, zusammen 3,7 KB bei 12 Spielern): nur noch fürs eigene
+  Handy über `privateFor()` (`IgelPrivate`, geht nur bei Änderung raus, ≈ 250 B). Im Stand bleibt `weapons` nur für die
+  Ziellinien am TV im Modus „Alle zielen“. Die Bots lesen ihre Munition jetzt ebenfalls aus `private`.
+- **Effekte (`fx`)**: nur die der letzten Sekunde, mindestens der jüngste (`FxWindow`, `server/fxwindow.ts`, siehe Ticket 4).
+- Ergebnis: Ø **−50 %**, 95 % −43 %; pro Gerät 142 → 84 kB/s. Der Rest ist vor allem `hogs` (1,8 KB), Teams/Squads/`out`/`damage`
+  (UUID-Listen, zusammen ≈ 2 KB, siehe Ticket 7) – Ticket 3 nimmt den Handys davon noch einen Teil ab.
+- Geprüft: `npm run test:netz` (Krater-Abgleich über 20 s mit Lücke und Neuabgleich, Aufnahme nur am Anfang, Munition nur
+  privat), Bot-Partie mit 12 Bots bis zum Ergebnis, Playwright: TV zeigt die Wiederholung (Terrain vor dem Schuss, Kamera,
+  Titel), Handy zeigt Munition aus `private`.
 
 ## Entscheidungen für Marlon
 

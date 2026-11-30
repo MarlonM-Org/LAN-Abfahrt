@@ -86,6 +86,7 @@ import { KartoffelScene } from './KartoffelScene';
 import { installBalanceBoard } from './balanceBoard';
 import { hdFactor, installHd } from './hd';
 import { remapSnapshotColors } from '../../shared/farbsicht';
+import { deltaMemo, restoreLive, syncThrottle } from '../../shared/netdelta';
 import { initFarbsichtTv, syncTvColorMode } from './farbsicht';
 
 import { StirnScene } from './StirnScene';
@@ -181,7 +182,12 @@ async function start() {
     metaSeen = true;
     show(mergeMeta(m));
   });
+  // Felder, die der Server nur als Änderung schickt (Waschbär-Bande: Krater, Wiederholung), wieder zusammensetzen –
+  // fehlt etwas, ein Schlüsselbild anfordern (shared/netdelta.ts)
+  const delta = deltaMemo();
+  const syncOk = syncThrottle();
   socket.on('state', (l: GameLive) => {
+    if (restoreLive(delta, l) && syncOk()) socket.emit('host:mini', 'sync');
     remapSnapshotColors(l.mini);
     show(mergeLive(l));
   });
