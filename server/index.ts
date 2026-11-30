@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import { domainConfigFromEnv, prepareDomain } from './domain';
 import { getLanAddress } from './net';
+import { startLagProbe } from './lagprobe';
 import { MusicStore, musicRouter } from './music';
 import { liederTon } from './liederton';
 import { QUICK_TUNNEL_HOSTS, onlineUrlFromEnv, startQuickTunnel } from './online';
@@ -21,6 +22,8 @@ try {
 } catch {
   /* keine .env – Standardwerte */
 }
+// Lasttest: LAG_PROBE=1 loggt Event-Loop-Verzögerung, CPU und Speicher (sonst aus)
+startLagProbe();
 
 const PROD = process.argv.includes('--prod');
 // Online spielen: --online startet einen Cloudflare-Quick-Tunnel, ONLINE_URL = eigener Tunnel mit fester Adresse

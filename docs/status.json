@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30T12:50+00:00",
+  "updated": "2026-11-30T15:19",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
@@ -9,48 +9,16 @@
     {
       "type": "in Arbeit · Claude",
       "kind": null,
-      "title": "Neues Spiel: Bombenentschärfer",
-      "detail": "fertig auf dem Branch, kommt mit dem nächsten PR · Koop-Rätsel: einer sieht die Bombe, die anderen haben das Handbuch auf dem Handy (à la Keep Talking)",
+      "title": "Party-Modus 3.0 Stufe 2: mehrere Bretter",
+      "detail": "Hafenstadt bei Nacht und Berghütte neben dem Gartenfest, eigener Wege-Graph, Brett-Wahl mit Vorschaubild",
       "branch": "claude/magical-faraday-f881v6",
       "since": "2026-11-30"
     },
     {
       "type": "in Arbeit · Claude",
       "kind": null,
-      "title": "Neues Spiel: Blitz-Chaos",
-      "detail": "fertig auf dem Branch, kommt mit dem nächsten PR · 5-Sekunden-Mikrospiele am Handy, alle gleichzeitig, 3 Leben (à la WarioWare)",
-      "branch": "claude/magical-faraday-f881v6",
-      "since": "2026-11-30"
-    },
-    {
-      "type": "in Arbeit · Claude",
-      "kind": null,
-      "title": "Party-Modus 3.0 Stufe 3+4: Brett-Mechaniken und Präsentation",
-      "detail": "Blitz-Feld, Showdown-Feld, Kiosk mit 6–8 Items, Teleport, Überhol-Bonus; Brett-Kamera, Zwischenstand-Zeremonie, Finale-Countdown, Moderator",
-      "branch": "claude/magical-faraday-f881v6",
-      "since": "2026-11-30"
-    },
-    {
-      "type": "in Arbeit · Claude",
-      "kind": null,
-      "title": "Text-Diät Stufe 4: Hinweise im Spiel",
-      "detail": "Banner und Ergebnis-Texte kürzen, Icons/Pfeile/Sprecher statt Text",
-      "branch": "claude/magical-faraday-f881v6",
-      "since": "2026-11-30"
-    },
-    {
-      "type": "in Arbeit · Claude",
-      "kind": null,
-      "title": "Neues Spiel: Heiße Kartoffel",
-      "detail": "Glühende Kartoffel per Wisch an den Nachbarn weitergeben, bevor sie platzt (aus der alten Roadmap „Sonnencreme-Kartoffel“)",
-      "branch": "claude/magical-faraday-f881v6",
-      "since": "2026-11-30"
-    },
-    {
-      "type": "in Arbeit · Claude",
-      "kind": null,
-      "title": "Lasttest (lokal) + Netz-Robustheit",
-      "detail": "12 Bots, Paketgrößen und -raten, Server-CPU/Speicher, Reconnect-Szenarien automatisiert; Messung mit echten Handys bleibt für Marlon",
+      "title": "Bowling: Drall per Handgelenk",
+      "detail": "Handgelenk beim Schwung drehen = Links-/Rechtsdrall, Kugel biegt sichtbar ab (Pocket), Live-Anzeige am Handy, Drall-Spur am TV, test:bowling",
       "branch": "claude/magical-faraday-f881v6",
       "since": "2026-11-30"
     }
@@ -62,37 +30,11 @@
       "size": "XL",
       "kind": null,
       "title": "Party-Modus 3.0 – der „große Modus“ à la Mario Party / Lego Party",
-      "detail": "Es gibt schon ein Spielbrett „Ferienhaus“ (Party-Abfahrt in der Lobby: 3/5/8 Runden, gleichzeitig würfeln, Münzen/Cocktails, Bar, Strandladen mit 4 Items, Gabelung, Duell „Teilen oder Klauen“, nach jeder Runde ein Minispiel, Finale Mord/Verräter, Bonus-Cocktails, Tageszeit, Nachzügler, Fortsetzen). Marlon hat es noch nie gespielt und wünscht sich einen großen Modus à la Mario Party / Lego Party, 2D reicht, Zieldauer ≈ 45 Minuten. Reihenfolge der Stufen unten ist der Vorschlag. Stufe 1 „Kurzparty 45 min“ in #132.",
+      "detail": "Es gibt schon ein Spielbrett „Ferienhaus“ (Party-Abfahrt in der Lobby: 3/5/8 Runden, gleichzeitig würfeln, Münzen/Cocktails, Bar, Strandladen mit 4 Items, Gabelung, Duell „Teilen oder Klauen“, nach jeder Runde ein Minispiel, Finale Mord/Verräter, Bonus-Cocktails, Tageszeit, Nachzügler, Fortsetzen). Marlon hat es noch nie gespielt und wünscht sich einen großen Modus à la Mario Party / Lego Party, 2D reicht, Zieldauer ≈ 45 Minuten. Reihenfolge der Stufen unten ist der Vorschlag. Stufe 1 „Kurzparty 45 min“ sowie Stufe 3+4 (Mechaniken, Präsentation) in #132.",
       "steps": [
         "Stufe 0 · Testabend mit dem bestehenden Brett (3 Runden, Bots dazu) – Marlon kennt den Modus noch nicht; Feedback entscheidet, was Stufe 2–4 wirklich braucht.",
-        "Stufe 2 · Mehrere Bretter als Themenwelten: Ferienhaus (jetzt), Strandpromenade/Hafen, Berghütte am Rhein – je eigener Wege-Graph (BOARD_FIELDS verallgemeinern), eigene Ereignisse und Deko, Brett-Wahl in der Lobby.",
-        "Stufe 3 · Brett-Mechaniken: Blitz-Events direkt auf dem Feld (30-s-Spiel für alle), Showdown-Feld (1 gegen 1 um einen Cocktail), Strandladen auf 6–8 Items (Fernglas, Sandsturm, Doppelcocktail), Rutsche/Fähre als Teleport, Überhol-Bonus. ← Claude",
-        "Stufe 4 · Präsentation: Brett-Kamera folgt der Figur (Zoom + Schwenk), Zwischenstand-Zeremonie nach jeder Runde, großes Finale mit Rangliste-Countdown, Moderator-Sprüche, animierte Figuren. ← Claude",
+        "Stufe 2 · Mehrere Bretter als Themenwelten: Ferienhaus (jetzt), Strandpromenade/Hafen, Berghütte am Rhein – je eigener Wege-Graph (BOARD_FIELDS verallgemeinern), eigene Ereignisse und Deko, Brett-Wahl in der Lobby. ← Claude",
         "Stufe 5 · Formate: Team-Party (feste 2er-Teams), Saison über mehrere Abende, Handicap für Neulinge."
-      ]
-    },
-    {
-      "area": "Alle Spiele",
-      "size": "M",
-      "kind": null,
-      "title": "Text-Diät: KI-Texte raus, visuelle Erklärungen rein",
-      "detail": "Marlon (24.11.): „Visuelle Erklärungen sind viel besser als irgendwelche Texte, die liest keiner – z. B. kurz vor Spielstart steht oft was.“ Ziel: Vor einem Spiel sieht man in 3 Sekunden, was zu tun ist – ohne zu lesen. Regelkarte mit Handy-Silhouette, gekürzte Texte und check:texte in #132.",
-      "steps": [
-        "Im Spiel: Hinweise als Icon + Pfeil (wie bei Wasserbomben #107), Ansagen über den Sprecher statt Textbanner, Ergebnis-Karten mit Zahl und Symbol statt Satz. ← Claude"
-      ],
-      "prio": 3
-    },
-    {
-      "area": "Neue Spiele",
-      "prio": 5,
-      "size": "je S–M",
-      "kind": null,
-      "title": "Review-Phase 5: weitere neue Spiele",
-      "detail": "Gebaut: Geheimcode, Drachenboot, Flohmarkt-Auktion, Stirnraten (#132). Noch offen:",
-      "steps": [
-        "Kofferbombe entschärfen – asymmetrisches Koop-Rätsel, à la Keep Talking (M) ← Claude",
-        "Urlaubs-Wahnsinn – 5-Sekunden-Mikrospiele am Handy, alle gleichzeitig, 3 Leben, à la WarioWare (M) ← Claude",
-        "Aus ROADMAP.md: Sonnencreme-Kartoffel, Badezimmer-Rennen"
       ]
     },
     {
@@ -128,6 +70,36 @@
     }
   ],
   "done": [
+    {
+      "title": "Lasttest (lokal) + Netz-Robustheit: npm run lasttest (12 Bots, Paketgrößen/-raten, CPU/RAM, Event-Loop), lasttest:reconnect (WLAN-Loch, Bildschirm aus, App-Wechsel), Ergebnisse in docs/lasttest.md",
+      "pr": 132,
+      "date": "2026-11-30"
+    },
+    {
+      "title": "Neues Spiel: 🧨 Bombenentschärfer (à la Keep Talking) – Bombe am TV, Handbuch auf die Experten-Handys verteilt, 6 Modultypen",
+      "pr": 132,
+      "date": "2026-11-30"
+    },
+    {
+      "title": "Neues Spiel: ⚡ Blitz-Chaos (à la WarioWare) – 15 Mikrospiele à 3–5 s, alle gleichzeitig, 3 Leben, Boss-Runden",
+      "pr": 132,
+      "date": "2026-11-30"
+    },
+    {
+      "title": "Party-Modus 3.0 Stufe 3+4: Blitz-Feld, Showdown, Kiosk mit 8 Items, Gartenbahn, Überhol-Bonus; Brett-Kamera, Zwischenstand, Finale-Countdown, Moderator, test:brett",
+      "pr": 132,
+      "date": "2026-11-30"
+    },
+    {
+      "title": "Text-Diät Stufe 4: Hinweise im Spiel als Symbol/Pfeil/Sprecher, Intro-Tafeln als Fakten-Chips, Ergebnis-Texte mit Zahl + Symbol",
+      "pr": 132,
+      "date": "2026-11-30"
+    },
+    {
+      "title": "Neues Spiel: 🥔 Heiße Kartoffel – Kartoffel per Wisch weitergeben, bevor sie platzt",
+      "pr": 132,
+      "date": "2026-11-30"
+    },
     {
       "title": "Wackel-Prügelei: Bühnen Baugerüst (Windböen) und Güterzug (Brücken – ducken!), Bühnenwahl mit Vorschaubild in der Aufwärmrunde, test:wackel",
       "pr": 132,
@@ -812,8 +784,8 @@
       "notes": "„Physik anpassen, Blöcke verschieben sich unten komisch“ (24.11.) → gemeinsame Stapelphysik mit Kofferpacken: abgestützte Türme verrutschen auch nach ▼ nicht mehr, Hochkant-Surfbrett steht, Überhänge kippen statt schräg einzuschlafen (#122) · vorher: Kanten-Raster, Landevorschau, seitlich unter Überhänge schieben, Lock-Delay"
     },
     "bowling": {
-      "status": "umgesetzt",
-      "notes": "Titel ohne „Strand“ (#122) · vorher: Handy zeigt nach jedem Wurf Kurve, Kraft vs. Ideal, Richtung + Tipp"
+      "status": "in Arbeit",
+      "notes": "„Spin fehlt – Handy mit Handgelenk drehen sollte Links- oder Rechtsdrall geben“ (30.11.) → wird gebaut · vorher: Titel ohne „Strand“ (#122) · vorher: Handy zeigt nach jedem Wurf Kurve, Kraft vs. Ideal, Richtung + Tipp"
     },
     "boule": {
       "status": "umgesetzt",
@@ -998,8 +970,8 @@
       "status": "umgesetzt"
     },
     {
-      "title": "KI-Texte aufräumen: visuelle Erklärungen statt Text (die liest keiner) – z. B. die Texte kurz vor dem Spielstart → Regelkarte mit Bildern (#132), Hinweise im Spiel in Arbeit",
-      "status": "in Arbeit"
+      "title": "KI-Texte aufräumen: visuelle Erklärungen statt Text → Regelkarte mit Handy-Silhouette, Hinweise im Spiel als Symbole/Pfeile, kurze Ergebnis-Texte (#132)",
+      "status": "umgesetzt"
     },
     {
       "title": "Freigegeben: Highlights & Replays, Onboarding, Farbenblind-Modus → umgesetzt (#132); offen: Lasttest 12 Handys · gestrichen: Avatare aus Fotos",

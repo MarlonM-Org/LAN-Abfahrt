@@ -9,6 +9,7 @@ Lokales Party-Spiel: TV-Ansicht (Phaser) + Handys als Controller (Browser), verb
 - `npm run build` / `npm start` – Produktiv-Build
 - `npm run online` – Build + Server + Cloudflare-Quick-Tunnel (`server/online.ts`), Freunde spielen über `https://….trycloudflare.com` mit; feste Adresse per `ONLINE_URL`
 - `npm run bots -- 4 --game=murder` – Testspieler; `--party` für eine komplette Party (zum Testen neuer Features immer einmal durchlaufen lassen)
+- `npm run lasttest -- 12 [--spiele=arena,kart:180,party] [--dauer=90] [--server --port=3560] [--dauerlauf=120]` – Lasttest: N Bots + Mess-Client (TV), pro Spielphase Snapshots/s, Bytes je `state`/`meta`/`private`, kB/s pro Gerät, Server-CPU/RAM (`/proc`) und mit `LAG_PROBE=1` Event-Loop-Verzögerung (`server/lagprobe.ts`); `URL=` für fremde Server, `--dauerlauf=<min>` = Arcade-Zufall mit Speicherkurve. `npm run lasttest:reconnect` (Playwright, Prod-Build): Handy hinter einem TCP-Proxy mit WLAN-Loch/Bildschirm aus/App-Wechsel. Ergebnisse: `docs/lasttest.md`
 - `npm run test:records` – Tests ohne Browser für die ewigen Bestleistungen der Board-Spiele (`server/records.ts`)
 - `npm run test:kopfball` – Tests ohne Browser für Kopfball-Duell + Kopf-Korb (Anstoß per Los und Wechsel nach Tor/Korb, Hälfte-Regel, Latte, 2/3 Punkte, Sprung per Knopf/Stick, Ende, Aufwärmrunde, Dauerlauf 2–8 Spieler)
 - `npm run test:aufraeumen` – Tests ohne Browser für Aufräumen! (Besen schiebt geradeaus und im Bogen ohne seitliches Wegrutschen, Körper ohne Schwung, Sprint, Wand/Ecke/Korb, SnapBuffer-Verzögerung)

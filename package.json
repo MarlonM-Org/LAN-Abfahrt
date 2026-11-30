@@ -11,6 +11,8 @@
     "online": "vite build && tsx server/index.ts --prod --online",
     "typecheck": "tsc --noEmit",
     "bots": "tsx scripts/bots.ts",
+    "lasttest": "tsx scripts/lasttest.ts",
+    "lasttest:reconnect": "tsx scripts/lasttest-reconnect.ts",
     "domain": "tsx scripts/domain.ts",
     "test:music": "tsx scripts/test-music.ts",
     "render:music": "tsx scripts/render-music.ts",
