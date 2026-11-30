@@ -22,6 +22,7 @@ import type { SektState } from './sekt';
 import type { MalerPrivate, MalerState } from './maler';
 import type { UbootPrivate, UbootState } from './uboot';
 import type { AuktionPrivate, AuktionState } from './auktion';
+import type { DracheState } from './drache';
 
 export interface Look {
   skin: number;
@@ -108,7 +109,8 @@ export type MiniKind =
   | 'band'
   | 'maler'
   | 'uboot'
-  | 'auktion';
+  | 'auktion'
+  | 'drache';
 
 export type GameMode = 'party' | 'date' | 'drink' | 'arcade' | 'turnier';
 
@@ -2338,7 +2340,8 @@ export type MiniSnapshot =
   | { kind: 'band'; state: BandState }
   | { kind: 'maler'; state: MalerState }
   | { kind: 'uboot'; state: UbootState }
-  | { kind: 'auktion'; state: AuktionState };
+  | { kind: 'auktion'; state: AuktionState }
+  | { kind: 'drache'; state: DracheState };
 
 /**
  * Selten wechselnde Daten (Spielerliste, Leaderboards, Beitritts-Link, Zähler).

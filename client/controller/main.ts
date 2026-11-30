@@ -60,6 +60,7 @@ import { pickWerwars } from './screens/werwars';
 import { pickMaler } from './screens/maler';
 import { pickUboot } from './screens/uboot';
 import { pickAuktion } from './screens/auktion';
+import { pickDrache } from './screens/drache';
 import { pickIntro } from './screens/intro';
 import { WARM_PREFIX, pickWarmup, syncWarmup } from './warmup';
 import { buildKicked, initVipPlayersButton } from './players';
@@ -444,6 +445,8 @@ function pickMini(m: MiniSnapshot, vip: boolean): Screen {
       return pickUboot(m.state);
     case 'auktion':
       return pickAuktion(m.state, vip);
+    case 'drache':
+      return pickDrache(m.state);
   }
   return outdatedScreen();
 }
