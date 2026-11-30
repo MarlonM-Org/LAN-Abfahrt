@@ -1,4 +1,4 @@
-import { WACKEL_PICKS, WACKEL_STAGE_IDS, type WackelState, isWackelStage, wackelStage } from '../../../shared/wackel';
+import { WACKEL_PICKS, WACKEL_STAGE_IDS, type WackelPhone, type WackelPrivate, isWackelStage, wackelStage } from '../../../shared/wackel';
 import { wackelMixPreview, wackelPreview } from '../../art/wackelStages';
 import { haptic } from '../haptic';
 import { type Screen, app, avatarCanvas, el, me, message, myColor, nameOf, q, secondsLeft, send, socket, store } from '../core';
@@ -31,7 +31,10 @@ function wackelCards(): StageCardItem[] {
  * die Hände kleben an Spielern, Kanten und dem Kranhaken; loslassen mit Stick-Richtung = Wurf).
  * In der Aufwärmrunde oben die Bühnenwahl mit Vorschaubildern: der VIP tippt, alle anderen sehen die Wahl.
  */
-export function pickWackel(s: WackelState): Screen {
+/** Eigene Puppe (Abklingzeit, Greifen, benommen …) – kommt per `private` (nur bei Änderung) */
+const wackelMine = (): WackelPrivate | null => (store.priv?.kind === 'wackel' ? store.priv.state : null);
+
+export function pickWackel(s: WackelPhone): Screen {
   const id = store.playerId!;
   const mine = s.players[id];
   const stage = wackelStage(s.stage);
@@ -43,7 +46,7 @@ export function pickWackel(s: WackelState): Screen {
     return [`wk-over-${won}`, message(won ? 'Wackel-Champion!' : 'Wackel-Prügelei vorbei!', won ? (abyss ? 'Du hast dich als Einzige(r) oben gehalten!' : 'Du bist als Einzige(r) trocken geblieben!') : 'Schau auf den Fernseher!')];
   }
   if (!mine.alive && s.sub === 'play') {
-    const swept = s.fx.some((f) => f.type === 'swept' && f.id === id);
+    const swept = !!wackelMine()?.swept;
     const msg = !abyss
       ? message('PLATSCH!', 'Du dümpelst im Schwimmring – feuer die anderen an!')
       : swept
@@ -95,13 +98,14 @@ export function pickWackel(s: WackelState): Screen {
     app.append(root);
 
     let lastHud = '';
-    let lastStun = mine.stun;
-    let lastHeld = mine.held;
-    let lastHits = mine.hits;
+    const own0 = wackelMine();
+    let lastStun = own0?.stun ?? false;
+    let lastHeld = own0?.held ?? false;
+    let lastHits = own0?.hits ?? 0;
     let lastAlert = '';
     return () => {
       const st = store.state?.mini?.kind === 'wackel' ? store.state.mini.state : null;
-      const p = st?.players[id];
+      const p = wackelMine();
       if (!st || !p) return;
       const stg = wackelStage(st.stage);
       const sd = SUDDEN[stg.hazard];
@@ -125,7 +129,7 @@ export function pickWackel(s: WackelState): Screen {
       grabBtn.classList.toggle('hanging', p.grab === 2);
       root.querySelector('.wackel')!.classList.toggle('stunned', p.stun);
       // Gefahr kommt: Brücke (ducken!) bzw. Böe (dagegenhalten/ducken)
-      const br = st.sub === 'play' && st.bridge && (st.bridge[1] > 0 || st.bridge[0] > (p.parts[0] ?? 0) - 30) ? st.bridge : null;
+      const br = st.sub === 'play' && st.bridge && (st.bridge[1] > 0 || st.bridge[0] > p.x - 30) ? st.bridge : null;
       const wind = st.sub === 'play' ? st.wind : null;
       const alert = br ? 'bridge' : wind ? `wind${wind[0]}` : '';
       root.querySelector('.wackel')!.classList.toggle('alarm', !!alert);

@@ -438,7 +438,7 @@ npm run build && PORT=3560 npm start                 # dann in einem zweiten Ter
 URL=http://localhost:3560 npm run lasttest:reconnect # Handy (Playwright) mit WLAN-Loch 2/10/60 s, Bildschirm aus, App-Wechsel …
 ```
 
-- Pro Spielphase: Snapshots/s, Bytes pro `state`/`meta`/`private` (Ø, 95 %, max), kB/s für TV und Handys (runter/hoch), Antwortzeit des Servers, Server-CPU/-RAM (aus `/proc`) und mit `LAG_PROBE=1` die Verzögerung des Event-Loops. Ergebnisse landen als Tabelle (Markdown), JSON und CSV in `data/lasttest/`.
+- Pro Spielphase: Snapshots/s, Bytes pro `state`/`meta`/`private` (Ø, 95 %, max; `state` getrennt für TV und Handys – ein „Mess-Handy“ verbindet ohne beizutreten und bekommt die Handy-Fassung), kB/s für TV und Handys (runter/hoch), Antwortzeit des Servers, Server-CPU/-RAM (aus `/proc`) und mit `LAG_PROBE=1` die Verzögerung des Event-Loops. Ergebnisse landen als Tabelle (Markdown), JSON und CSV in `data/lasttest/`.
 - **Mit echten Handys im WLAN:** Server am Laptop mit `LAG_PROBE=1 npm start | tee server.log` (loggt Event-Loop, CPU, Speicher), Handys verbinden, dann `npm run lasttest -- 12 --spiele=arena,kart` – die Bots füllen bis 12 auf. Auf dem Laptop gestartet misst er auch CPU/RAM und startet Spiele über die Laptop-Steuerung; von einem zweiten Rechner (`URL=http://<laptop-ip>:3000 …`) funken auch die Bots übers WLAN, die Spiele startet dann das VIP-Handy und die Server-Werte stehen im `server.log` (bzw. `--laglog=<pfad>`, wenn das Log erreichbar ist).
 - Playwright für den Reconnect-Test: `npm i -D playwright && npx playwright install chromium` (ein global installiertes geht auch).
 

@@ -1,4 +1,4 @@
-import type { KartCar, KartEvent, KartItem, KartState, MiniSnapshot } from '../shared/types';
+import type { KartCar, KartEvent, KartItem, KartState, MiniSnapshot, PhoneMiniSnapshot } from '../shared/types';
 import { KART, KART_TRACKS, type KartInput, type Track, autopilot, getTrack, keepInside, project, stepKart } from '../shared/kart';
 import { type MiniCtx, type MiniGame, Timers, asRecord, shuffle } from './minigame';
 
@@ -478,6 +478,16 @@ export class KartGame implements MiniGame {
         subtitle: winner ? `🏆 ${this.ctx.nameOf(winner)} gewinnt ${this.track.def.at}!` : `❌ Keiner im Ziel ${this.track.def.at}`,
       }),
     );
+  }
+
+  /**
+   * Handy (Lasttest-Ticket 3): fast alles – die eigene Verfolger-Ansicht (Pseudo-3D) zeichnet alle Karts, Kisten und
+   * Hindernisse, die Vorhersage rechnet mit dem eigenen Kart. Nur, was allein der TV braucht, fällt weg: Splitscreen-
+   * Aufteilung (`panes`, `view`) und Zieleinlauf-Reihenfolge (`finishOrder`).
+   */
+  phoneSnapshot(): PhoneMiniSnapshot {
+    const { panes: _panes, view: _view, finishOrder: _order, ...state } = (this.snapshot() as { kind: 'kart'; state: KartState }).state;
+    return { kind: 'kart', state };
   }
 
   snapshot(): MiniSnapshot {

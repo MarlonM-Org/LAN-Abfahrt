@@ -3,6 +3,11 @@
 **Stand: 30.11.2026** · automatisierter, lokaler Teil (Bots, Mess-Client und Server auf einem Rechner, über localhost).
 Der Teil mit echten Handys im WLAN steht noch aus – Anleitung ganz unten, die Skripte sind dafür vorbereitet.
 
+> **Update 30.11. nachmittags:** Netz-Tickets 2–5 sind umgesetzt ([Umsetzung der Netz-Tickets](#umsetzung-der-netz-tickets)).
+> Bomben-Arena mit 12 Handys jetzt **25 statt 134 kB/s pro Handy, gesamt ≈ 3,5 statt 14,2 Mbit/s**; Smash 19 statt 151 kB/s,
+> Süßigkeiten-Klau 24 statt 108, Wackel 27 statt 92, Waschbär-Bande 53 statt 142 (TV 82 statt 142). Die Werte unten bis
+> „Tickets“ beschreiben den Stand **vor** der Umsetzung. Ticket 1 (Brett aus den Party-Ständen) baut der Spielbrett-Helfer.
+
 ## Kurzfazit
 
 - **Der Server ist kein Engpass.** 12 Spieler in Bomben-Arena, Kart, Waschbär-Bande, Blitz-Chaos und Party, 8 in Smash und
@@ -23,8 +28,8 @@ Der Teil mit echten Handys im WLAN steht noch aus – Anleitung ganz unten, die 
   (RSS nach dem Anlauf flach bei ≈ 128 MB, Heap 44–52 MB ohne Trend).
 - **Auffällig:** In der Party steckt das ganze Brett (≈ 5,5 KB) in jedem Minispiel-Stand – in Drachenboot 69 % der Bytes;
   die Waschbär-Bande schickt während der Wiederholung 41 KB Aufzeichnung in jedem Stand an jedes Handy.
-- Größte Hebel (Tickets unten, nichts davon umgesetzt): Brett aus den Minispiel-Ständen, Waschbär-Bande entschlacken,
-  Handys einen schlanken Stand schicken (−80…90 % Funkzeit).
+- Größte Hebel (Tickets unten): Brett aus den Minispiel-Ständen, Waschbär-Bande entschlacken, Handys einen schlanken Stand
+  schicken (−80…90 % Funkzeit) – 2–5 inzwischen umgesetzt, siehe Update oben.
 
 ## Aufbau und Rechner-Last
 
@@ -33,7 +38,7 @@ Der Teil mit echten Handys im WLAN steht noch aus – Anleitung ganz unten, die 
 | Rechner | 4 Kerne, 16 GB RAM, **geteilt** mit anderen Sessions: vor dem Start 95–97 % CPU belegt, Load 6–11 – alle Latenzwerte (Event-Loop, Ping) sind deshalb Obergrenzen; die CPU-Prozente des Servers sind davon unabhängig |
 | Server | eigener Prozess (`npm run lasttest -- … --server --port=3560`): Prod-Build (`--prod`), `LAG_PROBE=2000` |
 | Spieler | Bots aus `server/botclient.ts` (Stärke „normal“), WebSocket wie die Handys, alle im Messprozess; Smash und Wackel-Prügelei sind auf 8 Spieler begrenzt → mit 8 gemessen |
-| TV | Mess-Client mit `host:hello` (bekommt dasselbe `state`/`meta` wie die Handys) |
+| TV | Mess-Client mit `host:hello` (bekam bis Ticket 3 dasselbe `state`/`meta` wie die Handys; seitdem misst ein Mess-Handy die Handy-Fassung) |
 | Bytes | WebSocket-Nutzlast + Rahmenkopf, gemessen an den Engine.IO-Paketen jedes Geräts; ohne TCP/IP (im WLAN kommen ≈ 3–4 % dazu) |
 | Ping | `time:ping` alle 250 ms vom TV-Client – der Server antwortet sofort, die Zeit ist also Event-Loop + Netz (+ Last des Messprozesses) |
 
@@ -188,7 +193,7 @@ Vorschläge mit Messwerten, sortiert nach Nutzen pro Aufwand. Umgesetzt (✅) si
 |---|---|---|---|
 | 1 | **Party: `board` nicht in Minispiel-Ständen.** `live()` schickt `board` nur in den Phasen `board`/`results` (bzw. separat bei Änderung). Vorher prüfen: `BoardScene` liest `getState()?.board` auch in verzögerten Callbacks (≈ Zeilen 671/779) – dort mit `null` rechnen; mit dem Spielbrett-Helfer abstimmen. | S | −5,2…5,6 KB pro Stand in jedem Party-Minispiel; Drachenboot −69 % (≈ −130 kB/s pro Gerät) |
 | 2 ✅ | **Waschbär-Bande schlanker:** `best` (41 KB) nur im ersten Stand der Phase `replay` bzw. als eigenes Ereignis an `hosts`; `ops` nur neue Einträge + Zähler (Neuabgleich wie bei Montagsmaler mit `need`); `ammo`/`weapons`/`fuse` nur bei Änderung oder nur für den aktiven Spieler; `fx` nur die der letzten ≈ 1 s. | S–M | Stand 12,5 → ≈ 5 KB, Spitzen 55 → ≈ 6 KB |
-| 3 | **Handys bekommen einen schlanken Stand.** Der Raum schickt `state` an die TV-Räume (`hosts`) komplett, an `players` eine Handy-Fassung: optional `MiniGame.phoneSnapshot()` (Standard = wie bisher), z. B. Arena nur `sub/round/winRounds/floodActive/roundWinner/endsIn` + den eigenen Spieler. Zwei Broadcasts pro Flush statt einer – kostet kaum CPU. Spiel für Spiel umstellbar, Echtzeit-Spiele zuerst (Arena, Igel, Süßigkeiten-Klau, Smash, Kart, Wackel). Zuschauer-Leiste (`spectator`) mitdenken. | M (pro Spiel S) | Funkzeit der Handys −80…90 %: Arena 139 → ≈ 15 kB/s pro Handy, gesamt 14,8 → ≈ 2,6 Mbit/s |
+| 3 ✅ | **Handys bekommen einen schlanken Stand.** Der Raum schickt `state` an die TV-Räume (`hosts`) komplett, an `players` eine Handy-Fassung: optional `MiniGame.phoneSnapshot()` (Standard = wie bisher), z. B. Arena nur `sub/round/winRounds/floodActive/roundWinner/endsIn` + den eigenen Spieler. Zwei Broadcasts pro Flush statt einer – kostet kaum CPU. Spiel für Spiel umstellbar, Echtzeit-Spiele zuerst (Arena, Igel, Süßigkeiten-Klau, Smash, Kart, Wackel). Zuschauer-Leiste (`spectator`) mitdenken. | M (pro Spiel S) | Funkzeit der Handys −80…90 %: Arena 139 → ≈ 15 kB/s pro Handy, gesamt 14,8 → ≈ 2,6 Mbit/s |
 | 4 ✅ | **Effekt-Ringpuffer kürzen:** Smash/Wackel/Igel schicken die letzten 14–40 `fx` immer mit; nur Effekte der letzten ≈ 1 s senden (die Szenen erkennen neue an `seq`). | S je Spiel | −1,2…2,3 KB pro Stand |
 | 5 ✅ | **`inGame` in `meta`** (ändert sich nur beim Spielstart) – die Clients setzen `meta` + `state` ohnehin zusammen. Achtung: `scripts/test-onboarding.ts` und `lasttest-reconnect.ts` lesen `live.inGame`. Dasselbe für `spectator.bets/bonus` prüfen. | S | −0,3…0,5 KB pro Stand (Arena −14 kB/s pro Gerät) |
 | 6 | **Veraltete Stände nach einem WLAN-Loch verwerfen:** Stände sind Vollbilder – ein Handy, das 10 s hing, braucht nur den letzten (gemessen: 185 Stände in der ersten Sekunde danach). Z. B. pro Socket „erst senden, wenn der vorige raus ist“ (oder `volatile`), mit Nachschub-Timer, damit der letzte Stand einer ruhigen Phase nie verloren geht. Am Handy zusätzlich `render()` pro Animationsframe bündeln. | M | kein Schwall (Arena: ≈ 1,4 MB nach 10 s Loch) nach Funklöchern |
@@ -211,6 +216,18 @@ weil jede Partie anders läuft). Bytes sind vom Rechner unabhängig.
 | 🤸 Wackel-Prügelei (8) | 4 | 3 666 / 4 092 / 4 142 B | 2 935 / 3 465 / 3 957 B | 91,6 kB/s | 74,0 kB/s |
 | 💣 Bomben-Arena (12) | 5 | 4 370 / 4 913 / 5 267 B | 4 078 / 4 695 / 5 256 B | 133,7 kB/s | 125,0 kB/s |
 | 🏎️ Kart-Rennen (12) | 5 | 5 483 / 5 863 / 5 911 B | 4 899 / 5 211 / 5 461 B | 94,5 kB/s | 76,8 kB/s |
+
+**Nach Ticket 3 (alle Tickets zusammen)** – „Handy-state“ misst ein Mess-Handy (verbunden, nicht beigetreten), „↓ pro Handy“
+= Mess-Handy + was ein Spieler nur für sich bekommt (`private`); der TV bekommt weiter den vollen Stand:
+
+| Spiel | ↓ pro Handy vorher | **Handy-state Ø / 95 % nachher** | **↓ pro Handy nachher** | `private` je Handy | TV-state Ø nachher | ↓ TV nachher | alle Geräte vorher → nachher |
+|---|---:|---|---:|---|---|---:|---|
+| 💣 Bomben-Arena (12) | 133,6 kB/s | 838 / 1 107 B | **25,3 kB/s (−81 %)** | 0,1/s à 134 B | 4 110 B | 123,8 kB/s | 14,2 → 3,5 Mbit/s |
+| 🥊 Smash-Arena (8) | 150,6 kB/s | 611 / 751 B | **18,7 kB/s (−88 %)** | 6,9/s à 208 B | 3 769 B | 105,2 kB/s | 11,1 → 2,1 Mbit/s |
+| 🍬 Süßigkeiten-Klau (12) | 108,3 kB/s | 1 137 / 1 158 B | **23,9 kB/s (−78 %)** | 15,3/s à 183 B | 4 874 B | 90,9 kB/s | 11,5 → 3,1 Mbit/s |
+| 🤸 Wackel-Prügelei (8) | 91,4 kB/s | 1 025 / 1 059 B | **26,9 kB/s (−71 %)** | 7,3/s à 162 B | 2 596 B | 65,3 kB/s | 6,7 → 2,3 Mbit/s |
+| 🦝 Waschbär-Bande (12) | 141,7 kB/s | 3 325 / 3 866 B | **53,2 kB/s (−62 %)** | 0,1/s à 253 B | 5 100 B | 81,5 kB/s | 15,1 → 5,9 Mbit/s |
+| 🏎️ Kart-Rennen (12) | 94,4 kB/s | 4 667 / 4 906 B | **72,8 kB/s (−23 %)** | – | 4 918 B | 76,9 kB/s | 10,1 → 7,8 Mbit/s |
 
 ### Ticket 2 – Waschbär-Bande schlanker ✅
 
@@ -262,17 +279,68 @@ weil jede Partie anders läuft). Bytes sind vom Rechner unabhängig.
   an alle schicken. Der eigentliche Posten darin sind die UUID-Schlüssel (`alive`, `bets`) – das löst Ticket 7.
 - Ergebnis: Arena Ø −7 % (4,4 → 4,1 KB), Kart −11 % (5,5 → 4,9 KB; Kart schwankt je nach Strecke und Ereignissen etwas).
 
+### Ticket 3 – Handys bekommen einen schlanken Stand ✅
+
+- **Raum** (`Room.flush()`): zwei Sendungen pro Takt – voller Stand an `hosts` (TV) und `bots` (Bots rechnen mit Positionen,
+  treten mit `bot: true` bei und landen dort), die Handy-Fassung an alle anderen Verbindungen, also auch an Handys, die noch
+  beim Namen-Eingeben sind. Die Handy-Fassung lässt die Emotes weg (zeigt nur der TV) und nimmt fürs Minispiel
+  `MiniGame.phoneSnapshot()` – Spiele ohne die Methode schicken wie bisher den vollen Stand. `private` geht jetzt **vor** dem
+  Stand raus, damit ein Handy-Screen beides zusammen vorfindet. Beim Verbinden bekommt jede Verbindung erst die
+  Handy-Fassung, TV-Seiten nach `host:hello` und Bots nach dem Beitritt sofort den vollen Stand.
+- **Typen statt Hoffnung:** `PhoneMiniSnapshot` (shared/types.ts) beschreibt pro Spiel, was ans Handy geht; der Handy-Store
+  ist `PhoneGameState`, die Screens sind auf diese Typen umgestellt. Liest ein Screen ein Feld, das nicht mitkommt, meckert
+  `npm run typecheck` – so wurden alle Stellen gefunden (z. B. Wackel: `parts[0]` für die Brücken-Warnung, `fx` fürs
+  „ABGERÄUMT!“; Süßigkeiten-Klau: alle Naschkatzen für „trägt am meisten“). Ungetypte Leser (Zuschauer-Leiste
+  `readStand`, Countdown-Schlüssel `timerKey`) sind von Hand geprüft und in `npm run test:netz` abgedeckt.
+- **Eigene Werte per `privateFor()`** (nur bei Änderung): Arena Leben/Siege/Power-ups, Smash der eigene Kämpfer (Prozente,
+  Leben, Schild, Abklingzeit, Aufladen, Waffe …), Süßigkeiten-Klau Rolle + Beute/Sprint + Statistik, Wackel die eigene Puppe
+  (Abklingzeit, Greifen, benommen, geduckt, `x` für die Brücken-Warnung, `swept`), Waschbär-Bande Waffe/Munition/Zünder.
+  Dazu bei Arena und Smash die **eigene Wette und der eigene Wett-Bonus** (`SpectatorOwn`) – die Handy-Fassung der
+  Zuschauer-Leiste kommt ohne die Wetten/Boni aller (`BetBook.phoneInfo()`, UUID-Paare, bis ≈ 1 KB am Rundenende);
+  die Leiste liest die eigenen aus `private`, wenn sie im Stand fehlen (andere Spiele unverändert).
+- **Pro Spiel:**
+  - 💣 **Arena:** Phase, Uhr, Runde, Siege-Ziel, Endspurt, Rundensieger, Zuschauer-Leiste – kein Feld, keine Figuren, Bomben.
+  - 🥊 **Smash:** Phase, Figurenwahl offen, Uhr, Sieger, Zuschauer-Leiste – keine Bühne, Kämpfer, Geschosse, Effekte.
+  - 🍬 **Süßigkeiten-Klau:** Phase, Uhr, Runde, Fortschritt, Ergebnis, Punkte (Zuschauer-Leiste), Wächter-Positionen
+    („Wächter in der Nähe!“) und die dickste Beute (`fat`, rechnet jetzt der Server – vorher das Handy aus allen Naschkatzen).
+  - 🤸 **Wackel:** Phase, Uhr, Bühne, Böe/Brücke, Bühnenwahl (VIP), pro Spieler nur lebt/Siege (Zuschauer-Leiste,
+    Endstand) – keine Puppen, Plattformen, Effekte.
+  - 🦝 **Waschbär-Bande:** Die Handy-Minikarte zeigt Terrain, Waschbären, Kisten und Geschosse – das bleibt (gerundet, ohne
+    IDs/Besitzer bei Geschossen); weg sind Effekte, Ziellinien, Schaden, Ausgeschiedene, Aufnahme, Schwerkraft/Wind-Faktor.
+    Deshalb „nur“ −35 % beim Stand (Ticket 2 hatte schon −50 %).
+  - 🏎️ **Kart (vorsichtig):** Die eigene Verfolger-Ansicht (Pseudo-3D) zeichnet alle Karts, Kisten, Bananen und Möwen, die
+    Vorhersage rechnet mit dem eigenen Kart – das bleibt alles drin. Weg sind nur die TV-Splitscreen-Aufteilung (`panes`,
+    `view`) und der Zieleinlauf (`finishOrder`), dazu die Emotes und `inGame` (Ticket 5): −23 % pro Handy.
+- **Messung:** `scripts/lasttest.ts` hat dafür ein **Mess-Handy** (verbindet, tritt nicht bei, bekommt genau die Sendung an
+  alle Handys) und eine Spalte „Handy-state“; „Handy ↓“ = Mess-Handy + `private`/Toasts eines Bots. Bots bekommen ja
+  jetzt den vollen Stand wie der TV.
+- **Geprüft:** `npm run test:netz` (je Spiel: Handy-Fassung hat alle Felder, die Screen und Zuschauer-Leiste lesen,
+  `privateFor` die eigenen; im echten Raum über Socket.IO: TV/Bot voll, Handy und nicht beigetretene Verbindung schlank,
+  ohne Emotes, gleich viele Stände pro Sekunde, `inGame` in `meta`, nach Neuverbinden wieder eigene Werte).
+  Playwright mit echtem Handy-Fenster (iPhone 13 quer) + TV-Seite + Bots für Arena, Smash, Waschbär-Bande, Süßigkeiten-Klau
+  und Wackel: Controller bedienbar mit eigenen Werten (Arena „Bomben 1 · Feuer 2“, Smash Prozente/Leben, Igel Munition),
+  Aufwärmrunde mit Figuren-/Bühnenwahl, Zuschauer-Leiste nach dem Ausscheiden mit Live-Stand und Wette
+  („Dein Tipp: Bot Tobi 🎲“, eigene Wette aus `private`), TV unverändert inkl. „Schuss des Abends“ und Smash-K.O.-Effekten,
+  keine Konsolenfehler. Bot-Partien bis zum Ergebnis: Wackel, Süßigkeiten-Klau, Arena, Smash, Kart, Waschbär-Bande.
+
 ## Entscheidungen für Marlon
 
-1. **WLAN:** Mit 12 Handys in Arena/Igel/Party-Action gehen heute 15–22 Mbit/s an die Handys. Auf 2,4 GHz kann das je nach
-   Router knapp werden (Latenz-Spitzen); **5 GHz für die Handys** bzw. Laptop per Kabel ist die einfachste Absicherung –
-   steht schon im README, beim echten Test bitte darauf achten, in welchem Band die Handys hängen.
-2. **Reihenfolge der Tickets** – meine Empfehlung: 1 (Brett aus den Minispiel-Ständen: klein, großer Effekt in jeder Party) →
-   2 (Waschbär-Bande) → 3 (schlanker Handy-Stand: größter Hebel, Spiel für Spiel) → 4/5. Ticket 6/7 erst, wenn der echte
-   WLAN-Test Probleme zeigt.
-3. **Echter WLAN-Test:** Anleitung unten – besonders interessant: Ping p95/max mit 12 echten Handys (hier ≤ 3,4 ms p95 über
+1. **WLAN:** Vor den Tickets gingen mit 12 Handys in Arena/Igel/Party-Action 15–22 Mbit/s an die Handys, jetzt (ohne
+   Ticket 1) 2–6 Mbit/s in Arena/Smash/Süßigkeiten-Klau/Wackel/Igel; Kart bleibt bei ≈ 8 Mbit/s (Verfolger-Ansicht am Handy).
+   Party-Minispiele tragen bis Ticket 1 weiter das Brett. 5 GHz für die Handys bleibt die einfachste Absicherung.
+2. **Reihenfolge der Tickets** – umgesetzt 2 → 4 → 5 → 3; offen: 1 (Spielbrett-Helfer), 6/7. **Meine Empfehlung jetzt:**
+   Ticket 7 (kurze Spieler-IDs) ist der nächste Hebel für die Handys – in der Handy-Fassung sind die UUID-Listen
+   (`spectator.alive`, Teams, Punkte pro Spieler) inzwischen der größte Posten (Arena-Handy: ≈ 0,5 von 0,8 KB). Ticket 6
+   weiter erst, wenn der echte WLAN-Test Ruckler nach Funklöchern zeigt.
+3. **Handy-Fassung weiterer Spiele:** Umgestellt sind die sechs Echtzeit-Spiele mit dem größten Effekt. Andere Spiele schicken
+   weiter den vollen Stand (nur ohne Emotes/`inGame`) – umstellen geht Spiel für Spiel (`phoneSnapshot()` + Typ in
+   `PhoneMiniSnapshot` + Screen auf den Typ, der Compiler zeigt, was fehlt). Kandidaten nach Bytes: Drachenboot,
+   Verstecken, Kopfball, Sumo, U-Boot (dort ist das meiste schon privat).
+4. **`private` für eigene Werte:** bisher nur für Geheimes genutzt, jetzt auch für „was nur dieser Spieler braucht“ (geht nur
+   bei Änderung raus). Geheimes bleibt natürlich ausschließlich dort.
+5. **Echter WLAN-Test:** Anleitung unten – besonders interessant: Ping p95/max mit 12 echten Handys (hier ≤ 3,4 ms p95 über
    localhost) und ob iPhones nach „Bildschirm aus“ wirklich in ≤ 4 s zurück sind.
-4. **2-Stunden-Lauf:** Skript ist fertig (`--dauerlauf=120`), Ergebnis des 25-min-Laufs siehe oben.
+6. **2-Stunden-Lauf:** Skript ist fertig (`--dauerlauf=120`), Ergebnis des 25-min-Laufs siehe oben.
 
 ## Mit echten Handys / zweitem Rechner / 2-Stunden-Lauf
 
@@ -295,7 +363,8 @@ weil jede Partie anders läuft). Bytes sind vom Rechner unabhängig.
 ## Messmethode und Skripte
 
 - `scripts/lasttest.ts` (`npm run lasttest`): Bots wie `npm run bots` (der erste ist Leader/VIP und startet die Spiele,
-  „Nochmal“ hält das Spiel am Laufen), ein TV-Client, Zähler an jedem Engine.IO-Paket (rein/raus, je Ereignis), `/proc` des
+  „Nochmal“ hält das Spiel am Laufen), ein TV-Client, ein Mess-Handy (verbunden, nicht beigetreten – bekommt die
+  Handy-Fassung; seit Ticket 3 bekommen Bots den vollen Stand wie der TV), Zähler an jedem Engine.IO-Paket (rein/raus, je Ereignis), `/proc` des
   Server-Prozesses (CPU, RSS) jede Sekunde, `time:ping` alle 250 ms. Messung pro Abschnitt (Spielphase); Ausgabe als
   Markdown-Tabelle, JSON (mit Aufschlüsselung der größten Pakete) und – im Dauerlauf – CSV unter `data/lasttest/`.
 - `server/lagprobe.ts`: abschaltbarer Messpunkt (`LAG_PROBE=1` bzw. `=<ms>`), nur Logzeilen `[lag] {…}` mit Event-Loop-Verzögerung

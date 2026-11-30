@@ -5,15 +5,27 @@
  *   Neuankömmlinge (`snapshot({ full })`) bekommen alles. „Schuss des Abends“ (`best`) nur in den ersten Ständen der
  *   Wiederholung, am TV festgehalten. Munition/Zünder/eigene Waffe nur per `privateFor`, `weapons` nur zu Ziellinien.
  * - Ticket 4 – Effekt-Listen: nur die der letzten Sekunde, mindestens der jüngste (`FxWindow`, server/fxwindow.ts).
+ * - Ticket 3 – Handy-Fassung: Bomben-Arena, Smash, Waschbär-Bande, Süßigkeiten-Klau, Wackel liefern `phoneSnapshot()` mit
+ *   allen Feldern, die Screen und Zuschauer-Leiste lesen (die Typen in `PhoneMiniSnapshot` prüft der Compiler gegen die
+ *   Screens), eigene Werte per `privateFor()`; im echten Raum (Socket.IO) bekommen TV und Bots den vollen Stand, Handys die
+ *   Handy-Fassung ohne Emotes, `inGame` steht in `meta` (Ticket 5).
  * Aufruf: `npm run test:netz`
  */
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { Server } from 'socket.io';
+import { type Socket, io } from 'socket.io-client';
+import { Room } from '../server/room';
+import { ArenaGame } from '../server/arena';
+import { SuessGame } from '../server/suess';
+import { KartGame } from '../server/kart';
 import { IgelGame } from '../server/igel';
 import { SmashGame } from '../server/smash';
 import { WackelGame } from '../server/wackel';
 import { FX_WINDOW_MS, FxWindow } from '../server/fxwindow';
 import type { MiniCtx, MiniResult } from '../server/minigame';
 import { deltaMemo, restoreLive } from '../shared/netdelta';
-import type { IgelPrivate, IgelReplay, IgelState, MiniSnapshot, SmashFx, SmashState } from '../shared/types';
+import type { GameLive, GameMeta, IgelPrivate, IgelReplay, IgelState, MiniSnapshot, PhoneMiniSnapshot, PrivateState, SmashFx, SmashState } from '../shared/types';
 import type { WackelState } from '../shared/wackel';
 
 let failed = 0;
@@ -314,6 +326,156 @@ console.log('Wackel – Effekte nur der letzten Sekunde:');
   const c = (game.snapshot() as { kind: 'wackel'; state: WackelState }).state;
   check(c.fx.length === 1 && c.fx[0].type === 'platsch', 'neuer Effekt kommt sofort');
   game.dispose();
+}
+
+// ================================================================== Ticket 3: Handy-Fassung pro Spiel
+
+/**
+ * Felder, die der jeweilige Handy-Screen bzw. die Zuschauer-Leiste liest (zur Laufzeit – der Compiler prüft die Screens
+ * gegen die Typen, hier wird geprüft, dass der Server sie auch wirklich füllt).
+ */
+const PHONE_KEYS: Record<string, string[]> = {
+  arena: ['sub', 'endsIn', 'round', 'winRounds', 'floodActive', 'roundWinner', 'spectator'],
+  smash: ['sub', 'endsIn', 'winner', 'spectator'],
+  igel: ['sub', 'simul', 'endsIn', 'seed', 'w', 'ops', 'opsFrom', 'water', 'wind', 'teams', 'squads', 'hogs', 'objs', 'projs', 'turn', 'active', 'activeHog', 'next', 'weapon', 'locked', 'shotsLeft', 'suddenDeath', 'suddenIn', 'maxHp', 'theme'],
+  suess: ['sub', 'endsIn', 'round', 'rounds', 'target', 'total', 'guards', 'fat', 'points', 'outcome'],
+  wackel: ['sub', 'endsIn', 'round', 'winRounds', 'stage', 'sudden', 'wind', 'bridge', 'pick', 'choose', 'players', 'roundWinner'],
+  // Kart: Verfolger-Ansicht + Vorhersage am Handy brauchen fast alles
+  kart: ['sub', 'endsIn', 'closing', 'track', 'laps', 'splitOk', 't', 'karts', 'boxes', 'hazards', 'gulls', 'events'],
+};
+/** Was das eigene Handy per privateFor bekommt */
+const PRIV_KEYS: Record<string, string[]> = {
+  arena: ['alive', 'wins', 'bombs', 'range', 'speed', 'spec'],
+  smash: ['anim', 'pct', 'stocks', 'shield', 'special', 'cd', 'cdMax', 'hold', 'state', 'kos', 'spec'],
+  igel: ['weapon', 'fuse', 'ammo'],
+  wackel: ['alive', 'wins', 'outs', 'cd', 'grab', 'stun', 'held', 'hits', 'duck', 'x', 'swept'],
+};
+
+console.log('Handy-Fassung je Spiel (Felder vollständig, deutlich kleiner):');
+{
+  const n = 12;
+  type G = { kind: string; snapshot(): MiniSnapshot; phoneSnapshot?(): PhoneMiniSnapshot; privateFor?(id: string): PrivateState; dispose(): void };
+  const make: Record<string, () => G> = {
+    arena: () => new ArenaGame(ids.slice(0, n), fakeCtx()),
+    smash: () => new SmashGame(ids.slice(0, 8), fakeCtx()),
+    igel: () => new IgelGame(ids.slice(0, n), fakeCtx()),
+    suess: () => new SuessGame(ids.slice(0, n), fakeCtx()),
+    wackel: () => new WackelGame(ids.slice(0, 8), fakeCtx(), { stage: 'zug' }),
+    kart: () => new KartGame(ids.slice(0, n), fakeCtx()),
+  };
+  for (const [kind, mk] of Object.entries(make)) {
+    const game = mk();
+    (game as any).timers?.clear?.();
+    now += 4000;
+    const full = wire(game.snapshot());
+    const ph = game.phoneSnapshot ? wire(game.phoneSnapshot()) : null;
+    if (!ph) {
+      check(false, `${kind}: phoneSnapshot fehlt`);
+      continue;
+    }
+    const st = ph.state as unknown as Record<string, unknown>;
+    const missing = PHONE_KEYS[kind].filter((k) => !(k in st));
+    check(ph.kind === kind && !missing.length, `${kind}: Handy-Fassung hat alle Felder${missing.length ? ` – fehlt: ${missing.join(', ')}` : ''}`);
+    const ratio = bytes(ph) / bytes(full);
+    // Waschbär-Bande: die Handy-Minikarte braucht Terrain, Waschbären, Kisten und Geschosse – dort ist weniger zu holen
+    // Kart: nur Splitscreen-Aufteilung und Zieleinlauf fallen weg
+    const want = kind === 'kart' ? 1 : kind === 'igel' ? 0.75 : 0.6;
+    check(ratio < want, `${kind}: ${bytes(full)} → ${bytes(ph)} B (${Math.round((1 - ratio) * 100)} % kleiner)`);
+    if (kind === 'kart') check(!('panes' in st) && !('finishOrder' in st), 'kart: ohne Splitscreen-Aufteilung und Zieleinlauf');
+    if (PRIV_KEYS[kind]) {
+      const pr = game.privateFor?.(ids[1]) as { kind: string; state: Record<string, unknown> } | null;
+      const pm = PRIV_KEYS[kind].filter((k) => !pr || !(k in pr.state));
+      check(pr?.kind === kind && !pm.length && game.privateFor?.('zuschauer') === null, `${kind}: privateFor liefert die eigenen Werte (${PRIV_KEYS[kind].length} Felder)${pm.length ? ` – fehlt: ${pm.join(', ')}` : ''}, Zuschauer nichts`);
+    }
+    if (kind === 'arena' || kind === 'smash') {
+      const sp = st.spectator as Record<string, unknown>;
+      check(['alive', 'round', 'open', 'fx'].every((k) => k in sp) && !('bets' in sp) && !('bonus' in sp), `${kind}: Zuschauer-Leiste ohne fremde Wetten/Boni (die eigenen kommen per private)`);
+    }
+    if (kind === 'suess') {
+      const pr = game.privateFor?.(ids[1]) as { kind: 'suess'; state: { role: string; stats: unknown } } | null;
+      check(!!pr && (pr.state.role === 'thief' || pr.state.role === 'guard') && !!pr.state.stats, 'suess: privateFor sagt die Rolle (Naschkatze/Wächter) + Statistik');
+    }
+    game.dispose();
+  }
+}
+
+// ================================================================== Im echten Raum: wer bekommt welchen Stand
+
+console.log('Im Raum (Socket.IO): TV/Bots voll, Handys schlank, inGame in meta:');
+{
+  const realNow = Date.now;
+  Date.now = () => performance.timeOrigin + performance.now();
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const httpServer = http.createServer();
+  const ioServer = new Server(httpServer);
+  await new Promise<void>((r) => httpServer.listen(0, '127.0.0.1', () => r()));
+  const url = `http://127.0.0.1:${(httpServer.address() as AddressInfo).port}`;
+  const room = new Room(ioServer, `${url}/`, url);
+  ioServer.on('connection', (sock) => room.handle(sock));
+  interface Client {
+    id: string;
+    s: Socket;
+    live: GameLive | null;
+    meta: GameMeta | null;
+    priv: PrivateState;
+    states: number;
+  }
+  const client = (): Client => {
+    const s = io(url, { transports: ['websocket'], forceNew: true });
+    const c: Client = { id: '', s, live: null, meta: null, priv: null, states: 0 };
+    s.on('state', (l: GameLive) => ((c.live = l), c.states++));
+    s.on('meta', (m: GameMeta) => (c.meta = m));
+    s.on('private', (p: PrivateState) => (c.priv = p));
+    return c;
+  };
+  const join = async (name: string, bot = false, playerId?: string) => {
+    const c = client();
+    c.id = await new Promise<string>((ok) => c.s.on('connect', () => c.s.emit('player:join', { name, bot, playerId }, (r: { playerId: string }) => ok(r.playerId))));
+    return c;
+  };
+  const anna = await join('Anna');
+  const ben = await join('Ben');
+  const bot = await join('Bot Lena', true);
+  const tv = client();
+  const lurker = client();
+  await sleep(150);
+  tv.s.emit('host:hello');
+  await sleep(100);
+  const start = await new Promise<{ ok: boolean }>((ok) => tv.s.emit('host:start', 'arena', ok));
+  await sleep(300);
+  const st = (c: Client) => c.live?.mini?.state as unknown as Record<string, unknown> | undefined;
+  check(start.ok && anna.live?.phase === 'intro' && !!st(anna) && !('grid' in st(anna)!) && 'spectator' in st(anna)!, 'Aufwärmrunde: Handy bekommt die Handy-Fassung (kein Feld, aber Zuschauer-Leiste)');
+  check(typeof st(tv)?.grid === 'string' && typeof st(bot)?.grid === 'string', 'TV und Bot bekommen den vollen Stand (Feld, Figuren)');
+  check(anna.priv?.kind === 'arena' && (anna.priv.state as { bombs: number }).bombs >= 1, 'Handy bekommt eigene Werte per private');
+  tv.s.emit('host:cmd', 'continue');
+  await sleep(400);
+  check(anna.live?.phase === 'mini' && !!anna.meta?.inGame?.includes(ben.id) && !('inGame' in (anna.live ?? {})), 'inGame steht in meta, nicht im Stand');
+  // Emote → nur der TV bekommt es im Stand
+  ben.s.emit('emote', 'lach');
+  await sleep(150);
+  check((tv.live?.emotes?.length ?? 0) > 0 && !anna.live?.emotes && !lurker.live?.emotes, 'Emotes nur am TV (Handys zeigen sie nicht)');
+  check(!!st(lurker) && !('players' in st(lurker)!), 'Verbindung ohne Beitritt (Handy beim Namen-Eingeben) bekommt auch die Handy-Fassung');
+  const t0 = { tv: tv.states, anna: anna.states, bot: bot.states };
+  await sleep(1000);
+  const nTv = tv.states - t0.tv;
+  const nAnna = anna.states - t0.anna;
+  check(nTv > 15 && Math.abs(nTv - nAnna) <= 2 && Math.abs(nTv - (bot.states - t0.bot)) <= 2, `jeder bekommt jeden Takt (TV ${nTv}, Handy ${nAnna}, Bot ${bot.states - t0.bot} Stände/s)`);
+  const tvBytes = bytes(tv.live);
+  const phBytes = bytes(anna.live);
+  check(phBytes < tvBytes / 2, `Stand im Raum: TV ${tvBytes} B, Handy ${phBytes} B`);
+  // Neuverbindung mitten im Spiel: erst Handy-Fassung, nach dem Beitritt eigene Werte
+  ben.s.disconnect();
+  await sleep(100);
+  const ben2 = await join('Ben', false, ben.id);
+  await sleep(200);
+  check(ben2.id === ben.id && ben2.priv?.kind === 'arena', 'Wieder verbunden (gleiche ID): eigene Werte kommen wieder');
+  check(!!st(ben2) && !('grid' in st(ben2)!), '… und die Handy-Fassung');
+  await new Promise((ok) => tv.s.emit('host:cmd', 'abort', ok));
+  for (const c of [anna, ben2, bot, tv, lurker]) c.s.disconnect();
+  ioServer.close();
+  httpServer.close();
+  await sleep(100);
+  Date.now = realNow;
 }
 
 if (failed) {

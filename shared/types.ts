@@ -11,12 +11,12 @@ import type { KingsState } from './kingscup';
 import type { WpistoleState } from './wpistole';
 import type { AngelnState } from './angeln';
 import type { KofferState } from './koffer';
-import type { WackelState } from './wackel';
+import type { WackelPhone, WackelPrivate, WackelState } from './wackel';
 import type { SkiState } from './skisprung';
 import type { TepState } from './teppich';
 import type { KugelState } from './kugel';
 import type { BandState } from './band';
-import type { SuessState } from './suess';
+import type { SuessPhone, SuessPrivate, SuessState } from './suess';
 import type { UmzugState } from './umzug';
 import type { SektState } from './sekt';
 import type { MalerPrivate, MalerState } from './maler';
@@ -2504,6 +2504,58 @@ export type MiniSnapshot =
   | { kind: 'blitz'; state: BlitzState }
   | { kind: 'kartoffel'; state: KfState };
 
+// ------------------------------------------------------------------ Handy-Fassung (Lasttest-Ticket 3)
+
+/**
+ * Was die Handys vom laufenden Minispiel bekommen (`MiniGame.phoneSnapshot()`): Der TV (Raum `hosts`) und die Bots
+ * (`bots`, rechnen mit Positionen) bekommen den vollen `MiniSnapshot`, alle anderen Verbindungen diese Fassung. Spiele
+ * ohne `phoneSnapshot()` schicken beiden dasselbe. Was nur der eigene Spieler braucht (Leben, Prozente, Munition …),
+ * kommt per `privateFor()` – nur bei Änderung. Die Handy-Screens sind auf diese Typen geschrieben (`client/controller`,
+ * `PhoneGameState`), der Compiler merkt also, wenn ein Screen ein Feld liest, das nicht mehr mitkommt.
+ */
+export type PhoneMiniSnapshot =
+  | Exclude<MiniSnapshot, { kind: 'arena' | 'smash' | 'igel' | 'suess' | 'wackel' | 'kart' }>
+  | { kind: 'arena'; state: ArenaPhone }
+  | { kind: 'smash'; state: SmashPhone }
+  | { kind: 'igel'; state: IgelPhone }
+  | { kind: 'suess'; state: SuessPhone }
+  | { kind: 'wackel'; state: WackelPhone }
+  | { kind: 'kart'; state: KartPhone };
+
+/** Bomben-Arena am Handy: Phase, Runde, Endspurt, Zuschauer-Leiste (ohne fremde Wetten) – kein Feld, keine Positionen */
+export type ArenaPhone = Pick<ArenaState, 'sub' | 'endsIn' | 'round' | 'winRounds' | 'floodActive' | 'roundWinner'> & {
+  spectator?: import('./spectator').PhoneSpectatorInfo;
+};
+/** Bomben-Arena: eigene Werte (`privateFor`) – Leben, Siege, Power-ups, eigene Wette/Bonus */
+export type ArenaPrivate = Pick<ArenaPlayer, 'alive' | 'wins' | 'bombs' | 'range' | 'speed'> & { spec: import('./spectator').SpectatorOwn };
+
+/** Smash-Arena am Handy: Phase, Figurenwahl offen, Uhr, Sieger, Zuschauer-Leiste (ohne fremde Wetten) */
+export type SmashPhone = Pick<SmashState, 'sub' | 'pick' | 'endsIn' | 'winner'> & { spectator?: import('./spectator').PhoneSpectatorInfo };
+/** Smash-Arena: eigener Kämpfer (`privateFor`) – Prozente, Leben, Abklingzeit, Aufladen, Waffe …, eigene Wette/Bonus */
+export type SmashPrivate = Pick<
+  SmashFighter,
+  'anim' | 'pct' | 'stocks' | 'shield' | 'special' | 'cd' | 'cdMax' | 'char' | 'move' | 'charge' | 'held' | 'load' | 'hold' | 'ammo' | 'state' | 'kos'
+> & { spec: import('./spectator').SpectatorOwn };
+
+/** Waschbär-Bande am Handy: alles für Minikarte, Zug und Teams – ohne Effekte, Ziellinien, Schaden, Aufnahme */
+export type IgelPhone = Pick<
+  IgelState,
+  | 'sub' | 'simul' | 'endsIn' | 'seed' | 'w' | 'ops' | 'opsFrom' | 'water' | 'wind' | 'teams' | 'squads' | 'turn' | 'active' | 'activeHog'
+  | 'next' | 'weapon' | 'locked' | 'shotsLeft' | 'suddenDeath' | 'suddenIn' | 'maxHp' | 'theme'
+> & {
+  hogs: Pick<IgelHog, 'id' | 'owner' | 'x' | 'y' | 'hp' | 'state' | 'rope' | 'chute'>[];
+  objs: Pick<IgelObj, 'type' | 'x' | 'y'>[];
+  projs: { x: number; y: number }[];
+};
+
+/** Kart-Rennen am Handy: die Verfolger-Ansicht braucht fast alles – nur Splitscreen-Aufteilung und Zieleinlauf fallen weg */
+export type KartPhone = Omit<KartState, 'panes' | 'view' | 'finishOrder'>;
+
+/** Laufender Zustand, wie ihn ein Handy bekommt */
+export type PhoneLive = Omit<GameLive, 'mini'> & { mini: PhoneMiniSnapshot | null };
+/** `meta` + Handy-Stand – das, was die Handy-Screens lesen (`store.state`) */
+export type PhoneGameState = GameMeta & PhoneLive;
+
 /**
  * Selten wechselnde Daten (Spielerliste, Leaderboards, Beitritts-Link, Zähler).
  * Kommt als eigenes Event `meta` – nur bei Änderung, beim Verbinden einmal komplett.
@@ -2707,6 +2759,10 @@ export type PrivateState =
   | { kind: 'geheimcode'; state: GcPrivate }
   | { kind: 'entschaerfer'; state: EntPrivate }
   | { kind: 'igel'; state: IgelPrivate }
+  | { kind: 'arena'; state: ArenaPrivate }
+  | { kind: 'smash'; state: SmashPrivate }
+  | { kind: 'suess'; state: SuessPrivate }
+  | { kind: 'wackel'; state: WackelPrivate }
   | { kind: 'board'; state: BoardPrivate }
   | null;
 

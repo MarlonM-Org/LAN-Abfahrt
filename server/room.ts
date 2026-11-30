@@ -15,6 +15,7 @@ import type {
   Phase,
   PlayerPublic,
   NochmalState,
+  PhoneLive,
   PrivateState,
   ResultsState,
   ServerHello,
@@ -139,6 +140,11 @@ const DISCONNECT_GRACE_MS = 3_000;
 const HOLD_TIMEOUT_MS = 700;
 /** Mindestabstand zwischen zwei Sendungen – unter dem 33-ms-Takt der 30-Hz-Spiele, damit kein Stand verloren geht */
 const FLUSH_MS = 30;
+/**
+ * Wer den vollen Stand bekommt (Lasttest-Ticket 3): TV-Seiten und Bots (rechnen mit Positionen). Alle anderen
+ * Verbindungen – die Handys – bekommen die Handy-Fassung (`MiniGame.phoneSnapshot()`, ohne Emotes).
+ */
+const FULL_STATE_ROOMS = ['hosts', 'bots'];
 
 /**
  * Gehaltene Eingaben, die ohne Nachschub auf „neutral“ fallen (z. B. Handy gesperrt, während der Daumen
@@ -326,9 +332,10 @@ export class Room {
 
     socket.emit('server:hello', { boot: BOOT_ID, kinds: MINI_KINDS } satisfies ServerHello);
     // Einmal komplett: seltene Daten (meta) + laufender Zustand – danach kommen nur noch Änderungen
-    // (`full`: auch Felder, die sonst nur als Änderung im Stand stehen, z. B. die Krater der Waschbär-Bande)
+    // (`full`: auch Felder, die sonst nur als Änderung im Stand stehen, z. B. die Krater der Waschbär-Bande).
+    // Noch ist offen, ob das ein Handy wird – also die Handy-Fassung; TV und Bots melden sich gleich und bekommen den vollen.
     socket.emit('meta', this.meta());
-    socket.emit('state', this.live({ full: true }));
+    socket.emit('state', this.phoneLive(this.live({ full: true }), { full: true }));
 
     // Steuerung am Laptop (TV-Seite): nur von Verbindungen, die vom Laptop selbst kommen – nicht über den Online-Tunnel
     const local = isLaptop(socket.handshake);
@@ -409,6 +416,11 @@ export class Room {
       if (!p.isBot && !this.hostId) this.hostId = p.id;
       playerId = p.id;
       socket.join('players');
+      // Bots rechnen mit dem vollen Stand (Positionen, Feld …) – Handys bekommen die schlanke Fassung
+      if (p.isBot) {
+        socket.join('bots');
+        socket.emit('state', this.live({ full: true }));
+      } else socket.leave('bots');
       this.ensureVip();
       reply({ ok: true, playerId: p.id });
       this.changed();
@@ -2193,6 +2205,17 @@ export class Room {
     };
   }
 
+  /**
+   * Handy-Fassung des laufenden Zustands (Lasttest-Ticket 3): Minispiel per `phoneSnapshot()` (falls das Spiel eine
+   * hat), keine Emotes (zeigt nur der TV). Alles andere wie `tv`.
+   */
+  private phoneLive(tv: GameLive, opts?: SnapOpts): PhoneLive {
+    const { emotes: _emotes, mini, ...rest } = tv;
+    const game = this.liveGame();
+    // Spiele ohne Handy-Fassung schicken den vollen Stand (die umgestellten haben alle `phoneSnapshot()`)
+    return { ...rest, mini: game?.phoneSnapshot ? game.phoneSnapshot(opts) : (mini as PhoneLive['mini']) };
+  }
+
   /** Bündelt Zustandsänderungen: sofort senden, aber höchstens alle 30 ms (bei 20-/30-Hz-Spielen also ohne Wartezeit). */
   private changed() {
     if (this.flushTimer) return;
@@ -2213,8 +2236,8 @@ export class Room {
       this.metaKey = key;
       this.io.emit('meta', meta);
     }
-    this.io.emit('state', this.live());
-    // Geheime Infos (z. B. Rolle im Mörderspiel) nur an den jeweiligen Spieler – und nur, wenn sie sich geändert haben
+    // Geheime bzw. eigene Infos (Rolle im Mörderspiel, eigene Leben/Munition …) nur an den jeweiligen Spieler – und nur,
+    // wenn sie sich geändert haben. Vor dem Stand, damit ein Handy-Screen beides zusammen vorfindet.
     const seen = new Set<string>();
     for (const p of this.players.values()) {
       if (!p.socketId) continue;
@@ -2227,5 +2250,9 @@ export class Room {
       this.io.to(p.socketId).emit('private', priv);
     }
     for (const sid of this.privKeys.keys()) if (!seen.has(sid)) this.privKeys.delete(sid);
+    // Voller Stand an TV und Bots, Handy-Fassung an alle anderen (zwei Sendungen statt einer, Lasttest-Ticket 3)
+    const tv = this.live();
+    this.io.to(FULL_STATE_ROOMS).emit('state', tv);
+    this.io.except(FULL_STATE_ROOMS).emit('state', this.phoneLive(tv));
   }
 }

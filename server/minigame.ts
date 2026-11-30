@@ -1,4 +1,4 @@
-import type { MiniKind, MiniSnapshot, MiniTeams, PrivateState, SkipInfo, Team } from '../shared/types';
+import type { MiniKind, MiniSnapshot, MiniTeams, PhoneMiniSnapshot, PrivateState, SkipInfo, Team } from '../shared/types';
 import { possessive } from '../shared/players';
 
 export interface MiniResult {
@@ -79,6 +79,13 @@ export interface SnapOpts {
 export interface MiniGame {
   readonly kind: MiniKind;
   snapshot(opts?: SnapOpts): MiniSnapshot;
+  /**
+   * Handy-Fassung des Stands (Lasttest-Ticket 3): nur, was der Controller-Screen liest – inklusive Zuschauer-Leiste
+   * (`spectator`, `players`/`points` …) und Phase/Uhr. Der Raum schickt sie allen Verbindungen außer TV (`hosts`) und
+   * Bots (`bots`); die bekommen `snapshot()`. Ohne die Methode bekommen alle `snapshot()`. Was nur ein Spieler braucht,
+   * gehört in `privateFor()` (geht nur bei Änderung raus). Typen: `PhoneMiniSnapshot` in shared/types.ts.
+   */
+  phoneSnapshot?(opts?: SnapOpts): PhoneMiniSnapshot;
   privateFor?(playerId: string): PrivateState;
   input(playerId: string, action: string, payload: unknown): void;
   /** Rückmeldung vom TV (`host:mini`, nur aus dem Heimnetz) – z. B. „Ton geladen“ bei Guess the Song */

@@ -11,8 +11,8 @@
  * Screens mit `spectate`/`watch`/`dead`/`out`/`over` im Screen-Key bekommen die Leiste automatisch
  * (`attachSpectator()` in `main.ts`); eigene Zuschauer-Screens (Sumo-Wellen) bauen sie selbst ein.
  */
-import type { GameState, Team } from '../../shared/types';
-import { EMOTES, SPECTATOR, type SpectatorInfo } from '../../shared/spectator';
+import type { PhoneGameState, Team } from '../../shared/types';
+import { EMOTES, type PhoneSpectatorInfo, SPECTATOR, type SpectatorOwn } from '../../shared/spectator';
 import { drawDeepFried } from '../../shared/emoteArt';
 import { TEAM_INFO } from '../../shared/flunky';
 import { avatarCanvas, el, escapeHtml, nameOf, q, send, socket, store, tapButton } from './core';
@@ -46,15 +46,15 @@ function friedCanvas(css: number) {
 
 /** Was das laufende Spiel über „wer lebt noch“ bzw. den Stand verrät */
 type Stand =
-  | { kind: 'alive'; ids: string[]; alive: Set<string>; spec: SpectatorInfo | null }
+  | { kind: 'alive'; ids: string[]; alive: Set<string>; spec: PhoneSpectatorInfo | null }
   | { kind: 'teams'; teams: { team: Team; score: number }[] }
   | { kind: 'points'; top: { id: string; pts: number }[] }
   | null;
 
-function readStand(s: GameState | null): Stand {
+function readStand(s: PhoneGameState | null): Stand {
   const st = s?.phase === 'mini' ? (s.mini?.state as unknown as Record<string, unknown> | undefined) : undefined;
   if (!st) return null;
-  const spec = (st.spectator as SpectatorInfo | undefined) ?? null;
+  const spec = (st.spectator as PhoneSpectatorInfo | undefined) ?? null;
   const known = new Set(s!.players.map((p) => p.id));
   if (spec) {
     const ids = (s!.inGame ?? Object.keys((st.players ?? st.fighters ?? {}) as object)).filter((id) => known.has(id));
@@ -170,7 +170,7 @@ export function spectatorBar(root: HTMLElement): () => void {
       }
     }
     const spec = stand.spec;
-    const myBet = spec?.bets[myId];
+    const myBet = own(spec, myId).bet;
     const betting = canBet(spec, myId);
     for (const [id, b] of avBtns) {
       b.classList.toggle('out', !stand.alive.has(id));
@@ -184,7 +184,7 @@ export function spectatorBar(root: HTMLElement): () => void {
     let t = `${n} von ${stand.ids.length} noch dabei`;
     if (spec) {
       const won = spec.roundWinner;
-      const bonus = spec.bonus[myId] ?? 0;
+      const bonus = own(spec, myId).bonus;
       if (won !== undefined && myBet) t = won === myBet ? 'Richtig getippt! +1 🎲' : `Daneben – ${won ? `${nameOf(won)} gewinnt` : 'Unentschieden'}`;
       else if (myBet) t = `Dein Tipp: ${nameOf(myBet)} 🎲`;
       else if (betting) t = '🎲 Wer gewinnt die Runde? Tippe!';
@@ -198,9 +198,18 @@ export function spectatorBar(root: HTMLElement): () => void {
   };
 }
 
+/**
+ * Eigene Wette + Bonus: in der Handy-Fassung (Arena, Smash) nicht im Stand, sondern per `private` (`SpectatorOwn`),
+ * sonst aus `spectator.bets/bonus` wie bisher
+ */
+function own(spec: PhoneSpectatorInfo | null, myId: string): SpectatorOwn {
+  const priv = (store.priv?.state as { spec?: SpectatorOwn } | undefined)?.spec;
+  return { bet: spec?.bets?.[myId] ?? priv?.bet ?? null, bonus: spec?.bonus?.[myId] ?? priv?.bonus ?? 0 };
+}
+
 /** Darf ich gerade wetten? (mitgespielt, raus, Runde läuft, noch kein Tipp) */
-function canBet(spec: SpectatorInfo | null, myId: string) {
-  if (!spec || !spec.open || spec.bets[myId]) return false;
+function canBet(spec: PhoneSpectatorInfo | null, myId: string) {
+  if (!spec || !spec.open || own(spec, myId).bet) return false;
   const inGame = store.state?.inGame;
   return !spec.alive.includes(myId) && (!inGame || inGame.includes(myId));
 }

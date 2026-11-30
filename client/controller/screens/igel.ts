@@ -1,4 +1,4 @@
-import type { IgelPrivate, IgelState, IgelThemeId, IgelWeapon } from '../../../shared/types';
+import type { IgelPrivate, IgelPhone, IgelThemeId, IgelWeapon } from '../../../shared/types';
 import { GRENADE, IGEL, IGEL_TAUNTS, IGEL_THEMES, WEAPONS, WEAPON_ORDER, type Mask, applyOp, buildTerrain, isTool, squadOf, stickRearmed, stickUp, surfaceY, windArrows } from '../../../shared/igel';
 import { type Builder, type Screen, app, colorOfId, el, escapeHtml, message, nameOf, q, send, store, tapButton } from '../core';
 import { themeIconUrl, uiIconUrl, weaponIconUrl } from '../../art/igelIcons';
@@ -9,21 +9,21 @@ const igel = () => (store.state?.mini?.kind === 'igel' ? store.state.mini.state 
 /** Eigene Waffe, Munition und Zünder – kommen nur ans eigene Handy (`privateFor`, nur bei Änderung) */
 const mine = (): IgelPrivate | null => (store.priv?.kind === 'igel' ? store.priv.state : null);
 /** Spielerfarbe des Abends – wie `colorOf` in der IgelScene */
-const teamColor = (st: IgelState, id: string) => colorOfId(id, Math.max(0, st.teams.indexOf(id))).hex;
-const squadColor = (st: IgelState, id: string) => {
+const teamColor = (st: IgelPhone, id: string) => colorOfId(id, Math.max(0, st.teams.indexOf(id))).hex;
+const squadColor = (st: IgelPhone, id: string) => {
   const i = squadOf(st, id);
   return i >= 0 ? st.squads![i].color : null;
 };
-const myHog = (st: IgelState, id: string) => st.hogs.find((h) => h.owner === id && h.state === 'ok') ?? null;
+const myHog = (st: IgelPhone, id: string) => st.hogs.find((h) => h.owner === id && h.state === 'ok') ?? null;
 /** Eigene Pixel-Icons (Waffen, Themenkarte, Wind, Hochwasser) als kleines Inline-Bild */
 const pix = (src: string, cls = 'ig-pi') => `<img class="${cls}" src="${src}" alt="">`;
 /** Themenkarte als kurze Zeile (Icon + Name, z. B. „Vollmond“) */
-const themeLine = (st: IgelState) => {
+const themeLine = (st: IgelPhone) => {
   const th = IGEL_THEMES[st.theme];
   return th ? `${pix(themeIconUrl(st.theme))} ${escapeHtml(th.name)}` : '';
 };
 /** Hochwasser-/Themenzeile unter der Karte (HTML) */
-const sdText = (st: IgelState) =>
+const sdText = (st: IgelPhone) =>
   `${themeLine(st)} · ${pix(uiIconUrl('flood'))} ${st.suddenDeath ? 'SUDDEN DEATH – der See steigt!' : `Hochwasser in ${Math.ceil(st.suddenIn / 1000)}s`}`;
 /** innerHTML nur setzen, wenn sich etwas geändert hat (sonst würden die Bilder bei jedem Update neu gebaut) */
 function setHtml(e: HTMLElement, html: string) {
@@ -45,7 +45,7 @@ function countdownCard(theme: IgelThemeId, rest: string): Builder {
 /** Zuschauer-Sprüche: Abklingzeit lokal mitzählen (überlebt das Neubauen des Screens) – Waschbär-Bande (MiniKind `igel`) */
 let tauntUntil = 0;
 
-export function pickIgel(s: IgelState): Screen {
+export function pickIgel(s: IgelPhone): Screen {
   ensureStyle();
   const id = store.playerId!;
   if (!s.teams.includes(id)) return ['spectate', message('Du schaust zu', 'Nächstes Spiel bist du dabei!')];
@@ -600,7 +600,7 @@ function miniMap(canvas: HTMLCanvasElement) {
     }
     og.putImageData(img, 0, 0);
   };
-  return (st: IgelState, target: number | null) => {
+  return (st: IgelPhone, target: number | null) => {
     const sw = st.w ?? IGEL.W;
     if (st.seed !== seed || sw !== w || st.ops.length < n) {
       seed = st.seed;

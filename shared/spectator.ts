@@ -94,3 +94,15 @@ export interface SpectatorInfo {
   /** Letzte Auflösungen (neueste zuletzt) */
   fx: BetFx[];
 }
+
+/**
+ * Handy-Fassung (`phoneSnapshot()`, Lasttest-Ticket 3): ohne die Wetten und Boni aller Spieler (UUID-Paare, bis ≈ 1 KB) –
+ * das eigene Handy bekommt seine per `privateFor()` als `SpectatorOwn`. Spiele ohne Handy-Fassung schicken alles.
+ */
+export type PhoneSpectatorInfo = Omit<SpectatorInfo, 'bets' | 'bonus'> & Partial<Pick<SpectatorInfo, 'bets' | 'bonus'>>;
+
+/** Eigene Wette dieser Runde und eigener Wett-Bonus (per `privateFor()`) */
+export interface SpectatorOwn {
+  bet: string | null;
+  bonus: number;
+}

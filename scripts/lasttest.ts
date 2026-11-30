@@ -1,5 +1,7 @@
 /**
- * Lasttest: N Bots spielen echte Spiele, ein zusätzlicher Mess-Client hängt wie ein TV am Server.
+ * Lasttest: N Bots spielen echte Spiele, ein zusätzlicher Mess-Client hängt wie ein TV am Server, ein „Mess-Handy“
+ * (verbunden, aber nicht beigetreten) bekommt, was der Raum an alle Handys schickt (Handy-Fassung, Ticket 3 – Bots bekommen
+ * wie der TV den vollen Stand). „Handy ↓“ = Mess-Handy + was ein Bot nur für sich bekommt (`private`, Toasts …).
  * Gemessen wird pro Spiel(-phase): Snapshots/s, Bytes pro Snapshot (Ø/95 %/max, getrennt `state`, `meta`, `private`),
  * Bytes/s pro Gerät (TV, Handys runter/hoch), Antwortzeit des Servers (`time:ping`), Server-CPU und -Speicher
  * (aus /proc, wenn der Server auf diesem Rechner läuft) und – mit LAG_PROBE – die Verzögerung seines Event-Loops.
@@ -282,6 +284,8 @@ interface PhoneAcc {
   down: number;
   up: number;
   priv: number;
+  /** davon `state`/`meta` – Bots bekommen den vollen Stand wie der TV, Handys die Handy-Fassung (siehe Mess-Handy) */
+  bcast: number;
 }
 /** Messwerte eines Abschnitts (Spielphase) innerhalb eines Laufs */
 class Acc {
@@ -291,6 +295,9 @@ class Acc {
   tvDown = 0;
   tvUp = 0;
   tvOther = new Map<string, { n: number; bytes: number }>();
+  /** Mess-Handy: verbindet wie ein Handy, tritt aber nicht bei – bekommt genau die Sendungen an alle Handys */
+  probeDown = 0;
+  probeState: number[] = [];
   priv: number[] = [];
   phones = new Map<string, PhoneAcc>();
   phoneOther = new Map<string, { n: number; bytes: number }>();
@@ -302,10 +309,10 @@ class Acc {
   machBusy: number[] = [];
   ownCpuUs = 0;
   /** Größtes Paket je Art (Bytes + Rohtext) – für die Analyse „was macht es groß?“ */
-  big = { state: { b: 0, raw: '' }, meta: { b: 0, raw: '' }, priv: { b: 0, raw: '' } };
+  big = { state: { b: 0, raw: '' }, meta: { b: 0, raw: '' }, priv: { b: 0, raw: '' }, phone: { b: 0, raw: '' } };
   phone(name: string) {
     let p = this.phones.get(name);
-    if (!p) this.phones.set(name, (p = { down: 0, up: 0, priv: 0 }));
+    if (!p) this.phones.set(name, (p = { down: 0, up: 0, priv: 0, bcast: 0 }));
     return p;
   }
 }
@@ -399,6 +406,22 @@ hookBytes(
     const a = acc();
     if (a) a.tvUp += bytes;
   },
+);
+// Mess-Handy (Lasttest-Ticket 3): Handys bekommen eine schlankere Fassung des Stands als TV und Bots. Diese Verbindung
+// tritt nicht bei (zählt also nicht als Spieler), bekommt aber genau das, was der Raum an alle Handys schickt.
+const probe = io(URL, { transports: ['websocket'], forceNew: true });
+hookBytes(
+  probe,
+  (ev, bytes, p) => {
+    const a = acc();
+    if (!a) return;
+    a.probeDown += bytes;
+    if (ev === 'state') {
+      a.probeState.push(bytes);
+      if (bytes > a.big.phone.b) a.big.phone = { b: bytes, raw: String(p.data) };
+    }
+  },
+  () => {},
 );
 // Antwortzeit des Servers: alle 250 ms `time:ping` (der Server antwortet sofort – Verzögerung = Event-Loop + Netz)
 setInterval(() => {
@@ -507,6 +530,7 @@ async function startBots(n: number, spiel: string, total: number, pool?: string)
         if (!a) return;
         const ph = a.phone(name);
         ph.down += bytes;
+        if (ev === 'state' || ev === 'meta') ph.bcast += bytes;
         if (ev === 'private') {
           ph.priv++;
           a.priv.push(bytes);
@@ -657,6 +681,8 @@ interface Row {
   sek: number;
   statePerS: number;
   state: Dist;
+  /** Stand, wie ihn die Handys bekommen (Mess-Handy) */
+  phoneState: Dist;
   metaN: number;
   meta: Dist;
   privPerSPhone: number;
@@ -683,7 +709,8 @@ function rows(r: Run): Row[] {
     if (a.ms < 3000) continue;
     const s = a.ms / 1000;
     const phones = [...a.phones.values()];
-    const down = phones.map((p) => p.down / s);
+    // Pro Handy: was an alle Handys geht (Mess-Handy) + was nur dieses Gerät bekommt (private, Toasts …)
+    const down = phones.map((p) => (a.probeDown + p.down - p.bcast) / s);
     const iv = r.timeline.filter((t) => t.bucket === b);
     const lags = lagLines.filter((l) => iv.some((t) => l.t >= t.from && l.t <= t.to + 1000));
     out.push({
@@ -693,6 +720,7 @@ function rows(r: Run): Row[] {
       sek: Math.round(s),
       statePerS: r1(a.tvState.length / s),
       state: dist(a.tvState),
+      phoneState: dist(a.probeState),
       metaN: a.tvMeta.length,
       meta: dist(a.tvMeta),
       privPerSPhone: phones.length ? r1(phones.reduce((x, p) => x + p.priv, 0) / phones.length / s) : 0,
@@ -738,11 +766,11 @@ function breakdown(raw: string): Array<[string, number]> {
 const f0 = (x: number) => String(Math.round(x));
 function mdTable(all: Row[]): string {
   const head =
-    '| Lauf | Abschnitt | Sp. | s | state/s | state Ø / 95 % / max (B) | meta (Anz., Ø B) | private/s je Handy, Ø / max (B) | TV ↓ kB/s | Handy ↓ kB/s Ø (max) | Handy ↑ kB/s | Server-CPU % | RSS MB Ø/max | Loop p99 / max ms | Ping p50 / p95 / max ms | Rechner % | Client-CPU % |\n' +
-    '|---|---|---:|---:|---:|---|---|---|---:|---|---:|---:|---|---|---|---:|---:|';
+    '| Lauf | Abschnitt | Sp. | s | state/s | state Ø / 95 % / max (B) | Handy-state Ø / 95 % / max (B) | meta (Anz., Ø B) | private/s je Handy, Ø / max (B) | TV ↓ kB/s | Handy ↓ kB/s Ø (max) | Handy ↑ kB/s | Server-CPU % | RSS MB Ø/max | Loop p99 / max ms | Ping p50 / p95 / max ms | Rechner % | Client-CPU % |\n' +
+    '|---|---|---:|---:|---:|---|---|---|---|---:|---|---:|---:|---|---|---|---:|---:|';
   const body = all.map(
     (r) =>
-      `| ${r.lauf} | ${r.abschnitt} | ${r.spieler} | ${r.sek} | ${r.statePerS} | ${f0(r.state.avg)} / ${f0(r.state.p95)} / ${f0(r.state.max)} | ${r.metaN}, ${f0(r.meta.avg)} | ${r.privPerSPhone}, ${f0(r.priv.avg)} / ${f0(r.priv.max)} | ${r.tvKBs} | ${r.phoneKBs} (${r.phoneKBsMax}) | ${r.phoneUpKBs} | ${r.srvCpu ?? '–'} | ${r.rss.n ? `${f0(r.rss.avg)}/${f0(r.rss.max)}` : '–'} | ${r.lagP99 ?? '–'} / ${r.lagMax ?? '–'} | ${r.rtt.p50} / ${r.rtt.p95} / ${r.rtt.max}${r.rtt.lost ? ` (${r.rtt.lost} verloren)` : ''} | ${r.machBusy} | ${r.ownCpu} |`,
+      `| ${r.lauf} | ${r.abschnitt} | ${r.spieler} | ${r.sek} | ${r.statePerS} | ${f0(r.state.avg)} / ${f0(r.state.p95)} / ${f0(r.state.max)} | ${f0(r.phoneState.avg)} / ${f0(r.phoneState.p95)} / ${f0(r.phoneState.max)} | ${r.metaN}, ${f0(r.meta.avg)} | ${r.privPerSPhone}, ${f0(r.priv.avg)} / ${f0(r.priv.max)} | ${r.tvKBs} | ${r.phoneKBs} (${r.phoneKBsMax}) | ${r.phoneUpKBs} | ${r.srvCpu ?? '–'} | ${r.rss.n ? `${f0(r.rss.avg)}/${f0(r.rss.max)}` : '–'} | ${r.lagP99 ?? '–'} / ${r.lagMax ?? '–'} | ${r.rtt.p50} / ${r.rtt.p95} / ${r.rtt.max}${r.rtt.lost ? ` (${r.rtt.lost} verloren)` : ''} | ${r.machBusy} | ${r.ownCpu} |`,
   );
   return [head, ...body].join('\n');
 }
@@ -782,13 +810,22 @@ function mdTable(all: Row[]): string {
   const big = runs.flatMap((r) =>
     [...r.acc.entries()]
       .filter(([b, a]) => b.startsWith('mini:') && a.big.state.b)
-      .map(([b, a]) => ({ lauf: r.spiel, abschnitt: b, bytes: { state: a.big.state.b, meta: a.big.meta.b, private: a.big.priv.b }, state: breakdown(a.big.state.raw), meta: breakdown(a.big.meta.raw), private: breakdown(a.big.priv.raw) })),
+      .map(([b, a]) => ({
+        lauf: r.spiel,
+        abschnitt: b,
+        bytes: { state: a.big.state.b, meta: a.big.meta.b, private: a.big.priv.b, handy: a.big.phone.b },
+        state: breakdown(a.big.state.raw),
+        meta: breakdown(a.big.meta.raw),
+        private: breakdown(a.big.priv.raw),
+        handy: breakdown(a.big.phone.raw),
+      })),
   );
   for (const r of all) {
     if (r.abschnitt.startsWith('mini:') && r.state.n >= 50 && r.wachstum.ende > r.wachstum.anfang * 1.3) console.log(`Snapshot wächst: ${r.lauf}/${r.abschnitt} ${r.wachstum.anfang} B → ${r.wachstum.ende} B`);
   }
   for (const b of big) {
     console.log(`Größter state ${b.lauf}/${b.abschnitt} (${b.bytes.state} B): ${b.state.map(([k, v]) => `${k} ${v}`).join(', ')}`);
+    if (b.bytes.handy) console.log(`  größter Handy-state (${b.bytes.handy} B): ${b.handy.map(([k, v]) => `${k} ${v}`).join(', ')}`);
     if (b.bytes.private) console.log(`  größtes private (${b.bytes.private} B): ${b.private.map(([k, v]) => `${k} ${v}`).join(', ')}`);
   }
   const extra = runs.map((r) => ({
@@ -844,6 +881,7 @@ function mdTable(all: Row[]): string {
   fs.writeFileSync(path.join(OUT, `lasttest-${STAMP}.md`), `${md}\n`);
   log(`Ergebnis: ${file}`);
   obs.close();
+  probe.close();
   stopServer();
   setTimeout(() => process.exit(0), 300);
 })().catch((e) => {

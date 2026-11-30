@@ -1,4 +1,4 @@
-import type { ArenaState, SupState, TidyState } from '../../../shared/types';
+import type { ArenaPhone, ArenaPrivate, SupState, TidyState } from '../../../shared/types';
 import { TEAM_INFO } from '../../../shared/flunky';
 import { type Screen, app, avatarCanvas, el, me, message, myColor, nameOf, q, secondsLeft, send, store, tapButton } from '../core';
 import { stickZone, localPoint } from '../stick';
@@ -142,9 +142,12 @@ export function pickTidy(s: TidyState): Screen {
 
 // ------------------------------------------------------------------ Bomben-Arena
 
-export function pickArena(s: ArenaState): Screen {
+/** Eigene Werte (Leben, Siege, Power-ups) – kommen per `private`, nur bei Änderung */
+const arenaMine = (): ArenaPrivate | null => (store.priv?.kind === 'arena' ? store.priv.state : null);
+
+export function pickArena(s: ArenaPhone): Screen {
   const id = store.playerId!;
-  const mine = s.players[id];
+  const mine = arenaMine();
   if (!mine) return ['spectate', message('Du schaust zu')];
   if (s.sub === 'over') return ['ar-over', message('Arena vorbei!', 'Schau auf den Fernseher!')];
   // Raus (bis die nächste Runde startet): nur noch zuschauen – Zuschauer-Leiste mit Live-Stand, Emotes und Wetten hängt
@@ -180,7 +183,7 @@ export function pickArena(s: ArenaState): Screen {
     app.append(root);
     return () => {
       const st = store.state?.mini?.kind === 'arena' ? store.state.mini.state : null;
-      const p = st?.players[id];
+      const p = arenaMine();
       if (!st || !p) return;
       q(root, '.arena-round').textContent = `Runde ${st.round} · Siege ${p.wins}/${st.winRounds}`;
       q(root, '.arena-stats').textContent = `Bomben ${p.bombs} · Feuer ${p.range} · Tempo ${p.speed + 1}`;

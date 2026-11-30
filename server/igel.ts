@@ -1,4 +1,4 @@
-import type { IgelAim, IgelFx, IgelHog, IgelObj, IgelOp, IgelProjType, IgelRecFrame, IgelReplay, IgelSquad, IgelState, IgelThemeId, IgelWeapon, MiniSnapshot, PrivateState, SkipInfo } from '../shared/types';
+import type { IgelAim, IgelFx, IgelHog, IgelObj, IgelOp, IgelPhone, IgelProjType, IgelRecFrame, IgelReplay, IgelSquad, IgelState, IgelThemeId, IgelWeapon, MiniSnapshot, PhoneMiniSnapshot, PrivateState, SkipInfo } from '../shared/types';
 import { possessive } from '../shared/players';
 import {
   AIRSTRIKE,
@@ -1675,25 +1675,74 @@ export class IgelGame implements MiniGame {
     if (action === 'sync') this.keyframe();
   }
 
-  snapshot(opts?: SnapOpts): MiniSnapshot {
+  /** Wer als Nächstes dran ist (Rundlauf) */
+  private nextUp(): string | null {
+    if (this.simul || this.sub === 'over') return null;
+    const nextIdx = this.nextSideFrom(this.sidePtr);
+    if (nextIdx < 0) return null;
+    const side = this.sides[nextIdx];
+    const members = this.membersOf(side);
+    const next = members[(this.memberPtr[side] ?? 0) % members.length];
+    return next !== this.active ? next : null;
+  }
+
+  private timed() {
+    return this.sub === 'aim' || this.sub === 'retreat' || this.sub === 'aimAll' || this.sub === 'retreatAll' || this.sub === 'countdown';
+  }
+
+  /**
+   * Handy: Minikarte (Terrain, Waschbären, Kisten, Geschosse), Zug, Teams, Wind, Hochwasser – ohne Effekte, Ziellinien,
+   * Schaden, Aufnahme (Lasttest-Ticket 3). Eigene Waffe/Munition kommen über privateFor().
+   */
+  phoneSnapshot(opts?: SnapOpts): PhoneMiniSnapshot {
     const now = Date.now();
     const full = !!opts?.full || now < this.keyUntil;
-    let next: string | null = null;
-    if (!this.simul && this.sub !== 'over') {
-      const nextIdx = this.nextSideFrom(this.sidePtr);
-      if (nextIdx >= 0) {
-        const side = this.sides[nextIdx];
-        const members = this.membersOf(side);
-        next = members[(this.memberPtr[side] ?? 0) % members.length];
-      }
-    }
-    const timed = this.sub === 'aim' || this.sub === 'retreat' || this.sub === 'aimAll' || this.sub === 'retreatAll' || this.sub === 'countdown';
+    const r0 = Math.round;
     return {
       kind: 'igel',
       state: {
         sub: this.sub,
         simul: this.simul,
-        endsIn: timed ? Math.max(0, this.deadline - now) : 0,
+        endsIn: this.timed() ? Math.max(0, this.deadline - now) : 0,
+        seed: this.seed,
+        w: this.w,
+        ...this.opsWire(now, full),
+        water: this.water,
+        wind: this.wind,
+        teams: this.teams,
+        squads: this.squads,
+        hogs: this.hogs.map((h) => {
+          const v: IgelPhone['hogs'][number] = { id: h.id, owner: h.owner, x: r0(h.x), y: r0(h.y), hp: h.hp, state: h.state };
+          if (h.anchor) v.rope = [r0(h.anchor.x), r0(h.anchor.y)];
+          if (h.chute) v.chute = true;
+          return v;
+        }),
+        objs: this.objs.map((o) => ({ type: o.type, x: r0(o.x), y: r0(o.y) })),
+        projs: this.projs.map((p) => ({ x: r0(p.x), y: r0(p.y) })),
+        turn: this.turn,
+        active: this.active,
+        activeHog: this.activeHog,
+        next: this.nextUp(),
+        weapon: this.active ? this.weaponOf[this.active] : 'bazooka',
+        locked: [...this.locked],
+        shotsLeft: this.shotsLeft,
+        suddenDeath: this.suddenDeath,
+        suddenIn: Math.max(0, this.startedAt + this.suddenMs - now),
+        maxHp: this.maxHp,
+        theme: this.theme,
+      },
+    };
+  }
+
+  snapshot(opts?: SnapOpts): MiniSnapshot {
+    const now = Date.now();
+    const full = !!opts?.full || now < this.keyUntil;
+    return {
+      kind: 'igel',
+      state: {
+        sub: this.sub,
+        simul: this.simul,
+        endsIn: this.timed() ? Math.max(0, this.deadline - now) : 0,
         seed: this.seed,
         w: this.w,
         ...this.opsWire(now, full),
@@ -1717,7 +1766,7 @@ export class IgelGame implements MiniGame {
         turn: this.turn,
         active: this.active,
         activeHog: this.activeHog,
-        next: next !== this.active ? next : null,
+        next: this.nextUp(),
         weapon: this.active ? this.weaponOf[this.active] : 'bazooka',
         // TV: Waffe zu jeder Ziellinie (Alle gleichzeitig); die eigene Waffe kennt das Handy aus privateFor()
         weapons: this.simul && this.sub === 'aimAll' ? Object.fromEntries(Object.keys(this.aims).map((id) => [id, this.weaponOf[id]])) : {},

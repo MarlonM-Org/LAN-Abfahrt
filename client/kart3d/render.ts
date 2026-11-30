@@ -1,4 +1,4 @@
-import type { KartState, Look } from '../../shared/types';
+import type { KartPhone, Look } from '../../shared/types';
 import { KART, KART_TRACKS, type TrackDef, getTrack, wrapAngle } from '../../shared/kart';
 import { AV_H, AV_W, SHIRTS, drawAvatar } from '../../shared/avatar';
 import { type KartProp, OFFROAD_DUST, paintKartOutside, paintKartScene } from '../art/kart';
@@ -341,7 +341,7 @@ export class Mode7Renderer {
     return { x: pose.x - Math.cos(camAngle) * d, y: pose.y - Math.sin(camAngle) * d, angle: camAngle };
   }
 
-  render(cam: Camera, st: KartState, poses: KartPose[], o: RenderOpts) {
+  render(cam: Camera, st: KartPhone, poses: KartPose[], o: RenderOpts) {
     const { w, h, yh, f, camH } = this;
     const A = this.assets;
     const g = this.ctx;
