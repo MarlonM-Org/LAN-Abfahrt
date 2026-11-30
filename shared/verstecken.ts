@@ -97,7 +97,7 @@ export const SEEKER_CORNER: Rect = { x: 418, y: 34, w: 54, h: 50 };
 // ------------------------------------------------------------------ Möbel
 
 export type PropType =
-  | 'plant' | 'crate' | 'lamp' | 'suitcase' | 'cooler' | 'pineapple'
+  | 'plant' | 'crate' | 'lamp' | 'suitcase' | 'woodbox' | 'pumpkin'
   | 'bench' | 'tree' | 'barrow' | 'gnome' | 'football';
 
 export interface PropInfo {
@@ -118,8 +118,8 @@ export const PROPS: Record<PropType, PropInfo> = {
   crate: { name: 'Kiste', plural: 'Kisten', w: 16, h: 16, zones: [0, 1, 2, 3, 4], variants: 1, single: false },
   lamp: { name: 'Stehlampe', plural: 'Stehlampen', w: 10, h: 26, zones: [0, 2], variants: 2, single: true },
   suitcase: { name: 'Koffer', plural: 'Koffer', w: 14, h: 16, zones: [0, 2], variants: 2, single: false },
-  cooler: { name: 'Kühlbox', plural: 'Kühlboxen', w: 18, h: 14, zones: [1, 3, 4], variants: 2, single: true },
-  pineapple: { name: 'Ananas', plural: 'Ananas', w: 10, h: 17, zones: [1, 3], variants: 1, single: true },
+  woodbox: { name: 'Holzkiste', plural: 'Holzkisten', w: 18, h: 14, zones: [1, 3, 4], variants: 2, single: true },
+  pumpkin: { name: 'Kürbis', plural: 'Kürbisse', w: 10, h: 17, zones: [1, 3], variants: 1, single: true },
   bench: { name: 'Gartenbank', plural: 'Gartenbänke', w: 26, h: 20, zones: [3, 4], variants: 3, single: false },
   tree: { name: 'Apfelbäumchen', plural: 'Apfelbäumchen', w: 34, h: 40, zones: [3, 4], variants: 2, single: true },
   barrow: { name: 'Schubkarre', plural: 'Schubkarren', w: 22, h: 18, zones: [3, 4], variants: 1, single: true },
@@ -142,12 +142,12 @@ export const PROP_SPOTS: [PropType, number, number, number, boolean][] = [
   ['suitcase', 160, 126, 1, true],
   ['plant', 52, 130, 0, false],
   // Küche (Theke oben, Tisch Mitte)
-  ['cooler', 24, 186, 0, false],
-  ['pineapple', 30, 160, 0, false],
+  ['woodbox', 24, 186, 0, false],
+  ['pumpkin', 30, 160, 0, false],
   ['plant', 160, 166, 0, true],
   ['crate', 150, 256, 0, false],
-  ['cooler', 112, 254, 1, true],
-  ['pineapple', 96, 212, 0, true],
+  ['woodbox', 112, 254, 1, true],
+  ['pumpkin', 96, 212, 0, true],
   ['plant', 16, 256, 0, false],
   ['crate', 132, 182, 0, true],
   // Schlafzimmer (Betten oben links)
@@ -160,9 +160,9 @@ export const PROP_SPOTS: [PropType, number, number, number, boolean][] = [
   // Terrasse
   ['bench', 202, 172, 1, false],
   ['tree', 236, 190, 0, false],
-  ['cooler', 270, 170, 0, true],
+  ['woodbox', 270, 170, 0, true],
   ['barrow', 200, 256, 0, false],
-  ['pineapple', 286, 256, 0, false],
+  ['pumpkin', 286, 256, 0, false],
   ['plant', 290, 206, 0, true],
   ['bench', 248, 240, 2, true],
   ['football', 222, 214, 0, false],
@@ -173,7 +173,7 @@ export const PROP_SPOTS: [PropType, number, number, number, boolean][] = [
   ['bench', 380, 140, 2, false],
   ['tree', 416, 138, 1, false],
   ['barrow', 456, 176, 0, true],
-  ['cooler', 326, 230, 1, false],
+  ['woodbox', 326, 230, 1, false],
   ['football', 448, 214, 0, false],
   ['gnome', 462, 258, 0, true],
   ['bench', 390, 252, 1, true],
@@ -268,18 +268,18 @@ export function judgeSpot(me: VsThing, others: VsThing[], moving: boolean, locke
 }
 
 const ARTICLE: Record<PropType, string> = {
-  plant: 'einer Topfpflanze', crate: 'einer Kiste', lamp: 'einer Lampe', suitcase: 'einem Koffer', cooler: 'einer Kühlbox',
-  pineapple: 'einer Ananas', bench: 'einer Gartenbank', tree: 'einem Apfelbäumchen', barrow: 'einer Schubkarre',
+  plant: 'einer Topfpflanze', crate: 'einer Kiste', lamp: 'einer Lampe', suitcase: 'einem Koffer', woodbox: 'einer Holzkiste',
+  pumpkin: 'einem Kürbis', bench: 'einer Gartenbank', tree: 'einem Apfelbäumchen', barrow: 'einer Schubkarre',
   gnome: 'einem Gartenzwerg', football: 'einem Fußball',
 };
 const article = (t: PropType) => ARTICLE[t];
 
 const NOMINATIVE: Record<PropType, string> = {
-  plant: 'eine Topfpflanze', crate: 'eine Kiste', lamp: 'eine Stehlampe', suitcase: 'ein Koffer', cooler: 'eine Kühlbox',
-  pineapple: 'eine Ananas', bench: 'eine Gartenbank', tree: 'ein Apfelbäumchen', barrow: 'eine Schubkarre',
+  plant: 'eine Topfpflanze', crate: 'eine Kiste', lamp: 'eine Stehlampe', suitcase: 'ein Koffer', woodbox: 'eine Holzkiste',
+  pumpkin: 'ein Kürbis', bench: 'eine Gartenbank', tree: 'ein Apfelbäumchen', barrow: 'eine Schubkarre',
   gnome: 'ein Gartenzwerg', football: 'ein Fußball',
 };
-/** "eine Kühlbox", "ein Koffer" … */
+/** "eine Holzkiste", "ein Koffer" … */
 export const aProp = (t: PropType) => NOMINATIVE[t];
 
 /** Nächster Wegpunkt auf dem Weg von a nach b (über die Türen) – für Bots */
