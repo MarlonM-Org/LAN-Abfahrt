@@ -15,6 +15,9 @@ export const HAIR_STYLES = ['Kurz', 'Lang', 'Stachelig', 'Cap', 'Dutt', 'Zopf', 
 export const BEARDS = ['Kein Bart', '3-Tage', 'Vollbart', 'Schnauzer', 'Kinnbart'];
 
 // ------------------------------------------------------------------ Accessoires (Index 0 = nichts bzw. T-Shirt)
+// Gezeichnet wird nach fünf Feldern (Kopf, Augen, Gesicht, Schmuck, Outfit). Wählen kann man aber nur EIN Accessoire
+// (Marlon: „eine einzige Auswahl, so wie Haut oder Bart“) – die Liste `ACCESSORIES` fasst alle zusammen, `sanitizeLook`
+// lässt höchstens eins stehen.
 
 /** Kopfbedeckung (`Look.hat`) */
 export const HATS = ['Kein Hut', 'Zylinder', 'Krone', 'Partyhut', 'Strickmütze', 'Cowboyhut', 'Blumenkranz', 'Schleife', 'Katzenohren', 'Kopfhörer'];
@@ -37,43 +40,52 @@ export const LOOK_EXTRAS = [
 ] as const satisfies readonly { key: keyof Look; label: string; names: readonly string[] }[];
 export type LookExtraKey = (typeof LOOK_EXTRAS)[number]['key'];
 
+/** Ein Accessoire der Auswahl: Name, Feld und Wert (Index 0 = keins) */
+export interface Accessory {
+  name: string;
+  key: LookExtraKey | null;
+  value: number;
+}
+/** Alle Accessoires in einer Liste – Editor-Zeile „Accessoire“, Zufall, Bots */
+export const ACCESSORIES: Accessory[] = [
+  { name: 'Keins', key: null, value: 0 },
+  ...LOOK_EXTRAS.flatMap((f) => f.names.slice(1).map((name, i) => ({ name, key: f.key, value: i + 1 }))),
+];
+/** Welches Accessoire trägt die Figur? (0 = keins; bei mehreren – nur alte/Test-Daten – das erste der Liste) */
+export function accessoryIndex(look: Partial<Look>): number {
+  const i = ACCESSORIES.findIndex((a) => a.key && (look[a.key] ?? 0) === a.value);
+  return Math.max(0, i);
+}
+/** Figur mit genau diesem Accessoire (alle anderen weg) */
+export function withAccessory<T extends Partial<Look>>(look: T, index: number): T {
+  const a = ACCESSORIES[index] ?? ACCESSORIES[0];
+  const out = { ...look, hat: 0, eyes: 0, mark: 0, jewel: 0, outfit: 0 };
+  if (a.key) out[a.key] = a.value;
+  return out;
+}
+
 const OUTLINE = '#2d1b12';
 const EYE = '#2d1b12';
 const PANTS = '#4a5a86';
 const SHOES = '#5b3a24';
 
 /**
- * Zufällige Figur. Accessoires maßvoll: meist keins, selten zwei (nie mehr) – dazu ab und zu ein anderes Outfit.
+ * Zufällige Figur. Accessoire maßvoll: in gut der Hälfte der Fälle keins, sonst eins aus der ganzen Liste.
  * `rnd` nur für Tests (Statistik), sonst `Math.random`.
  */
 export function randomLook(rnd: () => number = Math.random): Look {
   const r = (n: number) => Math.floor(rnd() * n);
   const look: Look = { skin: r(SKINS.length), hair: r(HAIRS.length), hairStyle: r(HAIR_STYLES.length), shirt: r(SHIRTS.length), beard: rnd() < 0.3 ? 1 + r(BEARDS.length - 1) : 0 };
-  const extra: Required<Pick<Look, LookExtraKey>> = { hat: 0, eyes: 0, mark: 0, jewel: 0, outfit: rnd() < 0.3 ? 1 + r(OUTFITS.length - 1) : 0 };
-  // 0 Accessoires: 55 %, eins: 35 %, zwei: 10 % – Hut und Schmuck häufiger als Brille und Gesichts-Deko
-  const u = rnd();
-  const count = u < 0.55 ? 0 : u < 0.9 ? 1 : 2;
-  const pool: { key: 'hat' | 'eyes' | 'mark' | 'jewel'; w: number; n: number }[] = [
-    { key: 'hat', w: 3, n: HATS.length },
-    { key: 'jewel', w: 3, n: JEWELS.length },
-    { key: 'eyes', w: 2, n: EYEWEAR.length },
-    { key: 'mark', w: 1.5, n: MARKS.length },
-  ];
-  for (let k = 0; k < count; k++) {
-    let x = rnd() * pool.reduce((s, p) => s + p.w, 0);
-    const i = Math.max(0, pool.findIndex((p) => (x -= p.w) < 0));
-    const [p] = pool.splice(i, 1);
-    extra[p.key] = 1 + r(p.n - 1);
-  }
-  return { ...look, ...extra };
+  return withAccessory(look, rnd() < 0.55 ? 0 : 1 + r(ACCESSORIES.length - 1));
 }
 
+/** Gültige Figur – Werte umgebrochen, Unsinn = 0, höchstens ein Accessoire (das erste der Liste `ACCESSORIES`) */
 export function sanitizeLook(look: Partial<Look> | undefined): Look {
   const fix = (v: unknown, n: number) => {
     const i = Math.floor(Number(v));
     return Number.isFinite(i) ? ((i % n) + n) % n : 0;
   };
-  return {
+  const clean: Look = {
     skin: fix(look?.skin, SKINS.length),
     hair: fix(look?.hair, HAIRS.length),
     hairStyle: fix(look?.hairStyle, HAIR_STYLES.length),
@@ -85,6 +97,7 @@ export function sanitizeLook(look: Partial<Look> | undefined): Look {
     jewel: fix(look?.jewel, JEWELS.length),
     outfit: fix(look?.outfit, OUTFITS.length),
   };
+  return withAccessory(clean, accessoryIndex(clean));
 }
 
 /**
