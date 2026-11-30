@@ -145,9 +145,11 @@ export function pickTurm(s: TurmState): Screen {
               ? 'Windböe! Festhalten!'
               : lane.hold > 0
                 ? 'Über dem Ziel – halten!'
-                : 'Stapel bis zum Gipfelkreuz!';
+                : st.kurz
+                  ? 'Stapel hoch – die Höhe zählt!'
+                  : 'Stapel bis zum Gipfelkreuz!';
       msg.textContent = text;
-      msg.classList.toggle('alert', text !== 'Stapel bis zum Gipfelkreuz!' && st.sub === 'play');
+      msg.classList.toggle('alert', text !== 'Stapel bis zum Gipfelkreuz!' && text !== 'Stapel hoch – die Höhe zählt!' && st.sub === 'play');
     };
   }];
 }

@@ -59,6 +59,24 @@ const COLOR_CACHE = PLAYER_COLORS.map((c, index): PlayerColor => {
   return { index, hex: c.hex, num, name: c.name, ink: luma(num) > 140 ? '#2d1b12' : '#fff4d6' };
 });
 
+/** Angezeigte Spielerfarben als Zahl (Index = Farb-Index) – folgt dem Farbsicht-Modus (`shared/farbsicht.ts`) */
+export const PLAYER_COLOR_NUMS: number[] = COLOR_CACHE.map((c) => c.num);
+
+/**
+ * Anzeige-Palette tauschen (Farbsicht-Modus, nur TV/Handy über `applyColorMode()`): ändert die Einträge an Ort
+ * und Stelle, damit auch schon gemerkte `PlayerColor`-Objekte und `PLAYER_COLOR_NUMS` die neue Farbe zeigen.
+ */
+export function setPlayerPalette(colors: readonly { readonly hex: string; readonly name: string }[]) {
+  COLOR_CACHE.forEach((c, i) => {
+    const src = colors[i] ?? PLAYER_COLORS[i];
+    c.hex = src.hex;
+    c.num = parseInt(src.hex.slice(1), 16);
+    c.name = src.name;
+    c.ink = luma(c.num) > 140 ? '#2d1b12' : '#fff4d6';
+    PLAYER_COLOR_NUMS[i] = c.num;
+  });
+}
+
 /** Farbe zum Index (wird umgebrochen, ungültig → Rot) */
 export function playerColor(index: number | null | undefined): PlayerColor {
   const n = COLOR_CACHE.length;

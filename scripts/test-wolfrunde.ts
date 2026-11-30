@@ -148,9 +148,17 @@ function setup(n: number) {
 
 {
   // Ergebnis: Werwölfe gewinnen → Wölfe in Gruppe 1, Erzähler gar nicht
-  const { g, st, pv, out } = setup(7);
-  g.vipAction('narrator:p6');
-  g.input('p6', 'deal', {});
+  // (mit Dieb können beide Werwolf-Karten im Rest liegen – dann neu mischen, bis ein Wolf mitspielt)
+  let s = setup(7);
+  for (let tries = 0; ; tries++) {
+    s.g.vipAction('narrator:p6');
+    s.g.input('p6', 'deal', {});
+    const c = s.pv('p6')!.book!.cards;
+    if (s.st().players.some((id) => c[id] === 'werwolf') || tries > 50) break;
+    s.g.dispose();
+    s = setup(7);
+  }
+  const { g, st, pv, out } = s;
   const cards = pv('p6')!.book!.cards;
   const dead = st().players.find((id) => cards[id] !== 'werwolf')!;
   g.input('p6', 'kill', { target: dead, alive: false });

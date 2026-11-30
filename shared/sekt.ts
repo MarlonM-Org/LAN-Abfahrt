@@ -21,6 +21,8 @@ export const SEKT = {
   SHOW_MS: 4200,
   OVER_MS: 5500,
   ROUNDS: 3,
+  /** Kurzform aufs Spielbrett (`MiniCtx.kurz`): Blitz-Spiel mit einem Durchgang */
+  KURZ_ROUNDS: 1,
 
   // ---- Druck (0 … 1)
   /** Druckaufbau pro Sekunde bei voller Schüttelstärke (s = 1), wird zur Spitze hin zäher */

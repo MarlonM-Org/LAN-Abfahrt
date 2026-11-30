@@ -1,6 +1,9 @@
 import Phaser from 'phaser';
-import type { BoardAward, BoardDuel, BoardState, GameState, MiniKind, MiniTeams, Point, Team } from '../../shared/types';
-import { BOARD_SIZE, BOARD_TIMING, FIELD_POS, FIELD_TYPES, FINALE_COCKTAILS, FINALE_KINDS, FORK_FIELD, ITEM_INFO, MERGE_FIELD, MINI_INFO, SHORTCUT_FIELDS, miniInspired, teamHandicapText } from '../../shared/games';
+import type { BoardAward, BoardDuel, BoardRoulette, BoardState, GameState, MiniKind, MiniTeams, Point, Team } from '../../shared/types';
+import {
+  BOARD_SIZE, BOARD_TIMING, FIELD_POS, FIELD_TYPES, FINALE_COCKTAILS, FINALE_KINDS, FORK_FIELD, ITEM_INFO, KURZFORM, MERGE_FIELD, MINI_INFO, SHORTCUT_FIELDS,
+  boardMinutes, miniInspired, teamHandicapText,
+} from '../../shared/games';
 import { TEAM_INFO, WORLD } from '../../shared/flunky';
 import { C } from '../art/palette';
 import * as O from '../art/objects';
@@ -8,14 +11,21 @@ import { paintGrass, paintPath, paintWater } from '../art/ground';
 import { Pix } from '../art/pix';
 import { bus, getState, playerById } from './store';
 import { ensurePortrait, figure } from './textures';
-import { GOLD, INK, RED_INK, background, ensureTex, ink, panel, prop, txt } from './ui';
+import { GOLD, GREEN_INK, INK, RED_INK, background, ensureTex, fitText, ink, panel, prop, tagName, txt } from './ui';
 import { Juice } from './juice';
 import { sfx } from './sfx';
 import { say, spokenName } from './speech';
 import { CameraRig } from './camera';
 import { dayColor } from './ambient';
 
-const { STEP_MS, MOVE_LEAD_MS, TAXI_MS, DUEL_FLIP_MS } = BOARD_TIMING;
+const { STEP_MS, MOVE_LEAD_MS, TAXI_MS, DUEL_FLIP_MS, ROULETTE_SPIN_MS } = BOARD_TIMING;
+/** Kurzform-Text zu einem Spiel, wenn das Brett Kurzformen spielt */
+const kurzOf = (b: BoardState, kind: MiniKind) => (b.kurzform ? KURZFORM[kind]?.desc : undefined);
+/** „≈ 2 min“ – geschätzte Dauer auf dem Brett */
+const minLabel = (b: BoardState, kind: MiniKind) => {
+  const m = boardMinutes(kind, !!b.kurzform);
+  return m < 1 ? '< 1 min' : `≈ ${Math.round(m * 2) / 2} min`.replace('.5', ',5');
+};
 const GEM: Record<string, [string, 'q' | 's' | 'd' | 'b' | undefined]> = {
   start: [C.green, 's'],
   blue: [C.blue, undefined],
@@ -68,6 +78,23 @@ export class BoardScene extends Phaser.Scene {
   private moon!: Phaser.GameObjects.Container;
   private nightLayer!: Phaser.GameObjects.Container;
   private rig!: CameraRig;
+  // Zeitbudget (Kurzparty): kleine Uhr-Karte oben links – zwischen zwei Zuständen zählt der TV selbst weiter
+  private budgetLayer!: Phaser.GameObjects.Container;
+  private budgetBig!: Phaser.GameObjects.Text;
+  private budgetSmall!: Phaser.GameObjects.Text;
+  private budgetFill!: Phaser.GameObjects.Rectangle;
+  private budgetBase = { used: -1, at: 0 };
+  private budgetKey = '';
+  /** Würfel-Status oben rechts: zuletzt gesetzter Text */
+  private timerKey = '';
+  // Spiele-Roulette: drei Karten, Stimmen als Porträts, Rad bis zum Sieger
+  private rouletteLayer!: Phaser.GameObjects.Container;
+  private rouletteKey = '';
+  private rouletteVotesKey = '';
+  private rouletteCards: Phaser.GameObjects.Container[] = [];
+  private rouletteFoot: Phaser.GameObjects.Text | null = null;
+  /** Roulette mit Teams: die Feldfarben wurden schon gezeigt → keine zweite Team-Show vor der Ansage */
+  private teamsShownSeq = -1;
 
   constructor() {
     super('board');
@@ -92,6 +119,14 @@ export class BoardScene extends Phaser.Scene {
     this.bonusKey = '';
     this.dayT = -1;
     this.dayTween = null;
+    this.budgetBase = { used: -1, at: 0 };
+    this.budgetKey = '';
+    this.timerKey = '';
+    this.rouletteKey = '';
+    this.rouletteVotesKey = '';
+    this.rouletteCards = [];
+    this.rouletteFoot = null;
+    this.teamsShownSeq = -1;
     this.juice = new Juice(this, { depth: 2500 });
     const st = getState();
     this.lastRollSeq = st?.board?.lastRoll?.seq ?? 0;
@@ -132,7 +167,8 @@ export class BoardScene extends Phaser.Scene {
     this.bar = this.add.image(0, 0, ensureTex(this, 'cocktail', O.cocktail)).setOrigin(0.5, 1).setDepth(800);
     this.tweens.add({ targets: this.bar, scale: 1.15, duration: 500, yoyo: true, repeat: -1 });
 
-    this.createDaytime();
+    // Mit Zeitbudget steht oben links die Uhr-Karte – der Mond geht dann rechts auf (wo tagsüber die Sonne steht)
+    this.createDaytime(!!st?.board?.budget);
     this.arrow = txt(this, 0, 0, 'v', { color: C.gold }).setDepth(950).setVisible(false);
     this.tweens.add({ targets: this.arrow, y: '+=3', duration: 300, yoyo: true, repeat: -1 });
 
@@ -148,6 +184,8 @@ export class BoardScene extends Phaser.Scene {
       this.introLayer = this.add.container(0, 0).setDepth(3000);
       this.bonusLayer = this.add.container(0, 0).setDepth(3000);
       this.duelLayer = this.add.container(0, 0).setDepth(2900);
+      this.rouletteLayer = this.add.container(0, 0).setDepth(2950);
+      this.createBudget();
     });
     // Sprechblase über dem Entscheider liegt in Weltkoordinaten (die Kamera folgt der Figur)
     this.askLayer = this.add.container(0, 0).setDepth(2100);
@@ -161,6 +199,7 @@ export class BoardScene extends Phaser.Scene {
   update() {
     const b = getState()?.board;
     if (!b) return;
+    this.tickBudget(b);
     // Item-Symbole laufen mit den Figuren mit
     for (const [id, icon] of this.itemIcons) {
       const t = this.tokens.get(id);
@@ -170,14 +209,19 @@ export class BoardScene extends Phaser.Scene {
     // Kein Zeitlimit – wie viele schon gewürfelt haben; fehlen nur noch wenige, stehen sie da (📵 = Handy weg, der VIP kann überspringen)
     const here = b.order.filter((id) => !playerById(id)?.removed);
     const missing = here.filter((id) => !(id in b.rolls));
-    const short = (id: string) => `${playerById(id)?.connected === false ? '📵' : ''}${(playerById(id)?.name ?? '?').slice(0, 8)}`;
+    const short = (id: string) => `${playerById(id)?.connected === false ? '📵' : ''}${tagName(playerById(id)?.name ?? '?').slice(0, 8)}`;
     const names = missing.length && missing.length <= 2 ? ` · ⏳${missing.map(short).join(', ')}` : '';
-    this.timerText.setText(`Würfeln ${here.length - missing.length}/${here.length}${names}`);
+    const text = `Würfeln ${here.length - missing.length}/${here.length}${names}`;
+    // Nur bei Änderung neu setzen – und höchstens so breit wie neben „Runde 2/3 x2“ Platz ist
+    if (text !== this.timerKey) {
+      this.timerKey = text;
+      fitText(this.timerText.setText(text), Math.max(90, 336 - this.roundText.width - 14));
+    }
   }
 
   // ---------------------------------------------------------------- Tageszeit (Overlay, Sonne/Mond, Lichterkette)
 
-  private createDaytime() {
+  private createDaytime(budget = false) {
     // Multiply-Overlay über der Welt (unter Tafel und HUD): Morgen warm, Mittag neutral, Abend orange, Nacht blau
     this.dayOverlay = this.add.rectangle(0, 0, WORLD.W, WORLD.H, 0xffffff, 1).setOrigin(0).setDepth(850).setBlendMode(Phaser.BlendModes.MULTIPLY);
 
@@ -196,7 +240,7 @@ export class BoardScene extends Phaser.Scene {
     this.tweens.add({ targets: rays, angle: 360, duration: 12000, repeat: -1 });
 
     // Mond + Sterne oben links (nur nachts)
-    this.moon = this.add.container(34, 14).setDepth(860).setAlpha(0);
+    this.moon = this.add.container(budget ? 446 : 34, 14).setDepth(860).setAlpha(0);
     const glow = this.add.circle(0, 0, 10, 0xc8d4ff, 0.25).setBlendMode(Phaser.BlendModes.ADD);
     const moon = this.add.circle(0, 0, 6, 0xf4f0d8);
     const crater = this.add.circle(-2, 1, 1.5, 0xd8d2b0);
@@ -306,7 +350,10 @@ export class BoardScene extends Phaser.Scene {
     this.bar.setPosition(bp.x, bp.y - 4).setDepth(bp.y + 30);
 
     this.roundText.setText(`Runde ${Math.min(b.round, b.maxRounds)}/${b.maxRounds}${b.double && b.sub !== 'bonus' ? '  x2' : ''}`);
-    if (b.sub !== 'roll') this.timerText.setText('');
+    if (b.sub !== 'roll') {
+      this.timerText.setText('');
+      this.timerKey = '';
+    }
     this.msgText.setText(b.message);
 
     const curId = b.order[b.turnIdx];
@@ -321,6 +368,7 @@ export class BoardScene extends Phaser.Scene {
     this.renderItems(b);
     this.renderAsk(b);
     this.renderDuel(b);
+    this.renderRoulette(b);
     this.renderIntro(b);
     this.renderBonus(b);
     this.changeFx(b);
@@ -615,7 +663,8 @@ export class BoardScene extends Phaser.Scene {
     this.introShown = true;
     const kind = b.nextMini;
     const teams = b.teams ?? null;
-    if (!teams) return this.rig.hud(() => this.introCard(kind, b, null));
+    // Nach dem Roulette sind die Teams schon gezeigt worden → gleich die Karte
+    if (!teams || (b.roulette && b.roulette.seq === this.teamsShownSeq)) return this.rig.hud(() => this.introCard(kind, b, teams));
     // Team-Spiel nach Feldfarbe: erst zeigen, wer auf Rot und wer auf Blau steht – dann die Karte
     this.teamsFx(teams);
     this.time.delayedCall(1700, () => {
@@ -625,7 +674,7 @@ export class BoardScene extends Phaser.Scene {
   }
 
   /** Rot gegen Blau: Banner, Blitz, farbige Ringe unter den Figuren und ihr Team über dem Kopf */
-  private teamsFx(teams: MiniTeams) {
+  private teamsFx(teams: MiniTeams, layer = this.introLayer) {
     this.juice.flash(0xfff4d6, 220);
     sfx('drumroll', { vol: 0.7 });
     this.juice.banner(`${teams.label.toUpperCase()}!`, 'Rot gegen Blau – wo ihr steht, entscheidet', 1600);
@@ -637,7 +686,7 @@ export class BoardScene extends Phaser.Scene {
         const ring = this.add.graphics().setDepth(tok.y - 1);
         ring.lineStyle(2, TEAM_INFO[t].colorNum, 1).strokeEllipse(tok.x, tok.y + 3, 24, 12);
         ring.fillStyle(TEAM_INFO[t].colorNum, 0.25).fillEllipse(tok.x, tok.y + 3, 24, 12);
-        this.introLayer.add(ring);
+        layer.add(ring);
         this.tweens.add({ targets: ring, alpha: 0.35, duration: 420, yoyo: true, repeat: 3 });
         this.juice.float(tok.x, tok.y - 44, TEAM_INFO[t].short.toUpperCase(), TEAM_INFO[t].color);
       }
@@ -661,12 +710,226 @@ export class BoardScene extends Phaser.Scene {
       card.add(ink(this, 0, y, insp, { color: '#7a5a3a' }));
       y += 13;
     }
-    card.add(ink(this, 0, Math.max(y + 4, 10), info.tagline, { wrap: 290 }));
+    const tag = ink(this, 0, Math.max(y + 4, 10), info.tagline, { wrap: 290 });
+    card.add(tag);
+    const kurz = isFinale ? undefined : kurzOf(b, kind);
+    // Kurzform unter der Tagline (grün), die Fußzeile rückt bei Bedarf etwas nach unten
+    const ky = Math.max(31, tag.y + tag.height + 3);
+    if (kurz) card.add(ink(this, 0, ky, `⚡ Kurzform: ${kurz}`, { color: GREEN_INK, wrap: 310 }));
     const hc = teams ? teamHandicapText(teams, kind) : '';
-    card.add(ink(this, 0, 46, hc ? `Handicap: ${hc}` : 'Schaut auf eure Handys!', { color: '#7a5a3a' }));
+    card.add(ink(this, 0, kurz ? Math.max(46, ky + 14) : 46, hc ? `Handicap: ${hc}` : 'Schaut auf eure Handys!', { color: '#7a5a3a' }));
     this.introLayer.add([bg, card]);
     card.setScale(0.2);
     this.tweens.add({ targets: card, scale: 1, duration: 450, ease: 'Back.out' });
+  }
+
+  // ---------------------------------------------------------------- Zeitbudget (Kurzparty)
+
+  /** Uhr-Karte oben links: Restminuten groß, darunter „von 45′“ bzw. „knapp!“, ein Balken für die Restzeit */
+  private createBudget() {
+    const x = 3, y = 3, w = 54, h = 52;
+    this.budgetLayer = this.add.container(0, 0).setDepth(1001).setVisible(false);
+    this.budgetLayer.add(panel(this, x, y, w, h));
+    this.budgetLayer.add(ink(this, x + w / 2, y + 7, '⏱ ZEIT', { color: '#7a5a3a' }).setScale(0.75));
+    this.budgetBig = ink(this, x + w / 2, y + 16, '').setScale(1.5);
+    this.budgetSmall = ink(this, x + w / 2, y + 32, '', { color: '#7a5a3a' }).setScale(0.75);
+    this.budgetFill = this.add.rectangle(x + 7, y + 42, w - 14, 3, 0x46b04a).setOrigin(0);
+    this.budgetLayer.add([this.budgetBig, this.budgetSmall, this.add.rectangle(x + 6, y + 41, w - 12, 5, 0x3d2414).setOrigin(0), this.budgetFill]);
+  }
+
+  /** Jeden Frame: Restzeit hochrechnen (der Server schickt den Stand bei jeder Änderung, dazwischen zählt der TV) */
+  private tickBudget(b: BoardState) {
+    const bud = b.budget;
+    this.budgetLayer.setVisible(!!bud);
+    if (!bud) return;
+    const now = Date.now();
+    if (bud.usedMs !== this.budgetBase.used) this.budgetBase = { used: bud.usedMs, at: now };
+    const left = bud.totalMs - (this.budgetBase.used + (now - this.budgetBase.at));
+    const frac = Phaser.Math.Clamp(left / bud.totalMs, 0, 1);
+    this.budgetFill.width = Math.max(0, Math.round(40 * frac));
+    this.budgetFill.setFillStyle(frac > 0.5 ? 0x46b04a : frac > 0.2 ? 0xf0973a : 0xc0392b);
+    const over = left < 0;
+    const mins = over ? Math.ceil(-left / 60_000) : Math.ceil(left / 60_000);
+    const key = `${mins}|${over}|${bud.tight}`;
+    if (key === this.budgetKey) return;
+    this.budgetKey = key;
+    this.budgetBig.setText(over ? `+${mins}′` : `${mins}′`).setColor(over ? RED_INK : INK);
+    this.budgetSmall.setText(over ? 'drüber' : bud.tight ? 'knapp!' : `von ${Math.round(bud.totalMs / 60_000)}′`).setColor(over || bud.tight ? RED_INK : '#7a5a3a');
+  }
+
+  // ---------------------------------------------------------------- Spiele-Roulette
+
+  /** Drei Vorschlagskarten, Stimmen als Porträts darunter; nach der Auflösung dreht das Rad bis zum Sieger */
+  private renderRoulette(b: BoardState) {
+    const r = b.sub === 'roulette' ? (b.roulette ?? null) : null;
+    const key = r ? String(r.seq) : '';
+    if (key !== this.rouletteKey) {
+      this.rouletteKey = key;
+      this.rouletteVotesKey = '';
+      this.rouletteLayer.removeAll(true);
+      this.rouletteCards = [];
+      this.rouletteFoot = null;
+      if (!r) return;
+      const teams = b.teams ?? null;
+      if (teams && this.teamsShownSeq !== r.seq) {
+        // Team-Spiel nach Feldfarbe: erst zeigen, wer auf Rot und wer auf Blau steht – dann die Karten
+        this.teamsShownSeq = r.seq;
+        this.rig.hud(() => this.teamsFx(teams, this.rouletteLayer));
+        this.time.delayedCall(1700, () => {
+          const now = getState()?.board;
+          if (this.rouletteKey === key && now?.roulette) this.openRoulette(now, now.roulette);
+        });
+        return;
+      }
+      return this.openRoulette(b, r);
+    }
+    if (r && this.rouletteCards.length) this.updateRoulette(b, r);
+  }
+
+  private openRoulette(b: BoardState, r: BoardRoulette) {
+    this.rig.hud(() => this.buildRoulette(b, r));
+    sfx('whistle', { vol: 0.6 });
+    say(b.budget?.tight ? 'Spiele-Roulette! Die Zeit wird knapp – nur noch kurze Spiele.' : 'Spiele-Roulette! Stimmt am Handy ab.');
+    this.updateRoulette(b, r);
+  }
+
+  private buildRoulette(b: BoardState, r: BoardRoulette) {
+    const L = this.rouletteLayer;
+    L.add(this.add.rectangle(0, 0, WORLD.W, WORLD.H, 0x1a1008, 0.55).setOrigin(0));
+    L.add(panel(this, 22, 60, 436, 198));
+    const teams = b.teams ?? null;
+    L.add(ink(this, WORLD.W / 2, 67, teams ? `~ Spiele-Roulette · ${teams.label.toUpperCase()} ~` : '~ Spiele-Roulette ~', { color: RED_INK }));
+    // Statuszeile unter dem Titel: wer schon gestimmt hat, auf wen gewartet wird, später das Rad
+    this.rouletteFoot = ink(this, WORLD.W / 2, 79, '', { color: '#7a5a3a' }).setScale(0.75);
+    L.add(this.rouletteFoot);
+    const n = r.offers.length;
+    const cw = 130, gap = 9;
+    const x0 = WORLD.W / 2 - (n * cw + (n - 1) * gap) / 2;
+    r.offers.forEach((kind, i) => {
+      const info = MINI_INFO[kind];
+      const c = this.add.container(x0 + i * (cw + gap) + cw / 2, 90);
+      c.add(panel(this, -cw / 2, 0, cw, 150));
+      c.add(txt(this, 0, 6, info.icon, { size: 24, shadow: false }));
+      const title = fitText(ink(this, 0, 38, info.title, { wrap: cw - 12 }), cw - 10);
+      c.add(title);
+      let y = 38 + title.displayHeight + 3;
+      const insp = miniInspired(kind);
+      if (insp) {
+        const t = ink(this, 0, y, insp, { color: '#7a5a3a' });
+        t.setScale(Math.min(0.75, (cw - 10) / Math.max(1, t.width)));
+        c.add(t);
+        y += 10;
+      }
+      // Kurzform (grün) – sonst die Tagline; schrumpft, wenn sie bis an die Dauer-Zeile reichen würde
+      const kurz = kurzOf(b, kind);
+      const body = ink(this, 0, y + 2, kurz ? `⚡ ${kurz}` : info.tagline, { color: kurz ? GREEN_INK : INK, wrap: (cw - 14) / 0.75 }).setScale(0.75);
+      if (y + 2 + body.displayHeight > 101) body.setScale(Math.max(0.5, (0.75 * (101 - y - 2)) / body.displayHeight));
+      c.add(body);
+      const hold = info.orientation === 'landscape' ? ' · quer' : info.orientation === 'portrait' ? ' · hochkant' : '';
+      c.add(ink(this, 0, 104, `${minLabel(b, kind)}${hold}`, { color: '#7a5a3a' }).setScale(0.75));
+      c.add(this.add.rectangle(-cw / 2 + 8, 115, cw - 16, 1, 0x7a5a3a, 0.5).setOrigin(0));
+      // Stimmen: Zahl oben rechts, Porträts unten (baut updateRoulette neu)
+      const badge = this.add.container(cw / 2 - 12, 10).setName('badge');
+      badge.add(this.add.circle(0, 0, 8, 0xa8342a).setStrokeStyle(1, 0x2d1b12));
+      badge.add(txt(this, 0, -4, '0', { size: 8 }).setName('n'));
+      badge.setVisible(false);
+      c.add(badge);
+      c.setScale(0.2);
+      this.tweens.add({ targets: c, scale: 1, duration: 380, ease: 'Back.out', delay: i * 110 });
+      L.add(c);
+      this.rouletteCards.push(c);
+    });
+    // Unten: Zeitbudget knapp bzw. bei Team-Runden, wer zu welchem Team gehört
+    const tight = !!b.budget?.tight;
+    const bottom = tight ? '⏱ Zeit wird knapp – nur noch kurze Spiele' : teams ? 'Rote Felder = Team Gelb · blaue Felder = Team Blau' : '';
+    if (bottom) L.add(ink(this, WORLD.W / 2, 245, bottom, { color: tight ? RED_INK : '#7a5a3a' }).setScale(0.75));
+  }
+
+  /** Stimmen (Porträts, Zahl), Statuszeile „3/8 haben gestimmt“ – und nach der Auflösung das Rad */
+  private updateRoulette(b: BoardState, r: BoardRoulette) {
+    const key = JSON.stringify([r.votes, r.pick]);
+    if (key === this.rouletteVotesKey) return;
+    const first = this.rouletteVotesKey === '';
+    this.rouletteVotesKey = key;
+    this.rig.hud(() => {
+      this.rouletteCards.forEach((c, i) => {
+        (c.getByName('voters') as Phaser.GameObjects.Container | null)?.destroy();
+        const ids = b.order.filter((id) => r.votes[id] === i);
+        const g = this.add.container(0, 121).setName('voters');
+        const shown = ids.slice(0, 6);
+        shown.forEach((id, k) => {
+          const p = playerById(id);
+          if (p) g.add(this.add.image((k - (shown.length - 1) / 2) * 19, 0, ensurePortrait(this, p.look)).setOrigin(0.5, 0));
+        });
+        if (ids.length > shown.length) g.add(ink(this, 0, 17, `+${ids.length - shown.length}`, { color: '#7a5a3a' }).setScale(0.75));
+        c.add(g);
+        const badge = c.getByName('badge') as Phaser.GameObjects.Container;
+        badge.setVisible(ids.length > 0);
+        (badge.getByName('n') as Phaser.GameObjects.Text).setText(String(ids.length));
+      });
+    });
+    const here = b.order.filter((id) => !playerById(id)?.removed);
+    const voted = here.filter((id) => id in r.votes);
+    const missing = here.filter((id) => !(id in r.votes) && playerById(id)?.connected !== false);
+    const offline = here.filter((id) => !(id in r.votes) && playerById(id)?.connected === false);
+    const names = (ids: string[]) => ids.map((id) => (playerById(id)?.name ?? '?').replace(/^Bot\s+/, '').slice(0, 8)).join(', ');
+    if (r.pick === null) {
+      const wait = missing.length && missing.length <= 3 ? `  ·  ⏳ ${names(missing)}` : '';
+      const off = offline.length ? `  ·  📵 ${names(offline)} (zählt nicht)` : '';
+      this.rouletteFoot?.setText(`Stimmt am Handy ab!  ·  ${voted.length}/${here.length}${wait}${off}`);
+      if (!first) sfx('select', { vol: 0.5, pitch: 1 + voted.length * 0.04 });
+      return;
+    }
+    this.spinRoulette(b, r);
+  }
+
+  /** Rad: der Rahmen springt von Karte zu Karte (bei Gleichstand nur zwischen den gleichauf liegenden), bremst ab, landet beim Sieger */
+  private spinRoulette(b: BoardState, r: BoardRoulette) {
+    const pick = r.pick!;
+    const key = this.rouletteKey;
+    const tie = !!r.tied && r.tied.length > 1;
+    const cands = tie ? r.tied! : r.offers.map((_, i) => i);
+    const votes = Object.values(r.votes).filter((v) => v === pick).length;
+    this.rouletteFoot?.setText(tie ? 'Gleichstand – das Los entscheidet …' : Object.keys(r.votes).length ? 'Das Rad dreht sich …' : 'Keine Stimmen – das Los entscheidet …');
+    sfx('drumroll', { vol: 0.6 });
+    const frame = this.rig.hud(() => this.add.rectangle(-500, -500, 138, 156).setStrokeStyle(3, 0xffd25e).setFillStyle(0xffd25e, 0.12));
+    this.rouletteLayer.add(frame);
+    const seq: number[] = [];
+    const start = Math.floor(Math.random() * cands.length);
+    const laps = cands.length > 1 ? 3 : 1;
+    for (let k = 0; k <= 40; k++) {
+      const idx = cands[(start + k) % cands.length];
+      seq.push(idx);
+      if (k >= laps * cands.length && idx === pick) break;
+    }
+    // Abstände wachsen (das Rad bremst) – zusammen ≈ ROULETTE_SPIN_MS − 700 ms, dann steht der Sieger fest
+    const steps = seq.length;
+    const total = Math.max(800, ROULETTE_SPIN_MS - 700);
+    const a = total / steps / 2;
+    const grow = (total - a * steps) / Math.max(1, (steps * (steps - 1)) / 2);
+    let t = 0;
+    seq.forEach((idx, k) => {
+      this.time.delayedCall(t, () => {
+        if (this.rouletteKey !== key) return;
+        const card = this.rouletteCards[idx];
+        if (!card) return;
+        frame.setPosition(card.x, card.y + 75);
+        sfx('tick', { vol: 0.5, pitch: 1.3 - (k / steps) * 0.4 });
+        if (k === steps - 1) this.rouletteWinner(r, idx, votes, tie);
+      });
+      t += a + grow * k;
+    });
+  }
+
+  private rouletteWinner(r: BoardRoulette, idx: number, votes: number, tie: boolean) {
+    const card = this.rouletteCards[idx];
+    const title = MINI_INFO[r.offers[idx]].title;
+    this.rouletteCards.forEach((c, i) => i !== idx && c.setAlpha(0.45));
+    this.tweens.add({ targets: card, scale: 1.08, duration: 180, yoyo: true, ease: 'Quad.out' });
+    sfx('fanfare', { vol: 0.8 });
+    this.juice.burst(card.x, card.y + 40, 'confetti', 40);
+    this.rouletteFoot?.setText(!tie && votes ? `${title} – ${votes} ${votes === 1 ? 'Stimme' : 'Stimmen'}!` : `Das Los sagt: ${title}!`);
+    say(`${title}!`);
   }
 
   // ---------------------------------------------------------------- Bonus-Cocktails am Ende

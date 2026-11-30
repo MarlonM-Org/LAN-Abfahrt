@@ -66,3 +66,5 @@ export const setHostSocket = (s: { emit(ev: string, ...args: unknown[]): unknown
 };
 /** TV → laufendes Minispiel (z. B. Guess the Song: Ton geladen / kaputt) */
 export const hostMini = (action: string, payload?: unknown) => hostSocket?.emit('host:mini', action, payload);
+/** Laptop → VIP-Aktion fürs laufende Spiel bzw. die Aufwärmrunde (z. B. Bühnenwahl); der Server nimmt sie nur vom Laptop an */
+export const hostVip = (action: string) => hostSocket?.emit('host:vip', action);
