@@ -172,7 +172,7 @@ function place(s: GameState | null = getState()) {
   box.classList.toggle('big', big);
   box.classList.toggle('off', !show);
   if (big) {
-    box.style.left = box.style.top = box.style.right = '';
+    box.style.left = box.style.top = box.style.right = box.style.transform = '';
     return;
   }
   // Klein: rechts neben dem Neon-Schild (480 × 270-Welt: x ≥ 372, y ≤ 40), an der Leinwand ausgerichtet
