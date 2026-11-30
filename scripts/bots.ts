@@ -18,13 +18,12 @@
  *   npm run bots -- 6 --turnier             → Bots spielen das Turnier „Arena-Cup“ komplett durch (Siegerehrung + Titel des Abends)
  *   npm run bots -- 6 --turnier=sport       → Playlist nach ID (sport, arena, kopf – siehe TURNIER_PLAYLISTS in shared/games.ts)
  *   npm run bots -- 6 --turnier=sumo,sprint,maexchen → eigene Playlist (3–6 Spiele)
- *   npm run bots -- 6 --game=smash --style → je Bot ein anderes Accessoire (Hut, Brille, Gesicht, Schmuck, Outfit); --style=12 = weitere
+ *   npm run bots -- 6 --game=smash --style → Bots tragen Accessoires (Hut, Brille, Schmuck, Outfit – feste Auswahl, je Bot eine andere)
  *   npm run bots -- 4 --game=parcours --skill=profi → Bot-Stärke in Action-Spielen: leicht | normal (Standard,
  *                                     menschliche Reaktionszeit + kleine Fehler) | profi (sofort und exakt)
  */
 import { Bot } from '../server/botclient';
 import type { Look } from '../shared/types';
-import { ACCESSORIES, withAccessory } from '../shared/avatar';
 
 const args = process.argv.slice(2);
 const COUNT = Number(args.find((a) => /^\d+$/.test(a)) ?? 3);
@@ -41,28 +40,22 @@ const TURNIER_ARG = args.find((a) => a === '--turnier' || a.startsWith('--turnie
 /** Playlist-ID oder Liste von Spielen (Komma) – ohne Angabe „arena“ */
 const TURNIER = TURNIER_ARG ? TURNIER_ARG.slice('--turnier='.length) || 'arena' : undefined;
 const SKILL = args.find((a) => a.startsWith('--skill='))?.slice(8);
-const STYLE = args.some((a) => a === '--style' || a.startsWith('--style='));
-/**
- * `--style`: je Bot eine andere Figur mit genau einem Accessoire (wie im Editor) – in Dreierschritten durch die Liste
- * `ACCESSORIES`, damit schon wenige Bots Hut, Brille, Gesicht, Schmuck und Outfit zeigen. `--style=<n>` verschiebt den Start.
- */
-const STYLE_FROM = Number(args.find((a) => a.startsWith('--style='))?.slice(8) ?? 0) || 0;
-const STYLE_BASES: Look[] = [
-  { skin: 1, hair: 0, hairStyle: 0, shirt: 8, beard: 3 },
-  { skin: 0, hair: 3, hairStyle: 1, shirt: 9, beard: 0 },
-  { skin: 4, hair: 6, hairStyle: 0, shirt: 5, beard: 0 },
-  { skin: 2, hair: 4, hairStyle: 6, shirt: 1, beard: 1 },
-  { skin: 3, hair: 1, hairStyle: 0, shirt: 7, beard: 2 },
-  { skin: 0, hair: 8, hairStyle: 4, shirt: 2, beard: 0 },
-  { skin: 5, hair: 2, hairStyle: 7, shirt: 0, beard: 0 },
-  { skin: 1, hair: 5, hairStyle: 5, shirt: 3, beard: 0 },
-  { skin: 2, hair: 7, hairStyle: 1, shirt: 6, beard: 0 },
-  { skin: 4, hair: 0, hairStyle: 2, shirt: 4, beard: 4 },
-  { skin: 1, hair: 4, hairStyle: 7, shirt: 7, beard: 0 },
-  { skin: 3, hair: 9, hairStyle: 3, shirt: 2, beard: 0 },
+const STYLE = args.includes('--style');
+/** `--style`: je Bot eine andere Montur – zusammen zeigen sie jedes Accessoire mindestens einmal */
+const STYLE_LOOKS: Look[] = [
+  { skin: 1, hair: 0, hairStyle: 0, shirt: 8, beard: 3, hat: 1, eyes: 1, mark: 0, jewel: 5, outfit: 5 },
+  { skin: 0, hair: 3, hairStyle: 1, shirt: 9, beard: 0, hat: 2, eyes: 0, mark: 3, jewel: 4, outfit: 1 },
+  { skin: 4, hair: 6, hairStyle: 0, shirt: 5, beard: 0, hat: 3, eyes: 5, mark: 0, jewel: 0, outfit: 7 },
+  { skin: 2, hair: 4, hairStyle: 6, shirt: 1, beard: 1, hat: 4, eyes: 0, mark: 0, jewel: 7, outfit: 3 },
+  { skin: 3, hair: 1, hairStyle: 0, shirt: 7, beard: 2, hat: 5, eyes: 0, mark: 2, jewel: 0, outfit: 2 },
+  { skin: 0, hair: 8, hairStyle: 4, shirt: 2, beard: 0, hat: 8, eyes: 0, mark: 0, jewel: 1, outfit: 6 },
+  { skin: 5, hair: 2, hairStyle: 7, shirt: 0, beard: 0, hat: 9, eyes: 3, mark: 0, jewel: 3, outfit: 8 },
+  { skin: 1, hair: 5, hairStyle: 5, shirt: 3, beard: 0, hat: 6, eyes: 0, mark: 1, jewel: 2, outfit: 4 },
+  { skin: 2, hair: 7, hairStyle: 1, shirt: 6, beard: 0, hat: 7, eyes: 2, mark: 5, jewel: 0, outfit: 0 },
+  { skin: 4, hair: 0, hairStyle: 2, shirt: 4, beard: 4, hat: 0, eyes: 4, mark: 4, jewel: 6, outfit: 2 },
+  { skin: 1, hair: 4, hairStyle: 7, shirt: 7, beard: 0, hat: 0, eyes: 0, mark: 6, jewel: 5, outfit: 6 },
+  { skin: 3, hair: 9, hairStyle: 3, shirt: 2, beard: 0, hat: 0, eyes: 0, mark: 7, jewel: 0, outfit: 8 },
 ];
-const styleLook = (i: number): Look =>
-  withAccessory(STYLE_BASES[i % STYLE_BASES.length], 1 + ((STYLE_FROM + i * 3) % (ACCESSORIES.length - 1)));
 const LEAD = args.includes('--party') || RESUME || !!GAME || DATE || DRINK || !!TURNIER;
 const URL = process.env.URL ?? 'http://localhost:3000';
 const NAMES = ['Bot Lena', 'Bot Tobi', 'Bot Jule', 'Bot Ben', 'Bot Mia', 'Bot Finn', 'Bot Ida', 'Bot Max', 'Bot Ela', 'Bot Jan', 'Bot Pia', 'Bot Ole'];
@@ -84,7 +77,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
       kartView: KART_VIEW,
       turnier: TURNIER,
       skill: SKILL,
-      look: STYLE ? styleLook(i) : undefined,
+      look: STYLE ? STYLE_LOOKS[i % STYLE_LOOKS.length] : undefined,
       log: (m) => console.log(m),
       onDone: () => process.exit(0),
     });
