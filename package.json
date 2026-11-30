@@ -31,6 +31,7 @@
     "test:rhythmus": "tsx scripts/test-rhythmus.ts",
     "test:smash": "tsx scripts/test-smash.ts",
     "test:siegerbuehne": "tsx scripts/test-siegerbuehne.ts",
+    "test:lobbylauf": "tsx scripts/test-lobbylauf.ts",
     "test:parcours": "tsx scripts/test-parcours.ts",
     "test:uboot": "tsx scripts/test-uboot.ts",
     "check:texte": "tsx scripts/check-texte.ts"

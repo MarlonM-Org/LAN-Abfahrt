@@ -85,6 +85,8 @@ import { TouristGame } from './tourist';
 import { WerwolfGame } from './werwolf';
 import { WolfrundeGame } from './wolfrunde';
 import { reviewedKinds } from './reviewed';
+import { LobbyHall } from './lobbyHall';
+import { LOBBY } from '../shared/lobby';
 import { SpruecheGame } from './sprueche';
 import { PixelGame } from './pixel';
 import { WpistoleGame } from './wpistole';
@@ -273,6 +275,8 @@ export class Room {
   private skipSince = 0;
   /** Online-Adresse (Cloudflare-Tunnel), sobald bekannt – Handys bieten sie in der Lobby zum Teilen an */
   private onlineUrl: string | null = null;
+  /** Lobby-Halle: Spiele auf den Automaten, Rampenlicht und (Arcade) die frei laufenden Figuren – Stimme = davorstehen */
+  private hall = new LobbyHall({ reviewed: () => reviewedKinds() });
 
   constructor(
     private io: Server,
@@ -281,6 +285,7 @@ export class Room {
   ) {
     setInterval(() => this.tick(), 1000).unref();
     setInterval(() => this.releaseStaleHolds(), 100).unref();
+    setInterval(() => this.lobbyTick(), LOBBY.TICK_MS).unref();
   }
 
   /** Tunnel steht (bzw. ist weg) → per `meta` an alle */
@@ -426,6 +431,7 @@ export class Room {
     socket.on('vip:arcadeVote', (on: unknown) => {
       if (!isVip() || this.phase !== 'lobby') return;
       this.arcadeVotes = on ? (this.arcadeVotes ?? new Map()) : null;
+      if (!on) this.hall.forgetVotes();
       this.changed();
     });
 
@@ -435,8 +441,27 @@ export class Room {
       const kind = typeof raw === 'string' && MINI_KINDS.includes(raw as MiniKind) ? (raw as MiniKind) : null;
       if (!kind || this.arcadeVotes.get(playerId) === kind) this.arcadeVotes.delete(playerId);
       else if (!fitsPlayers(kind, this.connectedIds().length)) return socket.emit('toast', this.fitError(kind) ?? 'Passt gerade nicht.');
-      else this.arcadeVotes.set(playerId, kind);
+      else {
+        this.arcadeVotes.set(playerId, kind);
+        // Ein Automat schaltet auf das gewünschte Spiel (Rampenlicht mit Titel)
+        this.hall.feature(kind, Date.now());
+      }
+      // Liste hat Vorrang vor dem Automaten, vor dem man gerade steht
+      this.hall.noteListVote(playerId);
       this.changed();
+    });
+
+    // Lobby-Halle (Arcade): eigene Figur mit dem Stick laufen lassen, hüpfen, Automaten umschalten (🪙)
+    socket.on('lobby:move', (raw: unknown) => {
+      if (!playerId || !this.walkActive()) return;
+      const m = asRecord(raw);
+      this.hall.input(playerId, m.x, m.y, Date.now());
+    });
+    socket.on('lobby:hop', () => {
+      if (playerId && this.walkActive() && this.hall.hop(playerId, Date.now())) this.changed();
+    });
+    socket.on('lobby:switch', () => {
+      if (playerId && this.walkActive() && this.hall.switchCab(playerId, Date.now())) this.changed();
     });
 
     // Regelkarte: „Bereit!“ vom Handy (Bots sofort)
@@ -510,6 +535,7 @@ export class Room {
       if (isVip() && this.phase === 'lobby' && (mode === 'party' || mode === 'date' || mode === 'drink' || mode === 'arcade' || mode === 'turnier')) {
         this.mode = mode;
         this.arcadeVotes?.clear();
+        this.hall.forgetVotes();
         this.changed();
       }
     });
@@ -752,6 +778,39 @@ export class Room {
     const best = Math.max(...counts.values());
     const top = [...counts].filter(([, c]) => c === best).map(([k]) => k);
     return top[Math.floor(Math.random() * top.length)];
+  }
+
+  // ---------------------------------------------------------------- Lobby-Halle (frei laufende Figuren)
+
+  /** Laufen gibt es in der Arcade-Auswahl am TV: Lobby, Arcade-Modus, kein Leaderboard groß auf dem TV */
+  private walkActive(): boolean {
+    return this.phase === 'lobby' && this.mode === 'arcade' && !this.showBoard;
+  }
+
+  /** Lobby lief im letzten Takt (sonst: Figuren beim Verlassen einmal zurücksetzen) */
+  private hallLive = false;
+
+  /**
+   * Lobby-Takt (`LOBBY.TICK_MS`): Spielerliste abgleichen, Rampenlicht weiterschieben, Figuren bewegen und
+   * Stimmen vom Davorstehen übernehmen. Sendet nur, wenn sich etwas geändert hat – steht alles, bleibt es still.
+   */
+  private lobbyTick() {
+    if (this.phase !== 'lobby') {
+      if (this.hallLive) this.hall.reset(this.arcadeVotes);
+      this.hallLive = false;
+      return;
+    }
+    this.hallLive = true;
+    const now = Date.now();
+    const players = [...this.players.values()].filter((p) => !p.removed).map((p) => ({ id: p.id, connected: p.connected }));
+    let dirty = this.hall.sync(players, now);
+    dirty = this.hall.rotate(now) || dirty;
+    if (this.walkActive()) {
+      dirty = this.hall.step(now) || dirty;
+      const n = this.connectedIds().length;
+      dirty = this.hall.applyVotes(this.arcadeVotes, (k) => fitsPlayers(k, n)) || dirty;
+    }
+    if (dirty) this.changed();
   }
 
   /** Stimmen nur von Spielern, die gerade da sind */
@@ -1934,6 +1993,7 @@ export class Room {
       winnerStage: this.syncStage(),
       inGame: this.phase === 'mini' ? this.miniIds : this.phase === 'intro' && this.intro?.game ? this.intro.ids : null,
       arcadeVote: this.arcadeVotes ? { votes: Object.fromEntries(this.currentVotes()) } : null,
+      lobby: this.phase === 'lobby' ? this.hall.snapshot(this.walkActive()) : null,
       skippable: this.skippable(),
       nochmal: this.nochmalState(),
       intro: this.introState(),

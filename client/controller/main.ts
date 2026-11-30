@@ -4,6 +4,7 @@ import { type Screen, LS, app, el, kartViewPref, me, message, socket, store, toa
 import { startTimeSync } from '../timesync';
 import { knownKind, watchServerVersion } from '../version';
 import { buildEdit, buildLobby } from './screens/lobby';
+import { buildLobbyWalk, lobbyTab } from './screens/lobbyWalk';
 import { pickBoard } from './screens/board';
 import { pickResults } from './screens/results';
 import { pickFlunky } from './screens/flunky';
@@ -281,7 +282,9 @@ function pickScreen(): Screen {
 
   switch (s.phase) {
     case 'lobby':
-      return [`lobby-${vip}-${s.mode}-${s.mode === 'arcade' && s.arcadeVote ? 'vote' : ''}`, () => buildLobby(vip, () => ((store.editing = true), render()))];
+      // Arcade: Reiter „🕹️ Laufen“ – eigene Figur in der Halle am TV (vor einem Automaten stehen = Stimme)
+      if (lobbyTab(vip) === 'walk') return [`lobby-walk-${vip}`, () => buildLobbyWalk(vip, render)];
+      return [`lobby-${vip}-${s.mode}-${s.mode === 'arcade' && s.arcadeVote ? 'vote' : ''}`, () => buildLobby(vip, () => ((store.editing = true), render()), render)];
     case 'board':
       return s.board ? withPrefix('b', pickBoard(s.board)) : ['wait', message('Warte ...')];
     case 'results':

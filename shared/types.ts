@@ -2403,6 +2403,8 @@ export interface GameLive {
   inGame?: string[] | null;
   /** Arcade: „Alle dürfen wählen“ – Stimmen der Spieler für das nächste Spiel (null = aus) */
   arcadeVote?: ArcadeVoteState | null;
+  /** Lobby-Halle (nur Phase `lobby`): Spiele auf den Automaten, Rampenlicht, im Arcade-Modus die laufenden Figuren */
+  lobby?: import('./lobby').LobbyHallState | null;
   /** Kann der VIP (bzw. der Laptop) gerade etwas überspringen? (Zug, Phase, Info-Screen) – sonst null */
   skippable?: SkipInfo | null;
   /** Ergebnis eines Einzelspiels: „Nochmal“ möglich? (null = kein Einzelspiel bzw. nicht im Ergebnis) */

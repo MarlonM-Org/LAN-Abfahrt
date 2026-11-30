@@ -7,6 +7,7 @@ import { lobbyPlayerList } from '../players';
 import { BOT_SKILLS, BOT_SKILL_LABEL } from '../../../shared/players';
 import { loadFavorites, toggleFavorite } from '../../favorites';
 import { sessionPanel } from './leaderboard';
+import { lobbyTabs, walkAvailable } from './lobbyWalk';
 
 /** VIP-Schalter im Party-Modus: auch lange Minispiele (> 4 min) aufs Brett – bleibt bis zum Neuladen */
 let partyLongGames = false;
@@ -119,7 +120,7 @@ export function buildEdit(onDone: () => void) {
   return null;
 }
 
-export function buildLobby(vip: boolean, onEdit: () => void) {
+export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void = () => undefined) {
   const mode = store.state?.mode ?? 'arcade';
   const root = el(`
     <h1>LAN-ABFAHRT</h1>
@@ -139,6 +140,9 @@ export function buildLobby(vip: boolean, onEdit: () => void) {
     <button class="secondary small" data-act="edit">Charakter ändern</button>
   `);
   q(root, '.row-center').append(avatarCanvas(6, store.look));
+  // Arcade: Reiter „📋 Liste · 🕹️ Laufen“ (nur solange am TV gelaufen werden kann – sonst ausgeblendet)
+  const tabs = lobbyTabs('list', onTab);
+  q(root, 'h1').after(tabs);
   const plist = lobbyPlayerList();
   q(root, '.count').after(plist.root);
   const invite = onlineInvite();
@@ -356,10 +360,22 @@ export function buildLobby(vip: boolean, onEdit: () => void) {
   q(root, '[data-act=edit]').addEventListener('click', onEdit);
   app.append(root);
 
+  // Laufen in der Halle schickt den Zustand bis zu 20×/s – ändern sich nur die Figuren-Positionen, frischt die Liste
+  // höchstens einmal pro Sekunde auf („offline seit …“ zählt so trotzdem weiter)
+  let seenPlayers: unknown = null;
+  let seenLive = '';
+  let seenAt = 0;
   return () => {
     const st = store.state;
+    const live = st ? `${st.mode}|${st.showBoard}|${!!st.lobby?.walk}|${JSON.stringify(st.arcadeVote ?? null)}|${JSON.stringify(st.partyResume ?? null)}` : '';
+    const now = performance.now();
+    if (st && st.players === seenPlayers && live === seenLive && now - seenAt < 1000) return;
+    seenPlayers = st?.players ?? null;
+    seenLive = live;
+    seenAt = now;
     const n = st?.players.filter((p) => p.connected && !p.removed).length ?? 0;
     const off = st?.players.filter((p) => !p.connected && !p.removed).length ?? 0;
+    tabs.classList.toggle('hidden', !walkAvailable());
     q(root, '.hello').innerHTML = `Hi ${escapeHtml(store.name)}!` + ((c) => (c ? ` Du bist <span class="me-color" style="background:${c.hex};color:${c.ink}">${c.name.toUpperCase()}</span>` : ''))(myColor());
     q(root, '.count').textContent = `${n} Spieler in der Lobby${st?.botCount ? ` (davon ${st.botCount} Bots)` : ''}${off ? ` · ${off} offline` : ''}`;
     plist.update();
