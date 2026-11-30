@@ -111,6 +111,7 @@ button.av-preview { position: relative; padding: 6px 10px; display: flex; align-
 .av-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; justify-content: flex-end; }
 .av-side label { font-size: 9px; }
 .av-side input[type='text'] { padding: 10px; }
+.av-tabs .mode-tab { font-size: 10px; padding: 10px 4px; }
 .pickers { display: flex; flex-direction: column; gap: 6px; }
 .picker { display: grid; grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap); gap: 6px; align-items: stretch; }
 .picker button { min-width: var(--tap); min-height: var(--tap); padding: 0; font-size: 16px; }

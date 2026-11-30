@@ -1,5 +1,5 @@
 import type { Look, MiniKind } from '../../../shared/types';
-import { ACCESSORIES, BEARDS, HAIRS, HAIR_STYLES, SHIRTS, SKINS, accessoryIndex, randomLook, withAccessory } from '../../../shared/avatar';
+import { BEARDS, HAIRS, HAIR_STYLES, LOOK_EXTRAS, SHIRTS, SKINS, randomLook } from '../../../shared/avatar';
 import {
   ARCADE_GROUPS, ARCADE_SORTS, ARCADE_SORT_KEY, type ArcadeSort, DATE_KINDS, DRINK_KINDS, KURZPARTY, MINI_INFO, PARTY_KINDS, PARTY_POOLS, PARTY_ROUND_OPTIONS,
   type PartyPool, ROULETTE_OFFERS, TURNIER_CUSTOM, TURNIER_KINDS, TURNIER_PLAYLISTS, arcadeSections, arcadeSortOf, fitsPlayers, miniInspired, partyPoolKinds,
@@ -166,22 +166,22 @@ function onlineInvite() {
   };
 }
 
-/** Editor-Zeile: Wert lesen/setzen, Beschriftung, Anzahl und Anzeige (Farbfelder mit Farbklecks) */
+/** Reiter des Avatar-Editors – bleibt bis zum Neuladen */
+let editTab: 'figur' | 'style' = 'figur';
+
+/** Editor-Zeile: Look-Feld mit Beschriftung, Anzahl und Anzeige (Farbfelder mit Farbklecks) */
 interface EditField {
+  key: keyof Look;
   label: string;
   n: number;
-  get: () => number;
-  set: (i: number) => void;
   text: (i: number) => string;
   color?: (i: number) => string;
-  /** Nur von vorn zu sehen – beim Blättern die Vorschau zurückdrehen */
-  front?: (i: number) => boolean;
 }
 
 /**
  * Avatar-Editor. `onDone` tritt dem Spiel bei bzw. aktualisiert den Charakter.
- * Oben Vorschau (antippen = drehen: Rückansicht) neben Name und Zufall, darunter eine Zeile je Auswahl:
- * Haut, Frisur, Haare, Bart, Shirt-Farbe und Accessoire (genau eins aus allen – `ACCESSORIES`).
+ * Oben Vorschau (antippen = drehen: Rückansicht) neben Name und Zufall, darunter zwei Reiter:
+ * „Figur“ (Haut, Frisur, Haare, Bart, Shirt-Farbe) und „Style“ (Kopf, Augen, Gesicht, Schmuck, Outfit).
  */
 export function buildEdit(onDone: () => void) {
   // Vorschau in ganzzahliger Vergrößerung (scharfe Pixel): auf hohen Handys größer
@@ -197,6 +197,7 @@ export function buildEdit(onDone: () => void) {
         <button class="secondary" data-act="random">🎲 Zufall</button>
       </div>
     </div>
+    <div class="mode-tabs av-tabs"></div>
     <div class="pickers"></div>
     <button class="btn-primary" data-act="go">Los geht's!</button>
     </div>
@@ -212,54 +213,68 @@ export function buildEdit(onDone: () => void) {
   input.value = store.name;
 
   const count = (n: number) => (i: number) => `${i + 1}/${n}`;
-  const field = (key: keyof Look, label: string, n: number, text: (i: number) => string, color?: (i: number) => string): EditField => ({
-    label,
-    n,
-    text,
-    color,
-    get: () => store.look[key] ?? 0,
-    set: (i) => (store.look = { ...store.look, [key]: i }),
-  });
-  const fields: EditField[] = [
-    field('skin', 'Haut', SKINS.length, count(SKINS.length), (i) => SKINS[i]),
-    field('hairStyle', 'Frisur', HAIR_STYLES.length, (i) => HAIR_STYLES[i]),
-    field('hair', 'Haare', HAIRS.length, count(HAIRS.length), (i) => HAIRS[i]),
-    { ...field('beard', 'Bart', BEARDS.length, (i) => BEARDS[i]), front: () => true },
-    field('shirt', 'Shirt-Farbe', SHIRTS.length, count(SHIRTS.length), (i) => SHIRTS[i]),
-    {
-      label: 'Accessoire',
-      n: ACCESSORIES.length,
-      text: (i) => ACCESSORIES[i].name,
-      get: () => accessoryIndex(store.look),
-      set: (i) => (store.look = withAccessory(store.look, i)),
-      front: (i) => ACCESSORIES[i].key === 'eyes' || ACCESSORIES[i].key === 'mark',
+  const tabs: Record<typeof editTab, { label: string; fields: EditField[] }> = {
+    figur: {
+      label: '🧍 Figur',
+      fields: [
+        { key: 'skin', label: 'Haut', n: SKINS.length, text: count(SKINS.length), color: (i) => SKINS[i] },
+        { key: 'hairStyle', label: 'Frisur', n: HAIR_STYLES.length, text: (i) => HAIR_STYLES[i] },
+        { key: 'hair', label: 'Haare', n: HAIRS.length, text: count(HAIRS.length), color: (i) => HAIRS[i] },
+        { key: 'beard', label: 'Bart', n: BEARDS.length, text: (i) => BEARDS[i] },
+        { key: 'shirt', label: 'Shirt-Farbe', n: SHIRTS.length, text: count(SHIRTS.length), color: (i) => SHIRTS[i] },
+      ],
     },
-  ];
+    style: {
+      label: '🎩 Style',
+      fields: LOOK_EXTRAS.map((f) => ({ key: f.key, label: f.label, n: f.names.length, text: (i: number) => f.names[i] })),
+    },
+  };
+  const tabRow = q(root, '.av-tabs');
   const pickers = q(root, '.pickers');
-  const rows = fields.map((f) => {
-    const row = el(
-      `<div class="picker"><button class="small" aria-label="${f.label} zurück">‹</button><span class="pk-mid"><small>${f.label}</small><span class="pk-val"><span class="value"></span></span></span><button class="small" aria-label="${f.label} weiter">›</button></div>`,
-    ).firstElementChild as HTMLElement;
-    const [prev, next] = row.querySelectorAll('button');
-    const step = (d: number) => {
-      const i = (f.get() + d + f.n) % f.n;
-      f.set(i);
-      // Was man nur von vorn sieht: Vorschau zurückdrehen
-      if (f.front?.(i)) back = false;
-      update();
-    };
-    prev.addEventListener('click', () => step(-1));
-    next.addEventListener('click', () => step(1));
-    const value = q(row, '.value');
-    let sw: HTMLElement | null = null;
-    if (f.color) {
-      sw = document.createElement('i');
-      sw.className = 'pk-sw';
-      value.before(sw);
+  let rows: { f: EditField; value: HTMLElement; sw: HTMLElement | null }[] = [];
+  const val = (k: keyof Look) => store.look[k] ?? 0;
+
+  const showTab = () => {
+    for (const b of tabRow.querySelectorAll<HTMLButtonElement>('button')) {
+      const on = b.dataset.tab === editTab;
+      b.classList.toggle('active', on);
+      b.classList.toggle('secondary', !on);
     }
-    pickers.append(row);
-    return { f, value, sw };
-  });
+    pickers.replaceChildren();
+    rows = tabs[editTab].fields.map((f) => {
+      const row = el(
+        `<div class="picker"><button class="small" aria-label="${f.label} zurück">‹</button><span class="pk-mid"><small>${f.label}</small><span class="pk-val"><span class="value"></span></span></span><button class="small" aria-label="${f.label} weiter">›</button></div>`,
+      ).firstElementChild as HTMLElement;
+      const [prev, next] = row.querySelectorAll('button');
+      const step = (d: number) => {
+        store.look = { ...store.look, [f.key]: (val(f.key) + d + f.n) % f.n };
+        // Was man nur von vorn sieht: Vorschau zurückdrehen
+        if (f.key === 'eyes' || f.key === 'mark' || f.key === 'beard') back = false;
+        update();
+      };
+      prev.addEventListener('click', () => step(-1));
+      next.addEventListener('click', () => step(1));
+      const value = q(row, '.value');
+      let sw: HTMLElement | null = null;
+      if (f.color) {
+        sw = document.createElement('i');
+        sw.className = 'pk-sw';
+        value.before(sw);
+      }
+      pickers.append(row);
+      return { f, value, sw };
+    });
+    update();
+  };
+  for (const t of ['figur', 'style'] as const) {
+    const b = el(`<button class="mode-tab" data-tab="${t}">${tabs[t].label}</button>`).firstElementChild as HTMLButtonElement;
+    b.addEventListener('click', () => {
+      if (editTab === t) return;
+      editTab = t;
+      showTab();
+    });
+    tabRow.append(b);
+  }
 
   q(root, '[data-act=random]').addEventListener('click', () => {
     store.look = randomLook();
@@ -279,12 +294,12 @@ export function buildEdit(onDone: () => void) {
   function update() {
     paintAvatar(preview, store.look, back ? { view: 'back' } : undefined);
     for (const r of rows) {
-      const i = r.f.get();
+      const i = val(r.f.key);
       r.value.textContent = r.f.text(i);
       if (r.sw && r.f.color) r.sw.style.background = r.f.color(i);
     }
   }
-  update();
+  showTab();
   return null;
 }
 

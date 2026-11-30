@@ -98,7 +98,7 @@ export function farbsichtPanel(vip: boolean) {
   ensureStyle();
   const root = el(`
     <div class="panel fs-panel">
-      <p class="label-left">Farbsicht</p>
+      <p class="label-left">Farbmodus</p>
       <div class="fs-tv${vip ? '' : ' hidden'}">
         <p class="fs-note">Fernseher (gilt für alle): andere Spielerfarben + Symbole</p>
         <div class="fs-tabs fs-tvtabs"></div>

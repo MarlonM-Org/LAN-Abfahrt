@@ -40,6 +40,22 @@ export function symbolImage(scene: Phaser.Scene, colorIndex: number, x: number, 
   return scene.add.image(x, y, key).setScale(1 / k).setData('base', 1 / k);
 }
 
+/**
+ * Farbquadrat in der Spielerfarbe (mit dunkler Kontur) – zeigt die Spielerfarbe auch ohne Farbmodus, z. B. am
+ * Namensschild in der Lobby; im Farbmodus steht dort stattdessen das Symbol (`symbolImage`).
+ */
+export function colorDotImage(scene: Phaser.Scene, colorIndex: number, x: number, y: number, px = 7): Phaser.GameObjects.Image {
+  const col = playerColor(colorIndex);
+  const key = canvasTex(scene, `pdot_${col.hex}_${px}`, px, (ctx, s) => {
+    ctx.fillStyle = '#2d1b12';
+    ctx.fillRect(0, 0, s, s);
+    ctx.fillStyle = col.hex;
+    ctx.fillRect(s / px, s / px, s - (2 * s) / px, s - (2 * s) / px);
+  });
+  const k = hdFactor();
+  return scene.add.image(x, y, key).setScale(1 / k).setData('base', 1 / k);
+}
+
 /** Farb-Index eines Spielers (oder -1) */
 export const colorIndexOf = (id: string | null | undefined): number => playerById(id)?.color ?? -1;
 
@@ -160,7 +176,7 @@ function render() {
     const c = playerColor(i);
     return `<div class="fs-chip"><div class="fs-sw" style="background:${c.hex}">${symbolSvg(i, { fill: c.ink, stroke: c.ink === '#2d1b12' ? '#fff4d6' : '#2d1b12' })}</div><div class="fs-name">${c.name}</div></div>`;
   }).join('');
-  box.innerHTML = `<div class="fs-box"><div class="fs-title">FARBSICHT: ${info.label.toUpperCase()}<small>${mode === 'normal' ? 'Standardfarben, ohne Symbole' : info.desc}</small></div><div class="fs-row">${chips}</div></div>`;
+  box.innerHTML = `<div class="fs-box"><div class="fs-title">FARBMODUS: ${info.label.toUpperCase()}<small>${mode === 'normal' ? 'Standardfarben, ohne Symbole' : info.desc}</small></div><div class="fs-row">${chips}</div></div>`;
 }
 
 /** Lage: groß in der Mitte (nach einem Wechsel) oder klein oben rechts auf der Leinwand (Lobby) */

@@ -9,7 +9,7 @@ import { Server } from 'socket.io';
 import { io } from 'socket.io-client';
 import {
   AV_H, AV_SHEET_ROWS, AV_W, BEARDS, EYEWEAR, HAIRS, HAIR_STYLES, HATS, JEWELS, LOOK_EXTRAS, MARKS, OUTFITS, SHIRTS, SKINS,
-  ACCESSORIES, type AvatarPose, accessoryIndex, avatarGrid, lookKey, randomLook, sanitizeLook, withAccessory,
+  type AvatarPose, avatarGrid, lookKey, randomLook, sanitizeLook,
 } from '../shared/avatar';
 import type { GameMeta, Look } from '../shared/types';
 
@@ -108,22 +108,6 @@ const BASES: Look[] = HAIR_STYLES.flatMap((_, hairStyle) => [
   eq('Keine doppelten Namen', names.length, new Set(names).size);
   eq('Namen passen in die Editor-Zeile (≤ 14 Zeichen)', names.filter((n) => n.length > 14), []);
   eq('Option 0 heißt „nichts“ bzw. T-Shirt', LOOK_EXTRAS.map((f) => f.names[0]), ['Kein Hut', 'Keine', 'Nichts', 'Kein Schmuck', 'T-Shirt']);
-}
-
-// ---------------------------------------------------------------- Eine Auswahl „Accessoire“ (wie Haut oder Bart)
-{
-  eq('ACCESSORIES: „Keins“ + alle Accessoires aus allen Feldern (36)', [ACCESSORIES.length, ACCESSORIES[0].name, ACCESSORIES[0].key], [1 + 9 + 5 + 7 + 7 + 8, 'Keins', null]);
-  eq('ACCESSORIES: Namen eindeutig und kurz (≤ 14)', [new Set(ACCESSORIES.map((a) => a.name)).size, ACCESSORIES.filter((a) => a.name.length > 14).map((a) => a.name)], [ACCESSORIES.length, []]);
-  eq('ACCESSORIES: Monokel, Zylinder, Nasenring, Ohrstecker/Kreolen, Tribal-Tattoo, Sommerkleid dabei', ['Monokel', 'Zylinder', 'Nasenring', 'Ohrstecker', 'Kreolen', 'Tribal-Tattoo', 'Sommerkleid'].every((n) => ACCESSORIES.some((a) => a.name === n)), true);
-  const round = ACCESSORIES.map((_, i) => accessoryIndex(withAccessory(BASES[0], i)));
-  eq('withAccessory → accessoryIndex: jede Auswahl kommt zurück', round, ACCESSORIES.map((_, i) => i));
-  const extras = (l: Look) => LOOK_EXTRAS.filter((f) => (l[f.key] ?? 0) !== 0).length;
-  eq('withAccessory: immer höchstens ein Feld gesetzt', ACCESSORIES.every((_, i) => extras(withAccessory({ ...BASES[0], hat: 3, eyes: 2, outfit: 4 }, i)) === (i ? 1 : 0)), true);
-  eq('withAccessory lässt Haut/Haare/Frisur/Shirt/Bart in Ruhe', withAccessory(BASES[2], 5), { ...BASES[2], ...withAccessory(BASES[2], 5) });
-  const multi = sanitizeLook({ ...BASES[0], hat: 1, eyes: 1, jewel: 2, outfit: 1 });
-  eq('sanitizeLook: mehrere Accessoires → nur das erste der Liste bleibt (hier Zylinder)', [multi.hat, multi.eyes, multi.jewel, multi.outfit, ACCESSORIES[accessoryIndex(multi)].name], [1, 0, 0, 0, 'Zylinder']);
-  eq('sanitizeLook: nur Outfit → bleibt', sanitizeLook({ ...BASES[0], outfit: 1 }).outfit, 1);
-  eq('Figur ohne Accessoire → Auswahl „Keins“', accessoryIndex(BASES[1]), 0);
 }
 
 // ---------------------------------------------------------------- Jede Option ändert das Bild sichtbar
@@ -231,7 +215,7 @@ const BASES: Look[] = HAIR_STYLES.flatMap((_, hairStyle) => [
 // ---------------------------------------------------------------- sanitizeLook mit Unsinn
 {
   const junk = sanitizeLook({ skin: -1, hair: 'x', hairStyle: 3.9, shirt: 1e9, beard: null, hat: 12, eyes: -7, mark: '2', jewel: [3], outfit: Infinity, foo: 'bar' } as unknown as Partial<Look>);
-  eq('Unsinn wird umgebrochen bzw. 0 (und nur ein Accessoire bleibt)', junk, { skin: 5, hair: 0, hairStyle: 3, shirt: 0, beard: 0, hat: 2, eyes: 0, mark: 0, jewel: 0, outfit: 0 });
+  eq('Unsinn wird umgebrochen bzw. 0', junk, { skin: 5, hair: 0, hairStyle: 3, shirt: 0, beard: 0, hat: 2, eyes: 5, mark: 2, jewel: 3, outfit: 0 });
   eq('undefined → Grundfigur', sanitizeLook(undefined), { skin: 0, hair: 0, hairStyle: 0, shirt: 0, beard: 0, hat: 0, eyes: 0, mark: 0, jewel: 0, outfit: 0 });
   eq('Jeder gültige Wert bleibt', LOOK_EXTRAS.every((f) => f.names.every((_, i) => sanitizeLook({ ...BASES[0], [f.key]: i })[f.key] === i)), true);
   let threw = false;
@@ -248,24 +232,33 @@ const BASES: Look[] = HAIR_STYLES.flatMap((_, hairStyle) => [
   let seed = 42;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
   const N = 20000;
-  const seen = new Set<number>();
-  let withAcc = 0;
+  const count: Record<string, number> = { hat: 0, eyes: 0, mark: 0, jewel: 0, outfit: 0 };
+  const seen: Record<string, Set<number>> = { hat: new Set(), eyes: new Set(), mark: new Set(), jewel: new Set(), outfit: new Set() };
   let maxAcc = 0;
+  let sumAcc = 0;
   let invalid = 0;
   for (let i = 0; i < N; i++) {
     const l = randomLook(rnd);
     if (JSON.stringify(sanitizeLook(l)) !== JSON.stringify(l)) invalid++;
-    const acc = LOOK_EXTRAS.filter((f) => (l[f.key] ?? 0) !== 0).length;
+    let acc = 0;
+    for (const f of LOOK_EXTRAS) {
+      const v = l[f.key] ?? 0;
+      seen[f.key].add(v);
+      if (v) {
+        count[f.key]++;
+        if (f.key !== 'outfit') acc++;
+      }
+    }
     maxAcc = Math.max(maxAcc, acc);
-    if (acc) withAcc++;
-    seen.add(accessoryIndex(l));
+    sumAcc += acc;
   }
-  const pct = Math.round((withAcc / N) * 100);
-  console.log(`      Anteil mit Accessoire: ${pct} %`);
+  const pct = (k: string) => Math.round((count[k] / N) * 100);
+  console.log(`      Anteile: Kopf ${pct('hat')} %, Augen ${pct('eyes')} %, Gesicht ${pct('mark')} %, Schmuck ${pct('jewel')} %, Outfit ${pct('outfit')} %, ⌀ ${(sumAcc / N).toFixed(2)} Accessoires`);
   eq('randomLook: immer gültig', invalid, 0);
-  eq('randomLook: höchstens ein Accessoire (wie im Editor)', maxAcc, 1);
-  eq('randomLook: Accessoire in 35–55 % der Fälle', pct >= 35 && pct <= 55, true);
-  eq('randomLook: jedes Accessoire kommt vor', seen.size, ACCESSORIES.length);
+  eq('randomLook: jedes Accessoire-Feld eher selten (≤ 25 %), Gesicht/Augen seltener', [pct('hat') <= 25, pct('jewel') <= 25, pct('eyes') <= 18, pct('mark') <= 15, pct('hat') >= 5, pct('mark') >= 3], [true, true, true, true, true, true]);
+  eq('randomLook: Outfit ab und zu (20–40 %)', pct('outfit') >= 20 && pct('outfit') <= 40, true);
+  eq('randomLook: nie mehr als 2 Accessoires (kein Weihnachtsbaum), im Schnitt < 1', [maxAcc, sumAcc / N < 1], [2, true]);
+  eq('randomLook: jede Option kommt vor', LOOK_EXTRAS.map((f) => seen[f.key].size), LOOK_EXTRAS.map((f) => f.names.length));
   const plain = Array.from({ length: 200 }, () => randomLook());
   eq('randomLook ohne Zufallsquelle (Math.random) gültig', plain.every((l) => JSON.stringify(sanitizeLook(l)) === JSON.stringify(l)), true);
 }
@@ -318,9 +311,9 @@ const BASES: Look[] = HAIR_STYLES.flatMap((_, hairStyle) => [
   const c = await join('Cleo', { ...fancy, hat: 99, eyes: -1, outfit: 'Kleid' });
   await sleep(150);
   const lookOf = (id: string) => (meta as GameMeta | null)?.players.find((p) => p.id === id)?.look;
-  eq('Raum: Accessoire kommt an – nur eins (das erste der Liste)', lookOf(a), withAccessory(fancy, accessoryIndex(fancy)));
+  eq('Raum: Accessoires kommen vollständig an', lookOf(a), fancy);
   eq('Raum: altes Handy ohne Felder → 0', lookOf(b), { skin: 1, hair: 1, hairStyle: 1, shirt: 1, beard: 1, hat: 0, eyes: 0, mark: 0, jewel: 0, outfit: 0 });
-  eq('Raum: Unsinn wird umgebrochen (und nur ein Accessoire)', lookOf(c), withAccessory(fancy, accessoryIndex({ hat: 99 % HATS.length })));
+  eq('Raum: Unsinn wird umgebrochen', lookOf(c), { ...fancy, hat: 99 % HATS.length, eyes: EYEWEAR.length - 1, outfit: 0 });
   for (const s of sockets) s.disconnect();
   ioServer.close();
   fs.rmSync(tmp, { recursive: true, force: true });

@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30T20:34:39.780Z",
+  "updated": "2026-11-30T20:47:05.576Z",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
@@ -53,6 +53,11 @@
   ],
   "done": [
     {
+      "title": "Farbmodus: „Farbsicht“ heißt jetzt „Farbmodus“, Namensschilder in der Lobby zeigen die Spielerfarbe (Farbquadrat, im Farbmodus das Symbol) – der Wechsel ist schon auf der Startseite zu sehen",
+      "pr": 135,
+      "date": "2026-11-30"
+    },
+    {
       "title": "Build: Phaser als eigene Datei – keine Größen-Warnung mehr bei npm run build / npm run online",
       "pr": 133,
       "date": "2026-11-30"
@@ -73,8 +78,8 @@
       "date": "2026-11-30"
     },
     {
-      "title": "Figur: Accessoires im Charakter-Editor – eine Zeile „Accessoire“ wie Haut oder Bart, genau eins aus 35: Kopf (Zylinder, Krone …), Augen (Monokel, Brille …), Gesicht (Nasenring, Tribal-Tattoo …), Schmuck (Ohrringe, Kreolen …), Outfit (Sommerkleid, Hoodie …), sichtbar am TV und in den Spielen, test:avatar",
-      "pr": 134,
+      "title": "Figur: Accessoires im Charakter-Editor – Reiter Figur/Style, Kopf (Zylinder, Krone …), Augen (Monokel, Brille …), Gesicht (Nasenring, Tribal-Tattoo …), Schmuck (Ohrringe, Kreolen …), Outfit (Sommerkleid, Hoodie …), kombinierbar, sichtbar am TV und in den Spielen, test:avatar (Einzel-Auswahl aus #134 auf Marlons Wunsch zurückgenommen)",
+      "pr": 133,
       "date": "2026-11-30"
     },
     {

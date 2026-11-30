@@ -1543,7 +1543,7 @@ export class Room {
     if (cmd === 'colorMode') {
       const next = COLOR_MODES[(COLOR_MODES.indexOf(this.colorMode) + 1) % COLOR_MODES.length];
       this.setColorMode(next);
-      return { ok: true, msg: `Farbsicht: ${COLOR_MODE_INFO[next].label}` };
+      return { ok: true, msg: `Farbmodus: ${COLOR_MODE_INFO[next].label}` };
     }
     if (cmd === 'removeBots') {
       if (this.phase !== 'lobby') return { ok: false, msg: 'Bots nur in der Lobby entfernen (erst abbrechen).' };

@@ -201,5 +201,5 @@ console.log('\nAnzeige-Umrechnung (applyColorMode / remapSnapshotColors)');
   else fail('Umrechnung in der Anzeige stimmt nicht');
 }
 
-console.log(failures ? `\n${failures} Prüfung(en) fehlgeschlagen.` : '\nAlle Farbsicht-Prüfungen bestanden.');
+console.log(failures ? `\n${failures} Prüfung(en) fehlgeschlagen.` : '\nAlle Farbmodus-Prüfungen bestanden.');
 process.exit(failures ? 1 : 0);
