@@ -15,8 +15,8 @@ export function initVipMenu() {
     <div class="vm-sheet hidden">
       <div class="vm-panel">
         <div class="vm-title">VIP-Menü</div>
-        <button class="vm-skip" data-act="skip"></button>
-        <button class="secondary small vm-abort" data-act="abort">Spiel abbrechen</button>
+        <button class="btn-primary vm-skip" data-act="skip"></button>
+        <button class="btn-danger small vm-abort" data-act="abort">✕ Spiel abbrechen</button>
         <button class="secondary small" data-act="close">Schließen</button>
       </div>
     </div>
