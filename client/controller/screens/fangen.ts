@@ -1,7 +1,7 @@
 import type { FangenState, Look } from '../../../shared/types';
 import { AV_H, AV_W, drawAvatar } from '../../../shared/avatar';
 import { FANGEN, HEAT_LABELS } from '../../../shared/fangen';
-import { animateurHat, footprints, paintResort } from '../../art/resort';
+import { PHANTOM_H, PHANTOM_W, paintSchlossgarten, phantomBadge, phantomFigure, phantomPrints } from '../../art/schlossgarten';
 import type { Pix } from '../../art/pix';
 import { type Screen, app, el, message, nameOf, q, send, store, tapButton } from '../core';
 import { stickZone } from '../stick';
@@ -42,9 +42,21 @@ export function pickFangen(s: FangenState): Screen {
 // ------------------------------------------------------------------ Flüchtling: ganze Karte
 
 let bgCache: Pix | null = null;
-let hatCache: Pix | null = null;
+let badgeCache: Pix | null = null;
 let printCache: Pix | null = null;
 const avatarCache = new Map<string, HTMLCanvasElement>();
+const phantomCache = new Map<string, Pix>();
+
+/** Eigene Figur im Kostüm (Umhang, Dreispitz, Halbmaske) */
+function phantomImg(look: Look) {
+  const key = JSON.stringify(look);
+  let p = phantomCache.get(key);
+  if (!p) {
+    p = phantomFigure(look);
+    phantomCache.set(key, p);
+  }
+  return p.canvas;
+}
 
 function avatarImg(look: Look) {
   const key = JSON.stringify(look);
@@ -79,9 +91,9 @@ function buildRunner() {
   const canvas = q<HTMLCanvasElement>(root, '.fg-map canvas');
   const ctx = canvas.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
-  bgCache ??= paintResort(480, 270);
-  hatCache ??= animateurHat();
-  printCache ??= footprints();
+  bgCache ??= paintSchlossgarten(480, 270, { arches: true });
+  badgeCache ??= phantomBadge();
+  printCache ??= phantomPrints();
   app.append(root);
 
   let lastHeat = 0;
@@ -134,7 +146,7 @@ function buildRunner() {
       ctx.beginPath();
       ctx.arc(mx, my, 9, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.drawImage(hatCache!.canvas, Math.round(mx - 10), Math.round(my - 16));
+      ctx.drawImage(badgeCache!.canvas, Math.round(mx - 10), Math.round(my - 16));
       if (priv.mate.caught) {
         ctx.beginPath();
         ctx.moveTo(mx - 8, my - 8);
@@ -156,9 +168,8 @@ function buildRunner() {
         ctx.save();
         ctx.translate(Math.round(x), Math.round(y + 6));
         if (priv.dir < 0) ctx.scale(-1, 1);
-        ctx.drawImage(avatarImg(me.look), -AV_W / 2, -AV_H);
+        ctx.drawImage(phantomImg(me.look), -PHANTOM_W / 2, -PHANTOM_H);
         ctx.restore();
-        ctx.drawImage(hatCache!.canvas, Math.round(x - 10), Math.round(y + 6 - 28));
       }
     }
   };
