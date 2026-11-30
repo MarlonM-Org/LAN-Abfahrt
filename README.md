@@ -417,6 +417,22 @@ npm run bots -- 4 --drink         # ein paar Runden Trinkspiel
 
 Alternativ mehrere Browser-Tabs mit `http://localhost:3000/` öffnen (verschiedene Profile/Inkognito, weil die Spieler-ID im `localStorage` liegt).
 
+### Lasttest (12 Handys, Netz-Robustheit)
+
+Misst, was der Server mit vielen Handys schafft – Ergebnisse und Vorschläge stehen in [`docs/lasttest.md`](docs/lasttest.md).
+
+```bash
+npm run lasttest -- 12 --server --port=3560          # eigener Server + 12 Bots: Arena, Smash, Kart, Igel, Wackel, Blitz, Party
+npm run lasttest -- 12 --spiele=arena,kart:180       # gegen den laufenden Server (URL=…), Dauer je Spiel in s
+npm run lasttest -- 8 --dauerlauf=120 --server       # 2-Stunden-Dauerlauf (Arcade-Zufall) mit Speicherkurve als CSV
+npm run build && PORT=3560 npm start                 # dann in einem zweiten Terminal:
+URL=http://localhost:3560 npm run lasttest:reconnect # Handy (Playwright) mit WLAN-Loch 2/10/60 s, Bildschirm aus, App-Wechsel …
+```
+
+- Pro Spielphase: Snapshots/s, Bytes pro `state`/`meta`/`private` (Ø, 95 %, max), kB/s für TV und Handys (runter/hoch), Antwortzeit des Servers, Server-CPU/-RAM (aus `/proc`) und mit `LAG_PROBE=1` die Verzögerung des Event-Loops. Ergebnisse landen als Tabelle (Markdown), JSON und CSV in `data/lasttest/`.
+- **Mit echten Handys im WLAN:** Server am Laptop mit `LAG_PROBE=1 npm start | tee server.log` (loggt Event-Loop, CPU, Speicher), Handys verbinden, dann `npm run lasttest -- 12 --spiele=arena,kart` – die Bots füllen bis 12 auf. Auf dem Laptop gestartet misst er auch CPU/RAM und startet Spiele über die Laptop-Steuerung; von einem zweiten Rechner (`URL=http://<laptop-ip>:3000 …`) funken auch die Bots übers WLAN, die Spiele startet dann das VIP-Handy und die Server-Werte stehen im `server.log` (bzw. `--laglog=<pfad>`, wenn das Log erreichbar ist).
+- Playwright für den Reconnect-Test: `npm i -D playwright && npx playwright install chromium` (ein global installiertes geht auch).
+
 ## Controller-Spiele (Handy = Gamepad)
 
 - 🏄 **SUP-Rennen** – zu zweit auf einem Board einen Wildwasser-Bergfluss im Tannenwald hinunter, vom Holzsteg bis zum Bootshaus: einer paddelt links, einer rechts. Links paddeln dreht nach rechts (und umgekehrt); wer ungleichmäßig paddelt, verliert das Gleichgewicht und fällt ins Wasser. Felsen, Treibholz und Holzpfählen ausweichen!
