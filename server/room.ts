@@ -575,6 +575,17 @@ export class Room {
       if (this.stage.pose(playerId, asRecord(msg).down === true)) this.changed();
     });
 
+    // Handy-Übung für neue Gäste (client/controller/onboarding.ts): nur in der Lobby, nur Menschen – der TV zeigt „🎓 übt noch“.
+    // Der Spielstart wartet nicht darauf; verlässt der Raum die Lobby oder geht das Handy weg, ist das Flag weg.
+    socket.on('player:onboarding', (on: unknown) => {
+      const p = me();
+      if (!p || p.isBot || p.removed) return;
+      const want = on === true && this.phase === 'lobby' && p.connected;
+      if (!!p.onboarding === want) return;
+      p.onboarding = want;
+      this.changed();
+    });
+
     // Zuschauer-Emotes: generisch für alle Spiele (das Minispiel merkt davon nichts). Keine Abklingzeit, nur ein stiller
     // Spam-Schutz (höchstens 8 pro Sekunde und Spieler); der Server nimmt nur bekannte Kennungen an (`EMOTES`)
     socket.on('emote', (e: unknown) => {
@@ -610,6 +621,7 @@ export class Room {
       p.connected = false;
       p.socketId = null;
       p.disconnectedAt = Date.now();
+      p.onboarding = false;
       // Handy weg, während es auf HOCKE lag → Figur steht wieder auf
       this.stage.release(playerId);
       if (this.phase === 'lobby') {
@@ -1271,6 +1283,8 @@ export class Room {
     this.singleActive = false;
     this.arcadeActive = false;
     this.results = null;
+    // Wer vor dem Spiel noch übte, wurde vom Spielstart mitgenommen – kein altes „übt noch“ in der neuen Lobby
+    if (this.phase !== 'lobby') for (const p of this.players.values()) p.onboarding = false;
     this.phase = 'lobby';
     // Entfernte Spieler und Bots endgültig raus; Offline-Menschen bleiben (grau), bis ihre Frist abläuft
     for (const [id, p] of this.players) if (p.removed || (!p.connected && (p.isBot || this.lobbyExpired(p)))) this.players.delete(id);
@@ -1875,7 +1889,7 @@ export class Room {
     return {
       players: [...this.players.values()]
         .sort((a, b) => a.joinedAt - b.joinedAt)
-        .map(({ id, name, look, color, connected, isVip, disconnectedAt, removed, isBot }) => ({
+        .map(({ id, name, look, color, connected, isVip, disconnectedAt, removed, isBot, onboarding }) => ({
           id,
           name,
           look,
@@ -1885,6 +1899,7 @@ export class Room {
           ...(!connected && disconnectedAt ? { offlineMs: now - disconnectedAt } : {}),
           ...(removed ? { removed } : {}),
           ...(isBot ? { bot: true } : {}),
+          ...(onboarding && connected && this.phase === 'lobby' ? { onboarding: true } : {}),
         })),
       joinUrl: this.joinUrl,
       onlineUrl: this.onlineUrl,

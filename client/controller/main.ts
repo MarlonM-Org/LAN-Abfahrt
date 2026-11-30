@@ -70,6 +70,7 @@ import { initButtonHaptics } from './haptic';
 import { pickFunk } from './screens/funk';
 import { pickKugel, pickSkisprung, pickTeppich } from './screens/balance';
 import { pickBand } from './screens/band';
+import { onboardingScreen } from './onboarding';
 
 initZoomGuard();
 initButtonHaptics();
@@ -281,7 +282,8 @@ function pickScreen(): Screen {
 
   switch (s.phase) {
     case 'lobby':
-      return [`lobby-${vip}-${s.mode}-${s.mode === 'arcade' && s.arcadeVote ? 'vote' : ''}`, () => buildLobby(vip, () => ((store.editing = true), render()))];
+      // Erster Beitritt dieses Handys: erst die kurze Handy-Übung (onboarding.ts), sonst das Lobby-Menü
+      return onboardingScreen() ?? [`lobby-${vip}-${s.mode}-${s.mode === 'arcade' && s.arcadeVote ? 'vote' : ''}`, () => buildLobby(vip, () => ((store.editing = true), render()))];
     case 'board':
       return s.board ? withPrefix('b', pickBoard(s.board)) : ['wait', message('Warte ...')];
     case 'results':

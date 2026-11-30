@@ -33,7 +33,8 @@
     "test:siegerbuehne": "tsx scripts/test-siegerbuehne.ts",
     "test:parcours": "tsx scripts/test-parcours.ts",
     "test:uboot": "tsx scripts/test-uboot.ts",
-    "check:texte": "tsx scripts/check-texte.ts"
+    "check:texte": "tsx scripts/check-texte.ts",
+    "test:onboarding": "tsx scripts/test-onboarding.ts"
   },
   "dependencies": {
     "@fontsource/press-start-2p": "^5.3.0",

@@ -45,6 +45,8 @@ export interface PlayerPublic {
   removed?: boolean;
   /** Testspieler */
   bot?: boolean;
+  /** Macht gerade die Handy-Übung für neue Gäste (Onboarding, `player:onboarding`, nur in der Lobby) – TV zeigt „🎓 übt noch“ */
+  onboarding?: boolean;
 }
 
 export type Team = 'A' | 'B';

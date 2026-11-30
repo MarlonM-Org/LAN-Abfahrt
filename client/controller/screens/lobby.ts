@@ -7,6 +7,7 @@ import { lobbyPlayerList } from '../players';
 import { BOT_SKILLS, BOT_SKILL_LABEL } from '../../../shared/players';
 import { loadFavorites, toggleFavorite } from '../../favorites';
 import { sessionPanel } from './leaderboard';
+import { onboardingButton } from '../onboarding';
 
 /** VIP-Schalter im Party-Modus: auch lange Minispiele (> 4 min) aufs Brett – bleibt bis zum Neuladen */
 let partyLongGames = false;
@@ -354,6 +355,8 @@ export function buildLobby(vip: boolean, onEdit: () => void) {
     });
   });
   q(root, '[data-act=edit]').addEventListener('click', onEdit);
+  // Handy-Übung für neue Gäste jederzeit wieder (onboarding.ts)
+  q(root, '[data-act=edit]').after(onboardingButton());
   app.append(root);
 
   return () => {
