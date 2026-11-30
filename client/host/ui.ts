@@ -6,7 +6,7 @@ import { say } from './speech';
 import { Pix } from '../art/pix';
 import { panelPix, tagPix } from '../art/objects';
 import { symbolsOn } from '../../shared/farbsicht';
-import { checkImage, colorIndexByName, colorIndexOf, markImage, symbolImage } from './farbsicht';
+import { checkImage, colorDotImage, colorIndexByName, colorIndexOf, markImage, symbolImage } from './farbsicht';
 
 export const INK = '#3d2414';
 export const LIGHT = '#fff4d6';
@@ -86,14 +86,19 @@ export function fitText<T extends Phaser.GameObjects.Text>(t: T, maxW: number, m
  * Namensschild unter Figuren. Ohne „Bot “-Präfix; mit `maxW` wird das Schild höchstens so
  * breit und die Schrift schrumpft auf die Schildbreite statt abgeschnitten zu werden.
  */
-export function nameTag(scene: Phaser.Scene, x: number, y: number, name: string, color = INK, maxW?: number) {
+/**
+ * Namensschild. `swatch` = Farb-Index des Spielers: dann steht links immer seine Farbe (Farbquadrat, im Farbmodus das
+ * Symbol) – z. B. in der Lobby, damit man die Spielerfarben und den Farbmodus schon dort sieht.
+ */
+export function nameTag(scene: Phaser.Scene, x: number, y: number, name: string, color = INK, maxW?: number, swatch?: number) {
   const nm = tagName(name);
-  // Farbsicht-Modus: Spieler-Symbol links im Schild, rechts ✓ bei „fertig“ (grüne Schrift) bzw. ◀ bei
+  // Farbmodus: Spieler-Symbol links im Schild, rechts ✓ bei „fertig“ (grüne Schrift) bzw. ◀ bei
   // hervorgehobenen Namen (rote Schrift: am Zug, Busfahrer, Funker …) – Farbe nie allein
-  const sym = symbolsOn() ? colorIndexByName(name) : -1;
+  const dot = swatch !== undefined && swatch >= 0 && !symbolsOn() ? swatch : -1;
+  const sym = !symbolsOn() ? -1 : swatch !== undefined && swatch >= 0 ? swatch : colorIndexByName(name);
   const done = symbolsOn() && color === GREEN_INK;
   const hot = symbolsOn() && color === RED_INK;
-  const left = sym >= 0 ? 8 : 0;
+  const left = sym >= 0 || dot >= 0 ? 8 : 0;
   const right = done || hot ? 8 : 0;
   const natural = Math.max(20, nm.length * 8 + 6 + left + right);
   const w = maxW ? Math.max(20, Math.min(natural, Math.floor(maxW))) : natural;
@@ -107,6 +112,7 @@ export function nameTag(scene: Phaser.Scene, x: number, y: number, name: string,
   }
   c.add(t);
   if (sym >= 0) c.add(symbolImage(scene, sym, -w / 2 + 5.5, 5.5, 7));
+  else if (dot >= 0) c.add(colorDotImage(scene, dot, -w / 2 + 5.5, 5.5, 6));
   if (done) c.add(checkImage(scene, w / 2 - 5.5, 5.5, 7));
   if (hot) c.add(markImage(scene, w / 2 - 5.5, 5.5, 7));
   return c;

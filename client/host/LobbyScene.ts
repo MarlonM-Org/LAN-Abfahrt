@@ -338,7 +338,7 @@ export class LobbyScene extends Phaser.Scene {
       this.playerLayer.add(f);
       // Macht am Handy gerade die Handy-Übung → Sprechblase mit Doktorhut + „übt noch“ (onboardingBadge.ts)
       if (p.onboarding) addOnboardingBadge(this, f, 2);
-      this.playerLayer.add(nameTag(this, x, y + 4, p.name.slice(0, 8)));
+      this.playerLayer.add(nameTag(this, x, y + 4, p.name.slice(0, 8), undefined, undefined, p.color));
       if (p.isVip) this.playerLayer.add(this.crown(x, y - 59));
       // Offline: grau + Hinweis (nach ein paar Minuten fliegt er automatisch raus)
       if (!p.connected) this.playerLayer.add(txt(this, x, y + 19, offMin(p) ? `offline ${offMin(p)}m` : 'offline', { color: '#ff8aa8' }));
@@ -378,7 +378,7 @@ export class LobbyScene extends Phaser.Scene {
       const y = prev?.y ?? f?.[1] ?? slots[i].y;
       const fig = figure(this, p.look, x, y, LOBBY.SCALE).setDepth(200 + y);
       if (p.onboarding) addOnboardingBadge(this, fig, LOBBY.SCALE);
-      const tag = nameTag(this, x, y + 2, p.name.slice(0, 8), undefined, tagW).setDepth(340 + y / 10);
+      const tag = nameTag(this, x, y + 2, p.name.slice(0, 8), undefined, tagW, p.color).setDepth(340 + y / 10);
       const board = (tag.list[0] as Phaser.GameObjects.Image).width;
       let ptsW = 0;
       if (scores && n <= 6 && p.connected) {
@@ -388,7 +388,7 @@ export class LobbyScene extends Phaser.Scene {
         tag.add(pts);
         ptsW = pts.width + 2;
       }
-      const short = nameTag(this, x, y + 2, tagName(p.name).charAt(0).toUpperCase()).setDepth(340 + y / 10).setVisible(false);
+      const short = nameTag(this, x, y + 2, tagName(p.name).charAt(0).toUpperCase(), undefined, undefined, p.color).setDepth(340 + y / 10).setVisible(false);
       if (!p.connected) {
         fig.setAlpha(0.4);
         tag.setAlpha(0.6);

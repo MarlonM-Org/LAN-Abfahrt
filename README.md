@@ -350,7 +350,7 @@ Der Ton läuft nur am Laptop/TV. Drei Quellen (`server/liederton.ts`), alles wei
 | Spiel wählen | `A` | Arcade-Auswahl mit allen Spielen (Icons, Spielerzahl, Stimmen), sortierbar: Getestet zuerst · A–Z · Kategorien, ☆ bzw. `F` = Favorit (steht oben). Klick oder Pfeiltasten + `Enter` startet, `Esc`/`A` schließt; „Zufall“ und „Meiste Stimmen“. Ausgegraut = passt nicht zur Spielerzahl (nur in der Lobby) |
 | Spieler (P) | `P` | Spielerliste mit online/offline, einzelne Spieler oder „Alle entfernen“ (auch während eines Spiels); darunter aufklappbar „Gespeicherte Profile“ mit „Profil löschen“. Ist jemand offline, steht der Knopf rot mit Anzahl da |
 | – | `M` | Musik-Menü am TV |
-| Farbsicht (F) | `F` | Farbsicht-Modus für alle weiterschalten: Normal → Deuteranopie → Protanopie → Tritanopie → Hoher Kontrast (siehe unten) |
+| Farbmodus (F) | `F` | Farbmodus für alle weiterschalten: Normal → Deuteranopie → Protanopie → Tritanopie → Hoher Kontrast (siehe unten) |
 
 Der Server nimmt diese Befehle **nur von Verbindungen an, die vom Laptop selbst kommen** (`127.0.0.1` / `::1`) und nicht über den Online-Tunnel laufen (der kommt zwar auch von localhost, setzt aber Proxy-Header wie `Cf-Connecting-Ip`). Öffnet jemand `tv.html` am Handy, über die LAN-IP, die HTTPS-Domain oder den Online-Link, gibt es kein Overlay und keine Befehle – deshalb die TV-Ansicht am Laptop immer über `localhost` öffnen.
 
@@ -383,9 +383,9 @@ Bild im Bild: Ein Ringpuffer nimmt das TV-Bild klein auf (12 Bilder/s, 9 s, `Pip
 
 **Best of:** Jede Wiederholung wird nebenbei als kleine Bildfolge (WebP, ~1 MB, höchstens 18 im Speicher der TV-Seite) mit einer Wertung gespeichert (Fotofinish > Überholen auf der Linie > letzter K.O. > Selbsttreffer > …). Vor der Siegerehrung einer **Party** bzw. eines **Turniers** laufen automatisch die 5 besten Momente daraus („PLATZ 5 … PLATZ 1“, ab 2 Clips), am Ende des Abends am Laptop mit **H**. Ein Neuladen der TV-Seite leert die Sammlung.
 
-## Farbsicht-Modus (Farbenblind-Modus)
+## Farbmodus (Farbenblind-Modus)
 
-Für Mitspieler mit Farbsehschwäche: Der **VIP** stellt den Modus am Handy in der Lobby ein (Panel „Farbsicht“ → „Fernseher (gilt für alle)“), am Laptop schaltet **`F`** weiter. Der Modus wird in `data/farbsicht.json` gemerkt.
+Für Mitspieler mit Farbsehschwäche: Der **VIP** stellt den Modus am Handy in der Lobby ein (Panel „Farbmodus“ → „Fernseher (gilt für alle)“), am Laptop schaltet **`F`** weiter. Der Modus wird in `data/farbsicht.json` gemerkt.
 
 | Modus | für | Was passiert |
 | --- | --- | --- |

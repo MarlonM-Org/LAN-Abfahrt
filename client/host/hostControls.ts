@@ -80,11 +80,11 @@ export function installHostControls(socket: Socket) {
       <button data-cmd="menu" tabindex="-1" hidden>Anderes Spiel (A)</button>
       <button data-cmd="board" tabindex="-1">Leaderboard (L)</button>
       <button data-cmd="resetSession" tabindex="-1">Leaderboard zurücksetzen</button>
-      <button data-cmd="colorMode" tabindex="-1" title="Farbsicht-Modus für alle: andere Spielerfarben + Symbole (Rot-Grün, Blau-Gelb, Hoher Kontrast)">Farbsicht (F)</button>
+      <button data-cmd="colorMode" tabindex="-1" title="Farbmodus für alle: andere Spielerfarben + Symbole (Rot-Grün, Blau-Gelb, Hoher Kontrast)">Farbmodus (F)</button>
       <button data-local="bestof" tabindex="-1" title="Die 5 besten Wiederholungen des Abends (Taste H)">Best of (H)</button>
       <button data-local="hd" tabindex="-1" title="Render-Auflösung: ×2 = 960 × 540 (glattere Bewegung, Welt bleibt 480 × 270) – lädt die TV-Seite neu">Auflösung ×${hdFactor()}</button>
     </div>
-    <div class="hc-keys">Leertaste = Steuerung auf/zu · P = Spieler · M = Musik · Esc 2× = abbrechen · Enter = weiter / jetzt starten / nochmal / Wiederholung überspringen · S = überspringen · A = Spiel wählen · L = Leaderboard · H = Best of · F = Farbsicht</div>
+    <div class="hc-keys">Leertaste = Steuerung auf/zu · P = Spieler · M = Musik · Esc 2× = abbrechen · Enter = weiter / jetzt starten / nochmal / Wiederholung überspringen · S = überspringen · A = Spiel wählen · L = Leaderboard · H = Best of · F = Farbmodus</div>
     <div class="hc-msg"></div>
   `;
   // Knopf zum Öffnen (oben links: in der Lobby immer, im Spiel kurz nach einer Mausbewegung; nie, solange die Steuerung
