@@ -8,7 +8,7 @@
  *   npm run bots -- 8 --party --rounds=5 → große Party mit 5 Runden (ohne Zeitbudget)
  *   npm run bots -- 4 --party --pool=action → Minispiel-Pool: alle | action | kopf | favoriten | getestet
  *   npm run bots -- 8 --party --resume   → gespeicherte Party (data/party.json) fortsetzen, z. B. nach Server-Neustart
- *   npm run bots -- 4 --game=murder → Bot startet direkt ein Einzelspiel (z. B. flunky, sprint, descent, wrap, nhie, hilo, bomb, kingscup, kurve, arena, bowling, enten, ttt, verstecken, parcours, kart, fangen, geist, grill, boule, sumo, kopfball, kopfkorb, tourist, sprueche, werwolf, wolfrunde, pixel, bogen, darts, golf, autoball, wpistole, zauber, angeln, koffer, suess, spion, umzug, wackel, werwars …, maexchen, skisprung, teppich, kugel, uboot, drache)
+ *   npm run bots -- 4 --game=murder → Bot startet direkt ein Einzelspiel (z. B. flunky, sprint, descent, wrap, nhie, hilo, bomb, kingscup, kurve, arena, bowling, enten, ttt, verstecken, parcours, kart, fangen, geist, grill, boule, sumo, kopfball, kopfkorb, tourist, sprueche, werwolf, wolfrunde, pixel, bogen, darts, golf, autoball, wpistole, zauber, angeln, koffer, suess, spion, umzug, wackel, werwars …, maexchen, skisprung, teppich, kugel, uboot, drache, geheimcode, entschaerfer, blitz)
  *   npm run bots -- 4 --game=kart --nochmal=2 → danach zweimal „Nochmal“ (Leaderboard des Abends zählt weiter)
  *   npm run bots -- 6 --game=kart --kartview=phone → alle fahren „am Handy“, der TV zeigt die Draufsicht mit Regie-Kamera
  *   npm run bots -- 2 --date        → zwei Bots spielen die komplette Date Night

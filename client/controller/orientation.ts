@@ -68,8 +68,11 @@ let pseudoWanted = (() => {
   }
 })();
 let pseudoOn = false;
+/** Außerhalb eines Spiels verlangt ein Screen quer (Handy-Übung „quer halten“, onboarding.ts): Lock + Pseudo-Quer wie im Spiel, aber nie ein Overlay */
+let lobbyLand = false;
 
-function setPseudoWanted(on: boolean) {
+/** Pseudo-Quer an/aus – „Trotzdem spielen 🔄“ im Overlay bzw. in der Handy-Übung; bleibt gespeichert */
+export function setPseudoWanted(on: boolean) {
   pseudoWanted = on;
   try {
     if (on) localStorage.setItem(LS.pseudoLand, '1');
@@ -82,7 +85,7 @@ function setPseudoWanted(on: boolean) {
 
 /** Pseudo-Quer greift nur, wenn ein Quer-Spiel aktiv ist und das Handy tatsächlich hochkant liegt */
 function wantPseudo() {
-  return pseudoWanted && nag && want === 'landscape' && deviceOrient() === 'portrait' && !orientExempt() && !inputFocused();
+  return pseudoWanted && (nag || lobbyLand) && want === 'landscape' && deviceOrient() === 'portrait' && !orientExempt() && !inputFocused();
 }
 
 /**
@@ -122,6 +125,7 @@ export function syncOrientation(screenT: Screen) {
       allowedFor = null;
     }
     want = override ?? MINI_INFO[k].orientation;
+    lobbyLand = false;
     nag = !PASSIVE.test(key) && !['outdated', 'error', 'offline', 'joining', 'kicked'].includes(key);
     if (cardKind !== k) {
       cardKind = k;
@@ -130,8 +134,9 @@ export function syncOrientation(screenT: Screen) {
       cardHolding = false;
     }
   } else {
-    // Lobby, Brett, Ergebnis, Story: hochkant (nur Android-Lock), nie ein Overlay
-    want = s && store.joined ? 'portrait' : 'any';
+    // Lobby, Brett, Ergebnis, Story: hochkant (nur Android-Lock), nie ein Overlay – außer ein Screen will es anders (Handy-Übung)
+    want = override ?? (s && store.joined ? 'portrait' : 'any');
+    lobbyLand = want === 'landscape';
     nag = false;
     kind = null;
     cardKind = null;

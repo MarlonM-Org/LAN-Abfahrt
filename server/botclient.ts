@@ -65,12 +65,16 @@ import { sektBot } from './sektbot';
 import { bandBot } from './bandbot';
 import { rhythmusBot } from './rhythmusbot';
 import { malerBot } from './malerbot';
+import { geheimcodeBot } from './geheimcodebot';
 import { kopfBot } from './kopfbot';
 import { ubootBot } from './ubootbot';
 import { auktionBot } from './auktionbot';
 import { dracheBot } from './drachebot';
 import { stirnBot } from './stirnbot';
+import { entschaerferBot } from './entschaerferbot';
+import { blitzBot } from './blitzbot';
 import { type BotSkill, asBotSkill } from '../shared/players';
+import { LOBBY, LOBBY_CABINET_X } from '../shared/lobby';
 
 export interface BotOptions {
   url: string;
@@ -195,6 +199,8 @@ export class Bot {
   private quipDone = new Set<string>();
   /** Geisterjagd: Gedächtnis gegen Festhängen an Möbeln */
   private gj = { px: 0, py: 0, checkAt: 0, jitterUntil: 0, jx: 0, jy: 0 };
+  /** Lobby-Halle: wohin der Bot gerade schlendert, wann er wieder losgeht, was er zuletzt am Stick gesendet hat */
+  private lw = { next: 0, target: null as { x: number; y: number } | null, until: 0, sent: '0,0', sentAt: 0 };
 
   constructor(
     public name: string,
@@ -796,9 +802,57 @@ export class Bot {
     }
   }
 
+  /**
+   * Lobby-Halle (Arcade): ab und zu zu einem Automaten schlendern (dort zählt das als Stimme, wenn „Alle dürfen wählen“
+   * an ist) oder ein Stück durch den Gang – mit dem Stick wie ein Mensch, manchmal ein Hüpfer bei der Ankunft.
+   */
+  private lobbyStroll(s: GameState) {
+    const me = s.phase === 'lobby' ? s.lobby?.walk?.figs[this.id] : undefined;
+    const now = Date.now();
+    if (!me) {
+      this.lw.target = null;
+      this.lw.next = 0;
+      this.lw.sent = '0,0';
+      return;
+    }
+    if (!this.lw.next) this.lw.next = now + rand(2500, 9000);
+    if (!this.lw.target) {
+      if (now < this.lw.next) return;
+      const cab = LOBBY_CABINET_X[Math.floor(Math.random() * LOBBY_CABINET_X.length)];
+      this.lw.target =
+        Math.random() < 0.7
+          ? { x: cab + rand(-6, 6), y: LOBBY.Y_MIN + rand(0, 3) }
+          : { x: rand(LOBBY.X_MIN + 6, LOBBY.X_MAX - 6), y: rand(LOBBY.ZONE_Y + 3, LOBBY.Y_MAX) };
+      this.lw.until = now + 7000;
+    }
+    const dx = this.lw.target.x - me[0];
+    const dy = this.lw.target.y - me[1];
+    let x = 0;
+    let y = 0;
+    if (Math.hypot(dx, dy) < 1.5 || now > this.lw.until) {
+      this.lw.target = null;
+      this.lw.next = now + rand(6000, 18000);
+      if (Math.random() < 0.3) this.socket.emit('lobby:hop');
+    } else {
+      const sx = dx / 25;
+      const sy = dy / 6;
+      const m = Math.max(1, Math.hypot(sx, sy));
+      x = Math.round((sx / m) * 10) / 10;
+      y = Math.round((sy / m) * 10) / 10;
+    }
+    const key = `${x},${y}`;
+    // Wie der Stick am Handy: Änderungen sofort, beim Halten alle 250 ms erneut
+    if (key !== this.lw.sent || ((x || y) && now - this.lw.sentAt > 250)) {
+      this.lw.sent = key;
+      this.lw.sentAt = now;
+      this.socket.emit('lobby:move', { x, y });
+    }
+  }
+
   react(s: GameState) {
     if (!this.id) return;
     if (s.phase === 'lobby') this.boardSeen.clear();
+    this.lobbyStroll(s);
     const me = s.players.find((p) => p.id === this.id);
     const tag = s.phase === 'mini' ? `mini:${s.mini?.kind}` : s.phase;
     if (s.phase !== this.lastPhase) {
@@ -1538,6 +1592,9 @@ export class Bot {
     if (m.kind === 'maler') malerBot(this, m.state);
     if (m.kind === 'auktion') auktionBot(this, m.state);
     if (m.kind === 'stirn') stirnBot(this, m.state, !!me?.isVip);
+    if (m.kind === 'geheimcode') geheimcodeBot(this, m.state);
+    if (m.kind === 'entschaerfer') entschaerferBot(this, m.state);
+    if (m.kind === 'blitz') blitzBot(this, m.state, this.human.miss);
 
     if (m.kind === 'murder') {
       const ms = m.state;

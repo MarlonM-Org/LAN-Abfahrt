@@ -24,6 +24,9 @@ import type { UbootPrivate, UbootState } from './uboot';
 import type { AuktionPrivate, AuktionState } from './auktion';
 import type { DracheState } from './drache';
 import type { StirnPrivate, StirnState } from './stirn';
+import type { GcPrivate, GcState } from './geheimcode';
+import type { EntPrivate, EntState } from './entschaerfer';
+import type { BlitzState } from './blitz';
 
 export interface Look {
   skin: number;
@@ -48,6 +51,8 @@ export interface PlayerPublic {
   removed?: boolean;
   /** Testspieler */
   bot?: boolean;
+  /** Macht gerade die Handy-Übung für neue Gäste (Onboarding, `player:onboarding`, nur in der Lobby) – TV zeigt „🎓 übt noch“ */
+  onboarding?: boolean;
 }
 
 export type Team = 'A' | 'B';
@@ -112,7 +117,10 @@ export type MiniKind =
   | 'uboot'
   | 'auktion'
   | 'drache'
-  | 'stirn';
+  | 'stirn'
+  | 'geheimcode'
+  | 'entschaerfer'
+  | 'blitz';
 
 export type GameMode = 'party' | 'date' | 'drink' | 'arcade' | 'turnier';
 
@@ -2472,7 +2480,10 @@ export type MiniSnapshot =
   | { kind: 'uboot'; state: UbootState }
   | { kind: 'auktion'; state: AuktionState }
   | { kind: 'drache'; state: DracheState }
-  | { kind: 'stirn'; state: StirnState };
+  | { kind: 'stirn'; state: StirnState }
+  | { kind: 'geheimcode'; state: GcState }
+  | { kind: 'entschaerfer'; state: EntState }
+  | { kind: 'blitz'; state: BlitzState };
 
 /**
  * Selten wechselnde Daten (Spielerliste, Leaderboards, Beitritts-Link, Zähler).
@@ -2542,6 +2553,8 @@ export interface GameLive {
   inGame?: string[] | null;
   /** Arcade: „Alle dürfen wählen“ – Stimmen der Spieler für das nächste Spiel (null = aus) */
   arcadeVote?: ArcadeVoteState | null;
+  /** Lobby-Halle (nur Phase `lobby`): Spiele auf den Automaten, Rampenlicht, im Arcade-Modus die laufenden Figuren */
+  lobby?: import('./lobby').LobbyHallState | null;
   /** Kann der VIP (bzw. der Laptop) gerade etwas überspringen? (Zug, Phase, Info-Screen) – sonst null */
   skippable?: SkipInfo | null;
   /** Ergebnis eines Einzelspiels: „Nochmal“ möglich? (null = kein Einzelspiel bzw. nicht im Ergebnis) */
@@ -2668,6 +2681,8 @@ export type PrivateState =
   | { kind: 'uboot'; state: UbootPrivate }
   | { kind: 'auktion'; state: AuktionPrivate }
   | { kind: 'stirn'; state: StirnPrivate }
+  | { kind: 'geheimcode'; state: GcPrivate }
+  | { kind: 'entschaerfer'; state: EntPrivate }
   | { kind: 'board'; state: BoardPrivate }
   | null;
 

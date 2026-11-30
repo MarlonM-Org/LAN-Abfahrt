@@ -11,6 +11,7 @@ import { activeColorMode, symbolSvg, symbolsOn } from '../../shared/farbsicht';
 import { bus, getState, metaReceivedAt } from './store';
 import { isMusicMenuOpen } from './musicMenu';
 import { say as speak } from './speech';
+import { PROFILES_CSS, mountProfiles } from './profilesPanel';
 
 /** So lange bleibt der Knopf nach einer Mausbewegung sichtbar (im Spiel) */
 const PEEK_MS = 3500;
@@ -42,7 +43,7 @@ const CSS = `
 
 export function initPlayersPanel(socket: Socket) {
   const style = document.createElement('style');
-  style.textContent = CSS;
+  style.textContent = CSS + PROFILES_CSS;
   document.head.append(style);
 
   const toggle = document.createElement('button');
@@ -54,6 +55,7 @@ export function initPlayersPanel(socket: Socket) {
     <h3><span>Spieler</span><span class="hint">P = schließen</span></h3>
     <div class="list"></div>
     <div class="foot"><button data-act="all">Alle entfernen</button><span class="hint">Entfernte können per QR-Code neu beitreten.</span></div>
+    <div class="profiles"></div>
     <div class="msg"></div>`;
   document.body.append(toggle, panel);
   const list = panel.querySelector('.list') as HTMLElement;
@@ -94,6 +96,8 @@ export function initPlayersPanel(socket: Socket) {
     });
   };
   confirmBtn(allBtn, 'Alle entfernen', () => socket.emit('host:kickAll', result('# Spieler entfernt.')));
+  // Gespeicherte Spieler-Profile (aufklappbar, „Profil löschen“ nur am Laptop) – client/host/profilesPanel.ts
+  mountProfiles(panel.querySelector('.profiles') as HTMLElement, socket, { confirmBtn, say, local: () => local });
 
   const visible = (s: GameState | null): PlayerPublic[] => s?.players.filter((p) => !p.removed) ?? [];
   const offMs = (p: PlayerPublic) => (p.offlineMs ?? 0) + (performance.now() - metaReceivedAt());

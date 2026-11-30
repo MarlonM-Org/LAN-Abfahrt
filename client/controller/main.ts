@@ -4,6 +4,7 @@ import { type Screen, LS, app, el, kartViewPref, me, message, socket, store, toa
 import { startTimeSync } from '../timesync';
 import { knownKind, watchServerVersion } from '../version';
 import { buildEdit, buildLobby } from './screens/lobby';
+import { buildLobbyWalk, lobbyTab } from './screens/lobbyWalk';
 import { pickBoard } from './screens/board';
 import { pickResults } from './screens/results';
 import { pickFlunky } from './screens/flunky';
@@ -62,6 +63,9 @@ import { pickUboot } from './screens/uboot';
 import { pickAuktion } from './screens/auktion';
 import { pickDrache } from './screens/drache';
 import { pickStirn } from './screens/stirn';
+import { pickGeheimcode } from './screens/geheimcode';
+import { pickEntschaerfer } from './screens/entschaerfer';
+import { pickBlitz } from './screens/blitz';
 import { pickIntro } from './screens/intro';
 import { WARM_PREFIX, pickWarmup, syncWarmup } from './warmup';
 import { buildKicked, initVipPlayersButton } from './players';
@@ -73,6 +77,7 @@ import { initButtonHaptics } from './haptic';
 import { pickFunk } from './screens/funk';
 import { pickKugel, pickSkisprung, pickTeppich } from './screens/balance';
 import { pickBand } from './screens/band';
+import { onboardingScreen } from './onboarding';
 import { remapSnapshotColors } from '../../shared/farbsicht';
 import { syncPhoneColorMode } from './farbsicht';
 
@@ -293,7 +298,12 @@ function pickScreen(): Screen {
 
   switch (s.phase) {
     case 'lobby':
-      return [`lobby-${vip}-${s.mode}-${s.mode === 'arcade' && s.arcadeVote ? 'vote' : ''}`, () => buildLobby(vip, () => ((store.editing = true), render()))];
+      // Erster Beitritt dieses Handys: erst die kurze Handy-Übung (onboarding.ts), sonst das Lobby-Menü
+      const ob = onboardingScreen();
+      if (ob) return ob;
+      // Arcade: Reiter „🕹️ Laufen“ – eigene Figur in der Halle am TV (vor einem Automaten stehen = Stimme)
+      if (lobbyTab(vip) === 'walk') return [`lobby-walk-${vip}`, () => buildLobbyWalk(vip, render)];
+      return [`lobby-${vip}-${s.mode}-${s.mode === 'arcade' && s.arcadeVote ? 'vote' : ''}`, () => buildLobby(vip, () => ((store.editing = true), render()), render)];
     case 'board':
       return s.board ? withPrefix('b', pickBoard(s.board)) : ['wait', message('Warte ...')];
     case 'results':
@@ -459,6 +469,12 @@ function pickMini(m: MiniSnapshot, vip: boolean): Screen {
       return pickDrache(m.state);
     case 'stirn':
       return pickStirn(m.state, vip);
+    case 'geheimcode':
+      return pickGeheimcode(m.state);
+    case 'entschaerfer':
+      return pickEntschaerfer(m.state);
+    case 'blitz':
+      return pickBlitz(m.state);
   }
   return outdatedScreen();
 }
