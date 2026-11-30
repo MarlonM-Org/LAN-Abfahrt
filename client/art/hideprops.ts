@@ -29,24 +29,36 @@ function suitcase(v: number): Pix {
   return p;
 }
 
-function cooler(v: number): Pix {
+function woodbox(v: number): Pix {
   const p = new Pix(18, 14);
-  const c = v ? '#e04a3f' : '#3f8fe0';
-  p.rect(5, 1, 8, 2, '#d8d2c4');
-  p.rect(1, 3, 16, 4, C.white).hline(1, 6, 16, '#d8d2c4');
-  p.rect(1, 7, 16, 6, c).hline(1, 12, 16, shade(c, 0.7));
-  p.rect(7, 8, 4, 2, shade(c, 1.3));
+  const w = v ? '#c98a4b' : '#d9a566';
+  const dk = shade(w, 0.7);
+  // Latten (oben hell, unten dunkel), Fugen dazwischen
+  p.rect(1, 1, 16, 12, w);
+  p.hline(1, 1, 16, shade(w, 1.2)).hline(1, 12, 16, dk);
+  p.hline(1, 5, 16, dk).hline(1, 9, 16, dk);
+  // Leisten an den Seiten + Nägel
+  p.vline(1, 1, 12, dk).vline(16, 1, 12, dk).vline(2, 1, 12, shade(w, 0.85)).vline(15, 1, 12, shade(w, 0.85));
+  p.px(1, 3, '#5a5a66').px(16, 3, '#5a5a66').px(1, 7, '#5a5a66').px(16, 7, '#5a5a66');
+  // Maserung
+  p.hline(5, 3, 3, shade(w, 0.88)).hline(10, 7, 4, shade(w, 0.88)).hline(6, 10, 3, shade(w, 0.88));
   p.outline(C.outline);
   return p;
 }
 
-function pineapple(): Pix {
+function pumpkin(): Pix {
   const p = new Pix(10, 17);
-  p.map(2, 1, ['.g..g.', '.gggg.', 'ggggg.', '.ggg..', '..g...'], { g: C.leafLight });
-  p.ellipse(5, 11, 3.6, 4.6, '#e9b43a');
+  const o = '#e8812a';
+  // Stiel
+  p.rect(4, 4, 2, 3, '#4f7a2f').px(6, 5, '#4f7a2f').px(3, 6, C.leafLight).px(6, 6, C.leafLight);
+  // Körper mit Rippen
+  p.ellipse(5, 11, 4.6, 4.6, o);
   p.overlayOn(() => {
-    for (let y = 6; y < 17; y += 2) for (let x = (y / 2) % 2 ? 2 : 3; x < 9; x += 2) p.px(x, y, '#b9802a');
-    p.px(3, 8, '#ffe08a').px(4, 7, '#ffe08a');
+    p.vline(5, 7, 9, shade(o, 0.75));
+    p.vline(2, 8, 7, shade(o, 0.85));
+    p.vline(8, 8, 7, shade(o, 0.85));
+    p.px(3, 8, '#ffc27a').px(3, 9, '#ffc27a');
+    p.hline(2, 15, 6, shade(o, 0.7));
   });
   p.outline(C.outline);
   return p;
@@ -147,8 +159,8 @@ export function hideProp(t: PropType, v: number): Pix {
     case 'crate': return crate();
     case 'lamp': return lamp(v);
     case 'suitcase': return suitcase(v);
-    case 'cooler': return cooler(v);
-    case 'pineapple': return pineapple();
+    case 'woodbox': return woodbox(v);
+    case 'pumpkin': return pumpkin();
     case 'bench': return bench(BENCH[v % BENCH.length]);
     case 'tree': return appleTree(v);
     case 'barrow': return barrow();
