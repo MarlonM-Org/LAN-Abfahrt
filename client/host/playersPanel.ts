@@ -1,5 +1,6 @@
 /**
- * TV/Laptop: Panel „Spieler“ (Knopf oben links oder Taste P).
+ * TV/Laptop: Panel „Spieler“ (Knopf „Spieler (P)“ in der Laptop-Steuerung oben links oder Taste P).
+ * Eigener Knopf oben links nur noch als Warnung in der Lobby, wenn jemand offline ist (und die Steuerung gerade zu ist).
  * Zeigt alle Spieler mit Online/Offline-Status und erlaubt, einzelne oder alle zu entfernen.
  * Eigenständiges DOM (über dem Phaser-Canvas) – der Server nimmt die Befehle nur von
  * Loopback-Verbindungen an (TV-Ansicht direkt am Laptop über http://localhost:…/tv.html).
@@ -13,15 +14,16 @@ import { isMusicMenuOpen } from './musicMenu';
 import { say as speak } from './speech';
 import { PROFILES_CSS, mountProfiles } from './profilesPanel';
 
-/** So lange bleibt der Knopf nach einer Mausbewegung sichtbar (im Spiel) */
-const PEEK_MS = 3500;
+/** Steuerung der Laptop-Steuerung (`hostControls.ts`): Panel auf/zu, Zustand und Knopf-Text */
+let api: { open: () => boolean; setOpen: (open: boolean) => void; label: () => { text: string; warn: boolean } } | null = null;
+export const playersPanelOpen = () => api?.open() ?? false;
+export const togglePlayersPanel = () => api?.setOpen(!api.open());
+export const playersLabel = () => api?.label() ?? { text: 'Spieler (P)', warn: false };
 
 const CSS = `
-#pl-toggle { position: fixed; left: 2vh; top: 2vh; z-index: 20; padding: 0.8vh 1.2vh; font: 1.2vh 'Press Start 2P', monospace; color: #3d2414; background: #f7e4b5; border: 0.4vh solid #8d5629; box-shadow: 0 0 0 0.25vh #2d1b12; cursor: pointer; opacity: 0.35; }
-#pl-toggle:hover, #pl-toggle.warn { opacity: 1; }
-#pl-toggle.away { display: none; }
-#pl-toggle.warn { color: #a8342a; }
-#pl-panel { position: fixed; left: 2vh; top: 7vh; z-index: 21; width: min(62vh, 90vw); max-height: 86vh; overflow: auto; padding: 2vh; font: 1.4vh 'Press Start 2P', monospace; line-height: 1.6; color: #3d2414; background: #f7e4b5; border: 0.5vh solid #8d5629; box-shadow: 0 0 0 0.3vh #2d1b12, 0 1vh 0 rgba(0,0,0,0.3); }
+#pl-toggle { position: fixed; left: 2vh; top: 2vh; z-index: 20; padding: 0.8vh 1.2vh; font: 1.2vh 'Press Start 2P', monospace; color: #a8342a; background: #f7e4b5; border: 0.4vh solid #8d5629; box-shadow: 0 0 0 0.25vh #2d1b12; cursor: pointer; }
+#pl-toggle.away, body:has(#host-ctl.show) #pl-toggle { display: none; }
+#pl-panel { position: fixed; left: 2vh; top: 2vh; z-index: 21; width: min(62vh, 90vw); max-height: 86vh; overflow: auto; padding: 2vh; font: 1.4vh 'Press Start 2P', monospace; line-height: 1.6; color: #3d2414; background: #f7e4b5; border: 0.5vh solid #8d5629; box-shadow: 0 0 0 0.3vh #2d1b12, 0 1vh 0 rgba(0,0,0,0.3); }
 #pl-panel[hidden] { display: none; }
 #pl-panel h3 { margin: 0 0 1.4vh; font-size: 1.8vh; color: #a8342a; display: flex; justify-content: space-between; align-items: center; }
 #pl-panel .row { display: flex; align-items: center; gap: 1.2vh; padding: 0.8vh 1vh; margin-bottom: 0.8vh; background: #fff6dc; border: 0.3vh solid #e6c88a; }
@@ -64,7 +66,6 @@ export function initPlayersPanel(socket: Socket) {
 
   let local = true;
   let key = '';
-  let lastMouse = -Infinity;
 
 
   // Der Server sagt nach 'host:hello', ob diese TV-Seite am Laptop selbst läuft (Loopback)
@@ -107,10 +108,9 @@ export function initPlayersPanel(socket: Socket) {
     const players = visible(getState());
     const offline = players.filter((p) => !p.connected).length;
     toggle.textContent = offline ? `Spieler · ${offline} offline (P)` : 'Spieler (P)';
-    toggle.classList.toggle('warn', offline > 0);
-    // Nie über dem HUD eines Spiels: nur in der Lobby, bei offenem Panel oder kurz nach einer Mausbewegung
+    // Sonst steckt „Spieler (P)“ in der Laptop-Steuerung – hier nur die Warnung in der Lobby, nie über dem HUD eines Spiels
     const lobby = (getState()?.phase ?? 'lobby') === 'lobby';
-    toggle.classList.toggle('away', !lobby && panel.hidden && performance.now() - lastMouse > PEEK_MS);
+    toggle.classList.toggle('away', !lobby || !offline || !panel.hidden);
     if (panel.hidden) return;
     const k = `${local}|${activeColorMode()}|${players.map((p) => `${p.id}${p.name}${p.connected}${p.isVip}${p.bot}${p.connected ? '' : status(p)}`).join('|')}`;
     if (k === key) return;
@@ -148,16 +148,20 @@ export function initPlayersPanel(socket: Socket) {
     if (!local) say('Spieler entfernen geht nur direkt am Laptop (http://localhost:…/tv.html).');
   }
 
-  window.addEventListener('mousemove', () => {
-    const hiddenBefore = toggle.classList.contains('away');
-    lastMouse = performance.now();
-    if (hiddenBefore) render();
-  });
   const setOpen = (open: boolean) => {
     panel.hidden = !open;
     key = '';
     if (open) say('');
     render();
+    bus.emit('playersPanel', open);
+  };
+  api = {
+    open: () => !panel.hidden,
+    setOpen,
+    label: () => {
+      const offline = visible(getState()).filter((p) => !p.connected).length;
+      return { text: offline ? `Spieler · ${offline} offline (P)` : 'Spieler (P)', warn: offline > 0 };
+    },
   };
   toggle.addEventListener('click', () => setOpen(panel.hidden));
   window.addEventListener('keydown', (e) => {
