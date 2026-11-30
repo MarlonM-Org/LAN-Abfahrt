@@ -2098,17 +2098,24 @@ export interface DateRunState {
 
 // ------------------------------------------------------------------ Spielbrett
 
-export type FieldType = 'start' | 'blue' | 'red' | 'event' | 'shop' | 'duel';
-/** Items aus dem Laden: Doppelwürfel, Cocktail-Klau, Taxi zur Bar, Schutzschild (siehe ITEM_INFO) */
-export type ItemKind = 'dice2' | 'klau' | 'taxi' | 'schild';
+/** Felder: dazu `blitz` (Blitz-Spiel für alle), `showdown` (1 gegen 1 um einen Cocktail), `bahn` (Gartenbahn: Teleport zur anderen Station) */
+export type FieldType = 'start' | 'blue' | 'red' | 'event' | 'shop' | 'duel' | 'blitz' | 'showdown' | 'bahn';
+/**
+ * Items vom Kiosk (siehe ITEM_INFO): Doppelwürfel, Glückswürfel (1–3), Taxi zur Bar, Windstoß (alle anderen zurück),
+ * Tauschring (Platz tauschen), Doppelcocktail, Cocktail-Klau, Schutzschild
+ */
+export type ItemKind = 'dice2' | 'klau' | 'taxi' | 'schild' | 'gluck' | 'wind' | 'ring' | 'doppel';
 
 export interface BoardRoll {
   seq: number;
   playerId: string;
   value: number;
   path: number[];
-  /** roll = Würfel aufpoppen + loslaufen, cont = weiter nach einer Entscheidung (ohne Würfel), taxi = ein großer Hüpfer zur Bar */
-  kind: 'roll' | 'cont' | 'taxi';
+  /**
+   * roll = Würfel aufpoppen + loslaufen, cont = weiter nach einer Entscheidung (ohne Würfel), taxi = ein großer Hüpfer zur Bar,
+   * bahn = mit der Gartenbahn zur anderen Station
+   */
+  kind: 'roll' | 'cont' | 'taxi' | 'bahn';
 }
 
 /** Statistik pro Spieler über die ganze Party (für die Bonus-Cocktails am Ende) */
@@ -2123,17 +2130,90 @@ export interface BoardStats {
   bought: number;
 }
 
-/** Offene Entscheidung des laufenden Spielers am Handy (Bar, Laden, Abzweigung) */
+/** Offene Entscheidung des laufenden Spielers am Handy (Bar, Kiosk, Abzweigung, Gartenbahn, Showdown-Gegner) */
 export interface BoardAsk {
   seq: number;
   playerId: string;
-  kind: 'bar' | 'shop' | 'fork';
-  /** bar: Preis des Cocktails */
+  kind: 'bar' | 'shop' | 'fork' | 'bahn' | 'showdown';
+  /** bar: Preis des Cocktails · bahn: Fahrpreis */
   price?: number;
-  /** shop: Angebot */
+  /** shop: Angebot (wechselndes Sortiment) */
   offer?: ItemKind[];
   /** fork: steht die Bar gerade am langen Weg? */
   barOnLong?: boolean;
+  /** bahn: Zielstation */
+  to?: number;
+  /** showdown: mögliche Gegner */
+  options?: string[];
+}
+
+/** Blitz-Spiele (Blitz-Feld für alle, Showdown 1 gegen 1): Tipp-Sturm, Stoppuhr, Schnellziehen – siehe BLITZ_GAMES */
+export type BlitzKind = 'tipp' | 'stopp' | 'reflex';
+
+/**
+ * Laufendes Blitz-Spiel bzw. Showdown (im Schnelldurchlauf, wie das Duell). Kein Zeitlimit vor dem Start
+ * (`ready`: los, wenn alle Verbundenen bereit sind bzw. beim Showdown beide – oder VIP/Laptop), danach Countdown,
+ * eine feste Spieldauer und die Auflösung.
+ */
+export interface BoardBlitz {
+  seq: number;
+  kind: BlitzKind;
+  mode: 'blitz' | 'showdown';
+  /** Wer das Feld ausgelöst hat (Blitz) bzw. der Herausforderer (Showdown) */
+  by: string;
+  /** Wer mitspielt (Showdown: [Herausforderer, Gegner]) */
+  ids: string[];
+  sub: 'ready' | 'count' | 'play' | 'done';
+  ready: string[];
+  /** Restzeit der aktuellen Teilphase (ms, beim Senden berechnet; 0 = ohne Zeitlimit) */
+  endsIn: number;
+  /** reflex: das Signal ist da („JETZT!“) */
+  go?: boolean;
+  /** Werte: tipp = Anzahl, stopp = gestoppte ms, reflex = Reaktion in ms (−1 = Fehlstart) */
+  scores: Record<string, number>;
+  /** Ab `done`: Plätze (gleicher Wert = gleicher Platz; ohne Eingabe/Fehlstart nicht dabei) und Münzen */
+  places?: string[][];
+  coins?: Record<string, number>;
+  /** Showdown ab `done`: Sieger (null = unentschieden), Text */
+  winner?: string | null;
+  result?: string;
+}
+
+/** Zwischenstand-Zeremonie nach einer Runde: Platz jetzt und vorher (null = neu dabei) */
+export interface BoardStandingsRow {
+  id: string;
+  place: number;
+  prev: number | null;
+  cocktails: number;
+  coins: number;
+}
+export interface BoardStandings {
+  /** Gerade beendete Runde */
+  round: number;
+  rows: BoardStandingsRow[];
+}
+
+/** Großes Finale: Rangliste von hinten aufdecken (erst alle ab Platz 5, dann 4, 3, 2, 1) */
+export interface BoardRanking {
+  rows: { id: string; place: number; cocktails: number; coins: number }[];
+  /** Aufdeck-Schritte von hinten: je eine Gruppe Spieler-IDs (Gleichstand = zusammen) */
+  steps: string[][];
+  /** So viele Schritte sind aufgedeckt */
+  shown: number;
+}
+
+/**
+ * Kurze Effekte fürs TV (Animationen, Jubeln/Trauern): laufende Nummer, der TV spielt jede einmal ab.
+ * overtake = `by` zieht an `ids` vorbei (+Münzen), wind = Windstoß von `by` schiebt `ids` zurück, swap = Tauschring,
+ * bahn = Gartenbahn-Fahrt, cheer/sad = Figuren jubeln/trauern, doppel = Doppelcocktail wirkt, shield = Schild hält
+ */
+export interface BoardFx {
+  seq: number;
+  kind: 'overtake' | 'wind' | 'swap' | 'bahn' | 'cheer' | 'sad' | 'doppel' | 'shield';
+  ids: string[];
+  by?: string;
+  /** overtake: Münzen · wind: Felder zurück */
+  n?: number;
 }
 
 export type DuelPick = 'share' | 'steal';
@@ -2207,9 +2287,10 @@ export interface BoardState {
   turnIdx: number;
   /**
    * roll = Würfelfenster (alle gleichzeitig), moving = Züge nacheinander, roulette = Spiele-Roulette (Abstimmung),
-   * intro = Minispiel-Ansage, bonus = Bonus-Cocktails am Ende
+   * intro = Minispiel-Ansage, standings = Zwischenstand-Zeremonie nach einer Runde, bonus = Bonus-Cocktails am Ende,
+   * ranking = großes Finale (Rangliste von hinten)
    */
-  sub: 'roll' | 'moving' | 'roulette' | 'intro' | 'bonus';
+  sub: 'roll' | 'moving' | 'roulette' | 'intro' | 'standings' | 'bonus' | 'ranking';
   /** Spiele-Roulette (nur in `sub === 'roulette'`) */
   roulette?: BoardRoulette | null;
   /** Zeitbudget (Kurzparty) */
@@ -2223,14 +2304,24 @@ export interface BoardState {
   cocktails: Record<string, number>;
   /** Item im Inventar (höchstens eins) */
   items: Record<string, ItemKind | null>;
-  /** Im Würfelfenster: wer sein Item für diesen Zug einsetzt (Doppelwürfel, Klau, Taxi) */
+  /** Im Würfelfenster: wer sein Item für diesen Zug einsetzt (Doppelwürfel, Glückswürfel, Klau, Taxi, Windstoß, Tauschring) */
   using: Record<string, ItemKind>;
+  /** Tauschring: mit wem getauscht wird */
+  swapWith?: Record<string, string>;
   barField: number;
   lastRoll: BoardRoll | null;
   /** Offene Entscheidung am Handy (nur im Schnelldurchlauf) */
   ask: BoardAsk | null;
   /** Laufendes Duell „Teilen oder Klauen“ */
   duel: BoardDuel | null;
+  /** Laufendes Blitz-Spiel bzw. Showdown */
+  blitz?: BoardBlitz | null;
+  /** Zwischenstand-Zeremonie (`sub === 'standings'`) */
+  standings?: BoardStandings | null;
+  /** Großes Finale (`sub === 'ranking'`) */
+  ranking?: BoardRanking | null;
+  /** Letzte Effekte fürs TV (höchstens ein paar, jede mit eigener Nummer) */
+  fx?: BoardFx[];
   /** Würfeln: Augenzahl pro Spieler, der schon gewürfelt hat (selbst oder – Handy weg, VIP – vom Server) */
   rolls: Record<string, number>;
   /** Endspurt: blaue/rote Felder zählen doppelt */

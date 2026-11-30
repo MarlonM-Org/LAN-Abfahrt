@@ -226,7 +226,18 @@ function startSim(n: number, settings: PartySettings, o: { pace?: number; manual
     }
     if (b.sub === 'moving' && b.ask) {
       const a = b.ask;
-      once(`ask-${a.seq}`, 2000, () => sim.board.answer(a.playerId, a.seq, a.kind === 'bar' ? true : a.kind === 'shop' ? null : 'long'));
+      const choice = a.kind === 'bar' ? true : a.kind === 'shop' || a.kind === 'bahn' ? null : a.kind === 'showdown' ? a.options?.[0] : 'long';
+      once(`ask-${a.seq}`, 2000, () => sim.board.answer(a.playerId, a.seq, choice));
+    }
+    // Blitz-Spiel / Showdown (Stufe 3): schnell bereit, dann irgendwann tippen/stoppen/ziehen
+    if (b.sub === 'moving' && b.blitz?.sub === 'ready') {
+      const z = b.blitz;
+      for (const id of z.ids) once(`bz-${z.seq}-${id}`, rnd(800, 3000), () => sim.board.blitzInput(id, z.seq, 'ready'));
+    }
+    if (b.sub === 'moving' && b.blitz?.sub === 'play') {
+      const z = b.blitz;
+      const a = z.kind === 'tipp' ? 'tap' : z.kind === 'stopp' ? 'stop' : 'draw';
+      for (const id of z.ids) once(`bzp-${z.seq}-${id}`, rnd(500, 4500), () => sim.board.blitzInput(id, z.seq, a, { n: 30, ms: 300 }));
     }
     if (b.sub === 'moving' && b.duel?.sub === 'choose') {
       const d = b.duel;

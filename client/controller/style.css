@@ -2406,6 +2406,33 @@ button.rl-opt .rl-count { position: absolute; top: -6px; right: -6px; min-width:
 button.rl-opt .rl-count.hidden { display: none; }
 button.rl-opt:disabled { opacity: 0.6; }
 .rl-wait { line-height: 1.6; }
+/* Party 3.0 Stufe 3/4: Bar-Entfernung, Gartenbahn, Showdown-Gegner, Blitz-Spiel, Zwischenstand/Rangliste */
+.roll-bar { text-align: center; margin: -6px 0 0; font-size: 9px; color: var(--ink-soft); }
+.ask .ask-hint { font-size: 8px; color: var(--ink-soft); margin: -4px 0 0; }
+.sd-pick .player-btn small.sd-meta { font-size: 7px; opacity: 0.8; }
+.blitz { flex: 1; display: flex; flex-direction: column; gap: 10px; justify-content: center; text-align: center; }
+.blitz .bz-kicker, .standings .bz-kicker { margin: 0; font-size: 9px; color: var(--red); letter-spacing: 1px; }
+.blitz .bz-kicker.sd { color: var(--pink); }
+.blitz .bz-icon { font-size: 52px; line-height: 1.1; }
+.blitz .bz-title { margin: 0; }
+.blitz .bz-goal { margin: 0; line-height: 1.6; }
+.blitz button.bz-ready { min-height: 22vh; font-size: 20px; }
+.blitz .bz-wait, .blitz .bz-note { line-height: 1.6; margin: 0; }
+.big-btn.bz-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 52vh; background: #f0973a; color: var(--btn-ink); text-shadow: none; box-shadow: inset 0 4px 0 #ffb867, inset 0 -6px 0 #c06a1f, 0 3px 0 var(--outline); }
+.big-btn.bz-btn .bz-big { font-size: 34px; line-height: 1.2; }
+.big-btn.bz-btn .bz-small { font-size: 10px; }
+.big-btn.bz-btn.wait { background: #8a7a62; box-shadow: inset 0 -6px 0 #5e5240, 0 3px 0 var(--outline); }
+.big-btn.bz-btn.hold { background: #c0392b; color: #fff4d6; box-shadow: inset 0 4px 0 #e86a5c, inset 0 -6px 0 #8a2419, 0 3px 0 var(--outline); }
+.big-btn.bz-btn.go { background: #46b04a; color: var(--btn-ink); box-shadow: inset 0 4px 0 #7fd47f, inset 0 -6px 0 #2f7d32, 0 0 0 4px var(--sun), 0 3px 0 var(--outline); }
+.big-btn.bz-btn.bad { background: #6e6a62; color: #fff4d6; }
+.big-btn.bz-btn.pulse { animation: bz-pulse 0.12s ease-out; }
+@keyframes bz-pulse { from { transform: scale(0.97); } to { transform: scale(1); } }
+.blitz .bz-res { margin: 0; }
+.blitz .bz-val { margin: 0; color: var(--ink-soft); }
+.standings { gap: 8px; }
+.standings .st-me canvas { image-rendering: pixelated; }
+.standings .st-place { margin: 4px 0 0; }
+.standings .st-move { margin: 0; color: var(--ink-soft); }
 .kurz-line { color: var(--green-ink, #2f7d32); line-height: 1.6; }
 .party-set { display: flex; flex-direction: column; gap: 8px; }
 .party-set .kurzparty { padding: 14px 8px 12px; font-size: 12px; line-height: 1.5; display: flex; flex-direction: column; align-items: center; gap: 4px; }

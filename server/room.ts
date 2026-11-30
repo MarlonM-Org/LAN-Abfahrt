@@ -564,9 +564,14 @@ export class Room {
     socket.on('board:roll', () => {
       if (playerId && this.phase === 'board') this.board?.roll(playerId);
     });
-    // Brett-Entscheidungen: Item vor dem Würfeln, Antwort auf Bar/Laden/Gabelung, geheime Duell-Wahl
-    socket.on('board:item', () => {
-      if (playerId && this.phase === 'board') this.board?.useItem(playerId);
+    // Brett-Entscheidungen: Item vor dem Würfeln (Tauschring mit Ziel), Antwort auf Bar/Kiosk/Gabelung/Gartenbahn/Showdown, geheime Duell-Wahl
+    socket.on('board:item', (msg?: { target?: unknown }) => {
+      if (playerId && this.phase === 'board') this.board?.useItem(playerId, asRecord(msg).target);
+    });
+    // Blitz-Spiel / Showdown: BEREIT, Tipps, Stopp, Ziehen
+    socket.on('board:blitz', (msg: { seq: number; a?: unknown; n?: unknown; ms?: unknown }) => {
+      const m = asRecord(msg);
+      if (playerId && this.phase === 'board') this.board?.blitzInput(playerId, Number(m.seq), m.a, m);
     });
     socket.on('board:answer', (msg: { seq: number; choice?: unknown }) => {
       if (playerId && this.phase === 'board') this.board?.answer(playerId, Number(asRecord(msg).seq), asRecord(msg).choice);

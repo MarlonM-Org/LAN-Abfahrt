@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
-import type { BoardAward, BoardDuel, BoardRoulette, BoardState, GameState, MiniKind, MiniTeams, Point, Team } from '../../shared/types';
+import type { BoardAward, BoardDuel, BoardFx, BoardRoulette, BoardState, GameState, MiniKind, MiniTeams, Point, Team } from '../../shared/types';
 import {
-  BOARD_SIZE, BOARD_TIMING, FIELD_POS, FIELD_TYPES, FINALE_COCKTAILS, FINALE_KINDS, FORK_FIELD, ITEM_INFO, KURZFORM, MERGE_FIELD, MINI_INFO, SHORTCUT_FIELDS,
-  boardMinutes, miniInspired, teamHandicapText,
+  BAHN_FIELDS, BOARD_SIZE, BOARD_TIMING, FIELD_POS, FIELD_TYPES, FINALE_COCKTAILS, FINALE_KINDS, FORK_FIELD, ITEM_INFO, KURZFORM, MERGE_FIELD, MINI_INFO,
+  SHORTCUT_FIELDS, boardMinutes, miniInspired, teamHandicapText,
 } from '../../shared/games';
 import { TEAM_INFO, WORLD } from '../../shared/flunky';
 import { C } from '../art/palette';
@@ -10,15 +10,19 @@ import * as O from '../art/objects';
 import { paintGrass, paintPath, paintWater } from '../art/ground';
 import { Pix } from '../art/pix';
 import { bus, getState, playerById } from './store';
-import { ensurePortrait, figure } from './textures';
+import { type Figure, ensurePortrait, figure } from './textures';
 import { GOLD, GREEN_INK, INK, RED_INK, background, ensureTex, fitText, ink, panel, prop, tagName, txt } from './ui';
 import { Juice } from './juice';
 import { sfx } from './sfx';
-import { say, spokenName } from './speech';
+import { spokenName } from './speech';
 import { CameraRig } from './camera';
 import { dayColor } from './ambient';
+import { announce, chatter, talk as say } from './moderator';
+import { BlitzShow, RankingShow, standingsCard } from './boardShow';
 
-const { STEP_MS, MOVE_LEAD_MS, TAXI_MS, DUEL_FLIP_MS, ROULETTE_SPIN_MS } = BOARD_TIMING;
+const { STEP_MS, MOVE_LEAD_MS, TAXI_MS, DUEL_FLIP_MS, ROULETTE_SPIN_MS, BAHN_MS, SHIFT_MS } = BOARD_TIMING;
+/** Kamera: Zoom auf die ziehende Figur (relativ zur Übersicht) */
+const FOLLOW_ZOOM = 1.3;
 /** Kurzform-Text zu einem Spiel, wenn das Brett Kurzformen spielt */
 const kurzOf = (b: BoardState, kind: MiniKind) => (b.kurzform ? KURZFORM[kind]?.desc : undefined);
 /** „≈ 2 min“ – geschätzte Dauer auf dem Brett */
@@ -26,20 +30,23 @@ const minLabel = (b: BoardState, kind: MiniKind) => {
   const m = boardMinutes(kind, !!b.kurzform);
   return m < 1 ? '< 1 min' : `≈ ${Math.round(m * 2) / 2} min`.replace('.5', ',5');
 };
-const GEM: Record<string, [string, 'q' | 's' | 'd' | 'b' | undefined]> = {
+const GEM: Record<string, [string, 'q' | 's' | 'd' | 'b' | 'z' | 'v' | 't' | undefined]> = {
   start: [C.green, 's'],
   blue: [C.blue, undefined],
   red: [C.red, undefined],
   event: [C.orange, 'q'],
   shop: [C.purple, 'b'],
   duel: [C.pink, 'd'],
+  blitz: [C.gold, 'z'],
+  showdown: ['#5b3c9e', 'v'],
+  bahn: ['#2f9e8f', 't'],
 };
-const ASK_ICON = { bar: '🍹', shop: '🛒', fork: '⇄' };
+const ASK_ICON = { bar: '🍹', shop: '🛒', fork: '⇄', bahn: '🚂', showdown: '🤠' };
 
 const BULB_COLORS = [0xff5a5a, 0xffd25e, 0x6ad06a, 0x6ab0ff, 0xf07aa8];
 
 export class BoardScene extends Phaser.Scene {
-  private tokens = new Map<string, Phaser.GameObjects.Container>();
+  private tokens = new Map<string, Figure>();
   private animating = new Set<string>();
   private lastRollSeq = 0;
   private roundText!: Phaser.GameObjects.Text;
@@ -95,6 +102,23 @@ export class BoardScene extends Phaser.Scene {
   private rouletteFoot: Phaser.GameObjects.Text | null = null;
   /** Roulette mit Teams: die Feldfarben wurden schon gezeigt → keine zweite Team-Show vor der Ansage */
   private teamsShownSeq = -1;
+  // Party 3.0 Stufe 3/4: Blitz/Showdown, Kiosk-Karte, Zwischenstand, Rangliste, Effekte, Kamera-Regie
+  private blitzLayer!: Phaser.GameObjects.Container;
+  private blitzShow!: BlitzShow;
+  private kioskLayer!: Phaser.GameObjects.Container;
+  private kioskKey = '';
+  private standingsLayer!: Phaser.GameObjects.Container;
+  private standingsKey = '';
+  private rankingLayer!: Phaser.GameObjects.Container;
+  private rankingShow!: RankingShow;
+  /** Letzter abgespielter Effekt (`BoardState.fx`) */
+  private fxSeq = -1;
+  /** Kamera folgt gerade dieser Figur (null = Übersicht) */
+  private camTarget: { x: number; y: number } | null = null;
+  /** Bis dahin bleibt die Kamera in der Übersicht (Windstoß/Tausch: alle sehen) */
+  private camWideUntil = 0;
+  /** Gartenbahn-Zug (Lok fährt über den Garten) */
+  private train: Phaser.GameObjects.Text | null = null;
 
   constructor() {
     super('board');
@@ -127,9 +151,17 @@ export class BoardScene extends Phaser.Scene {
     this.rouletteCards = [];
     this.rouletteFoot = null;
     this.teamsShownSeq = -1;
+    this.kioskKey = '';
+    this.standingsKey = '';
+    this.fxSeq = -1;
+    this.camTarget = null;
+    this.camWideUntil = 0;
+    this.train = null;
     this.juice = new Juice(this, { depth: 2500 });
     const st = getState();
     this.lastRollSeq = st?.board?.lastRoll?.seq ?? 0;
+    // Effekte von vor dem (Neu-)Start nicht noch einmal abspielen
+    this.fxSeq = Math.max(-1, ...(st?.board?.fx ?? []).map((f) => f.seq));
 
     background(this, 'board', WORLD.W, WORLD.H, (p) => {
       paintGrass(p, 0, 0, WORLD.W, WORLD.H, 12);
@@ -161,6 +193,15 @@ export class BoardScene extends Phaser.Scene {
     prop(this, 'rock', () => O.rock(), 466, 200);
     // Wegweiser an der Abkürzung
     ink(this, 254, 203, 'Abkürzung', { color: '#7a5a3a' }).setDepth(100);
+    // Gartenbahn: Haltestellen-Schild an beiden Stationen
+    for (const i of BAHN_FIELDS) {
+      const pt = FIELD_POS[i];
+      const inner = pt.x < 240 ? 1 : -1;
+      const sign = this.add.container(pt.x + inner * 20, pt.y - 6).setDepth(pt.y - 21);
+      sign.add(this.add.rectangle(0, 4, 2, 14, 0x5e3518));
+      sign.add(this.add.rectangle(0, -6, 18, 11, 0x2f9e8f).setStrokeStyle(1, 0x2d1b12));
+      sign.add(txt(this, 0, -11, '🚂', { size: 8, shadow: false }).setScale(0.75));
+    }
     prop(this, 'tree7', () => O.tree(7), 466, 46);
     prop(this, 'tree1', () => O.tree(1), 14, 46);
 
@@ -185,8 +226,14 @@ export class BoardScene extends Phaser.Scene {
       this.bonusLayer = this.add.container(0, 0).setDepth(3000);
       this.duelLayer = this.add.container(0, 0).setDepth(2900);
       this.rouletteLayer = this.add.container(0, 0).setDepth(2950);
+      this.blitzLayer = this.add.container(0, 0).setDepth(2920);
+      this.kioskLayer = this.add.container(0, 0).setDepth(2100);
+      this.standingsLayer = this.add.container(0, 0).setDepth(3000);
+      this.rankingLayer = this.add.container(0, 0).setDepth(3050);
       this.createBudget();
     });
+    this.blitzShow = new BlitzShow(this, this.blitzLayer, this.juice, (fn) => this.rig.hud(fn));
+    this.rankingShow = new RankingShow(this, this.rankingLayer, this.juice, (fn) => this.rig.hud(fn));
     // Sprechblase über dem Entscheider liegt in Weltkoordinaten (die Kamera folgt der Figur)
     this.askLayer = this.add.container(0, 0).setDepth(2100);
 
@@ -200,6 +247,8 @@ export class BoardScene extends Phaser.Scene {
     const b = getState()?.board;
     if (!b) return;
     this.tickBudget(b);
+    this.directCamera(b);
+    this.blitzShow.tick(b.sub === 'moving' ? (b.blitz ?? null) : null);
     // Item-Symbole laufen mit den Figuren mit
     for (const [id, icon] of this.itemIcons) {
       const t = this.tokens.get(id);
@@ -335,8 +384,15 @@ export class BoardScene extends Phaser.Scene {
       }
       t.setAlpha(p.connected ? 1 : 0.45);
       if (!this.animating.has(id)) {
+        // Neuer Platz ohne Zug (Windstoß, Tauschring, Stühlerücken, neue Reihenfolge): hinrutschen statt springen
         const target = this.posFor(b.pos[id], id, b.order);
-        t.setPosition(target.x, target.y);
+        const goal = `${target.x},${target.y}`;
+        const prev = t.getData('goal') as string | undefined;
+        if (prev !== goal) {
+          t.setData('goal', goal);
+          if (prev === undefined || Math.hypot(t.x - target.x, t.y - target.y) < 2) t.setPosition(target.x, target.y);
+          else this.slide(id, t, target);
+        }
       }
       t.setDepth(t.y);
     }
@@ -367,11 +423,217 @@ export class BoardScene extends Phaser.Scene {
     this.renderScores(b);
     this.renderItems(b);
     this.renderAsk(b);
+    this.renderKiosk(b);
     this.renderDuel(b);
+    this.blitzShow.render(b.sub === 'moving' ? (b.blitz ?? null) : null);
     this.renderRoulette(b);
     this.renderIntro(b);
+    this.renderStandings(b);
     this.renderBonus(b);
+    this.rankingShow.render(b.sub === 'ranking' ? (b.ranking ?? null) : null);
     this.changeFx(b);
+    this.boardFx(b);
+  }
+
+  // ---------------------------------------------------------------- Kamera-Regie
+
+  /**
+   * Die Kamera folgt der Figur, die gerade zieht (Zoom + Schwenk von Figur zu Figur, ohne zwischendurch rauszufahren),
+   * und fährt zur Übersicht, sobald alle gezogen haben. Beim gleichzeitigen Würfeln bleibt sie in der Übersicht –
+   * die Augenzahlen stehen über den Köpfen; nacheinander gezeigt wird erst beim Laufen, niemand muss warten.
+   * Für Duell, Blitz und Showdown (Karten am TV) sowie Windstoß/Tausch geht sie kurz in die Übersicht.
+   */
+  private directCamera(b: BoardState) {
+    let want: { x: number; y: number } | null = null;
+    const id = b.order[b.turnIdx];
+    const overlay = !!b.duel || !!b.blitz;
+    if (b.sub === 'moving' && id && !overlay && performance.now() > this.camWideUntil) {
+      if (b.lastRoll?.playerId === id || b.ask?.playerId === id || this.animating.has(id)) {
+        want = b.lastRoll?.kind === 'bahn' && this.train ? this.train : (this.tokens.get(id) ?? null);
+      }
+    }
+    if (want === this.camTarget) return;
+    const was = this.camTarget;
+    this.camTarget = want;
+    if (want) this.rig.follow(want, FOLLOW_ZOOM);
+    else this.rig.overview();
+    // Herangezoomt verdeckt die Tafel sonst die Mitte des Bildes (und damit die Figur) – sie blendet solange aus
+    if (!want !== !was) {
+      this.tweens.killTweensOf(this.scoreLayer);
+      this.tweens.add({ targets: this.scoreLayer, alpha: want ? 0 : 1, duration: want ? 220 : 380, delay: want ? 0 : 200 });
+    }
+  }
+
+  /** Figur rutscht mit einem kleinen Hüpfer an ihren neuen Platz (Windstoß, Tausch …) */
+  private slide(id: string, t: Figure, to: Point) {
+    this.animating.add(id);
+    const from = { x: t.x, y: t.y };
+    const far = Math.hypot(to.x - from.x, to.y - from.y);
+    const o = { k: 0 };
+    this.tweens.add({
+      targets: o,
+      k: 1,
+      duration: Math.min(SHIFT_MS, 250 + far * 2),
+      ease: 'Sine.inOut',
+      onUpdate: () => {
+        t.setPosition(from.x + (to.x - from.x) * o.k, from.y + (to.y - from.y) * o.k - Math.sin(o.k * Math.PI) * Math.min(18, 6 + far / 12));
+        t.setDepth(t.y);
+      },
+      onComplete: () => {
+        t.setPosition(to.x, to.y);
+        this.animating.delete(id);
+      },
+    });
+  }
+
+  // ---------------------------------------------------------------- Effekte (Überholen, Windstoß, Tausch, Jubeln/Trauern …)
+
+  private boardFx(b: BoardState) {
+    for (const f of b.fx ?? []) {
+      if (f.seq <= this.fxSeq) continue;
+      this.fxSeq = f.seq;
+      this.playFx(f, b);
+    }
+  }
+
+  private playFx(f: BoardFx, b: BoardState) {
+    const tok = (id: string) => this.tokens.get(id);
+    const by = f.by ? tok(f.by) : undefined;
+    const nm = (id?: string) => spokenName(playerById(id ?? '')?.name);
+    switch (f.kind) {
+      case 'overtake': {
+        for (const id of f.ids) {
+          const t = tok(id);
+          if (!t) continue;
+          this.juice.burst(t.x, t.y - 4, 'puff', 6);
+          t.play('hit');
+          this.time.delayedCall(500, () => t.play('idle'));
+        }
+        if (by) this.juice.float(by.x, by.y - 46, `ÜBERHOLT +${f.n ?? f.ids.length}`, 'gold');
+        sfx('whoosh', { x: by?.x, vol: 0.6 });
+        chatter('overtake', nm(f.by), '', 0.5);
+        break;
+      }
+      case 'wind': {
+        // Kurz alle zeigen, Windstreifen übers Brett
+        this.camWideUntil = performance.now() + SHIFT_MS + 700;
+        this.juice.flash(0xe8f6ff, 160, 0.5);
+        sfx('whoosh', { vol: 0.9 });
+        sfx('whoosh', { vol: 0.6, delay: 0.18, pitch: 0.8 });
+        for (let k = 0; k < 6; k++) this.time.delayedCall(k * 60, () => this.juice.burst(60 + k * 72, 70 + ((k * 53) % 170), 'smoke', 6));
+        for (const id of f.ids) {
+          const t = tok(id);
+          if (t) this.juice.float(t.x, t.y - 44, `💨 −${f.n}`, 'info');
+        }
+        announce('wind', nm(f.by));
+        break;
+      }
+      case 'swap': {
+        this.camWideUntil = performance.now() + SHIFT_MS + 500;
+        sfx('powerup', { vol: 0.6, pitch: 1.3 });
+        for (const id of [f.by, ...f.ids]) {
+          const t = id ? tok(id) : undefined;
+          if (t) this.juice.burst(t.x, t.y - 10, 'spark', 10);
+        }
+        if (f.by && f.ids[0]) chatter('swap', nm(f.by), nm(f.ids[0]), 1);
+        break;
+      }
+      case 'bahn':
+        sfx('whistle', { vol: 0.6 });
+        announce('bahn', nm(f.ids[0]));
+        break;
+      case 'cheer':
+        for (const id of f.ids) this.cheer(id);
+        break;
+      case 'sad':
+        for (const id of f.ids) this.sad(id);
+        if (f.ids.length === 1 && b.sub === 'moving' && b.order[b.turnIdx] === f.ids[0] && FIELD_TYPES[b.pos[f.ids[0]]] === 'red') chatter('red', nm(f.ids[0]), '', 0.5);
+        break;
+      case 'doppel': {
+        const t = tok(f.ids[0]);
+        if (t) this.juice.float(t.x, t.y - 56, '🍸 DOPPELT!', '#f07aa8');
+        sfx('powerup');
+        chatter('doppel', nm(f.ids[0]), '', 1);
+        break;
+      }
+      case 'shield': {
+        for (const id of f.ids) {
+          const t = tok(id);
+          if (t) this.juice.float(t.x, t.y - 44, '🛡️', 'heal');
+        }
+        sfx('pop');
+        chatter('shield', nm(f.ids[0]), '', 0.7);
+        break;
+      }
+    }
+  }
+
+  /** Figur jubelt: Arme hoch, zwei Hüpfer, Funken */
+  private cheer(id: string) {
+    const t = this.tokens.get(id);
+    if (!t || this.animating.has(id)) return;
+    t.play('cheer');
+    const y = t.y;
+    this.tweens.add({ targets: t, y: y - 8, duration: 140, yoyo: true, repeat: 1, ease: 'Quad.Out', onComplete: () => t.setY(y) });
+    this.juice.burst(t.x, t.y - 20, 'spark', 8);
+    this.time.delayedCall(1300, () => t.play('idle'));
+  }
+
+  /** Figur trauert: Treffer-Gesicht, kurz zusammensacken, Schweißtropfen */
+  private sad(id: string) {
+    const t = this.tokens.get(id);
+    if (!t || this.animating.has(id)) return;
+    t.play('hit');
+    this.tweens.add({ targets: t, scaleY: 0.85, duration: 160, yoyo: true, hold: 300 });
+    this.juice.float(t.x + 8, t.y - 36, '💧', 'water');
+    this.time.delayedCall(1100, () => t.play('idle'));
+  }
+
+  // ---------------------------------------------------------------- Kiosk, Zwischenstand
+
+  /** Kiosk-Auslage am TV: das wechselnde Sortiment mit Preis, solange der Spieler am Handy wählt */
+  private renderKiosk(b: BoardState) {
+    const a = b.sub === 'moving' && b.ask?.kind === 'shop' ? b.ask : null;
+    const key = a ? String(a.seq) : '';
+    if (key === this.kioskKey) return;
+    this.kioskKey = key;
+    this.kioskLayer.removeAll(true);
+    if (!a) return;
+    this.rig.hud(() => {
+      const offer = a.offer ?? [];
+      const L = this.kioskLayer;
+      const w = Math.max(220, offer.length * 82 + 20);
+      const x0 = WORLD.W / 2 - w / 2;
+      const y0 = 176;
+      L.add(panel(this, Math.round(x0), y0, Math.round(w), 88));
+      L.add(ink(this, WORLD.W / 2, y0 + 6, `🛒 KIOSK · ${tagName(playerById(a.playerId)?.name ?? '?').slice(0, 10)} wählt am Handy`, { color: RED_INK }));
+      offer.forEach((k, i) => {
+        const info = ITEM_INFO[k];
+        const cx = WORLD.W / 2 + (i - (offer.length - 1) / 2) * 82;
+        const tile = this.add.container(cx, y0 + 20);
+        tile.add(this.add.rectangle(0, 30, 78, 60, 0xfff4d6, 0.6).setStrokeStyle(1, 0x7a5a3a));
+        tile.add(txt(this, 0, 2, info.icon, { size: 16, shadow: false }));
+        tile.add(fitText(ink(this, 0, 26, info.title), 74, 0.5));
+        tile.add(this.add.image(-10, 49, ensureTex(this, 'coin', O.coinIcon)));
+        tile.add(ink(this, 4, 45, String(info.price), { origin: [0, 0] }));
+        L.add(tile);
+        tile.setScale(0.3).setAlpha(0);
+        this.tweens.add({ targets: tile, scale: 1, alpha: 1, duration: 260, delay: i * 70, ease: 'Back.Out' });
+      });
+      if (!offer.length) L.add(ink(this, WORLD.W / 2, y0 + 40, 'Leider nichts Bezahlbares …', { color: '#7a5a3a' }));
+    });
+    chatter('shop', spokenName(playerById(a.playerId)?.name), '', 0.4);
+  }
+
+  /** Zwischenstand-Zeremonie nach jeder Runde (Podest, Auf-/Absteiger) */
+  private renderStandings(b: BoardState) {
+    const st = b.sub === 'standings' ? (b.standings ?? null) : null;
+    const key = st ? String(st.round) : '';
+    if (key === this.standingsKey) return;
+    this.standingsKey = key;
+    this.standingsLayer.removeAll(true);
+    if (!st) return;
+    this.rig.hud(() => standingsCard(this, this.standingsLayer, this.juice, st, b.maxRounds));
   }
 
   // ---------------------------------------------------------------- Items, Entscheidungen, Duell
@@ -434,7 +696,17 @@ export class BoardScene extends Phaser.Scene {
     this.askLayer.add(bubble);
     sfx('tick', { x, vol: 0.6 });
     const name = spokenName(playerById(a.playerId)?.name);
-    say(a.kind === 'bar' ? `${name}: Cocktail für ${a.price} Münzen?` : a.kind === 'shop' ? `${name} am Kiosk.` : `${name}: Abkürzung oder langer Weg?`);
+    say(
+      a.kind === 'bar'
+        ? `${name}: Cocktail für ${a.price} Münzen?`
+        : a.kind === 'shop'
+          ? `${name} am Kiosk.`
+          : a.kind === 'bahn'
+            ? `${name}: Gartenbahn fahren?`
+            : a.kind === 'showdown'
+              ? `${name}: Wen forderst du heraus?`
+              : `${name}: Abkürzung oder langer Weg?`,
+    );
   }
 
   /** Duell „Teilen oder Klauen“: Karte mit beiden Porträts; beim Aufdecken drehen sich die Karten nacheinander um */
@@ -537,11 +809,11 @@ export class BoardScene extends Phaser.Scene {
     this.roundSeen = key;
     if (b.double) {
       const last = b.round === b.maxRounds;
-      this.juice.banner(last ? 'LETZTE RUNDE!' : 'ENDSPURT!', 'Doppelte Münzen auf allen Feldern', 1800);
+      this.rig.hud(() => this.juice.banner(last ? 'LETZTE RUNDE!' : 'ENDSPURT!', 'Doppelte Münzen auf allen Feldern', 1800));
       sfx('drumroll', { vol: 0.7 });
       say(last ? 'Letzte Runde! Doppelte Münzen!' : 'Endspurt! Doppelte Münzen!');
     } else if (!first) {
-      say(`Runde ${b.round}. Alle würfeln!`);
+      announce('roundStart');
     }
     for (const id of b.joined ?? []) {
       const t = this.tokens.get(id);
@@ -561,6 +833,7 @@ export class BoardScene extends Phaser.Scene {
       if (t) {
         this.juice.float(t.x, t.y - 40, String(v), 'gold');
         sfx('select', { x: t.x, pitch: 0.9 + v * 0.04, vol: 0.7 });
+        if (v >= 6) this.cheer(id);
       }
     }
     this.prevRolls = { ...rolls };
@@ -589,7 +862,7 @@ export class BoardScene extends Phaser.Scene {
         this.juice.burst(x, y + 10, 'confetti', 40);
         this.juice.float(x, y - 10, `+${dk} COCKTAIL${dk > 1 ? 'S' : ''}`, '#f07aa8');
         if (b.sub === 'bonus') champs.push(spokenName(playerById(id)?.name));
-        else say(`${spokenName(playerById(id)?.name)} holt einen Cocktail!`);
+        else announce('bar', spokenName(playerById(id)?.name));
       } else if (dk < 0) {
         sfx('lose', { vol: 0.8 });
         this.juice.float(x, y - 10, `${dk} COCKTAIL`, 'dmg');
@@ -638,7 +911,8 @@ export class BoardScene extends Phaser.Scene {
       this.scoreLayer.add(this.add.image(cx + 16, ry + 13, ensurePortrait(this, p.look)).setOrigin(0.5, 1));
       this.scoreLayer.add(ink(this, cx + 26, ry + 3, p.name.slice(0, cols === 2 ? 6 : 9), { origin: [0, 0], color: mover === id ? RED_INK : INK }));
       const item = b.items?.[id];
-      if (item) this.scoreLayer.add(txt(this, cx + (cols === 2 ? 82 : 110), ry + 2, ITEM_INFO[item].icon, { size: 8, shadow: false }));
+      // Im Würfelfenster steht dort der Würfel – das Item sieht man dann über der Figur
+      if (item && !(rolling && !p.removed)) this.scoreLayer.add(txt(this, cx + (cols === 2 ? 82 : 110), ry + 2, ITEM_INFO[item].icon, { size: 8, shadow: false }));
       this.scoreLayer.add(ink(this, cx + coinX, ry + 3, String(b.coins[id])));
       this.scoreLayer.add(ink(this, cx + cocktailX, ry + 3, String(b.cocktails[id]), { color: '#b0306a' }));
       // Würfelfenster: kleiner Würfel mit Augenzahl bzw. „?“ für alle, die noch nicht gewürfelt haben
@@ -677,7 +951,7 @@ export class BoardScene extends Phaser.Scene {
   private teamsFx(teams: MiniTeams, layer = this.introLayer) {
     this.juice.flash(0xfff4d6, 220);
     sfx('drumroll', { vol: 0.7 });
-    this.juice.banner(`${teams.label.toUpperCase()}!`, 'Rot gegen Blau – wo ihr steht, entscheidet', 1600);
+    this.rig.hud(() => this.juice.banner(`${teams.label.toUpperCase()}!`, 'Rot gegen Blau – wo ihr steht, entscheidet', 1600));
     say(`${teams.label}! Rot gegen Blau.`);
     for (const t of ['A', 'B'] as Team[]) {
       for (const id of teams[t]) {
@@ -947,7 +1221,7 @@ export class BoardScene extends Phaser.Scene {
     this.bonusKey = key;
     if (bonus.shown === 0) {
       if (!prev) {
-        this.juice.banner('BONUS-COCKTAILS!', bonus.awards.length ? 'Wer bekommt die Extra-Cocktails?' : 'Heute ohne Bonus', 2000);
+        this.rig.hud(() => this.juice.banner('BONUS-COCKTAILS!', bonus.awards.length ? 'Wer bekommt die Extra-Cocktails?' : 'Heute ohne Bonus', 2000));
         sfx('cheer', { vol: 0.6 });
         say('Und jetzt: die Bonus-Cocktails!');
       }
@@ -1020,6 +1294,8 @@ export class BoardScene extends Phaser.Scene {
     if (!tok || !roll.path.length) return;
     this.animating.add(roll.playerId);
 
+    if (roll.kind === 'bahn') return this.rideTrain(roll.playerId, tok, roll.path[roll.path.length - 1], b);
+
     if (roll.kind === 'taxi') {
       // Ein großer Hüpfer direkt zur Bar
       const p = this.posFor(roll.path[roll.path.length - 1], roll.playerId, b.order);
@@ -1047,16 +1323,13 @@ export class BoardScene extends Phaser.Scene {
       this.tweens.add({ targets: dice, alpha: 0, delay: lead + roll.path.length * STEP_MS, duration: 250, onComplete: () => dice.destroy() });
     }
 
-    // Kamera fährt mit der Figur mit; am Ziel kurz halten (bei Ereignis oder Bar länger), dann zurück zur Übersicht
-    const total = lead + roll.path.length * STEP_MS;
-    // Zoom nur leicht (1.15): bei 8–12 Zügen hintereinander ist die Kamera fast dauernd unterwegs, das Brett soll lesbar bleiben
-    this.rig.follow(tok, 1.15);
-    const last = roll.path[roll.path.length - 1];
-    const special = FIELD_TYPES[last] === 'event' || last === b.barField;
-    this.time.delayedCall(total, () => {
-      this.rig.hold(special ? 1100 : 400);
-      this.rig.overview();
-    });
+    // Die Kamera fährt mit (directCamera); großer Wurf = Moderator-Spruch
+    if (roll.kind === 'roll') {
+      const nm = spokenName(playerById(roll.playerId)?.name);
+      if (roll.value >= 8) chatter('bigRoll', nm, String(roll.value), 0.8);
+      else if (roll.value === 1) chatter('smallRoll', nm, '1', 0.6);
+    }
+    tok.play('walk', 1.6);
 
     // Schritt für Schritt hüpfen (Schnelldurchlauf)
     const steps = roll.path.map((f) => this.posFor(f, roll.playerId, b.order));
@@ -1071,8 +1344,50 @@ export class BoardScene extends Phaser.Scene {
           onComplete: () => this.tweens.add({ targets: tok, y: p.y, duration: STEP_MS / 2 - 10 }),
         });
         sfx('jump', { x: p.x, pitch: 0.9 + (i % 2) * 0.1, vol: 0.5 });
-        if (i === steps.length - 1) this.time.delayedCall(STEP_MS, () => this.animating.delete(roll.playerId));
+        if (i === steps.length - 1) {
+          this.time.delayedCall(STEP_MS, () => {
+            this.animating.delete(roll.playerId);
+            tok.setData('goal', `${p.x},${p.y}`);
+            tok.play('idle');
+          });
+        }
       });
+    });
+  }
+
+  /** Gartenbahn: Figur steigt ein (schrumpft), die Lok fährt im Bogen über den Garten, Figur steigt an der anderen Station aus */
+  private rideTrain(id: string, tok: Figure, to: number, b: BoardState) {
+    const p = this.posFor(to, id, b.order);
+    const from = { x: tok.x, y: tok.y };
+    const dur = BAHN_MS - 150;
+    this.train?.destroy();
+    const train = txt(this, from.x, from.y - 12, '🚂', { size: 16, shadow: false }).setDepth(2200).setOrigin(0.5).setScale(1.5);
+    train.setFlipX(p.x > from.x);
+    this.train = train;
+    this.tweens.add({ targets: tok, scale: 0.2, alpha: 0, duration: 180 });
+    sfx('whoosh', { x: from.x });
+    const o = { k: 0 };
+    this.tweens.add({
+      targets: o,
+      k: 1,
+      delay: 160,
+      duration: dur - 160,
+      ease: 'Sine.inOut',
+      onUpdate: () => {
+        const x = from.x + (p.x - from.x) * o.k;
+        const y = from.y - 12 + (p.y - from.y) * o.k - Math.sin(o.k * Math.PI) * 50;
+        train.setPosition(x, y);
+        if (Math.random() < 0.3) this.juice.burst(x, y - 6, 'smoke', 1);
+      },
+      onComplete: () => {
+        train.destroy();
+        if (this.train === train) this.train = null;
+        tok.setPosition(p.x, p.y).setData('goal', `${p.x},${p.y}`);
+        this.tweens.add({ targets: tok, scale: 1, alpha: 1, duration: 220, ease: 'Back.Out' });
+        this.juice.burst(p.x, p.y, 'puff', 8);
+        sfx('bonk', { x: p.x, vol: 0.6 });
+        this.animating.delete(id);
+      },
     });
   }
 }

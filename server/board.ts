@@ -1,19 +1,25 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { BoardAsk, BoardAward, BoardPrivate, BoardState, BoardStats, DuelPick, ItemKind, MiniKind, MiniTeams, PartyResumeInfo, SkipInfo } from '../shared/types';
+import type {
+  BlitzKind, BoardAsk, BoardAward, BoardBlitz, BoardFx, BoardPrivate, BoardState, BoardStats, DuelPick, ItemKind, MiniKind, MiniTeams,
+  PartyResumeInfo, SkipInfo,
+} from '../shared/types';
 import {
-  BAR_FIELDS, BOARD_FIELDS, BOARD_TEAM_CHANCE, BOARD_TIMING, DOUBLE_ROUNDS, DUEL_PENALTY, DUEL_POT, FIELD_COINS, FINALE_COCKTAILS, FINALE_KINDS,
-  FIELD_TYPES, ITEM_INFO, ITEM_KINDS, ITEM_MIN_PRICE, KLAU_COINS, KURZFORM, LONG_WAY_FIELDS, MINI_INFO, PARTY_PLAN, PARTY_POOLS, asPartyPool, boardMinutes, cocktailPrice,
-  fitsPlayers, miniLabel, teamLabel,
+  BAHN_PRICE, BAR_FIELDS, BLITZ_FELD, BLITZ_COINS, BLITZ_SPIELE, BLITZ_SPIEL_KINDS, BLITZ_SPENT_COINS, BOARD_FIELDS, BOARD_TEAM_CHANCE, BOARD_TIMING, DOUBLE_ROUNDS,
+  DUEL_PENALTY, DUEL_POT, FIELD_COINS, FINALE_COCKTAILS, FINALE_KINDS, FIELD_TYPES, ITEM_INFO, ITEM_KINDS, ITEM_MIN_PRICE, KIOSK_OFFER, KLAU_COINS,
+  KURZFORM, LONG_WAY_FIELDS, MINI_INFO, OVERTAKE, PARTY_PLAN, PARTY_POOLS, SHOWDOWN_COINS, asPartyPool, bahnPartner, boardMinutes, cocktailPrice,
+  fieldSteps, fitsPlayers, miniLabel, prevField, teamLabel,
 } from '../shared/games';
 import { TEAM_INFO } from '../shared/flunky';
 import { Timers, shuffle } from './minigame';
 import { type PartySettings, boardCandidates, miniBudget, rouletteOffers, tallyVotes, teamCandidates } from './partyplan';
+import { blitzPlaces } from './brettblitz';
 
 const {
   STEP_MS, MOVE_LEAD_MS, TAXI_MS, PAUSE_MS, EVENT_PAUSE_MS, INTRO_MS, BONUS_DRUM_MS, BONUS_SHOW_MS, DUEL_REVEAL_MS, DUEL_DONE_MS,
-  ROULETTE_CLOSE_MS, ROULETTE_SPIN_MS, ROULETTE_INTRO_MS,
+  ROULETTE_CLOSE_MS, ROULETTE_SPIN_MS, ROULETTE_INTRO_MS, BLITZ_COUNT_MS, BLITZ_DONE_MS, BAHN_MS, SHIFT_MS, STANDINGS_MS,
+  RANK_FIRST_MS, RANK_STEP_MS, RANK_LAST_MS,
 } = BOARD_TIMING;
 
 export interface BoardCtx {
@@ -30,7 +36,7 @@ export interface BoardCtx {
   isGone?(id: string): boolean;
   /** Wer gerade im Raum ist – wer davon noch nicht auf dem Brett steht, steigt zur nächsten Runde ein */
   present?(): string[];
-  /** Party vorbei (nach den Bonus-Cocktails) → Endstand zeigen */
+  /** Party vorbei (nach den Bonus-Cocktails und der Rangliste) → Endstand zeigen */
   onFinish(): void;
   /** Spiele, die schon getestet sind (`GameMeta.reviewed`) – für den Pool „Getestete“ */
   reviewed?(): readonly MiniKind[];
@@ -70,6 +76,7 @@ const EVENTS: PartyEvent[] = [
       if (!others.length) return;
       const o = others[Math.floor(Math.random() * others.length)];
       [b.state.pos[id], b.state.pos[o]] = [b.state.pos[o], b.state.pos[id]];
+      b.fx('swap', [o], id);
     },
   },
 ];
@@ -127,7 +134,7 @@ function readSave(): PartySave | null {
     for (const id of Object.keys(stats)) stats[id] = { ...freshStats(), ...stats[id] };
     const items = rec(raw.items, () => null as ItemKind | null);
     for (const id of Object.keys(items)) if (!isItem(items[id])) items[id] = null;
-    const bar = Math.abs(Math.floor(num(raw.barField, 6)));
+    const bar = Math.abs(Math.floor(num(raw.barField, 5)));
     return {
       v: 2,
       savedAt: num(raw.savedAt),
@@ -212,7 +219,7 @@ export interface BoardMiniRow {
   coins: number;
 }
 
-/** Laufender Zug im Schnelldurchlauf: wird in Etappen gelaufen (bis zur Bar, zum Laden, zur Gabelung) */
+/** Laufender Zug im Schnelldurchlauf: wird in Etappen gelaufen (bis zur Bar, zum Kiosk, zur Gabelung) */
 interface Move {
   id: string;
   value: number;
@@ -229,17 +236,32 @@ interface Move {
   taxi: boolean;
 }
 
+/** Platzierung nach Cocktails, dann Münzen – Gleichstand = gleicher Platz (1, 1, 3 …) */
+function placesOf(ids: string[], cocktails: Record<string, number>, coins: Record<string, number>): Record<string, number> {
+  const sorted = [...ids].sort((a, b) => cocktails[b] - cocktails[a] || coins[b] - coins[a]);
+  const out: Record<string, number> = {};
+  sorted.forEach((id, i) => {
+    const prev = sorted[i - 1];
+    out[id] = prev !== undefined && cocktails[prev] === cocktails[id] && coins[prev] === coins[id] ? out[prev] : i + 1;
+  });
+  return out;
+}
+
 /**
- * Das Spielbrett im Mario-Party-Stil: Pro Runde würfeln alle gleichzeitig, danach laufen die Züge
- * nacheinander im Schnelldurchlauf, dann folgt ein Minispiel. Unterwegs gibt es Entscheidungen am Handy:
- * Cocktail an der Bar kaufen (Preisstaffel 10/15/20), Item im Laden kaufen (Doppelwürfel, Cocktail-Klau, Taxi, Schild),
- * Abkürzung oder langer Weg an der Gabelung, und das Duell „Teilen oder Klauen“ auf dem Duell-Feld.
- * Die letzten Runden zählen doppelt, das Finale bringt Cocktails, am Ende gibt es Bonus-Cocktails
- * (Minispiel-Star, Pechvogel, Wanderer) und erst dann den Endstand.
+ * Das Spielbrett „Gartenfest“ im Mario-Party-Stil: Pro Runde würfeln alle gleichzeitig, danach laufen die Züge
+ * nacheinander im Schnelldurchlauf, dann folgt ein Minispiel und die Zwischenstand-Zeremonie. Unterwegs gibt es
+ * Entscheidungen am Handy: Cocktail an der Bar kaufen (Preisstaffel 10/15/20), Item am Kiosk (wechselndes Sortiment aus
+ * 8 Items), Abkürzung oder langer Weg an der Gabelung, Gartenbahn zur anderen Station, Showdown-Gegner wählen, und das
+ * Duell „Teilen oder Klauen“. Blitz-Felder starten ein kurzes Spiel für alle, Showdown-Felder ein 1 gegen 1 um einen
+ * Cocktail; wer beim Laufen an jemandem vorbeizieht, bekommt eine Münze. Die letzten Runden zählen doppelt, das Finale
+ * bringt Cocktails, am Ende gibt es Bonus-Cocktails (Minispiel-Star, Pechvogel, Wanderer), die Rangliste von hinten
+ * und erst dann den Endstand.
  *
- * Kein Zeitlimit für Spieler (Marlons Wunsch: in Ruhe zocken): Würfeln, Bar, Laden, Gabelung und Duell warten,
- * bis der Spieler selbst gewählt hat – auch, wenn sein Handy gerade weg ist (gesperrt, App gewechselt). Der Server
- * entscheidet nur, wenn der VIP/Laptop überspringt; vom VIP entfernte Spieler werden übersprungen.
+ * Kein Zeitlimit für Spieler (Marlons Wunsch: in Ruhe zocken): Würfeln, Bar, Kiosk, Gabelung, Gartenbahn,
+ * Showdown-Wahl, Duell und der Start eines Blitz-Spiels warten, bis die Spieler selbst so weit sind – auch, wenn ein
+ * Handy gerade weg ist (gesperrt, App gewechselt; beim Blitz für alle blockieren Offline-Handys nicht). Der Server
+ * entscheidet nur, wenn der VIP/Laptop überspringt; vom VIP entfernte Spieler werden übersprungen. Die Blitz-Spiele
+ * selbst haben eine feste Spieldauer.
  */
 export class Board {
   state: BoardState;
@@ -265,6 +287,19 @@ export class Board {
   private rouletteSeq = 0;
   /** Alle Verbundenen haben gestimmt – gleich wird aufgelöst */
   private voteClosing = false;
+  // Blitz-Spiel / Showdown
+  private blitzSeq = 0;
+  private lastBlitz: BlitzKind | null = null;
+  /** Schon ein Blitz-Spiel in dieser Runde (höchstens eins pro Runde) */
+  private blitzThisRound = false;
+  /** Serverzeiten: Spielbeginn, Ende der Teilphase, Signal (Schnellziehen) */
+  private blitzStart = 0;
+  private blitzEnd = 0;
+  private blitzGo = 0;
+  private blitzClosing = false;
+  private fxSeq = 0;
+  /** Platzierung zu Rundenbeginn (für Auf-/Absteiger in der Zwischenstand-Zeremonie) */
+  private placesBefore: Record<string, number> = {};
 
   constructor(
     ids: string[],
@@ -303,10 +338,15 @@ export class Board {
       cocktails: from ? { ...from.cocktails } : each(() => 0),
       items: each((id) => from?.items?.[id] ?? null),
       using: {},
+      swapWith: {},
       barField: from?.barField ?? 0,
       lastRoll: null,
       ask: null,
       duel: null,
+      blitz: null,
+      standings: null,
+      ranking: null,
+      fx: [],
       rolls: {},
       double: false,
       timeOfDay: 0,
@@ -324,7 +364,7 @@ export class Board {
       this.played = [...(from.played ?? [])];
     } else {
       // Erste Bar in Reichweite der ersten Würfe
-      this.state.barField = [5, 7, 8][Math.floor(Math.random() * 3)];
+      this.state.barField = [5, 8][Math.floor(Math.random() * 2)];
     }
     this.beginRound();
   }
@@ -340,6 +380,13 @@ export class Board {
 
   addCoins(id: string, delta: number) {
     this.state.coins[id] = Math.max(0, (this.state.coins[id] ?? 0) + delta);
+  }
+
+  /** Effekt fürs TV (Überholen, Windstoß, Tauschring, Gartenbahn, Jubeln/Trauern …) – der TV spielt jeden einmal ab */
+  fx(kind: BoardFx['kind'], ids: string[], by?: string, n?: number) {
+    const list = this.state.fx ?? (this.state.fx = []);
+    list.push({ seq: ++this.fxSeq, kind, ids, ...(by ? { by } : {}), ...(n !== undefined ? { n } : {}) });
+    if (list.length > 8) list.splice(0, list.length - 8);
   }
 
   /** Geheime Infos (Duell-Wahl) für den Event `private` */
@@ -358,11 +405,18 @@ export class Board {
     this.checkAllRolled();
   }
 
-  /** Item vor dem Würfeln einsetzen (Doppelwürfel, Cocktail-Klau, Taxi) – das Schild wirkt von allein */
-  useItem(playerId: string) {
+  /**
+   * Item vor dem Würfeln einsetzen (Doppelwürfel, Glückswürfel, Klau, Taxi, Windstoß, Tauschring) – Schild und
+   * Doppelcocktail wirken von allein. Der Tauschring braucht ein Ziel (`target` = Spieler-ID).
+   */
+  useItem(playerId: string, target?: unknown) {
     const s = this.state;
     const item = s.items[playerId];
     if (s.sub !== 'roll' || !item || !ITEM_INFO[item].active || playerId in s.rolls || playerId in s.using || this.gone(playerId)) return;
+    if (item === 'ring') {
+      if (typeof target !== 'string' || target === playerId || !this.active.includes(target)) return;
+      (s.swapWith ??= {})[playerId] = target;
+    }
     s.using[playerId] = item;
     s.items[playerId] = null;
     if (item === 'taxi') {
@@ -373,12 +427,13 @@ export class Board {
     } else this.ctx.onChange();
   }
 
-  /** Antwort auf eine offene Entscheidung (Bar: ja/nein, Laden: Item oder null, Gabelung: long/short) */
+  /** Antwort auf eine offene Entscheidung (Bar/Gartenbahn: ja/nein, Kiosk: Item oder null, Gabelung: long/short, Showdown: Gegner-ID) */
   answer(playerId: string, seq: number, choice: unknown) {
     const a = this.state.ask;
     if (!a || a.playerId !== playerId || a.seq !== seq) return;
-    if (a.kind === 'bar') this.resolveAsk(choice === true || choice === 'yes');
+    if (a.kind === 'bar' || a.kind === 'bahn') this.resolveAsk(choice === true || choice === 'yes');
     else if (a.kind === 'shop') this.resolveAsk(isItem(choice) && a.offer?.includes(choice) ? choice : null);
+    else if (a.kind === 'showdown') this.resolveAsk(typeof choice === 'string' && a.options?.includes(choice) ? choice : this.defaultAnswer());
     else this.resolveAsk(choice === 'short' ? 'short' : choice === 'long' ? 'long' : this.defaultAnswer());
   }
 
@@ -405,21 +460,73 @@ export class Board {
     this.checkVotes();
   }
 
-  /** Zustand für TV/Handys – mit aktuellem Stand des Zeitbudgets */
+  /**
+   * Blitz-Spiel / Showdown: Eingaben vom Handy. `ready` = BEREIT, `tap` = Tipp-Sturm (`n` = Tipps bisher),
+   * `stop` = Stoppuhr, `draw` = Schnellziehen (`ms` = am Handy gemessene Reaktionszeit, wird auf die Serverzeit begrenzt)
+   */
+  blitzInput(playerId: string, seq: number, action: unknown, payload: Record<string, unknown> = {}) {
+    const z = this.state.blitz;
+    if (!z || z.seq !== seq || !z.ids.includes(playerId) || this.gone(playerId)) return;
+    const now = Date.now();
+    if (action === 'ready') {
+      if (z.sub !== 'ready' || z.ready.includes(playerId)) return;
+      z.ready = [...z.ready, playerId];
+      this.ctx.onChange();
+      return this.checkBlitzReady();
+    }
+    if (z.sub !== 'play') return;
+    if (z.kind === 'tipp' && action === 'tap') {
+      const n = Math.floor(Number(payload.n));
+      if (!Number.isFinite(n) || n <= 0) return;
+      const cap = Math.ceil((Math.min(now, this.blitzEnd) - this.blitzStart) / 1000 * BLITZ_FELD.TIPP_MAX_HZ) + 1;
+      const v = Math.max(z.scores[playerId] ?? 0, Math.min(n, cap));
+      if (v === z.scores[playerId]) return;
+      z.scores = { ...z.scores, [playerId]: v };
+      return this.ctx.onChange();
+    }
+    if (playerId in z.scores) return;
+    if (z.kind === 'stopp' && action === 'stop') {
+      z.scores = { ...z.scores, [playerId]: now - this.blitzStart };
+    } else if (z.kind === 'reflex' && action === 'draw') {
+      if (!z.go) z.scores = { ...z.scores, [playerId]: -1 };
+      else {
+        const server = now - this.blitzGo;
+        const phone = Number(payload.ms);
+        const ms = Math.round(Math.min(server, Math.max(BLITZ_FELD.MIN_REACT_MS, Number.isFinite(phone) && phone > 0 ? phone : server)));
+        z.scores = { ...z.scores, [playerId]: Math.max(BLITZ_FELD.MIN_REACT_MS, ms) };
+      }
+    } else return;
+    this.ctx.onChange();
+    this.checkBlitzDone();
+  }
+
+  /** Zustand für TV/Handys – mit aktuellem Stand des Zeitbudgets und der Restzeit im Blitz-Spiel */
   view(): BoardState {
     const b = this.state.budget;
     if (b) b.usedMs = Math.round(this.usedMs() / 1000) * 1000;
+    const z = this.state.blitz;
+    if (z) {
+      // Stoppuhr: keine Restzeit (sonst ließe sich die Zeit ausrechnen); Schnellziehen erst nach dem Signal
+      const visible = z.sub === 'count' || (z.sub === 'play' && (z.kind === 'tipp' || (z.kind === 'reflex' && !!z.go)));
+      z.endsIn = visible ? Math.max(0, this.blitzEnd - Date.now()) : 0;
+    }
     return this.state;
   }
 
-  /** VIP/Laptop: für alle würfeln, die noch nicht gewürfelt haben – bzw. Entscheidung/Duell/Abstimmung auflösen, Minispiel-Ansage überspringen */
+  /**
+   * VIP/Laptop: für alle würfeln, die noch nicht gewürfelt haben – bzw. Entscheidung/Duell/Abstimmung auflösen,
+   * Blitz-Spiel starten, Minispiel-Ansage, Zwischenstand und Rangliste überspringen
+   */
   skippable(): SkipInfo | null {
     const s = this.state;
     if (s.sub === 'roll') return { label: 'Für alle würfeln' };
     if (s.sub === 'moving' && s.ask) return { label: `Für ${this.ctx.nameOf(s.ask.playerId)} entscheiden` };
     if (s.sub === 'moving' && s.duel?.sub === 'choose') return { label: 'Duell auflösen' };
+    if (s.sub === 'moving' && s.blitz?.sub === 'ready') return { label: s.blitz.mode === 'showdown' ? 'Showdown starten' : 'Blitz-Spiel starten' };
     if (s.sub === 'roulette' && s.roulette && s.roulette.pick === null) return { label: 'Abstimmung beenden' };
     if (s.sub === 'intro' && s.nextMini) return { label: 'Minispiel starten', info: true };
+    if (s.sub === 'standings') return { label: 'Weiter', info: true };
+    if (s.sub === 'ranking' && s.ranking && s.ranking.shown < s.ranking.steps.length) return { label: 'Endstand zeigen' };
     return null;
   }
 
@@ -428,20 +535,30 @@ export class Board {
     if (s.sub === 'roll') return this.closeWindow();
     if (s.sub === 'moving' && s.ask) return this.resolveAsk(this.defaultAnswer());
     if (s.sub === 'moving' && s.duel?.sub === 'choose') return this.revealDuel();
+    if (s.sub === 'moving' && s.blitz?.sub === 'ready') return this.blitzCount();
     if (s.sub === 'roulette' && s.roulette?.pick === null) return this.resolveRoulette();
     if (s.sub === 'intro' && s.nextMini) {
       this.timers.clear();
       this.ctx.startMini(s.nextMini, s.teams, this.kurzOf(s.nextMini));
     }
+    if (s.sub === 'standings') return this.nextRound();
+    if (s.sub === 'ranking' && s.ranking) {
+      this.timers.clear();
+      s.ranking.shown = s.ranking.steps.length;
+      this.ctx.onChange();
+      this.timers.later(RANK_STEP_MS, () => this.finishParty());
+    }
   }
 
   /**
    * Handy weg: das Brett wartet trotzdem (Marlon: „3 s ist zu schnell“) – weiter geht's, wenn er zurück ist oder der VIP
-   * überspringt. Nur die Abstimmung im Roulette wartet nicht auf ihn (seine Stimme fehlt dann einfach).
+   * überspringt. Nur die Abstimmung im Roulette und der Start eines Blitz-Spiels für alle warten nicht auf ihn.
    */
   playerDisconnected(_id: string) {
     this.ctx.onChange();
     this.checkVotes();
+    this.checkBlitzReady();
+    this.checkBlitzDone();
   }
 
   /** Spieler entfernt: Würfelfenster wartet nicht auf ihn, seine Züge werden übersprungen */
@@ -451,7 +568,7 @@ export class Board {
     this.checkVotes();
   }
 
-  /** Offene Entscheidung/Duell-Wahl eines vom VIP entfernten Spielers sofort auflösen */
+  /** Offene Entscheidung/Duell-Wahl/Blitz eines vom VIP entfernten Spielers sofort auflösen */
   private withoutPlayer(id: string) {
     const s = this.state;
     if (s.ask?.playerId === id) this.resolveAsk(this.defaultAnswer());
@@ -461,6 +578,13 @@ export class Board {
       d.chosen = [...d.chosen, id];
       this.ctx.onChange();
       if (d.chosen.length >= 2) this.timers.later(500, () => this.revealDuel());
+    }
+    const z = s.blitz;
+    if (z && z.ids.includes(id) && z.sub !== 'done') {
+      // Showdown ohne Gegner fällt aus; beim Blitz für alle spielen die anderen weiter
+      if (z.mode === 'showdown') return this.cancelBlitz(`${this.ctx.nameOf(id)} ist weg – der Showdown fällt aus.`);
+      this.checkBlitzReady();
+      this.checkBlitzDone();
     }
   }
 
@@ -474,7 +598,10 @@ export class Board {
     return this.finaleNow && this.state.nextMini === kind ? FINALE_COCKTAILS : 0;
   }
 
-  /** Nach einem Minispiel: Münzen gutschreiben (Finale: Sieger bekommen Cocktails), nächste Runde bzw. Bonus-Cocktails. */
+  /**
+   * Nach einem Minispiel: Münzen gutschreiben (Finale: Sieger bekommen Cocktails), dann die Zwischenstand-Zeremonie
+   * und die nächste Runde – bzw. nach dem Finale Bonus-Cocktails und Rangliste.
+   */
   afterMini(rows: BoardMiniRow[]) {
     const s = this.state;
     const finale = this.finaleNow ? FINALE_COCKTAILS : 0;
@@ -499,8 +626,7 @@ export class Board {
       this.say(champs.length ? `Finale gewonnen: ${champs.map((id) => this.ctx.nameOf(id)).join(', ')} – je ${finale} Cocktails!` : 'Die Party ist vorbei!');
       return this.startBonus();
     }
-    this.say(`Runde ${s.round} von ${s.maxRounds}!`);
-    this.beginRound();
+    this.startStandings();
   }
 
   dispose() {
@@ -515,7 +641,9 @@ export class Board {
 
   private rollValue(id: string) {
     const d6 = () => 1 + Math.floor(Math.random() * 6);
-    return this.state.using[id] === 'dice2' ? d6() + d6() : d6();
+    const use = this.state.using[id];
+    if (use === 'gluck') return 1 + Math.floor(Math.random() * 3);
+    return use === 'dice2' ? d6() + d6() : d6();
   }
 
   private beginRound() {
@@ -525,10 +653,14 @@ export class Board {
     this.move = null;
     s.ask = null;
     s.duel = null;
+    s.blitz = null;
     s.roulette = null;
+    s.standings = null;
     s.using = {};
+    s.swapWith = {};
     this.duelPicks = {};
     this.voteClosing = false;
+    this.blitzThisRound = false;
     s.joined = this.addLatecomers();
     s.sub = 'roll';
     s.rolls = {};
@@ -536,6 +668,7 @@ export class Board {
     s.teams = null;
     s.double = s.maxRounds >= 3 && s.round > s.maxRounds - DOUBLE_ROUNDS;
     s.timeOfDay = this.dayTime();
+    this.placesBefore = placesOf(this.active, s.cocktails, s.coins);
     if (s.double) this.say(`${s.message} ${s.round === s.maxRounds ? 'Letzte Runde' : 'Endspurt'}: Blaue und rote Felder zählen doppelt!`);
     if (s.joined.length) {
       const names = s.joined.map((id) => this.ctx.nameOf(id)).join(', ');
@@ -591,6 +724,7 @@ export class Board {
     this.move = null;
     s.ask = null;
     s.duel = null;
+    s.blitz = null;
     s.turnIdx += 1;
     while (s.turnIdx < s.order.length && (this.gone(s.order[s.turnIdx]) || !(s.order[s.turnIdx] in s.rolls))) s.turnIdx += 1;
     if (s.turnIdx >= s.order.length) {
@@ -603,11 +737,13 @@ export class Board {
     const value = s.rolls[id];
     const using = s.using[id];
     this.move = { id, value, left: value, path: [], choice: null, first: true, brokeAtBar: false, taxi: using === 'taxi' };
-    if (using === 'klau') {
-      // Cocktail-Klau: erst der Streich, dann laufen
-      this.klau(id);
+    // Items mit Wirkung vor dem Laufen: erst der Streich (Klau, Windstoß, Tauschring), dann laufen
+    if (using === 'klau' || using === 'wind' || using === 'ring') {
+      if (using === 'klau') this.klau(id);
+      else if (using === 'wind') this.wind(id);
+      else this.swap(id, s.swapWith?.[id]);
       this.ctx.onChange();
-      this.timers.later(EVENT_PAUSE_MS, () => this.segment());
+      this.timers.later(using === 'klau' ? EVENT_PAUSE_MS : SHIFT_MS + EVENT_PAUSE_MS, () => this.segment());
       return;
     }
     this.segment();
@@ -624,12 +760,58 @@ export class Board {
     }
     const v = victims[0];
     s.cocktails[v] -= 1;
-    s.cocktails[id] += 1;
-    this.say(`${name}s Papagei klaut ${this.ctx.nameOf(v)} einen Cocktail!`);
+    const got = this.gainCocktail(id, 1);
+    this.fx('sad', [v]);
+    this.say(`${name}s Papagei klaut ${this.ctx.nameOf(v)} einen Cocktail!${got > 1 ? ' Doppelcocktail: +2!' : ''}`);
+  }
+
+  /** Windstoß: alle anderen 1–3 Felder zurück (wer ein Schild hat, bleibt stehen – das Schild ist dann weg) */
+  private wind(id: string) {
+    const s = this.state;
+    const n = 1 + Math.floor(Math.random() * 3);
+    const blown: string[] = [];
+    const held: string[] = [];
+    for (const o of this.active) {
+      if (o === id) continue;
+      if (s.items[o] === 'schild') {
+        s.items[o] = null;
+        held.push(o);
+        continue;
+      }
+      let p = s.pos[o];
+      for (let k = 0; k < n; k++) p = prevField(p);
+      s.pos[o] = p;
+      blown.push(o);
+    }
+    this.fx('wind', blown, id, n);
+    if (held.length) this.fx('shield', held);
+    const shield = held.length ? ` ${held.map((o) => this.ctx.nameOf(o)).join(', ')} ${held.length > 1 ? 'halten' : 'hält'} sich am Schild fest.` : '';
+    this.say(`💨 Windstoß von ${this.ctx.nameOf(id)}: alle anderen ${n} ${n === 1 ? 'Feld' : 'Felder'} zurück!${shield}`);
+  }
+
+  /** Tauschring: Platz tauschen (wurde das Ziel inzwischen entfernt, passiert nichts) */
+  private swap(id: string, target: string | undefined) {
+    const s = this.state;
+    if (!target || !this.active.includes(target)) return this.say(`${this.ctx.nameOf(id)}s Tauschring findet niemanden.`);
+    [s.pos[id], s.pos[target]] = [s.pos[target], s.pos[id]];
+    this.fx('swap', [target], id);
+    this.say(`💍 ${this.ctx.nameOf(id)} tauscht den Platz mit ${this.ctx.nameOf(target)}!`);
+  }
+
+  /** Cocktail bekommen (Bar, Showdown, Papagei) – mit Doppelcocktail im Rucksack zählt er doppelt. Liefert die Anzahl. */
+  private gainCocktail(id: string, n: number): number {
+    const s = this.state;
+    if (s.items[id] === 'doppel') {
+      s.items[id] = null;
+      n += 1;
+      this.fx('doppel', [id]);
+    }
+    s.cocktails[id] += n;
+    return n;
   }
 
   /**
-   * Eine Etappe des Zugs laufen: bis zur Gabelung (Wahl), zur Bar oder zum Laden (Kauf-Frage) oder bis zum Ziel.
+   * Eine Etappe des Zugs laufen: bis zur Gabelung (Wahl), zur Bar oder zum Kiosk (Kauf-Frage) oder bis zum Ziel.
    * Danach fragt das Handy bzw. `land()` wertet das Zielfeld aus.
    */
   private segment() {
@@ -694,8 +876,18 @@ export class Board {
       a.price = this.price(m.id);
       this.say(`${name} steht an der Bar – Cocktail für ${a.price} Münzen?`);
     } else if (kind === 'shop') {
-      a.offer = ITEM_KINDS.filter((k) => ITEM_INFO[k].price <= s.coins[m.id]);
+      // Wechselndes Sortiment: bis zu KIOSK_OFFER bezahlbare Items, nach Preis sortiert
+      const can = ITEM_KINDS.filter((k) => ITEM_INFO[k].price <= s.coins[m.id]);
+      const pick = new Set(shuffle(can).slice(0, KIOSK_OFFER));
+      a.offer = can.filter((k) => pick.has(k));
       this.say(`${name} stöbert am Kiosk …`);
+    } else if (kind === 'bahn') {
+      a.price = BAHN_PRICE;
+      a.to = bahnPartner(s.pos[m.id]);
+      this.say(`${name} an der Gartenbahn: für ${BAHN_PRICE} Münzen zur anderen Station?`);
+    } else if (kind === 'showdown') {
+      a.options = this.active.filter((o) => o !== m.id);
+      this.say(`Showdown! ${name} wählt einen Gegner – es geht um einen Cocktail.`);
     } else {
       a.barOnLong = LONG_WAY_FIELDS.includes(s.barField);
       this.say(`${name} an der Gabelung: Abkürzung oder langer Weg?`);
@@ -712,9 +904,23 @@ export class Board {
     if (!a) return null;
     if (a.kind === 'bar') return true;
     if (a.kind === 'shop') return null;
+    if (a.kind === 'bahn') {
+      // Fahren, wenn die Bar von der anderen Station aus näher ist
+      const here = fieldSteps(s.pos[a.playerId], s.barField);
+      const there = fieldSteps(a.to ?? s.pos[a.playerId], s.barField);
+      return there >= 0 && (here < 0 || there < here);
+    }
+    if (a.kind === 'showdown') return this.leaderOf(a.options ?? []);
     // Gabelung: zur Bar, wenn sie am langen Weg steht und der Cocktail bezahlbar ist, sonst Zufall
     if (a.barOnLong && s.coins[a.playerId] >= this.price(a.playerId)) return 'long';
     return Math.random() < 0.5 ? 'long' : 'short';
+  }
+
+  /** Der Führende unter `ids` (Cocktails, dann Münzen) – Verbundene zuerst */
+  private leaderOf(ids: string[]): string | null {
+    const s = this.state;
+    const sorted = [...ids].sort((a, b) => Number(this.ctx.isConnected(b)) - Number(this.ctx.isConnected(a)) || s.cocktails[b] - s.cocktails[a] || s.coins[b] - s.coins[a]);
+    return sorted[0] ?? null;
   }
 
   private resolveAsk(choice: unknown) {
@@ -725,14 +931,25 @@ export class Board {
     this.timers.clear();
     s.ask = null;
     const name = this.ctx.nameOf(m.id);
+    if (a.kind === 'bahn') return this.resolveBahn(choice === true, a.to ?? bahnPartner(s.pos[m.id]));
+    if (a.kind === 'showdown') {
+      const opp = typeof choice === 'string' && this.active.includes(choice) && choice !== m.id ? choice : this.leaderOf(this.active.filter((o) => o !== m.id));
+      if (!opp) {
+        this.say(`${name} findet niemanden für den Showdown.`);
+        this.ctx.onChange();
+        return this.timers.later(PAUSE_MS, () => this.nextMove());
+      }
+      return this.startBlitz('showdown', m.id, [m.id, opp]);
+    }
     let pause = EVENT_PAUSE_MS;
     if (a.kind === 'bar') {
       const price = a.price ?? this.price(m.id);
       if (choice === true && s.coins[m.id] >= price) {
         this.addCoins(m.id, -price);
-        s.cocktails[m.id] += 1;
+        const got = this.gainCocktail(m.id, 1);
         s.stats[m.id].bought += 1;
-        this.say(`${name} kauft einen Cocktail für ${price} Münzen!`);
+        this.fx('cheer', [m.id]);
+        this.say(got > 1 ? `${name} kauft einen Cocktail – Doppelcocktail: +2!` : `${name} kauft einen Cocktail für ${price} Münzen!`);
         this.moveBar();
       } else this.say(`${name} spart lieber – kein Cocktail.`);
     } else if (a.kind === 'shop') {
@@ -753,7 +970,40 @@ export class Board {
     this.timers.later(pause, () => this.segment());
   }
 
+  /** Gartenbahn: zahlen und zur anderen Station fahren (dort passiert nichts weiter) – oder stehen bleiben */
+  private resolveBahn(ride: boolean, to: number) {
+    const s = this.state;
+    const m = this.move!;
+    const name = this.ctx.nameOf(m.id);
+    if (!ride || s.coins[m.id] < BAHN_PRICE) {
+      this.say(`${name} bleibt lieber zu Fuß.`);
+      this.ctx.onChange();
+      return this.timers.later(PAUSE_MS, () => this.nextMove());
+    }
+    this.addCoins(m.id, -BAHN_PRICE);
+    this.fx('bahn', [m.id], m.id);
+    s.lastRoll = { seq: (s.lastRoll?.seq ?? 0) + 1, playerId: m.id, value: 0, path: [to], kind: 'bahn' };
+    this.say(`🚂 ${name} fährt mit der Gartenbahn!`);
+    this.ctx.onChange();
+    this.timers.later(BAHN_MS, () => {
+      s.pos[m.id] = to;
+      this.ctx.onChange();
+      this.timers.later(PAUSE_MS, () => this.nextMove());
+    });
+  }
+
   // ---------------------------------------------------------------- Zielfeld
+
+  /** Überhol-Bonus: an wem man beim Laufen vorbeizieht (Felder unterwegs, nicht Start und Ziel) – je 1 Münze, höchstens 3 */
+  private overtake(id: string, path: number[]): string[] {
+    const s = this.state;
+    const passed = new Set(path.slice(0, -1));
+    const who = this.active.filter((o) => o !== id && passed.has(s.pos[o])).slice(0, OVERTAKE.MAX);
+    if (!who.length) return [];
+    this.addCoins(id, who.length * OVERTAKE.COINS);
+    this.fx('overtake', who, id, who.length * OVERTAKE.COINS);
+    return who;
+  }
 
   private land() {
     const s = this.state;
@@ -764,22 +1014,30 @@ export class Board {
     let slow = false;
     s.stats[id].steps += m.taxi ? 0 : m.path.length;
     if (m.brokeAtBar) msgs.push(`${name} kommt an der Bar vorbei, hat aber keine ${this.price(id)} Münzen.`);
+    const passed = m.taxi ? [] : this.overtake(id, m.path);
+    if (passed.length) msgs.push(`Überholt: ${passed.map((o) => this.ctx.nameOf(o)).join(', ')} (+${passed.length * OVERTAKE.COINS})`);
 
     if (m.path.length) s.pos[id] = m.path[m.path.length - 1];
     const field = BOARD_FIELDS[s.pos[id]];
     const mult = s.double ? 2 : 1;
     const shield = s.items[id] === 'schild';
+    const flush = () => {
+      this.say(msgs.join(' '));
+      this.ctx.onChange();
+    };
     if (field.type === 'blue' || field.type === 'start' || field.type === 'shop') {
       this.addCoins(id, FIELD_COINS.blue * mult);
       msgs.push(`${name}: +${FIELD_COINS.blue * mult} Münzen`);
     } else if (field.type === 'red') {
       if (shield) {
         s.items[id] = null;
+        this.fx('shield', [id]);
         msgs.push(`${name} ist geschützt – das rote Feld prallt ab!`);
         slow = true;
       } else {
         this.addCoins(id, FIELD_COINS.red * mult);
         s.stats[id].red += 1;
+        this.fx('sad', [id]);
         msgs.push(`${name}: ${FIELD_COINS.red * mult} Münzen`);
       }
     } else if (field.type === 'event') {
@@ -787,20 +1045,47 @@ export class Board {
       const ev = EVENTS[Math.floor(Math.random() * EVENTS.length)];
       if (ev.bad && shield) {
         s.items[id] = null;
+        this.fx('shield', [id]);
         msgs.push(`Pech-Ereignis – aber ${name} ist geschützt. Nichts passiert!`);
       } else {
+        const before = s.coins[id];
         ev.apply(this, id);
+        if (s.coins[id] > before) this.fx('cheer', [id]);
+        else if (s.coins[id] < before) this.fx('sad', [id]);
         msgs.push(ev.text(name));
       }
     } else if (field.type === 'duel') {
       const opp = this.pickOpponent(id);
       if (opp) {
         msgs.push(`${name} fordert ${this.ctx.nameOf(opp)} zum Duell: Teilen oder Klauen?`);
-        this.say(msgs.join(' '));
-        this.ctx.onChange();
+        flush();
         return this.timers.later(EVENT_PAUSE_MS, () => this.startDuel(id, opp));
       }
       msgs.push(`${name} findet niemanden fürs Duell.`);
+    } else if (field.type === 'blitz') {
+      // Höchstens ein Blitz-Spiel pro Runde (sonst wird die Brett-Phase zu lang)
+      if (!this.blitzThisRound && this.active.length >= 2) {
+        this.blitzThisRound = true;
+        msgs.push(`⚡ ${name} löst ein Blitz-Spiel aus!`);
+        flush();
+        return this.timers.later(EVENT_PAUSE_MS, () => this.startBlitz('blitz', id, [...this.active]));
+      }
+      this.addCoins(id, BLITZ_SPENT_COINS);
+      msgs.push(`${name}: Der Blitz hat diese Runde schon eingeschlagen – +${BLITZ_SPENT_COINS} Münzen`);
+    } else if (field.type === 'showdown') {
+      if (this.active.length >= 2) {
+        msgs.push(`${name} landet auf dem Showdown-Feld!`);
+        flush();
+        return this.timers.later(PAUSE_MS, () => this.ask('showdown'));
+      }
+      msgs.push(`${name} findet niemanden für den Showdown.`);
+    } else if (field.type === 'bahn') {
+      if (s.coins[id] >= BAHN_PRICE) {
+        msgs.push(`${name} steht an der Gartenbahn.`);
+        flush();
+        return this.timers.later(PAUSE_MS, () => this.ask('bahn'));
+      }
+      msgs.push(`${name} hat keine ${BAHN_PRICE} Münzen für die Gartenbahn.`);
     }
     this.say(msgs.join(' '));
     this.ctx.onChange();
@@ -851,20 +1136,172 @@ export class Board {
     if (pa === 'share' && pb === 'share') {
       this.addCoins(d.a, d.pot / 2);
       this.addCoins(d.b, d.pot / 2);
+      this.fx('cheer', [d.a, d.b]);
       d.result = `Beide teilen: je ${d.pot / 2} Münzen!`;
     } else if (pa === 'steal' && pb === 'steal') {
       this.addCoins(d.a, -DUEL_PENALTY);
       this.addCoins(d.b, -DUEL_PENALTY);
+      this.fx('sad', [d.a, d.b]);
       d.result = `Beide klauen – der Pott ist weg, und beide zahlen ${DUEL_PENALTY} Münzen Strafe!`;
     } else {
       const thief = pa === 'steal' ? d.a : d.b;
       this.addCoins(thief, d.pot);
+      this.fx('cheer', [thief]);
+      this.fx('sad', [thief === d.a ? d.b : d.a]);
       d.result = `${thief === d.a ? na : nb} klaut – und kassiert alle ${d.pot} Münzen!`;
     }
     d.sub = 'done';
     this.say(d.result);
     this.ctx.onChange();
     this.timers.later(DUEL_DONE_MS, () => this.nextMove());
+  }
+
+  // ---------------------------------------------------------------- Blitz-Spiel (für alle) und Showdown (1 gegen 1)
+
+  /** Blitz-Spiel ansagen: erst BEREIT am Handy (kein Zeitlimit), dann Countdown, Spiel, Auflösung */
+  private startBlitz(mode: BoardBlitz['mode'], by: string, ids: string[]) {
+    const s = this.state;
+    this.timers.clear();
+    const pool = BLITZ_SPIEL_KINDS.filter((k) => k !== this.lastBlitz);
+    const kind = pool[Math.floor(Math.random() * pool.length)];
+    this.lastBlitz = kind;
+    this.blitzClosing = false;
+    this.blitzStart = 0;
+    this.blitzEnd = 0;
+    this.blitzGo = 0;
+    s.blitz = { seq: ++this.blitzSeq, kind, mode, by, ids, sub: 'ready', ready: [], endsIn: 0, scores: {} };
+    const info = BLITZ_SPIELE[kind];
+    this.say(
+      mode === 'showdown'
+        ? `Showdown: ${this.ctx.nameOf(ids[0])} gegen ${this.ctx.nameOf(ids[1])} – ${info.icon} ${info.title}! Es geht um einen Cocktail.`
+        : `⚡ Blitz-Spiel für alle: ${info.icon} ${info.title}!`,
+    );
+    this.ctx.onChange();
+    this.checkBlitzReady();
+  }
+
+  /**
+   * Bereit? Blitz für alle: alle Verbundenen (Offline-Handys blockieren nicht – sie spielen eben nicht mit).
+   * Showdown: beide – auch ohne Handy wird gewartet (der VIP kann starten).
+   */
+  private checkBlitzReady() {
+    const z = this.state.blitz;
+    if (!z || z.sub !== 'ready' || this.blitzClosing) return;
+    const need = z.ids.filter((id) => !this.gone(id) && (z.mode === 'showdown' || this.ctx.isConnected(id)));
+    if (!need.length || need.some((id) => !z.ready.includes(id))) return;
+    this.blitzClosing = true;
+    this.timers.later(500, () => this.blitzCount());
+  }
+
+  private blitzCount() {
+    const z = this.state.blitz;
+    if (!z || z.sub !== 'ready') return;
+    this.timers.clear();
+    this.blitzClosing = false;
+    z.sub = 'count';
+    this.blitzEnd = Date.now() + BLITZ_COUNT_MS;
+    this.ctx.onChange();
+    this.timers.later(BLITZ_COUNT_MS, () => this.blitzPlay());
+  }
+
+  private blitzPlay() {
+    const z = this.state.blitz;
+    if (!z || z.sub !== 'count') return;
+    const now = Date.now();
+    z.sub = 'play';
+    z.scores = {};
+    this.blitzStart = now;
+    if (z.kind === 'reflex') {
+      // Signal zufällig – erst dann ist die Restzeit sichtbar (sonst ließe sich das Signal ausrechnen)
+      this.blitzGo = now + BLITZ_FELD.REFLEX_GO_MIN + Math.random() * (BLITZ_FELD.REFLEX_GO_MAX - BLITZ_FELD.REFLEX_GO_MIN);
+      this.blitzEnd = this.blitzGo + BLITZ_FELD.REFLEX_AFTER_MS;
+      z.go = false;
+      this.timers.later(this.blitzGo - now, () => {
+        if (this.state.blitz !== z || z.sub !== 'play') return;
+        z.go = true;
+        this.ctx.onChange();
+        this.checkBlitzDone();
+      });
+    } else this.blitzEnd = now + BLITZ_SPIELE[z.kind].playMs;
+    this.ctx.onChange();
+    // Tipp-Sturm: die letzten Tipps vom Handy brauchen einen Moment übers WLAN
+    this.timers.later(this.blitzEnd - now + (z.kind === 'tipp' ? 350 : 0), () => this.finishBlitz());
+  }
+
+  /** Stoppuhr/Schnellziehen: alle Verbundenen haben gedrückt (oder Fehlstart) → kurz danach auflösen */
+  private checkBlitzDone() {
+    const z = this.state.blitz;
+    if (!z || z.sub !== 'play' || z.kind === 'tipp' || this.blitzClosing) return;
+    const need = z.ids.filter((id) => !this.gone(id) && this.ctx.isConnected(id));
+    if (need.some((id) => !(id in z.scores))) return;
+    // Schnellziehen: vor dem Signal erst auflösen, wenn wirklich alle einen Fehlstart haben
+    if (z.kind === 'reflex' && !z.go && need.some((id) => z.scores[id] !== -1)) return;
+    this.blitzClosing = true;
+    this.timers.clear();
+    this.timers.later(500, () => this.finishBlitz());
+  }
+
+  /** Auflösen: Plätze, Münzen (Blitz) bzw. Cocktail/Münzen für den Sieger (Showdown) – dann geht der Zug weiter */
+  private finishBlitz() {
+    const s = this.state;
+    const z = s.blitz;
+    if (!z || z.sub !== 'play') return;
+    this.timers.clear();
+    this.blitzClosing = false;
+    const ids = z.ids.filter((id) => !this.gone(id));
+    const places = blitzPlaces(z.kind, ids, z.scores);
+    z.places = places;
+    z.coins = {};
+    if (z.mode === 'blitz') {
+      places.forEach((group, gi) => {
+        const c = BLITZ_COINS[gi] ?? 0;
+        for (const id of group) {
+          if (!c) continue;
+          z.coins![id] = c;
+          this.addCoins(id, c);
+        }
+      });
+      const top = places[0] ?? [];
+      if (top.length) this.fx('cheer', top);
+      z.result = top.length ? `${top.map((id) => this.ctx.nameOf(id)).join(' & ')} ${top.length > 1 ? 'gewinnen' : 'gewinnt'} den Blitz (+${BLITZ_COINS[0]})!` : 'Niemand hat getroffen – keine Münzen.';
+      z.winner = top.length === 1 ? top[0] : null;
+    } else {
+      const [a, b] = z.ids;
+      const winner = places[0]?.length === 1 ? places[0][0] : null;
+      z.winner = winner;
+      if (!winner) z.result = 'Unentschieden – keiner gewinnt etwas.';
+      else {
+        const loser = winner === a ? b : a;
+        const wn = this.ctx.nameOf(winner), ln = this.ctx.nameOf(loser);
+        if (s.cocktails[loser] > 0) {
+          s.cocktails[loser] -= 1;
+          const got = this.gainCocktail(winner, 1);
+          z.result = `${wn} gewinnt und nimmt ${ln} einen Cocktail ab!${got > 1 ? ' Doppelcocktail: +2!' : ''}`;
+        } else {
+          const pay = Math.min(SHOWDOWN_COINS, s.coins[loser]);
+          this.addCoins(loser, -pay);
+          this.addCoins(winner, pay);
+          z.coins = { [winner]: pay };
+          z.result = pay ? `${wn} gewinnt – ${ln} hat keinen Cocktail und zahlt ${pay} Münzen!` : `${wn} gewinnt – aber bei ${ln} ist nichts zu holen.`;
+        }
+        this.fx('cheer', [winner]);
+        this.fx('sad', [loser]);
+      }
+    }
+    z.sub = 'done';
+    this.say(z.result ?? '');
+    this.ctx.onChange();
+    this.timers.later(BLITZ_DONE_MS, () => this.nextMove());
+  }
+
+  /** Blitz/Showdown fällt aus (z. B. Gegner entfernt) – der Zug geht weiter */
+  private cancelBlitz(msg: string) {
+    this.timers.clear();
+    this.blitzClosing = false;
+    this.state.blitz = null;
+    this.say(msg);
+    this.ctx.onChange();
+    this.timers.later(PAUSE_MS, () => this.nextMove());
   }
 
   // ---------------------------------------------------------------- Minispiel-Ansage
@@ -881,12 +1318,14 @@ export class Board {
    * Brett-Phase vorbei → nächstes Minispiel: Finale (Mord/Verräter) in der letzten Runde, sonst Kandidaten aus dem Pool
    * (Spielerzahl, Länge, Zeitbudget – `server/partyplan.ts`), ggf. als Team-Spiel nach Feldfarbe, und dann das
    * Spiele-Roulette (drei Vorschläge, alle stimmen ab) bzw. ohne Roulette direkt per Zufall.
+   * Zum Testen: `BRETT_SPIELE=sekt,sumo` beschränkt die normalen Minispiele (das Finale bleibt).
    */
   private intro() {
     const s = this.state;
     this.move = null;
     s.ask = null;
     s.duel = null;
+    s.blitz = null;
     const n = this.ctx.connectedCount();
     this.planMin += PARTY_PLAN.boardMin(n);
     const pick = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
@@ -908,6 +1347,8 @@ export class Board {
     // Fallback, falls zu wenige übrig sind (z. B. nach Entfernen von Spielern)
     if (!kinds.length) ({ kinds, tight } = boardCandidates({ ...input, last: null }));
     if (!kinds.length) kinds = ['sprint'];
+    const only = (process.env.BRETT_SPIELE ?? '').split(',').map((k) => k.trim()).filter((k): k is MiniKind => k in MINI_INFO && fitsPlayers(k as MiniKind, n));
+    if (only.length) kinds = only;
     if (s.budget) s.budget.tight = tight;
     // Team-Minispiel nach Feldfarbe (Rot gegen Blau): nur Spiele, die zu den Teamgrößen passen – mit Roulette mindestens zwei zur Wahl
     let teams = Math.random() >= BOARD_TEAM_CHANCE ? null : this.teamsByField();
@@ -988,9 +1429,9 @@ export class Board {
   }
 
   /**
-   * Teams nach Feldfarbe (Mario-Party-Prinzip): Rot = Team Gelb (A), Blau/Start = Team Blau (B), auf einem neutralen (Ereignis, Laden, Duell)
-   * Ereignisfeld kommt man in die kleinere Seite (bei Gleichstand per Los). Null, wenn weniger als 4 Spieler
-   * auf dem Brett stehen oder eine Seite leer bliebe – dann wie bisher Jeder gegen jeden.
+   * Teams nach Feldfarbe (Mario-Party-Prinzip): Rot = Team Gelb (A), Blau/Start = Team Blau (B), auf einem neutralen Feld
+   * (Ereignis, Kiosk, Duell, Blitz, Showdown, Gartenbahn) kommt man in die kleinere Seite (bei Gleichstand per Los). Null,
+   * wenn weniger als 4 Spieler auf dem Brett stehen oder eine Seite leer bliebe – dann wie bisher Jeder gegen jeden.
    */
   teamsByField(): MiniTeams | null {
     const s = this.state;
@@ -1002,15 +1443,50 @@ export class Board {
     for (const id of ids) {
       const t = FIELD_TYPES[s.pos[id]];
       if (t === 'red') A.push(id);
-      else if (t === 'event' || t === 'shop' || t === 'duel') undecided.push(id); // neutrale Felder: kleinere Seite
-      else B.push(id);
+      else if (t === 'blue' || t === 'start') B.push(id);
+      else undecided.push(id); // neutrale Felder: kleinere Seite
     }
     for (const id of shuffle(undecided)) (A.length < B.length || (A.length === B.length && Math.random() < 0.5) ? A : B).push(id);
     if (!A.length || !B.length) return null;
     return { A, B, label: teamLabel(A.length, B.length) };
   }
 
-  // ---------------------------------------------------------------- Bonus-Cocktails am Ende
+  // ---------------------------------------------------------------- Zwischenstand-Zeremonie nach jeder Runde
+
+  /** Podest mit Cocktails/Münzen, Auf-/Absteiger seit Rundenbeginn – kurz, dann die nächste Runde (VIP: „Weiter“) */
+  private startStandings() {
+    const s = this.state;
+    this.timers.clear();
+    const ids = this.active;
+    const now = placesOf(ids, s.cocktails, s.coins);
+    // Vorher alle gleichauf (z. B. Runde 1: alle 10 Münzen) → keine Pfeile
+    const before = this.placesBefore;
+    const flat = new Set(Object.values(before)).size <= 1;
+    s.standings = {
+      round: s.round - 1,
+      rows: ids
+        .map((id) => ({ id, place: now[id], prev: flat || before[id] === undefined ? null : before[id], cocktails: s.cocktails[id], coins: s.coins[id] }))
+        .sort((a, b) => a.place - b.place || s.order.indexOf(a.id) - s.order.indexOf(b.id)),
+    };
+    s.sub = 'standings';
+    s.ask = null;
+    s.duel = null;
+    s.blitz = null;
+    s.rolls = {};
+    const lead = s.standings.rows.filter((r) => r.place === 1).map((r) => this.ctx.nameOf(r.id));
+    this.say(`Zwischenstand nach Runde ${s.round - 1}: ${lead.join(' & ')} ${lead.length > 1 ? 'führen' : 'führt'}!`);
+    this.ctx.onChange();
+    this.timers.later(STANDINGS_MS, () => this.nextRound());
+  }
+
+  private nextRound() {
+    const s = this.state;
+    if (s.sub !== 'standings') return;
+    this.say(`Runde ${s.round} von ${s.maxRounds}!`);
+    this.beginRound();
+  }
+
+  // ---------------------------------------------------------------- Bonus-Cocktails und Rangliste am Ende
 
   /**
    * Die drei Bonus-Karten. Gleichstand beim Bestwert: der Cocktail geht an den, der in der Wertung (Cocktails, dann Münzen)
@@ -1035,7 +1511,7 @@ export class Board {
     ].filter((a): a is BoardAward => !!a);
   }
 
-  /** Nach dem Finale: drei Bonus-Karten nacheinander (Trommelwirbel → Gewinner, je +1 Cocktail), dann der Endstand */
+  /** Nach dem Finale: drei Bonus-Karten nacheinander (Trommelwirbel → Gewinner, je +1 Cocktail), dann die Rangliste */
   private startBonus() {
     const s = this.state;
     this.timers.clear();
@@ -1044,6 +1520,7 @@ export class Board {
     s.rolls = {};
     s.ask = null;
     s.duel = null;
+    s.blitz = null;
     s.bonus = { awards: this.awards(), shown: 0, revealed: false };
     // Die Party ist durch – nichts mehr fortzusetzen
     writeSave(null, this.ctx.persist !== false);
@@ -1067,11 +1544,47 @@ export class Board {
       this.say(`Bonus-Cocktail: ${b.awards[b.shown - 1].title} …`);
       this.ctx.onChange();
       this.timers.later(BONUS_DRUM_MS, () => this.bonusStep());
-    } else {
-      // Zeitbudget: die Uhr bleibt beim Endstand stehen
-      this.clockEnd = Date.now();
-      this.ctx.onFinish();
-    }
+    } else this.startRanking();
+  }
+
+  /** Großes Finale: Rangliste von hinten – erst alle ab Platz 5 zusammen, dann 4, 3, 2 und der Sieger mit Fanfare */
+  private startRanking() {
+    const s = this.state;
+    this.timers.clear();
+    const ids = this.active;
+    const places = placesOf(ids, s.cocktails, s.coins);
+    const rows = ids.map((id) => ({ id, place: places[id], cocktails: s.cocktails[id], coins: s.coins[id] })).sort((a, b) => a.place - b.place);
+    const steps: string[][] = [];
+    const rest = rows.filter((r) => r.place > 4).map((r) => r.id).reverse();
+    if (rest.length) steps.push(rest);
+    for (const p of [...new Set(rows.map((r) => r.place).filter((p) => p <= 4))].sort((a, b) => b - a)) steps.push(rows.filter((r) => r.place === p).map((r) => r.id));
+    s.ranking = { rows, steps, shown: 0 };
+    s.sub = 'ranking';
+    s.bonus = null;
+    this.say('Und jetzt: die Rangliste!');
+    this.ctx.onChange();
+    this.timers.later(RANK_FIRST_MS, () => this.rankStep());
+  }
+
+  private rankStep() {
+    const s = this.state;
+    const r = s.ranking;
+    if (!r || s.sub !== 'ranking') return;
+    if (r.shown >= r.steps.length) return this.finishParty();
+    r.shown += 1;
+    const step = r.steps[r.shown - 1];
+    const place = r.rows.find((row) => row.id === step[0])?.place ?? 0;
+    const names = step.map((id) => this.ctx.nameOf(id)).join(', ');
+    this.say(place === 1 ? `Party-Champion: ${names}!` : place > 4 ? `Ab Platz 5: ${names}` : `Platz ${place}: ${names}`);
+    this.ctx.onChange();
+    this.timers.later(r.shown >= r.steps.length ? RANK_LAST_MS : RANK_STEP_MS, () => this.rankStep());
+  }
+
+  private finishParty() {
+    this.timers.clear();
+    // Zeitbudget: die Uhr bleibt beim Endstand stehen
+    this.clockEnd = Date.now();
+    this.ctx.onFinish();
   }
 
   // ---------------------------------------------------------------- Helfer

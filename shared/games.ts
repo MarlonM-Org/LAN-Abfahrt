@@ -1,4 +1,4 @@
-import type { FieldType, ItemKind, KurvePower, MiniKind, MiniTeams, Point, Team, TttItemKind, TttRole, TttShopItem } from './types';
+import type { BlitzKind, FieldType, ItemKind, KurvePower, MiniKind, MiniTeams, Point, Team, TttItemKind, TttRole, TttShopItem } from './types';
 
 export interface MiniInfo {
   title: string;
@@ -386,6 +386,21 @@ export const BOARD_TIMING = {
   ROULETTE_CLOSE_MS: 600,
   ROULETTE_SPIN_MS: 2800,
   ROULETTE_INTRO_MS: 3500,
+  /**
+   * Blitz-Spiel / Showdown: vor dem Start KEIN Zeitlimit (los, wenn alle bereit sind oder VIP/Laptop), dann Countdown,
+   * Spieldauer (`BLITZ_SPIELE`) und die Auflösung am TV
+   */
+  BLITZ_COUNT_MS: 3000,
+  BLITZ_DONE_MS: 4500,
+  /** Gartenbahn-Fahrt, Windstoß/Tauschring (Figuren rutschen) */
+  BAHN_MS: 1300,
+  SHIFT_MS: 800,
+  /** Zwischenstand-Zeremonie nach jeder Runde (VIP kann weiter) */
+  STANDINGS_MS: 6500,
+  /** Großes Finale: erst alle ab Platz 5, dann 4 … 1 einzeln (der Sieger bleibt länger stehen) */
+  RANK_FIRST_MS: 2200,
+  RANK_STEP_MS: 2100,
+  RANK_LAST_MS: 5500,
 };
 /** Cocktail-Preisstaffel pro Spieler: der erste kostet 10, der zweite 15, ab dem dritten 20 */
 export const COCKTAIL_PRICES = [10, 15, 20];
@@ -403,6 +418,53 @@ export const FINALE_COCKTAILS = 2;
 /** In den letzten Runden zählen blaue/rote Felder doppelt („Endspurt“) */
 export const DOUBLE_ROUNDS = 2;
 export const PARTY_ROUND_OPTIONS = [3, 5, 8];
+
+// ------------------------------------------------------------------ Brett-Mechaniken (Party 3.0, Stufe 3)
+
+/** Überhol-Bonus: pro Mitspieler, an dem man beim Laufen vorbeizieht, Münzen aus der Bank (höchstens `MAX` pro Zug) */
+export const OVERTAKE = { COINS: 1, MAX: 3 };
+/** Gartenbahn: die beiden Stationen (je eine halbe Runde voneinander entfernt) und der Fahrpreis */
+export const BAHN_FIELDS: [number, number] = [10, 22];
+export const BAHN_PRICE = 3;
+export const bahnPartner = (i: number) => (i === BAHN_FIELDS[0] ? BAHN_FIELDS[1] : BAHN_FIELDS[0]);
+/** Showdown: Wer verliert und keinen Cocktail hat, zahlt so viele Münzen (soweit vorhanden) an den Sieger */
+export const SHOWDOWN_COINS = 8;
+/** Blitz-Spiel: Münzen für Platz 1/2/3 (ohne Eingabe bzw. mit Fehlstart: nichts) */
+export const BLITZ_COINS = [5, 3, 1];
+/** Höchstens ein Blitz-Spiel pro Runde – wer danach auf Blitz landet, bekommt diese Münzen */
+export const BLITZ_SPENT_COINS = 2;
+
+/**
+ * Blitz-Spiele (Blitz-Feld für alle, Showdown 1 gegen 1) – kurz und ohne Regelkarte: Ziel-Satz, Knopf, Spieldauer.
+ * Tipp-Sturm: so oft tippen wie möglich · Stoppuhr: blind bei 5,00 s stoppen (die Uhr verschwindet nach 2 s) ·
+ * Schnellziehen: auf „JETZT!“ warten, dann tippen – zu früh = Fehlstart
+ */
+export const BLITZ_SPIELE: Record<BlitzKind, { icon: string; title: string; goal: string; button: string; playMs: number }> = {
+  tipp: { icon: '👆', title: 'Tipp-Sturm', goal: 'Tippe so schnell du kannst!', button: 'TIPP!', playMs: 5000 },
+  stopp: { icon: '⏱️', title: 'Stoppuhr', goal: 'Stoppe blind bei genau 5,00 s!', button: 'STOPP!', playMs: 9000 },
+  reflex: { icon: '🤠', title: 'Schnellziehen', goal: 'Warte auf JETZT! – zu früh = raus!', button: 'ZIEH!', playMs: 7000 },
+};
+export const BLITZ_SPIEL_KINDS = Object.keys(BLITZ_SPIELE) as BlitzKind[];
+export const BLITZ_FELD = {
+  /** Stoppuhr: Ziel und wie lange die Uhr sichtbar bleibt */
+  STOPP_TARGET_MS: 5000,
+  STOPP_SHOW_MS: 2000,
+  /** Schnellziehen: Signal zufällig nach 1,5–4 s, danach noch 2 s zum Ziehen */
+  REFLEX_GO_MIN: 1500,
+  REFLEX_GO_MAX: 4000,
+  REFLEX_AFTER_MS: 2000,
+  /** Schneller als ein Mensch geht nicht (gemeldete Reaktionszeit wird darauf begrenzt) */
+  MIN_REACT_MS: 100,
+  /** Tipp-Sturm: mehr Tipps pro Sekunde zählen nicht */
+  TIPP_MAX_HZ: 16,
+};
+/** So wird ein Blitz-Wert angezeigt: Tipps, gestoppte Zeit, Reaktionszeit */
+export function blitzValue(kind: BlitzKind, v: number | undefined): string {
+  if (v === undefined) return '–';
+  if (kind === 'tipp') return `${v}×`;
+  if (kind === 'reflex') return v < 0 ? 'Fehlstart' : `${v} ms`;
+  return `${(v / 1000).toFixed(2).replace('.', ',')} s`;
+}
 
 // ------------------------------------------------------------------ Party-Modus 3.0: Kurzparty, Pools, Roulette, Kurzformen
 
@@ -447,10 +509,12 @@ export function boardMinutes(kind: MiniKind, kurzform: boolean): number {
  * Der Planer skaliert sie mit dem gemessenen Tempo der Gruppe.
  */
 export const PARTY_PLAN = {
-  boardMin: (n: number) => 1.5 + 0.25 * n,
+  // mit Blitz-Spielen, Showdowns und der Zwischenstand-Zeremonie (Party 3.0, Stufe 3/4)
+  boardMin: (n: number) => 2 + 0.25 * n,
   AROUND_MIN: 2.5,
   FINALE_MIN: 9,
-  BONUS_MIN: 1.5,
+  // Bonus-Cocktails + Rangliste von hinten
+  BONUS_MIN: 1.75,
 };
 
 /** Minispiel-Pool der Party (VIP wählt in der Party-Einstellung) */
@@ -490,20 +554,27 @@ export function partyPoolKinds(pool: PartyPool, o: { kurzform: boolean; reviewed
 /** Spiele-Roulette: so viele Vorschläge vor jedem Minispiel */
 export const ROULETTE_OFFERS = 3;
 
-/** Items aus dem Laden (höchstens eins im Inventar) */
-export const ITEM_KINDS: ItemKind[] = ['dice2', 'klau', 'taxi', 'schild'];
+/** Items vom Kiosk (höchstens eins im Inventar), nach Preis sortiert */
+export const ITEM_KINDS: ItemKind[] = ['gluck', 'schild', 'dice2', 'wind', 'ring', 'taxi', 'doppel', 'klau'];
 export const ITEM_INFO: Record<ItemKind, { icon: string; title: string; desc: string; price: number; /** Vor dem Würfeln einsetzen (sonst passiv) */ active: boolean }> = {
+  gluck: { icon: '🍀', title: 'Glückswürfel', desc: 'Würfelt nur 1–3 – zum genauen Zielen', price: 3, active: true },
+  schild: { icon: '🛡️', title: 'Schutzschild', desc: 'Hält Rot, Pech oder Windstoß einmal ab', price: 4, active: false },
   dice2: { icon: '🎲', title: 'Doppelwürfel', desc: 'Nächster Wurf mit zwei Würfeln', price: 5, active: true },
-  klau: { icon: '🦜', title: 'Cocktail-Klau', desc: `Klaut dem Führenden einen Cocktail (hat niemand einen: +${KLAU_COINS} Münzen)`, price: 12, active: true },
+  wind: { icon: '💨', title: 'Windstoß', desc: 'Pustet alle anderen 1–3 Felder zurück', price: 6, active: true },
+  ring: { icon: '💍', title: 'Tauschring', desc: 'Tausch den Platz mit jemandem – dann würfeln', price: 7, active: true },
   taxi: { icon: '🚕', title: 'Taxi zur Bar', desc: 'Fährt dich statt zu würfeln direkt zur Bar', price: 8, active: true },
-  schild: { icon: '🛡️', title: 'Schutzschild', desc: 'Neutralisiert das nächste rote Feld oder Pech-Ereignis', price: 4, active: false },
+  doppel: { icon: '🍸', title: 'Doppelcocktail', desc: 'Dein nächster Cocktail zählt doppelt', price: 10, active: false },
+  klau: { icon: '🦜', title: 'Cocktail-Klau', desc: `Klaut dem Führenden einen Cocktail (sonst +${KLAU_COINS})`, price: 12, active: true },
 };
 export const ITEM_MIN_PRICE = Math.min(...ITEM_KINDS.map((k) => ITEM_INFO[k].price));
+/** Der Kiosk hat bei jedem Besuch ein wechselndes Sortiment: so viele bezahlbare Items (zufällig, nach Preis sortiert) */
+export const KIOSK_OFFER = 5;
 
 /**
  * Das Brett: Rundweg am Rand der 480 × 270-Welt (0–23, Start oben links, im Uhrzeigersinn) und eine Abkürzung
  * durch den Garten (24–27): An der Gabelung (Feld 12, unten rechts) führt der lange Weg über die untere Reihe
- * (Bar, Ereignis, zwei rote Felder, Duell), die Abkürzung spart drei Felder, hat aber auch ein rotes Feld und keine Bar.
+ * (Bar, Ereignis, Duell, Blitz, zwei rote Felder), die Abkürzung spart drei Felder, hat aber auch ein rotes Feld und keine Bar.
+ * Dazu je zwei Blitz-Felder (7, 18), Showdown-Felder (9, 11 – im ersten Umlauf, damit sie auch in der Kurzparty vorkommen) und die Gartenbahn-Stationen (10 ↔ 22, `BAHN_FIELDS`).
  * `next` = mögliche nächste Felder; an der Gabelung [langer Weg, Abkürzung].
  */
 export interface BoardField {
@@ -526,7 +597,10 @@ export const BOARD_FIELDS: BoardField[] = (() => {
   for (let i = 1; i <= 3; i++) pts.push({ x: left, y: bottom - i * stepY });
   // Abkürzung durch den Garten
   pts.push({ x: 392, y: 222 }, { x: 300, y: 220 }, { x: 208, y: 220 }, { x: 116, y: 222 });
-  const types: Record<number, FieldType> = { 0: 'start', 2: 'shop', 3: 'event', 4: 'red', 6: 'duel', 9: 'event', 11: 'duel', 14: 'red', 15: 'event', 17: 'duel', 19: 'red', 21: 'event', 25: 'red' };
+  const types: Record<number, FieldType> = {
+    0: 'start', 2: 'shop', 3: 'event', 4: 'red', 6: 'duel', 7: 'blitz', 9: 'showdown', 10: 'bahn', 11: 'showdown',
+    14: 'red', 15: 'event', 17: 'duel', 18: 'blitz', 19: 'red', 21: 'event', 22: 'bahn', 25: 'red',
+  };
   return pts.map((p, i) => {
     let next: number[];
     if (i === FORK_FIELD) next = [i + 1, BOARD_SIZE];
@@ -547,6 +621,34 @@ export const LONG_WAY_FIELDS = BOARD_FIELDS.map((_, i) => i).filter((i) => i > F
 export const BAR_FIELDS = BOARD_FIELDS.map((f, i) => (f.type === 'blue' && i < BOARD_SIZE ? i : -1)).filter((i) => i >= 0);
 
 export const FIELD_COINS = { blue: 3, red: -3 };
+
+/** Vorgänger eines Felds (Windstoß pustet zurück): Rundweg rückwärts, Abkürzung zurück zur Gabelung */
+export function prevField(i: number): number {
+  if (i === BOARD_SIZE) return FORK_FIELD;
+  if (i > BOARD_SIZE) return i - 1;
+  return (i + BOARD_SIZE - 1) % BOARD_SIZE;
+}
+
+/** Kürzester Weg (Felder) von `from` nach `to` vorwärts über den Wege-Graphen (Gabelung: beide Wege) – -1 = unerreichbar */
+export function fieldSteps(from: number, to: number): number {
+  if (from === to) return 0;
+  const seen = new Set([from]);
+  let front = [from];
+  for (let d = 1; d <= BOARD_FIELDS.length; d++) {
+    const nextFront: number[] = [];
+    for (const f of front) {
+      for (const n of BOARD_FIELDS[f]?.next ?? []) {
+        if (n === to) return d;
+        if (!seen.has(n)) {
+          seen.add(n);
+          nextFront.push(n);
+        }
+      }
+    }
+    front = nextFront;
+  }
+  return -1;
+}
 
 /**
  * Team-Minispiele vom Brett (Mario-Party-Prinzip): Steht nach der Würfelrunde mindestens je ein Spieler auf Rot und

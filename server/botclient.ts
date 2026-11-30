@@ -3,7 +3,7 @@
  * direkt vom Server ("Bot hinzufügen" in der Lobby) benutzt.
  */
 import { io, type Socket } from 'socket.io-client';
-import type { ArenaState, GameLive, GameMeta, GameState, IgelState, IgelWeapon, KurveState, ParcoursState, PrivateState, SmashFighter, SmashState, TttState, TurmLane } from '../shared/types';
+import type { ArenaState, BoardBlitz, GameLive, GameMeta, GameState, IgelState, IgelWeapon, KurveState, ParcoursState, PrivateState, SmashFighter, SmashState, TttState, TurmLane } from '../shared/types';
 import { ARENA, type ArenaCell, DIRS, arenaGeo, blastCells } from '../shared/arena';
 import { PARCOURS, PART_DEFS, canPlace, jumpPlan, parcoursMap, snap } from '../shared/parcours';
 import { BAZOOKA, GRENADE, IGEL, IGEL_TAUNTS, PUNCH, type Mask, applyOp, buildTerrain, isTool, ropeAnchor, sameSide, simulateBazooka, surfaceY } from '../shared/igel';
@@ -11,7 +11,8 @@ import { randomLook } from '../shared/avatar';
 import { BOULE, bouleAim, bouleDist, boulePowerFor } from '../shared/boule';
 import type { BouleState } from '../shared/types';
 import { FLUNKY_THROWERS, TEAM_INFO, flunkyBotThrow } from '../shared/flunky';
-import { ARCADE_GROUPS, ITEM_INFO, KURVE, ROOMS, TTT, TURM, turmCellOffsets, turmSnapX } from '../shared/games';
+import { ARCADE_GROUPS, BLITZ_SPIELE, ITEM_INFO, KURVE, ROOMS, TTT, TURM, blitzValue, turmCellOffsets, turmSnapX } from '../shared/games';
+import { botBahn, botBlitzPlan, botShopPick, botShowdownPick, botUseItem } from './brettbot';
 import { type TrailCursor, ingestTrail, walkLine } from '../shared/kurve';
 import { lightSwitch, lineFree, nextWaypoint, roomAt, roomInner } from '../shared/house';
 import { SMASH_STAGES, type SmashCharId, isGun, mainPlatform } from '../shared/smash';
@@ -124,6 +125,8 @@ export class Bot {
   state: GameState | null = null;
   /** Brett: schon entschiedene Würfelfenster / geloggte Bonus-Karten */
   private boardSeen = new Set<string>();
+  /** Brett: Plan pro Blitz-Spiel (Tipp-Tempo, Stopp-Zeit, Reaktion) */
+  private blitzPlans = new Map<number, ReturnType<typeof botBlitzPlan>>();
   priv: PrivateState = null;
   busy = new Set<string>();
   phasesSeen = new Set<string>();
@@ -605,6 +608,47 @@ export class Bot {
     setTimeout(() => this.socket.connected && this.socket.emit('mini:input', { action, payload: p }), this.sendAt - now);
   }
 
+  /**
+   * Brett: Blitz-Spiel bzw. Showdown – BEREIT nach kurzer Zeit, dann Tipp-Sturm (6–11 Hz), Stoppuhr (5 s ± Zittern)
+   * oder Schnellziehen (230–450 ms nach dem Signal, ab und zu ein Fehlstart). Pläne aus `botBlitzPlan()`.
+   */
+  private boardBlitz(z: BoardBlitz) {
+    const key = `blitz-${z.seq}`;
+    if (z.sub === 'ready' && !z.ready.includes(this.id!)) {
+      this.once(`${key}-ready`, async () => {
+        await sleep(rand(300, 1500));
+        this.socket.emit('board:blitz', { seq: z.seq, a: 'ready' });
+      });
+    }
+    if (z.sub !== 'play' || this.boardSeen.has(`${key}-play`)) {
+      if (z.sub === 'play' && z.kind === 'reflex' && z.go && !this.boardSeen.has(`${key}-go`)) {
+        this.boardSeen.add(`${key}-go`);
+        const plan = this.blitzPlans.get(z.seq);
+        if (plan && !plan.falseStart) setTimeout(() => this.socket.emit('board:blitz', { seq: z.seq, a: 'draw', ms: plan.reactMs }), plan.reactMs);
+      }
+      return;
+    }
+    this.boardSeen.add(`${key}-play`);
+    const plan = botBlitzPlan();
+    this.blitzPlans.set(z.seq, plan);
+    const t0 = Date.now();
+    if (z.kind === 'tipp') {
+      const end = t0 + BLITZ_SPIELE.tipp.playMs;
+      const tick = () => {
+        const now = Date.now();
+        const n = Math.floor(((Math.min(now, end) - t0) / 1000) * plan.tapHz);
+        if (n > 0) this.socket.emit('board:blitz', { seq: z.seq, a: 'tap', n });
+        if (now < end) setTimeout(tick, 150);
+      };
+      setTimeout(tick, 150);
+    } else if (z.kind === 'stopp') {
+      setTimeout(() => this.socket.emit('board:blitz', { seq: z.seq, a: 'stop' }), Math.max(300, plan.stopAt));
+    } else if (plan.falseStart) {
+      // Zu nervös: zieht vor dem Signal
+      setTimeout(() => this.socket.emit('board:blitz', { seq: z.seq, a: 'draw', ms: 0 }), rand(700, 1400));
+    }
+  }
+
   /** Führt eine Aktion pro Schlüssel nur einmal gleichzeitig aus */
   /** Grobe Kennung des aktuellen Schritts (wie Room.stepTag) – für das VIP-Weiterschalten */
   private stepTag(s: GameState): string {
@@ -851,19 +895,20 @@ export class Bot {
       const key = `roll-${s.board.round}`;
       if (!this.boardSeen.has(key)) {
         this.boardSeen.add(key);
-        // Item vor dem Würfeln einsetzen (Doppelwürfel, Klau, Taxi) – meistens; das Taxi ersetzt den Wurf
+        // Item vor dem Würfeln einsetzen (je nach Lage, `botUseItem`); das Taxi ersetzt den Wurf, der Tauschring braucht ein Ziel
         const item = s.board.items?.[this.id];
-        const useIt = !!item && ITEM_INFO[item].active && Math.random() < 0.8;
+        const plan = botUseItem(s.board, this.id);
         setTimeout(() => {
-          if (useIt) {
-            this.socket.emit('board:item');
-            this.opts.log?.(`${this.name} setzt ${ITEM_INFO[item!].title} ein`);
+          if (plan.use && item) {
+            this.socket.emit('board:item', plan.target ? { target: plan.target } : undefined);
+            this.opts.log?.(`${this.name} setzt ${ITEM_INFO[item].title} ein${plan.target ? ` (mit ${this.state?.players.find((p) => p.id === plan.target)?.name ?? plan.target})` : ''}`);
           }
-          if (!useIt || item !== 'taxi') this.socket.emit('board:roll');
+          if (!plan.use || item !== 'taxi') this.socket.emit('board:roll');
         }, Math.random() < 0.1 ? rand(6000, 12000) : rand(1000, 5000));
       }
     }
-    // Entscheidungen am Brett: Cocktail immer kaufen, im Laden meist etwas kaufen, an der Gabelung zur Bar (wenn sie dort steht)
+    // Entscheidungen am Brett: Cocktail immer kaufen, am Kiosk passend einkaufen, an der Gabelung zur Bar (wenn sie dort steht),
+    // Gartenbahn, wenn die Bar dann näher ist, Showdown meist gegen den Führenden
     if (s.phase === 'board' && s.board?.sub === 'moving' && s.board.ask?.playerId === this.id) {
       const b = s.board;
       const ask = b.ask!;
@@ -871,14 +916,16 @@ export class Bot {
         await sleep(rand(600, 2200));
         let choice: unknown = null;
         if (ask.kind === 'bar') choice = true;
-        else if (ask.kind === 'shop') {
-          const offer = ask.offer ?? [];
-          choice = offer.length && Math.random() < 0.75 ? offer[Math.floor(Math.random() * offer.length)] : null;
-        } else choice = ask.barOnLong ? 'long' : Math.random() < 0.5 ? 'long' : 'short';
-        this.opts.log?.(`${this.name} entscheidet (${ask.kind}): ${String(choice)}`);
+        else if (ask.kind === 'shop') choice = botShopPick(b, this.id!, ask.offer ?? []);
+        else if (ask.kind === 'bahn') choice = botBahn(b, ask);
+        else if (ask.kind === 'showdown') choice = botShowdownPick(b, ask);
+        else choice = ask.barOnLong ? 'long' : Math.random() < 0.5 ? 'long' : 'short';
+        this.opts.log?.(`${this.name} entscheidet (${ask.kind}): ${ask.kind === 'showdown' ? this.state?.players.find((p) => p.id === choice)?.name ?? String(choice) : String(choice)}`);
         this.socket.emit('board:answer', { seq: ask.seq, choice });
       });
     }
+    // Blitz-Spiel / Showdown: bereit, dann je nach Spiel tippen, stoppen oder ziehen
+    if (s.phase === 'board' && s.board?.blitz && s.board.blitz.ids.includes(this.id)) this.boardBlitz(s.board.blitz);
     // Duell „Teilen oder Klauen“: 60 % teilen
     if (s.phase === 'board' && s.board?.duel?.sub === 'choose') {
       const d = s.board.duel;
@@ -911,6 +958,33 @@ export class Bot {
         const counts = r.offers.map((k, i) => `${k} ${Object.values(r.votes).filter((v) => v === i).length}`).join(', ');
         const budget = s.board.budget ? ` · Zeit ${Math.round(s.board.budget.usedMs / 60_000)}/${Math.round(s.board.budget.totalMs / 60_000)} min${s.board.budget.tight ? ' (knapp)' : ''}` : '';
         this.opts.log?.(`Roulette: ${counts} → ${r.offers[r.pick!]}${r.tied ? ' (Los)' : ''}${budget}`);
+      }
+    }
+    if (s.phase === 'board' && s.board?.blitz?.sub === 'done' && this.leader) {
+      const z = s.board.blitz;
+      if (!this.boardSeen.has(`blitz-done-${z.seq}`)) {
+        this.boardSeen.add(`blitz-done-${z.seq}`);
+        const nm = (id: string) => s.players.find((p) => p.id === id)?.name ?? id;
+        const rows = (z.places ?? []).map((g, i) => `${i + 1}. ${g.map((id) => `${nm(id)} ${blitzValue(z.kind, z.scores[id])}`).join(' = ')}`).join(' | ');
+        this.opts.log?.(`${z.mode === 'showdown' ? 'Showdown' : 'Blitz'} ${BLITZ_SPIELE[z.kind].title}: ${rows || 'niemand'} → ${z.result}`);
+      }
+    }
+    if (s.phase === 'board' && s.board?.sub === 'standings' && this.leader && s.board.standings) {
+      const st = s.board.standings;
+      if (!this.boardSeen.has(`standings-${st.round}`)) {
+        this.boardSeen.add(`standings-${st.round}`);
+        const nm = (id: string) => s.players.find((p) => p.id === id)?.name ?? id;
+        this.opts.log?.(`Zwischenstand nach Runde ${st.round}: ${st.rows.map((r) => `${r.place}. ${nm(r.id)} ${r.cocktails}C ${r.coins}M${r.prev !== null && r.prev !== r.place ? (r.prev > r.place ? ' ▲' : ' ▼') : ''}`).join(' | ')}`);
+      }
+    }
+    if (s.phase === 'board' && s.board?.sub === 'ranking' && this.leader && s.board.ranking) {
+      const r = s.board.ranking;
+      if (r.shown && !this.boardSeen.has(`ranking-${r.shown}`)) {
+        this.boardSeen.add(`ranking-${r.shown}`);
+        const nm = (id: string) => s.players.find((p) => p.id === id)?.name ?? id;
+        const step = r.steps[r.shown - 1];
+        const place = r.rows.find((row) => row.id === step[0])?.place ?? 0;
+        this.opts.log?.(`Rangliste: ${place > 4 ? 'ab Platz 5' : `Platz ${place}`}: ${step.map(nm).join(', ')}`);
       }
     }
     if (s.phase === 'board' && s.board?.duel?.sub === 'done' && this.leader) {
