@@ -2539,6 +2539,12 @@ export interface GameMeta {
   evening?: EveningStats;
   /** Spiele mit Feedback von Marlon (`docs/status.json`) – Arcade-Sortierung „Getestet zuerst“ (`arcadeSections()`) */
   reviewed: MiniKind[];
+  /**
+   * Wer im laufenden Minispiel (bzw. in der Aufwärmrunde) mitspielt (wer später zurückkommt, schaut zu).
+   * Steht in `meta`, weil es sich nur beim Spielstart ändert (Lasttest-Ticket 5) – die Clients lesen es aus dem
+   * zusammengesetzten `GameState`.
+   */
+  inGame?: string[] | null;
 }
 
 /** Antwort auf `host:hello`: darf diese TV-Seite den Laptop steuern, und läuft sie über den Online-Tunnel? */
@@ -2568,8 +2574,6 @@ export interface GameLive {
   results: ResultsState | null;
   /** Siegerbühne (nur in Phase `results`, wenn es einen Sieger gibt) – wer oben steht und wer gerade hockt */
   winnerStage?: WinnerStageState | null;
-  /** Wer im laufenden Minispiel (bzw. in der Aufwärmrunde) mitspielt (wer später zurückkommt, schaut zu) */
-  inGame?: string[] | null;
   /** Arcade: „Alle dürfen wählen“ – Stimmen der Spieler für das nächste Spiel (null = aus) */
   arcadeVote?: ArcadeVoteState | null;
   /** Lobby-Halle (nur Phase `lobby`): Spiele auf den Automaten, Rampenlicht, im Arcade-Modus die laufenden Figuren */

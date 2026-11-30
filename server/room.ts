@@ -2148,6 +2148,8 @@ export class Room {
       timeOfDay: this.board?.state.timeOfDay ?? clockTimeOfDay(new Date(now)),
       evening: this.fx.stats([...this.players.keys()]),
       reviewed: reviewedKinds(now),
+      // Ändert sich nur beim Spielstart – deshalb hier statt in jedem Stand (Lasttest-Ticket 5)
+      inGame: this.phase === 'mini' ? this.miniIds : this.phase === 'intro' && this.intro?.game ? this.intro.ids : null,
     };
   }
 
@@ -2179,7 +2181,6 @@ export class Room {
       miniSeq: this.miniSeq,
       results: this.results,
       winnerStage: this.syncStage(),
-      inGame: this.phase === 'mini' ? this.miniIds : this.phase === 'intro' && this.intro?.game ? this.intro.ids : null,
       arcadeVote: this.arcadeVotes ? { votes: Object.fromEntries(this.currentVotes()) } : null,
       lobby: this.phase === 'lobby' ? this.hall.snapshot(this.walkActive()) : null,
       skippable: this.skippable(),

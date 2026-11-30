@@ -190,7 +190,7 @@ Vorschläge mit Messwerten, sortiert nach Nutzen pro Aufwand. Umgesetzt (✅) si
 | 2 ✅ | **Waschbär-Bande schlanker:** `best` (41 KB) nur im ersten Stand der Phase `replay` bzw. als eigenes Ereignis an `hosts`; `ops` nur neue Einträge + Zähler (Neuabgleich wie bei Montagsmaler mit `need`); `ammo`/`weapons`/`fuse` nur bei Änderung oder nur für den aktiven Spieler; `fx` nur die der letzten ≈ 1 s. | S–M | Stand 12,5 → ≈ 5 KB, Spitzen 55 → ≈ 6 KB |
 | 3 | **Handys bekommen einen schlanken Stand.** Der Raum schickt `state` an die TV-Räume (`hosts`) komplett, an `players` eine Handy-Fassung: optional `MiniGame.phoneSnapshot()` (Standard = wie bisher), z. B. Arena nur `sub/round/winRounds/floodActive/roundWinner/endsIn` + den eigenen Spieler. Zwei Broadcasts pro Flush statt einer – kostet kaum CPU. Spiel für Spiel umstellbar, Echtzeit-Spiele zuerst (Arena, Igel, Süßigkeiten-Klau, Smash, Kart, Wackel). Zuschauer-Leiste (`spectator`) mitdenken. | M (pro Spiel S) | Funkzeit der Handys −80…90 %: Arena 139 → ≈ 15 kB/s pro Handy, gesamt 14,8 → ≈ 2,6 Mbit/s |
 | 4 ✅ | **Effekt-Ringpuffer kürzen:** Smash/Wackel/Igel schicken die letzten 14–40 `fx` immer mit; nur Effekte der letzten ≈ 1 s senden (die Szenen erkennen neue an `seq`). | S je Spiel | −1,2…2,3 KB pro Stand |
-| 5 | **`inGame` in `meta`** (ändert sich nur beim Spielstart) – die Clients setzen `meta` + `state` ohnehin zusammen. Achtung: `scripts/test-onboarding.ts` und `lasttest-reconnect.ts` lesen `live.inGame`. Dasselbe für `spectator.bets/bonus` prüfen. | S | −0,3…0,5 KB pro Stand (Arena −14 kB/s pro Gerät) |
+| 5 ✅ | **`inGame` in `meta`** (ändert sich nur beim Spielstart) – die Clients setzen `meta` + `state` ohnehin zusammen. Achtung: `scripts/test-onboarding.ts` und `lasttest-reconnect.ts` lesen `live.inGame`. Dasselbe für `spectator.bets/bonus` prüfen. | S | −0,3…0,5 KB pro Stand (Arena −14 kB/s pro Gerät) |
 | 6 | **Veraltete Stände nach einem WLAN-Loch verwerfen:** Stände sind Vollbilder – ein Handy, das 10 s hing, braucht nur den letzten (gemessen: 185 Stände in der ersten Sekunde danach). Z. B. pro Socket „erst senden, wenn der vorige raus ist“ (oder `volatile`), mit Nachschub-Timer, damit der letzte Stand einer ruhigen Phase nie verloren geht. Am Handy zusätzlich `render()` pro Animationsframe bündeln. | M | kein Schwall (Arena: ≈ 1,4 MB nach 10 s Loch) nach Funklöchern |
 | 7 | **Kurze Spieler-IDs im Netzformat** (Index statt UUID in Maps/Listen) | L | −10…20 % in spielerlastigen Ständen |
 
@@ -209,6 +209,8 @@ weil jede Partie anders läuft). Bytes sind vom Rechner unabhängig.
 | 🦝 Waschbär-Bande (12) | 2 | 11 574 / 12 310 / 43 965 B | 5 838 / 7 061 / 34 439 B | 141,8 kB/s | 83,7 kB/s |
 | 🥊 Smash-Arena (8) | 4 | 5 228 / 5 598 / 6 151 B | 4 046 / 4 688 / 5 142 B | 150,8 kB/s | 106,6 kB/s |
 | 🤸 Wackel-Prügelei (8) | 4 | 3 666 / 4 092 / 4 142 B | 2 935 / 3 465 / 3 957 B | 91,6 kB/s | 74,0 kB/s |
+| 💣 Bomben-Arena (12) | 5 | 4 370 / 4 913 / 5 267 B | 4 078 / 4 695 / 5 256 B | 133,7 kB/s | 125,0 kB/s |
+| 🏎️ Kart-Rennen (12) | 5 | 5 483 / 5 863 / 5 911 B | 4 899 / 5 211 / 5 461 B | 94,5 kB/s | 76,8 kB/s |
 
 ### Ticket 2 – Waschbär-Bande schlanker ✅
 
@@ -246,6 +248,19 @@ weil jede Partie anders läuft). Bytes sind vom Rechner unabhängig.
   Zeitraums. `test:wackel` sammelt die Effekte jetzt wie ein TV über alle Stände (vorher las es nur den letzten Stand).
 - Ergebnis: Smash Ø −23 % (5,2 → 4,0 KB), Wackel −20 % (3,7 → 2,9 KB). In Salven (viele Treffer in einer Sekunde)
   stehen weiter bis 16 Effekte im Stand – das sind die echten.
+
+### Ticket 5 – `inGame` in `meta` ✅
+
+- `inGame` steht jetzt in `GameMeta` (`Room.meta()`), nicht mehr in jedem Stand: −470 B pro Stand bei 12 Spielern (UUID-Liste),
+  in jedem Spiel. Dafür geht `meta` beim Spielstart und -ende einmal mehr raus (≈ 6 KB, 1–3-mal pro Partie). Die Clients
+  setzen `meta` + `state` ohnehin zu `GameState` zusammen – Handy (Zuschauer, Aufwärmrunde, Wetten), Bots
+  (`spectatorbot.ts`) lesen unverändert `s.inGame`; nur `test-onboarding.ts` und `lasttest-reconnect.ts` lasen den reinen
+  Stand und lesen jetzt `meta.inGame`.
+- `meta` vor `state` im selben Takt, Handy rendert pro Animationsframe – kein Zwischenzustand sichtbar.
+- **`spectator.bets/bonus` geprüft, nicht umgezogen:** beide gehören zur Spiel-Instanz (`BetBook`), sind meist leer bzw.
+  0,1–0,5 KB und ändern sich in Schüben (jede Wette, jedes Rundenende). In `meta` würde jede Wette das ganze `meta` (≈ 6 KB)
+  an alle schicken. Der eigentliche Posten darin sind die UUID-Schlüssel (`alive`, `bets`) – das löst Ticket 7.
+- Ergebnis: Arena Ø −7 % (4,4 → 4,1 KB), Kart −11 % (5,5 → 4,9 KB; Kart schwankt je nach Strecke und Ereignissen etwas).
 
 ## Entscheidungen für Marlon
 

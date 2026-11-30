@@ -417,7 +417,7 @@ function snap(id: string | null): Snap {
     role: null,
     score: id ? st.scores?.[id] : undefined,
     session: meta?.session.rows.find((r) => r.name === NAME)?.points ?? null,
-    inGame: !!id && !!live?.inGame?.includes(id),
+    inGame: !!id && !!meta?.inGame?.includes(id),
   };
 }
 
@@ -435,7 +435,7 @@ async function freshGame(id: string) {
   // Warm-up-Spiele: Bereit erzwingen, bis das echte Spiel läuft
   await waitFor(async () => {
     if (live?.phase === 'intro') await hostCmd('host:cmd', 'continue');
-    return live?.phase === 'mini' && !!live.inGame?.includes(id);
+    return live?.phase === 'mini' && !!meta?.inGame?.includes(id);
   }, 20_000, 500);
   await waitFor(() => (live?.mini?.state as { sub?: string } | undefined)?.sub === 'play', 20_000);
   await sleep(1500);
