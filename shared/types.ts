@@ -21,6 +21,7 @@ import type { UmzugState } from './umzug';
 import type { SektState } from './sekt';
 import type { MalerPrivate, MalerState } from './maler';
 import type { UbootPrivate, UbootState } from './uboot';
+import type { EntPrivate, EntState } from './entschaerfer';
 
 export interface Look {
   skin: number;
@@ -106,7 +107,8 @@ export type MiniKind =
   | 'kugel'
   | 'band'
   | 'maler'
-  | 'uboot';
+  | 'uboot'
+  | 'entschaerfer';
 
 export type GameMode = 'party' | 'date' | 'drink' | 'arcade' | 'turnier';
 
@@ -2335,7 +2337,8 @@ export type MiniSnapshot =
   | { kind: 'kugel'; state: KugelState }
   | { kind: 'band'; state: BandState }
   | { kind: 'maler'; state: MalerState }
-  | { kind: 'uboot'; state: UbootState };
+  | { kind: 'uboot'; state: UbootState }
+  | { kind: 'entschaerfer'; state: EntState };
 
 /**
  * Selten wechselnde Daten (Spielerliste, Leaderboards, Beitritts-Link, Zähler).
@@ -2527,6 +2530,7 @@ export type PrivateState =
   | { kind: 'lexikon'; state: LexPrivate }
   | { kind: 'hilo'; state: import('./busfahrer').BusPrivate }
   | { kind: 'uboot'; state: UbootPrivate }
+  | { kind: 'entschaerfer'; state: EntPrivate }
   | { kind: 'board'; state: BoardPrivate }
   | null;
 
