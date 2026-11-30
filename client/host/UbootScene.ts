@@ -175,8 +175,9 @@ export class UbootScene extends Phaser.Scene {
 
     if (st.final && !this.finalShown) {
       this.finalShown = true;
-      this.flash('SUCHSCHIFF!', `Ab jetzt ortet es alle ${UBOOT.BUOY_EVERY_MS / 1000} s jedes Boot`);
+      this.flash('SUCHSCHIFF!', `📡 alle ${UBOOT.BUOY_EVERY_MS / 1000} s: jedes Boot`);
       sfx('whistle', { pitch: 0.6, vol: 0.8 });
+      say('Suchschiff! Jetzt wird jedes Boot geortet.');
     }
     if (st.buoys > this.buoysSeen) {
       if (this.primed) this.sweep();
@@ -240,14 +241,15 @@ export class UbootScene extends Phaser.Scene {
     this.sub.setAlpha(1);
     if (st.sub === 'countdown') {
       this.banner.setText('3');
-      this.sub.setText('Alle tauchen ab! Hier oben seht ihr nur Wellen –\nlauscht am Handy-Sonar und versenkt die anderen.');
+      // Text-Diät: Symbol + Stichwort statt zwei Zeilen
+      this.sub.setText('🌊 Hier oben nur Wellen · 📡 Sonar am Handy');
     } else if (st.sub === 'play') {
-      this.flash('ABTAUCHEN!', 'Schnell fahren macht Wellen · PING verrät dich');
+      this.flash('ABTAUCHEN!', '💨 = Wellen · 📡 PING verrät dich');
     } else if (st.sub === 'over') {
       const w = st.winner ? playerById(st.winner)?.name ?? '?' : null;
       const alive = Object.values(st.players).filter((p) => p.alive).length;
       this.banner.setText(w ? `${w} gewinnt!` : alive ? 'Zeit um!' : 'Alle versenkt!');
-      this.sub.setText(alive > 1 ? (w ? 'Zeit um – mehr Rumpf und Treffer. Alle auftauchen!' : 'Zeit um – Gleichstand. Alle auftauchen!') : w ? 'Letztes Boot auf Tauchfahrt – auftauchen!' : 'Niemand ist mehr unter Wasser.');
+      this.sub.setText(alive > 1 ? (w ? '⏱ Zeit um · mehr ❤ und 🎯' : '⏱ Zeit um · Gleichstand') : w ? '⚓ Letztes Boot – auftauchen!' : '💀 Niemand mehr unter Wasser');
       if (!this.overShown) {
         this.overShown = true;
         sfx(w ? 'win' : 'lose');

@@ -6,13 +6,16 @@ import { arrowPix, bogenBackdrop, bowPix, chestPix, quiverIconPix, shieldPix } f
 import { bus, getState, playerById } from './store';
 import { avatarSprite, ensurePortrait, playAvatar } from './textures';
 import { pcol } from './playerColor';
-import { Countdown, ensureTex, txt } from './ui';
+import { Countdown, ensureTex, tagName, txt } from './ui';
 import { Juice } from './juice';
 import { SnapBuffer, lerp } from './interp';
 import { sfx } from './sfx';
 import { Parallax } from './parallax';
 import { daylight } from './ambient';
 import { BogenAmbient } from './bogenAmbient';
+import { Replay } from './replay';
+import { say, spokenName } from './speech';
+import { roundScore } from './hinweis';
 
 type C = Phaser.GameObjects.Container;
 const AY = BOGEN.AY;
@@ -72,6 +75,12 @@ export class BogenScene extends Phaser.Scene {
   /** Schusszähler pro Spieler (Ton beim Schuss) */
   private shotSeen = new Map<string, number>();
   private cheerRound = 0;
+  /** Wiederholung des letzten Treffers der Runde (replay.ts) */
+  private replay!: Replay;
+  private wrapCams: Phaser.Cameras.Scene2D.Camera[] = [];
+  /** Letzter Treffer: Serverzeit des Standes, Opfer, Schütze, Art */
+  private lastHit: { ts: number; id: string; by: string | null; type: BogenFx['type'] } | null = null;
+  private rpFx = -1;
 
   constructor() {
     super('bogen');
@@ -89,6 +98,9 @@ export class BogenScene extends Phaser.Scene {
     this.hudKey = '';
     this.shotSeen.clear();
     this.cheerRound = 0;
+    this.lastHit = null;
+    this.rpFx = -1;
+    this.wrapCams = [];
     this.buf = new SnapBuffer();
 
     this.bgL = this.add.container(0, 0).setDepth(0);
@@ -140,7 +152,24 @@ export class BogenScene extends Phaser.Scene {
     for (const [sx, sy] of [[BOGEN.AW, AY], [-BOGEN.AW, AY], [0, AY + BOGEN.AH], [0, AY - BOGEN.AH]]) {
       const cam = this.cameras.add(0, AY, BOGEN.AW, BOGEN.AH).setScroll(sx, sy).setRoundPixels(true);
       cam.ignore([this.bgL, this.hud]);
+      this.wrapCams.push(cam);
     }
+    this.replay = new Replay(this, {
+      kind: 'bogen',
+      juice: this.juice,
+      world: { x: 0, y: AY, w: BOGEN.AW, h: BOGEN.AH },
+      onStart: () => this.onReplay(true),
+      onEnd: () => this.onReplay(false),
+      onTick: (t0, t1) => {
+        for (const st of this.buf.between(t0, t1)) {
+          for (const fx of st.fx) {
+            if (fx.seq <= this.rpFx) continue;
+            this.rpFx = fx.seq;
+            this.playFx(fx);
+          }
+        }
+      },
+    });
 
     const fn = (s: GameState) => this.onState(s);
     bus.on('state', fn);
@@ -173,15 +202,8 @@ export class BogenScene extends Phaser.Scene {
       this.onPhase(st);
     }
 
-    // Pfeile
-    const live = new Set(st.arrows.map((a) => a.id));
-    for (const [id, img] of this.arrowImgs) if (!live.has(id)) (img.destroy(), this.arrowImgs.delete(id));
-    for (const a of st.arrows) {
-      if (this.arrowImgs.has(a.id)) continue;
-      const img = this.add.image(a.x, AY + a.y, ensureTex(this, `bogen_arrow_${a.bomb ? 'b' : 'n'}`, () => arrowPix(a.bomb))).setOrigin(1, 0.5);
-      this.itemL.add(img);
-      this.arrowImgs.set(a.id, img);
-    }
+    // Pfeile (während der Wiederholung aus dem gezeigten Stand, siehe update)
+    if (!this.replay.active) this.syncArrows(st);
 
     // Schatztruhe
     const ck = st.chest ? `${st.chest.x},${st.chest.y}` : '';
@@ -204,6 +226,7 @@ export class BogenScene extends Phaser.Scene {
     if (this.fxSeen < 0) this.fxSeen = maxSeq;
     const fresh = st.fx.filter((fx) => fx.seq > this.fxSeen);
     this.fxSeen = Math.max(this.fxSeen, maxSeq);
+    for (const fx of fresh) if ((fx.type === 'hit' || fx.type === 'stomp' || fx.type === 'boom') && fx.id) this.lastHit = { ts: st.t, id: fx.id, by: fx.by ?? null, type: fx.type };
     if (fresh.length) {
       const all = Object.values(st.players);
       const lastHit = st.sub !== 'countdown' && all.length > 1 && all.filter((p) => p.alive).length <= 1;
@@ -213,7 +236,7 @@ export class BogenScene extends Phaser.Scene {
           this.playFx(fx);
           if (fx.type === 'hit' || fx.type === 'stomp' || fx.type === 'boom') hitNow = true;
         }
-        // Letzter Treffer der Runde: Zeitlupe
+        // Letzter Treffer der Runde: Zeitlupe (die Wiederholung kommt zum Rundenende)
         if (hitNow && lastHit) {
           this.juice.slowMo(0.35, 900);
           this.juice.flash(0xffffff, 160);
@@ -248,19 +271,81 @@ export class BogenScene extends Phaser.Scene {
     this.drawHud(st);
   }
 
+  private syncArrows(st: BogenState) {
+    const live = new Set(st.arrows.map((a) => a.id));
+    for (const [id, img] of this.arrowImgs) if (!live.has(id)) (img.destroy(), this.arrowImgs.delete(id));
+    for (const a of st.arrows) {
+      if (this.arrowImgs.has(a.id)) continue;
+      const img = this.add.image(a.x, AY + a.y, ensureTex(this, `bogen_arrow_${a.bomb ? 'b' : 'n'}`, () => arrowPix(a.bomb))).setOrigin(1, 0.5);
+      this.itemL.add(img);
+      this.arrowImgs.set(a.id, img);
+    }
+  }
+
+  // ---------------------------------------------------------------- Wiederholung
+
+  /** Rundenende: der Treffer, der die Runde entschieden hat, in Zeitlupe (Kamera auf das Opfer) */
+  private playLastHit(st: BogenState) {
+    const hit = this.lastHit;
+    if (!hit || st.t - hit.ts > 6000 || !st.roundWinner) return;
+    const victim = tagName(playerById(hit.id)?.name ?? '?');
+    const shooter = hit.by && hit.by !== hit.id ? tagName(playerById(hit.by)?.name ?? '?') : null;
+    const winner = tagName(playerById(st.roundWinner)?.name ?? '?');
+    const how = hit.type === 'stomp' ? 'springt auf' : hit.type === 'boom' ? 'kleckst' : 'trifft';
+    const last = Object.values(st.players).some((p) => p.wins >= st.winRounds) || st.round >= st.maxRounds;
+    // Den Hergang sagt der Sprecher – die Unterzeile zeigt nur Pfeil + Rundensieger
+    const icon = hit.type === 'stomp' ? '🦘' : hit.type === 'boom' ? '💣' : '🏹';
+    const sub = `${shooter ? `${icon} ${shooter} → ${victim}` : `💥 ${victim} → ${victim}`} · 🏆 ${winner}`;
+    this.replay.play(this.buf, {
+      at: hit.ts,
+      before: 1500,
+      after: 450,
+      budget: last ? 3400 : 2500,
+      zoom: 2,
+      focus: () => {
+        const g = this.figs.get(hit.id);
+        return g ? { x: g.x, y: AY + g.y - 12 } : null;
+      },
+      title: hit.type === 'stomp' ? 'KOPFTREFFER!' : 'LETZTER TREFFER!',
+      sub,
+      say: shooter ? `Der letzte Treffer: ${spokenName(shooter)} ${how} ${spokenName(victim)}!` : `${spokenName(victim)} trifft sich selbst!`,
+      score: last ? 62 : 50,
+    });
+  }
+
+  /** Wiederholung an/aus: Wrap-Kameras und HUD weg (die Kamera zoomt), danach alles wieder auf den neuesten Stand */
+  private onReplay(on: boolean) {
+    for (const c of this.wrapCams) c.setVisible(!on);
+    this.hud.setVisible(!on);
+    if (on) {
+      const prior = this.buf.between(0, this.buf.time);
+      const first = prior[prior.length - 1];
+      this.rpFx = first ? first.fx.reduce((m, f) => Math.max(m, f.seq), 0) : this.fxSeen;
+      return;
+    }
+    const cam = this.cameras.main;
+    cam.setZoom(1).setScroll(0, 0);
+    if (this.latest) this.syncArrows(this.latest);
+    for (const g of this.figs.values()) g.root.setVisible(g.alive);
+  }
+
   private onPhase(st: BogenState) {
+    // Neue Runde: eine noch laufende Wiederholung sofort beenden
+    if (st.sub === 'countdown') this.replay.stop();
+    if (st.sub === 'roundOver') this.time.delayedCall(500, () => this.latest?.sub === 'roundOver' && this.playLastHit(this.latest));
     this.tweens.killTweensOf([this.banner, this.sub]);
     this.banner.setAlpha(1).setScale(1);
     this.sub.setAlpha(1);
     if (st.sub === 'countdown') {
       this.banner.setText('3');
-      this.sub.setText(`Runde ${st.round} · ${BOGEN_STAGES[st.stage].name}\nEin Treffer – und du bist raus!`);
+      // Text-Diät: Symbole statt Sätzen – 🎯 = raus, 🏹 einsammeln
+      this.sub.setText(`Runde ${st.round} · ${BOGEN_STAGES[st.stage].name}\n🎯 1 Treffer = raus`);
     } else if (st.sub === 'play') {
-      this.pop('LOS!', 'Pfeile einsammeln nicht vergessen!');
+      this.pop('LOS!', '🏹 Pfeile wieder einsammeln!');
     } else if (st.sub === 'roundOver') {
       const w = st.roundWinner ? (playerById(st.roundWinner)?.name ?? '?') : null;
       this.banner.setText(w ? `${w}\ngewinnt!` : 'Unentschieden!').setScale(w && w.length > 10 ? 0.67 : 1);
-      this.sub.setY(w ? 148 : 124).setText(w ? 'Letzte(r) im Spiel – Rundensieg!' : 'Keiner übrig – diese Runde zählt nicht.');
+      this.sub.setY(w ? 148 : 124).setText(roundScore(st.roundWinner ? st.players[st.roundWinner]?.wins : null, st.winRounds));
       if (st.roundWinner) {
         const g = this.figs.get(st.roundWinner);
         if (g) this.sparkle(g.x, AY + g.y - 14, 0xffd25e);
@@ -309,6 +394,11 @@ export class BogenScene extends Phaser.Scene {
     const s = this.buf.sample();
     if (!st || !s) return;
     const { a, b, f } = s;
+    if (this.replay.active) {
+      // Wiederholung: Pfeile und Figuren so, wie sie damals waren
+      this.syncArrows(b);
+      for (const [id, p] of Object.entries(b.players)) this.figs.get(id)?.root.setVisible(p.alive);
+    }
     for (const [id, p] of Object.entries(b.players)) this.updateFig(id, p, a.players[id] ?? p, f, time);
     for (const ar of b.arrows) {
       const img = this.arrowImgs.get(ar.id);

@@ -33,11 +33,14 @@ export class SektGame implements MiniGame {
   /** Alle fertig → Durchgang endet zu diesem Zeitpunkt (0 = noch nicht) */
   private allDoneAt = 0;
   private timers = new Timers();
+  /** Durchgänge (Kurzform vom Spielbrett: einer) */
+  private rounds: number;
 
   constructor(
     private ids: string[],
     private ctx: MiniCtx,
   ) {
+    this.rounds = ctx.kurz ? SEKT.KURZ_ROUNDS : SEKT.ROUNDS;
     this.order = shuffle(ids);
     this.order.forEach((id, slot) => {
       this.players.set(id, { slot, st: 'wait', p: 0, s: 0, danger: 0, throws: [], best: 0, sAt: 0, dangerMs: 0 });
@@ -56,7 +59,7 @@ export class SektGame implements MiniGame {
     if (this.sub === 'over') return;
     if (this.sub === 'intro' || this.sub === 'show') {
       if (now >= this.deadline) {
-        if (this.round >= SEKT.ROUNDS) return this.end();
+        if (this.round >= this.rounds) return this.end();
         this.startCountdown(now);
       }
     } else if (this.sub === 'countdown') {
@@ -195,10 +198,10 @@ export class SektGame implements MiniGame {
     const top = [...list].sort((a, b) => b[1].best - a[1].best)[0];
     const bursts = list.reduce((n, [, p]) => n + p.throws.filter((m) => m < 0).length, 0);
     const subtitle = top && top[1].best > 0
-      ? `Weitester Korken: ${this.ctx.nameOf(top[0])} mit ${fmtM(top[1].best)}!`
+      ? `🏆 ${this.ctx.nameOf(top[0])} · 🍾 ${fmtM(top[1].best)}`
       : bursts
-        ? 'Alle Flaschen geplatzt – was für eine Sauerei!'
-        : 'Kein einziger Korken ist geflogen …';
+        ? '💥 Alle Flaschen geplatzt – Sauerei!'
+        : '🍾 Kein Korken ist geflogen …';
     this.timers.later(SEKT.OVER_MS, () => {
       this.ctx.finish({
         // Gleichstand beim besten Wurf: der zweitbeste entscheidet
@@ -211,7 +214,7 @@ export class SektGame implements MiniGame {
         details: Object.fromEntries(
           list.map(([id, p]) => {
             const n = p.throws.filter((m) => m < 0).length;
-            return [id, `${p.best > 0 ? fmtM(p.best) : '0 m'}${n ? ` · ${n}× PENG` : ''}`];
+            return [id, `🍾 ${p.best > 0 ? fmtM(p.best) : '0 m'}${n ? ` · 💥${n}` : ''}`];
           }),
         ),
         subtitle,
@@ -229,7 +232,7 @@ export class SektGame implements MiniGame {
       state: {
         sub: this.sub,
         round: this.round,
-        rounds: SEKT.ROUNDS,
+        rounds: this.rounds,
         endsIn: Math.max(0, this.deadline - Date.now()),
         red: r2(this.red),
         order: this.order,

@@ -1,4 +1,4 @@
-import type { IgelState, IgelThemeId, IgelWeapon } from '../../../shared/types';
+import type { IgelPrivate, IgelPhone, IgelThemeId, IgelWeapon } from '../../../shared/types';
 import { GRENADE, IGEL, IGEL_TAUNTS, IGEL_THEMES, WEAPONS, WEAPON_ORDER, type Mask, applyOp, buildTerrain, isTool, squadOf, stickRearmed, stickUp, surfaceY, windArrows } from '../../../shared/igel';
 import { type Builder, type Screen, app, colorOfId, el, escapeHtml, message, nameOf, q, send, store, tapButton } from '../core';
 import { themeIconUrl, uiIconUrl, weaponIconUrl } from '../../art/igelIcons';
@@ -6,22 +6,24 @@ import { haptic } from '../haptic';
 import { onInputReset, localPoint, stickZone } from '../stick';
 
 const igel = () => (store.state?.mini?.kind === 'igel' ? store.state.mini.state : null);
+/** Eigene Waffe, Munition und Zünder – kommen nur ans eigene Handy (`privateFor`, nur bei Änderung) */
+const mine = (): IgelPrivate | null => (store.priv?.kind === 'igel' ? store.priv.state : null);
 /** Spielerfarbe des Abends – wie `colorOf` in der IgelScene */
-const teamColor = (st: IgelState, id: string) => colorOfId(id, Math.max(0, st.teams.indexOf(id))).hex;
-const squadColor = (st: IgelState, id: string) => {
+const teamColor = (st: IgelPhone, id: string) => colorOfId(id, Math.max(0, st.teams.indexOf(id))).hex;
+const squadColor = (st: IgelPhone, id: string) => {
   const i = squadOf(st, id);
   return i >= 0 ? st.squads![i].color : null;
 };
-const myHog = (st: IgelState, id: string) => st.hogs.find((h) => h.owner === id && h.state === 'ok') ?? null;
+const myHog = (st: IgelPhone, id: string) => st.hogs.find((h) => h.owner === id && h.state === 'ok') ?? null;
 /** Eigene Pixel-Icons (Waffen, Themenkarte, Wind, Hochwasser) als kleines Inline-Bild */
 const pix = (src: string, cls = 'ig-pi') => `<img class="${cls}" src="${src}" alt="">`;
 /** Themenkarte als kurze Zeile (Icon + Name, z. B. „Vollmond“) */
-const themeLine = (st: IgelState) => {
+const themeLine = (st: IgelPhone) => {
   const th = IGEL_THEMES[st.theme];
   return th ? `${pix(themeIconUrl(st.theme))} ${escapeHtml(th.name)}` : '';
 };
 /** Hochwasser-/Themenzeile unter der Karte (HTML) */
-const sdText = (st: IgelState) =>
+const sdText = (st: IgelPhone) =>
   `${themeLine(st)} · ${pix(uiIconUrl('flood'))} ${st.suddenDeath ? 'SUDDEN DEATH – der See steigt!' : `Hochwasser in ${Math.ceil(st.suddenIn / 1000)}s`}`;
 /** innerHTML nur setzen, wenn sich etwas geändert hat (sonst würden die Bilder bei jedem Update neu gebaut) */
 function setHtml(e: HTMLElement, html: string) {
@@ -43,18 +45,17 @@ function countdownCard(theme: IgelThemeId, rest: string): Builder {
 /** Zuschauer-Sprüche: Abklingzeit lokal mitzählen (überlebt das Neubauen des Screens) – Waschbär-Bande (MiniKind `igel`) */
 let tauntUntil = 0;
 
-export function pickIgel(s: IgelState): Screen {
+export function pickIgel(s: IgelPhone): Screen {
   ensureStyle();
   const id = store.playerId!;
   if (!s.teams.includes(id)) return ['spectate', message('Du schaust zu', 'Nächstes Spiel bist du dabei!')];
   if (s.sub === 'countdown') {
     const n = s.hogs.filter((h) => h.owner === id).length;
     const sq = squadOf(s, id);
-    const team = sq >= 0 ? ` Du spielst für Team ${s.squads![sq].name} – mit ${s.squads![sq].members.filter((m) => m !== id).map(nameOf).join(', ') || 'dir allein'}.` : '';
-    const mode = s.simul
-      ? 'ALLE GLEICHZEITIG: 15 s zielen, FEUER drücken – dann fliegt alles zugleich!'
-      : 'Wenn du dran bist: mit dem Stick links laufen (nach oben = Sprung), Waffe wählen, im Zielfeld ziehen (Richtung = Winkel, Länge = Kraft), dann FEUER.';
-    return ['ig-count', countdownCard(s.theme, `Du hast ${n === 1 ? 'einen Waschbären' : `${n} Waschbären`} auf der ${s.w > IGEL.W ? 'großen ' : ''}Campinginsel.${team} ${mode} Wäscheleine, Regenschirm und Schaufel beenden den Zug nicht. See = raus!`)];
+    // Text-Diät: Symbol + Stichwort statt eines ganzen Absatzes (die Steuerung zeigt die Regelkarte)
+    const team = sq >= 0 ? ` · Team ${s.squads![sq].name}${s.squads![sq].members.length > 1 ? ` mit ${s.squads![sq].members.filter((m) => m !== id).map(nameOf).join(', ')}` : ''}` : '';
+    const mode = s.simul ? '👥 ALLE GLEICHZEITIG zielen → FEUER' : '🕹 laufen · 🎯 Zielfeld ziehen → FEUER';
+    return ['ig-count', countdownCard(s.theme, `🦝 ×${n}${team} · ${mode} · ☂️ Leine/Schirm/Schaufel: Zug geht weiter · 🌊 See = raus!`)];
   }
   if (s.sub === 'replay') return ['ig-over-replay', message('Schuss des Abends!', 'Die Wiederholung läuft am Fernseher.')];
   if (s.sub === 'over') {
@@ -351,7 +352,8 @@ function buildActive(turn: number) {
     const st = igel();
     if (!st || st.turn !== turn) return;
     drawMap(st, aimKind() === 'map' && canAim() ? target : null);
-    const myW = st.weapons[me] ?? 'bazooka';
+    const priv = mine();
+    const myW = priv?.weapon ?? 'bazooka';
     if (myW !== weapon) {
       weapon = myW;
       target = null;
@@ -374,7 +376,7 @@ function buildActive(turn: number) {
       draw();
     }
     const hog = st.simul ? myHog(st, me) : st.activeHog !== null ? st.hogs[st.activeHog] : null;
-    const ammo = st.ammo[me];
+    const ammo = priv?.ammo;
     const aiming = canAim();
     for (const [w, b] of wBtns) {
       const a = ammo?.[w] ?? 0;
@@ -389,7 +391,7 @@ function buildActive(turn: number) {
     }
     // Zünder nur bei der Dosenbombe
     fuseBox.classList.toggle('hidden', weapon !== 'grenade' || !aiming);
-    const fz = st.fuse[me] ?? 3;
+    const fz = priv?.fuse ?? 3;
     fuseBtns.forEach((b, i) => b.classList.toggle('sel', i + GRENADE.FUSE_MIN === fz));
     if (!aiming && ready && !(fired && weapon === 'shotgun' && st.sub === 'aim')) {
       ready = null;
@@ -598,7 +600,7 @@ function miniMap(canvas: HTMLCanvasElement) {
     }
     og.putImageData(img, 0, 0);
   };
-  return (st: IgelState, target: number | null) => {
+  return (st: IgelPhone, target: number | null) => {
     const sw = st.w ?? IGEL.W;
     if (st.seed !== seed || sw !== w || st.ops.length < n) {
       seed = st.seed;

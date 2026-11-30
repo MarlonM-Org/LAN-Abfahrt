@@ -11,16 +11,23 @@ import type { KingsState } from './kingscup';
 import type { WpistoleState } from './wpistole';
 import type { AngelnState } from './angeln';
 import type { KofferState } from './koffer';
-import type { WackelState } from './wackel';
+import type { WackelPhone, WackelPrivate, WackelState } from './wackel';
 import type { SkiState } from './skisprung';
 import type { TepState } from './teppich';
 import type { KugelState } from './kugel';
 import type { BandState } from './band';
-import type { SuessState } from './suess';
+import type { SuessPhone, SuessPrivate, SuessState } from './suess';
 import type { UmzugState } from './umzug';
 import type { SektState } from './sekt';
 import type { MalerPrivate, MalerState } from './maler';
 import type { UbootPrivate, UbootState } from './uboot';
+import type { AuktionPrivate, AuktionState } from './auktion';
+import type { DracheState } from './drache';
+import type { StirnPrivate, StirnState } from './stirn';
+import type { GcPrivate, GcState } from './geheimcode';
+import type { EntPrivate, EntState } from './entschaerfer';
+import type { BlitzState } from './blitz';
+import type { KfState } from './kartoffel';
 
 export interface Look {
   skin: number;
@@ -45,6 +52,8 @@ export interface PlayerPublic {
   removed?: boolean;
   /** Testspieler */
   bot?: boolean;
+  /** Macht gerade die Handy-Übung für neue Gäste (Onboarding, `player:onboarding`, nur in der Lobby) – TV zeigt „🎓 übt noch“ */
+  onboarding?: boolean;
 }
 
 export type Team = 'A' | 'B';
@@ -106,7 +115,14 @@ export type MiniKind =
   | 'kugel'
   | 'band'
   | 'maler'
-  | 'uboot';
+  | 'uboot'
+  | 'auktion'
+  | 'drache'
+  | 'stirn'
+  | 'geheimcode'
+  | 'entschaerfer'
+  | 'blitz'
+  | 'kartoffel';
 
 export type GameMode = 'party' | 'date' | 'drink' | 'arcade' | 'turnier';
 
@@ -612,6 +628,8 @@ export interface BowlingRoll {
   mark: BowlingMark;
   /** Strikes in Folge (für "Doppel!" / "Truthahn!") */
   streak: number;
+  /** Drall des Wurfs −1 (Linksdrall) … 1 (Rechtsdrall) – TV dreht die Kugel und zeigt ↺/↻ */
+  spin: number;
 }
 
 export interface BowlingState {
@@ -1213,6 +1231,8 @@ export interface TurmLane {
 export interface TurmState {
   sub: 'countdown' | 'play' | 'over';
   endsIn: number;
+  /** Kurzform vom Spielbrett: 90 s, die Höhe zählt */
+  kurz?: boolean;
   /** Ms bis zur nächsten Windböe (nur Anzeige) */
   gustIn: number;
   lanes: TurmLane[];
@@ -1347,7 +1367,10 @@ export interface IgelState {
   /** Schwerkraft- und Wind-Faktor der Themenkarte (Zielhilfe am TV, Bots) */
   grav: number;
   windMul: number;
-  /** Nur in der Phase `replay`: die Aufnahme des besten Treffers */
+  /**
+   * Nur in der Phase `replay`: die Aufnahme des besten Treffers. Am Draht nur in den ersten Ständen der Phase –
+   * `restoreLive()` (shared/netdelta.ts) hält sie am Empfänger für die ganze Phase fest.
+   */
   best: IgelReplay | null;
   /** true = Modus „Alle gleichzeitig“ */
   simul: boolean;
@@ -1356,7 +1379,13 @@ export interface IgelState {
   seed: number;
   /** Inselbreite in Welt-Pixeln (480 bis 5 Spieler, dann mit der Spielerzahl bis 960 – `igelWidth()`); Höhe bleibt 270 */
   w: number;
+  /**
+   * Terrain-Operationen. Am Draht nur die jüngsten (ab Index `opsFrom`), beim Verbinden bzw. auf Anfrage alle;
+   * nach `restoreLive()` (shared/netdelta.ts) – also überall, wo Szenen, Screens und Bots lesen – die ganze Liste.
+   */
   ops: IgelOp[];
+  /** Index der ersten Operation in `ops` (0 = vollständig) */
+  opsFrom: number;
   water: number;
   /** −1 … 1, positiv = nach rechts */
   wind: number;
@@ -1373,12 +1402,11 @@ export interface IgelState {
   next: string | null;
   /** Waffe des aktiven Spielers (Rundlauf) */
   weapon: IgelWeapon;
-  /** Gewählte Waffe pro Spieler */
+  /**
+   * Alle gleichzeitig (`aimAll`): Waffe zu jeder Ziellinie in `aims` (sonst leer). Eigene Waffe, Munition und Zünder
+   * bekommt jedes Handy über `privateFor()` (`IgelPrivate`) – nur bei Änderung.
+   */
   weapons: Record<string, IgelWeapon>;
-  /** Wasserbomben-Zünder pro Spieler (1–5 s) */
-  fuse: Record<string, number>;
-  /** Restmunition pro Spieler, −1 = unbegrenzt */
-  ammo: Record<string, Record<IgelWeapon, number>>;
   /** Live-Zielvorschau des aktiven Spielers (für die Ziellinie am TV) */
   aim: IgelAim | null;
   /** Alle gleichzeitig: Zielvorschau pro Spieler */
@@ -1388,6 +1416,7 @@ export interface IgelState {
   /** Schrotflinte: Restschüsse im laufenden Zug (Rundlauf) */
   shotsLeft: number;
   projs: { id: number; type: IgelProjType; x: number; y: number; owner: string }[];
+  /** Effekte der letzten Sekunde (mindestens der jüngste) – neue erkennt man an `seq` */
   fx: IgelFx[];
   suddenDeath: boolean;
   /** ms bis Sudden Death (0 = läuft schon) */
@@ -1399,6 +1428,13 @@ export interface IgelState {
   damage: Record<string, number>;
   /** Ausgeschiedene Spieler in Reihenfolge (bei Teams erst, wenn das ganze Team raus ist) */
   out: string[];
+}
+
+/** Nur fürs eigene Handy (`privateFor`): gewählte Waffe, Wasserbomben-Zünder (1–5 s), Restmunition (−1 = unbegrenzt) */
+export interface IgelPrivate {
+  weapon: IgelWeapon;
+  fuse: number;
+  ammo: Record<IgelWeapon, number>;
 }
 
 // ------------------------------------------------------------------ Controller-Spiele: Smash-Arena
@@ -2090,17 +2126,27 @@ export interface DateRunState {
 
 // ------------------------------------------------------------------ Spielbrett
 
-export type FieldType = 'start' | 'blue' | 'red' | 'event' | 'shop' | 'duel';
-/** Items aus dem Laden: Doppelwürfel, Cocktail-Klau, Taxi zur Bar, Schutzschild (siehe ITEM_INFO) */
-export type ItemKind = 'dice2' | 'klau' | 'taxi' | 'schild';
+/**
+ * Felder: dazu `blitz` (Blitz-Spiel für alle), `showdown` (1 gegen 1 um einen Cocktail), `bahn` (Teleport zur anderen
+ * Station – Gartenbahn, Fähre bzw. Seilbahn je nach Brett, siehe `shared/boards.ts`)
+ */
+export type FieldType = 'start' | 'blue' | 'red' | 'event' | 'shop' | 'duel' | 'blitz' | 'showdown' | 'bahn';
+/**
+ * Items vom Kiosk (siehe ITEM_INFO): Doppelwürfel, Glückswürfel (1–3), Taxi zur Bar, Windstoß (alle anderen zurück),
+ * Tauschring (Platz tauschen), Doppelcocktail, Cocktail-Klau, Schutzschild
+ */
+export type ItemKind = 'dice2' | 'klau' | 'taxi' | 'schild' | 'gluck' | 'wind' | 'ring' | 'doppel';
 
 export interface BoardRoll {
   seq: number;
   playerId: string;
   value: number;
   path: number[];
-  /** roll = Würfel aufpoppen + loslaufen, cont = weiter nach einer Entscheidung (ohne Würfel), taxi = ein großer Hüpfer zur Bar */
-  kind: 'roll' | 'cont' | 'taxi';
+  /**
+   * roll = Würfel aufpoppen + loslaufen, cont = weiter nach einer Entscheidung (ohne Würfel), taxi = ein großer Hüpfer zur Bar,
+   * bahn = mit Gartenbahn/Fähre/Seilbahn zur anderen Station
+   */
+  kind: 'roll' | 'cont' | 'taxi' | 'bahn';
 }
 
 /** Statistik pro Spieler über die ganze Party (für die Bonus-Cocktails am Ende) */
@@ -2115,17 +2161,92 @@ export interface BoardStats {
   bought: number;
 }
 
-/** Offene Entscheidung des laufenden Spielers am Handy (Bar, Laden, Abzweigung) */
+/** Offene Entscheidung des laufenden Spielers am Handy (Bar, Kiosk, Abzweigung, Teleport, Showdown-Gegner) */
 export interface BoardAsk {
   seq: number;
   playerId: string;
-  kind: 'bar' | 'shop' | 'fork';
-  /** bar: Preis des Cocktails */
+  kind: 'bar' | 'shop' | 'fork' | 'bahn' | 'showdown';
+  /** bar: Preis des Cocktails · bahn: Fahrpreis */
   price?: number;
-  /** shop: Angebot */
+  /** shop: Angebot (wechselndes Sortiment) */
   offer?: ItemKind[];
   /** fork: steht die Bar gerade am langen Weg? */
   barOnLong?: boolean;
+  /** bahn: Zielstation */
+  to?: number;
+  /** showdown: mögliche Gegner */
+  options?: string[];
+}
+
+/** Blitz-Spiele (Blitz-Feld für alle, Showdown 1 gegen 1): Tipp-Sturm, Stoppuhr, Schnellziehen – siehe BLITZ_GAMES */
+export type BlitzKind = 'tipp' | 'stopp' | 'reflex';
+
+/**
+ * Laufendes Blitz-Spiel bzw. Showdown (im Schnelldurchlauf, wie das Duell). Kein Zeitlimit vor dem Start
+ * (`ready`: los, wenn alle Verbundenen bereit sind bzw. beim Showdown beide – oder VIP/Laptop), danach Countdown,
+ * eine feste Spieldauer und die Auflösung.
+ */
+export interface BoardBlitz {
+  seq: number;
+  kind: BlitzKind;
+  mode: 'blitz' | 'showdown';
+  /** Wer das Feld ausgelöst hat (Blitz) bzw. der Herausforderer (Showdown) */
+  by: string;
+  /** Wer mitspielt (Showdown: [Herausforderer, Gegner]) */
+  ids: string[];
+  sub: 'ready' | 'count' | 'play' | 'done';
+  ready: string[];
+  /** Restzeit der aktuellen Teilphase (ms, beim Senden berechnet; 0 = ohne Zeitlimit) */
+  endsIn: number;
+  /** reflex: das Signal ist da („JETZT!“) */
+  go?: boolean;
+  /** Werte: tipp = Anzahl, stopp = gestoppte ms, reflex = Reaktion in ms (−1 = Fehlstart) */
+  scores: Record<string, number>;
+  /** Ab `done`: Plätze (gleicher Wert = gleicher Platz; ohne Eingabe/Fehlstart nicht dabei) und Münzen */
+  places?: string[][];
+  coins?: Record<string, number>;
+  /** Showdown ab `done`: Sieger (null = unentschieden), Text */
+  winner?: string | null;
+  result?: string;
+}
+
+/** Zwischenstand-Zeremonie nach einer Runde: Platz jetzt und vorher (null = neu dabei) */
+export interface BoardStandingsRow {
+  id: string;
+  place: number;
+  prev: number | null;
+  cocktails: number;
+  coins: number;
+}
+export interface BoardStandings {
+  /** Gerade beendete Runde */
+  round: number;
+  rows: BoardStandingsRow[];
+}
+
+/** Großes Finale: Rangliste von hinten aufdecken (erst alle ab Platz 5, dann 4, 3, 2, 1) */
+export interface BoardRanking {
+  rows: { id: string; place: number; cocktails: number; coins: number }[];
+  /** Aufdeck-Schritte von hinten: je eine Gruppe Spieler-IDs (Gleichstand = zusammen) */
+  steps: string[][];
+  /** So viele Schritte sind aufgedeckt */
+  shown: number;
+}
+
+/**
+ * Kurze Effekte fürs TV (Animationen, Jubeln/Trauern): laufende Nummer, der TV spielt jede einmal ab.
+ * overtake = `by` zieht an `ids` vorbei (+Münzen), wind = Windstoß von `by` schiebt `ids` zurück, swap = Tauschring,
+ * bahn = Teleport-Fahrt, cheer/sad = Figuren jubeln/trauern, doppel = Doppelcocktail wirkt, shield = Schild hält.
+ * Ereignisse der Bretter: horn = Nebelhorn (`ids` 1 Feld zurück), gull = Möwe klaut, rock = Steinschlag (`n` Felder
+ * zurück), fog = Nebel (nächster Wurf nur 1–3)
+ */
+export interface BoardFx {
+  seq: number;
+  kind: 'overtake' | 'wind' | 'swap' | 'bahn' | 'cheer' | 'sad' | 'doppel' | 'shield' | 'horn' | 'gull' | 'rock' | 'fog';
+  ids: string[];
+  by?: string;
+  /** overtake: Münzen · wind: Felder zurück */
+  n?: number;
 }
 
 export type DuelPick = 'share' | 'steal';
@@ -2167,27 +2288,77 @@ export interface BoardAward {
   unit: string;
 }
 
+/**
+ * Spiele-Roulette vor jedem Minispiel (nicht im Finale): drei Vorschläge am TV, Abstimmung am Handy (`board:vote`).
+ * Kein Zeitlimit – fertig, wenn alle Verbundenen gestimmt haben oder VIP/Laptop beenden; Gleichstand per Los.
+ */
+export interface BoardRoulette {
+  seq: number;
+  offers: MiniKind[];
+  /** Stimme pro Spieler: Index in `offers` (öffentlich, wie bei Lego Party – umentscheiden geht bis zur Auflösung) */
+  votes: Record<string, number>;
+  /** Gewinner (Index in `offers`), sobald aufgelöst – dann dreht das Rad am TV */
+  pick: number | null;
+  /** Gleichstand: unter diesen Vorschlägen hat das Los entschieden */
+  tied?: number[];
+}
+
+/** Zeitbudget der Kurzparty (null = ohne Budget, z. B. 5/8 Runden) */
+export interface BoardBudget {
+  totalMs: number;
+  /** Bisher verbraucht (der TV zählt zwischen zwei Zuständen selbst weiter) */
+  usedMs: number;
+  /** Das Budget hat beim letzten Minispiel die Auswahl eingeschränkt („nur noch kurze Spiele“) */
+  tight: boolean;
+}
+
 export interface BoardState {
+  /** Welches Brett (Themenwelt, `shared/boards.ts`) */
+  board: import('./boards').BoardId;
   round: number;
   maxRounds: number;
   order: string[];
   /** Im Schnelldurchlauf: wer gerade läuft (Index in `order`) */
   turnIdx: number;
-  /** roll = Würfelfenster (alle gleichzeitig), moving = Züge nacheinander, intro = Minispiel-Ansage, bonus = Bonus-Cocktails am Ende */
-  sub: 'roll' | 'moving' | 'intro' | 'bonus';
+  /**
+   * roll = Würfelfenster (alle gleichzeitig), moving = Züge nacheinander, roulette = Spiele-Roulette (Abstimmung),
+   * intro = Minispiel-Ansage, standings = Zwischenstand-Zeremonie nach einer Runde, bonus = Bonus-Cocktails am Ende,
+   * ranking = großes Finale (Rangliste von hinten)
+   */
+  sub: 'roll' | 'moving' | 'roulette' | 'intro' | 'standings' | 'bonus' | 'ranking';
+  /** Spiele-Roulette (nur in `sub === 'roulette'`) */
+  roulette?: BoardRoulette | null;
+  /** Zeitbudget (Kurzparty) */
+  budget?: BoardBudget | null;
+  /** Kurzformen aktiv (`KURZFORM` in shared/games.ts) – aus mit „Lange Spiele“ */
+  kurzform?: boolean;
+  /** Minispiel-Pool der Party */
+  pool?: import('./games').PartyPool;
   pos: Record<string, number>;
   coins: Record<string, number>;
   cocktails: Record<string, number>;
   /** Item im Inventar (höchstens eins) */
   items: Record<string, ItemKind | null>;
-  /** Im Würfelfenster: wer sein Item für diesen Zug einsetzt (Doppelwürfel, Klau, Taxi) */
+  /** Im Würfelfenster: wer sein Item für diesen Zug einsetzt (Doppelwürfel, Glückswürfel, Klau, Taxi, Windstoß, Tauschring) */
   using: Record<string, ItemKind>;
+  /** Tauschring: mit wem getauscht wird */
+  swapWith?: Record<string, string>;
+  /** Nebel (Ereignis der Berghütte): der nächste Wurf dieser Spieler geht nur 1–3 */
+  fog?: string[];
   barField: number;
   lastRoll: BoardRoll | null;
   /** Offene Entscheidung am Handy (nur im Schnelldurchlauf) */
   ask: BoardAsk | null;
   /** Laufendes Duell „Teilen oder Klauen“ */
   duel: BoardDuel | null;
+  /** Laufendes Blitz-Spiel bzw. Showdown */
+  blitz?: BoardBlitz | null;
+  /** Zwischenstand-Zeremonie (`sub === 'standings'`) */
+  standings?: BoardStandings | null;
+  /** Großes Finale (`sub === 'ranking'`) */
+  ranking?: BoardRanking | null;
+  /** Letzte Effekte fürs TV (höchstens ein paar, jede mit eigener Nummer) */
+  fx?: BoardFx[];
   /** Würfeln: Augenzahl pro Spieler, der schon gewürfelt hat (selbst oder – Handy weg, VIP – vom Server) */
   rolls: Record<string, number>;
   /** Endspurt: blaue/rote Felder zählen doppelt */
@@ -2335,7 +2506,66 @@ export type MiniSnapshot =
   | { kind: 'kugel'; state: KugelState }
   | { kind: 'band'; state: BandState }
   | { kind: 'maler'; state: MalerState }
-  | { kind: 'uboot'; state: UbootState };
+  | { kind: 'uboot'; state: UbootState }
+  | { kind: 'auktion'; state: AuktionState }
+  | { kind: 'drache'; state: DracheState }
+  | { kind: 'stirn'; state: StirnState }
+  | { kind: 'geheimcode'; state: GcState }
+  | { kind: 'entschaerfer'; state: EntState }
+  | { kind: 'blitz'; state: BlitzState }
+  | { kind: 'kartoffel'; state: KfState };
+
+// ------------------------------------------------------------------ Handy-Fassung (Lasttest-Ticket 3)
+
+/**
+ * Was die Handys vom laufenden Minispiel bekommen (`MiniGame.phoneSnapshot()`): Der TV (Raum `hosts`) und die Bots
+ * (`bots`, rechnen mit Positionen) bekommen den vollen `MiniSnapshot`, alle anderen Verbindungen diese Fassung. Spiele
+ * ohne `phoneSnapshot()` schicken beiden dasselbe. Was nur der eigene Spieler braucht (Leben, Prozente, Munition …),
+ * kommt per `privateFor()` – nur bei Änderung. Die Handy-Screens sind auf diese Typen geschrieben (`client/controller`,
+ * `PhoneGameState`), der Compiler merkt also, wenn ein Screen ein Feld liest, das nicht mehr mitkommt.
+ */
+export type PhoneMiniSnapshot =
+  | Exclude<MiniSnapshot, { kind: 'arena' | 'smash' | 'igel' | 'suess' | 'wackel' | 'kart' }>
+  | { kind: 'arena'; state: ArenaPhone }
+  | { kind: 'smash'; state: SmashPhone }
+  | { kind: 'igel'; state: IgelPhone }
+  | { kind: 'suess'; state: SuessPhone }
+  | { kind: 'wackel'; state: WackelPhone }
+  | { kind: 'kart'; state: KartPhone };
+
+/** Bomben-Arena am Handy: Phase, Runde, Endspurt, Zuschauer-Leiste (ohne fremde Wetten) – kein Feld, keine Positionen */
+export type ArenaPhone = Pick<ArenaState, 'sub' | 'endsIn' | 'round' | 'winRounds' | 'floodActive' | 'roundWinner'> & {
+  spectator?: import('./spectator').PhoneSpectatorInfo;
+};
+/** Bomben-Arena: eigene Werte (`privateFor`) – Leben, Siege, Power-ups, eigene Wette/Bonus */
+export type ArenaPrivate = Pick<ArenaPlayer, 'alive' | 'wins' | 'bombs' | 'range' | 'speed'> & { spec: import('./spectator').SpectatorOwn };
+
+/** Smash-Arena am Handy: Phase, Figurenwahl offen, Uhr, Sieger, Zuschauer-Leiste (ohne fremde Wetten) */
+export type SmashPhone = Pick<SmashState, 'sub' | 'pick' | 'endsIn' | 'winner'> & { spectator?: import('./spectator').PhoneSpectatorInfo };
+/** Smash-Arena: eigener Kämpfer (`privateFor`) – Prozente, Leben, Abklingzeit, Aufladen, Waffe …, eigene Wette/Bonus */
+export type SmashPrivate = Pick<
+  SmashFighter,
+  'anim' | 'pct' | 'stocks' | 'shield' | 'special' | 'cd' | 'cdMax' | 'char' | 'move' | 'charge' | 'held' | 'load' | 'hold' | 'ammo' | 'state' | 'kos'
+> & { spec: import('./spectator').SpectatorOwn };
+
+/** Waschbär-Bande am Handy: alles für Minikarte, Zug und Teams – ohne Effekte, Ziellinien, Schaden, Aufnahme */
+export type IgelPhone = Pick<
+  IgelState,
+  | 'sub' | 'simul' | 'endsIn' | 'seed' | 'w' | 'ops' | 'opsFrom' | 'water' | 'wind' | 'teams' | 'squads' | 'turn' | 'active' | 'activeHog'
+  | 'next' | 'weapon' | 'locked' | 'shotsLeft' | 'suddenDeath' | 'suddenIn' | 'maxHp' | 'theme'
+> & {
+  hogs: Pick<IgelHog, 'id' | 'owner' | 'x' | 'y' | 'hp' | 'state' | 'rope' | 'chute'>[];
+  objs: Pick<IgelObj, 'type' | 'x' | 'y'>[];
+  projs: { x: number; y: number }[];
+};
+
+/** Kart-Rennen am Handy: die Verfolger-Ansicht braucht fast alles – nur Splitscreen-Aufteilung und Zieleinlauf fallen weg */
+export type KartPhone = Omit<KartState, 'panes' | 'view' | 'finishOrder'>;
+
+/** Laufender Zustand, wie ihn ein Handy bekommt */
+export type PhoneLive = Omit<GameLive, 'mini'> & { mini: PhoneMiniSnapshot | null };
+/** `meta` + Handy-Stand – das, was die Handy-Screens lesen (`store.state`) */
+export type PhoneGameState = GameMeta & PhoneLive;
 
 /**
  * Selten wechselnde Daten (Spielerliste, Leaderboards, Beitritts-Link, Zähler).
@@ -2350,6 +2580,8 @@ export interface GameMeta {
   botCount: number;
   /** Stärke der Lobby-Bots (VIP schaltet um) */
   botSkill: import('./players').BotSkill;
+  /** Farbsicht-Modus des TVs (VIP/Laptop-Taste F) – TV und Handys rechnen die Spielerfarben selbst um (`shared/farbsicht.ts`) */
+  colorMode?: import('./farbsicht').ColorMode;
   /** Ewige Tabelle: Punkte pro Spielername über alle Abende (dauerhaft gespeichert, ohne Bots) */
   leaderboard: LeaderEntry[];
   customQuestionCount: number;
@@ -2370,6 +2602,12 @@ export interface GameMeta {
   evening?: EveningStats;
   /** Spiele mit Feedback von Marlon (`docs/status.json`) – Arcade-Sortierung „Getestet zuerst“ (`arcadeSections()`) */
   reviewed: MiniKind[];
+  /**
+   * Wer im laufenden Minispiel (bzw. in der Aufwärmrunde) mitspielt (wer später zurückkommt, schaut zu).
+   * Steht in `meta`, weil es sich nur beim Spielstart ändert (Lasttest-Ticket 5) – die Clients lesen es aus dem
+   * zusammengesetzten `GameState`.
+   */
+  inGame?: string[] | null;
 }
 
 /** Antwort auf `host:hello`: darf diese TV-Seite den Laptop steuern, und läuft sie über den Online-Tunnel? */
@@ -2388,7 +2626,17 @@ export interface GameLive {
   /** Trinkspiel läuft */
   drinkActive: boolean;
   arcadeActive: boolean;
+  /**
+   * Spielbrett – nur in Phase `board` (Lasttest-Ticket 1: ≈ 5 KB, gelesen nur von Brett-Szene, Brett-Screens und Bots auf
+   * dem Brett). Während Regelkarte, Minispiel und Ergebnis einer Party null – dort zählt `partyActive`.
+   */
   board: BoardState | null;
+  /**
+   * Laufende Nummer des Stands (Lasttest-Ticket 6, Flusskontrolle): TV und Handys bestätigen sie mit `state:ack`.
+   * Wer mit `FLOW_WINDOW` Ständen im Rückstand ist (WLAN-Loch, App im Hintergrund), bekommt keine weiteren – nach der
+   * Bestätigung gleich den neuesten (server/room.ts).
+   */
+  stateSeq?: number;
   /** Laufendes Minispiel – in Phase `intro` mit `intro.warm` das Übungsspiel der Aufwärmrunde */
   mini: MiniSnapshot | null;
   /**
@@ -2399,10 +2647,10 @@ export interface GameLive {
   results: ResultsState | null;
   /** Siegerbühne (nur in Phase `results`, wenn es einen Sieger gibt) – wer oben steht und wer gerade hockt */
   winnerStage?: WinnerStageState | null;
-  /** Wer im laufenden Minispiel (bzw. in der Aufwärmrunde) mitspielt (wer später zurückkommt, schaut zu) */
-  inGame?: string[] | null;
   /** Arcade: „Alle dürfen wählen“ – Stimmen der Spieler für das nächste Spiel (null = aus) */
   arcadeVote?: ArcadeVoteState | null;
+  /** Lobby-Halle (nur Phase `lobby`): Spiele auf den Automaten, Rampenlicht, im Arcade-Modus die laufenden Figuren */
+  lobby?: import('./lobby').LobbyHallState | null;
   /** Kann der VIP (bzw. der Laptop) gerade etwas überspringen? (Zug, Phase, Info-Screen) – sonst null */
   skippable?: SkipInfo | null;
   /** Ergebnis eines Einzelspiels: „Nochmal“ möglich? (null = kein Einzelspiel bzw. nicht im Ergebnis) */
@@ -2413,6 +2661,8 @@ export interface GameLive {
   showBoard: boolean;
   /** Lobby: gespeicherte Party (data/party.json), die der VIP fortsetzen kann */
   partyResume?: PartyResumeInfo | null;
+  /** Lobby: Brett-Wahl für die nächste Party (VIP am Handy, Laptop per Zahlentaste) – bleibt den Abend über */
+  partyBoard?: import('./boards').BoardPick;
   /** Zuschauer-Emotes der letzten Sekunden (Ringpuffer, siehe shared/spectator.ts) */
   emotes?: import('./spectator').EmoteEntry[];
   /** Laufendes Turnier (Playlist mit Gesamtwertung) – null, wenn keins läuft */
@@ -2421,6 +2671,8 @@ export interface GameLive {
 
 /** Kurzinfo zur gespeicherten Party für den „Party fortsetzen?“-Knopf */
 export interface PartyResumeInfo {
+  /** Brett der gespeicherten Party (alte Stände ohne Brett = Gartenfest) */
+  board?: import('./boards').BoardId;
   round: number;
   maxRounds: number;
   names: string[];
@@ -2527,6 +2779,15 @@ export type PrivateState =
   | { kind: 'lexikon'; state: LexPrivate }
   | { kind: 'hilo'; state: import('./busfahrer').BusPrivate }
   | { kind: 'uboot'; state: UbootPrivate }
+  | { kind: 'auktion'; state: AuktionPrivate }
+  | { kind: 'stirn'; state: StirnPrivate }
+  | { kind: 'geheimcode'; state: GcPrivate }
+  | { kind: 'entschaerfer'; state: EntPrivate }
+  | { kind: 'igel'; state: IgelPrivate }
+  | { kind: 'arena'; state: ArenaPrivate }
+  | { kind: 'smash'; state: SmashPrivate }
+  | { kind: 'suess'; state: SuessPrivate }
+  | { kind: 'wackel'; state: WackelPrivate }
   | { kind: 'board'; state: BoardPrivate }
   | null;
 
@@ -2569,10 +2830,20 @@ export interface StartRequest {
   /** Turnier „Eigene“: 3–6 Spiele in Reihenfolge */
   kinds?: MiniKind[];
   rounds?: number;
-  /** Party-Modus: auch lange Minispiele (> 4 min) aufs Brett */
+  /** Party-Modus: auch lange Minispiele (> 4 min) aufs Brett – und alle Spiele in voller Länge (keine Kurzformen) */
   longGames?: boolean;
+  /** Party-Modus: Kurzparty (3 Runden, Zeitbudget 45 min, siehe `KURZPARTY`) */
+  kurzparty?: boolean;
+  /** Party-Modus: Minispiel-Pool (Standard „alle“) */
+  pool?: import('./games').PartyPool;
+  /** Party-Modus: Favoriten des VIP-Geräts (☆ in der Arcade-Übersicht, nur für den Pool „Favoriten“) */
+  favorites?: MiniKind[];
+  /** Party-Modus: Spiele-Roulette vor jedem Minispiel (Standard an) */
+  roulette?: boolean;
   /** Party-Modus: gespeicherten Brettstand (data/party.json) fortsetzen */
   resume?: boolean;
+  /** Party-Modus: Brett erzwingen (Bots `--board=`; sonst gilt die Brett-Wahl der Lobby, `GameLive.partyBoard`) */
+  board?: import('./boards').BoardPick;
   version?: string;
 }
 

@@ -12,6 +12,7 @@ import { Juice } from './juice';
 import { sfx } from './sfx';
 import { pcol } from './playerColor';
 import { ParcoursBoard } from './parcoursBoard';
+import { hintSign, introFacts } from './hinweis';
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 const short = (id: string) => (playerById(id)?.name ?? '?').replace(/^Bot\s+/, '');
@@ -493,22 +494,18 @@ export class ParcoursScene extends Phaser.Scene {
     if (!scoring) this.board.clear();
     if (st.sub === 'intro') {
       const map = this.map;
-      this.overlay.add(panel(this, 70, 46, 340, 124));
+      this.overlay.add(panel(this, 80, 46, 320, 118));
       this.overlay.add(ink(this, WORLD.W / 2, 56, 'FALLEN-PARCOURS', { size: 16, color: '#a8342a' }));
       this.overlay.add(ink(this, WORLD.W / 2, 76, `Karte: ${map.name}`, { color: '#7a5a3a' }));
-      this.overlay.add(
-        ink(
-          this,
-          WORLD.W / 2,
-          94,
-          `1. BAUEN: Teil wählen, mit dem\nJoystick platzieren.\n2. LAUFEN: ${map.route}!\nPunkte nur, wenn nicht ALLE\n(und nicht KEINER) ankommen.\nErster bei ${st.target} Punkten gewinnt.`,
-          { align: 'left', wrap: 320 },
-        ),
-      );
+      // Text-Diät: Ablauf als Piktogramme + Fakten; Start und Ziel zeigen Schilder direkt im Bild
+      const facts = [['🧱', '1. bauen'], ['🏃', '2. laufen'], ['🏆', `${st.target} Punkte`], ['✅', 'alle im Ziel = 0'], ['❌', 'keiner = 0']] as const;
+      this.overlay.add(introFacts(this, 'parcours', WORLD.W / 2, 88, facts, { maxW: 306 }).objs);
+      this.overlay.add(hintSign(this, map.spawn.x + 14, map.spawn.y - 30, ['🏃', 'START']));
+      this.overlay.add(hintSign(this, map.goal.x + map.goal.w / 2, map.goal.y - 12, ['🏁', 'ZIEL']));
       return;
     }
     if (st.sub === 'build' && st.round === 1) {
-      const hint = ink(this, WORLD.W / 2, 232, 'Wählt am Handy ein Teil und baut es ein!', { color: INK });
+      const hint = ink(this, WORLD.W / 2, 232, '📱 Teil wählen → 🧱 einbauen', { color: INK });
       const bg = this.add.rectangle(WORLD.W / 2, 236, 340, 14, 0xfff4d6, 0.85).setStrokeStyle(1, 0x5e3518);
       this.overlay.add([bg, hint]);
       return;

@@ -1,8 +1,9 @@
 import type { BowlingState } from '../../../shared/types';
 import { scoreFrames } from '../../../shared/bowling';
 import { type Screen, app, el, escapeHtml, message, myColor, nameOf, q, send, store } from '../core';
-import type { BowlThrow } from '../bowlingThrow';
+import { type BowlThrow, bowlSwingToThrow, bowlSwipeToThrow, wristTwist } from '../bowlingThrow';
 import { mountThrowInput } from '../throwInput';
+import { twistGauge } from '../twistGauge';
 import { failFeedback, feedbackCard, forgetFeedback, lastFeedback, rememberFeedback } from '../motionFeedback';
 import { bowlingFeedback } from '../throwFeedback';
 
@@ -13,7 +14,7 @@ export function pickBowling(s: BowlingState): Screen {
   if (!s.order.includes(id)) return ['spectate', message('Du schaust zu', 'Nächstes Spiel bist du dabei!')];
   if (s.sub === 'intro') {
     forgetFeedback('bowling');
-    return ['bw-intro', message('Bowling!', `${s.frames} Frames pro Person. Reihum werfen – am Handy schwingen oder wischen. Strike = alle 10 Pins!`)];
+    return ['bw-intro', message('Bowling!', `🎳 ${s.frames} Frames · reihum · 💥 10 Pins = Strike`)];
   }
   if (s.sub === 'over') return ['bw-over', () => buildWatch(true)];
   if (s.sub === 'aim' && s.turn === id) return [`bw-aim-${s.aimSeq}`, () => buildAim(s)];
@@ -47,6 +48,10 @@ function buildAim(s: BowlingState) {
   area.before(card.root);
   card.set(lastFeedback('bowling'));
 
+  // Live-Anzeige der Handgelenk-Drehung (nur mit Sensor, sitzt über dem Schwung-Knopf)
+  const col = myColor()?.hex;
+  const gauge = twistGauge(col);
+
   // --- Startposition
   let start = 0;
   let lastSent = 0;
@@ -54,6 +59,7 @@ function buildAim(s: BowlingState) {
   const setStart = (v: number) => {
     start = Math.max(-1, Math.min(1, Math.round(v * 20) / 20));
     marker.style.left = `${50 + start * 38}%`;
+    gauge.setStart(start);
     const now = performance.now();
     clearTimeout(sendTimer);
     if (now - lastSent > 90) {
@@ -63,7 +69,6 @@ function buildAim(s: BowlingState) {
   };
   marker.style.left = '50%';
   // Kugel in der eigenen Spielerfarbe – wie am Fernseher
-  const col = myColor()?.hex;
   if (col) marker.style.background = `radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.75) 0 3px, ${col} 4px)`;
   q(root, '.bw-left').addEventListener('click', () => setStart(start - 0.1));
   q(root, '.bw-right').addEventListener('click', () => setStart(start + 0.1));
@@ -78,14 +83,29 @@ function buildAim(s: BowlingState) {
   });
   strip.addEventListener('pointermove', (e) => strip.hasPointerCapture(e.pointerId) && fromPointer(e));
 
+  // Live: Drehung der letzten Messwerte, höchstens einmal pro Bild
+  let pending: Parameters<typeof wristTwist>[0] | null = null;
+  const onSample = (samples: Parameters<typeof wristTwist>[0]) => {
+    if (pending) return void (pending = samples);
+    pending = samples;
+    requestAnimationFrame(() => {
+      const tw = wristTwist(pending ?? samples);
+      pending = null;
+      if (!input.thrown) gauge.set(tw.deg, tw.spin, true);
+    });
+  };
+
   // --- Wurf abschicken (genau einmal) – Schwung oder Wischen, siehe throwInput.ts
   const input = mountThrowInput(
     area,
     root,
     {
-      ask: 'Wirf wie beim echten Bowling: Handy in die Hand, Knopf halten, Arm nach vorn schwingen, am Ende loslassen.',
-      motionHint: 'Halten, Arm nach vorn schwingen, am Ende loslassen. Handgelenk drehen = Effet.',
-      padText: 'Kugel nach oben wischen!<br/>Schnell = hart · schräg = Richtung · im Bogen = Effet',
+      ask: '📱 Wie echtes Bowling: Knopf halten, Arm schwingen, loslassen.',
+      motionHint: '📱 Halten · schwingen · loslassen',
+      padText: 'Kugel nach oben wischen!<br/>Schnell = hart · schräg = Richtung · im Bogen = Drall',
+      swing: bowlSwingToThrow,
+      swipe: bowlSwipeToThrow,
+      motionWidget: gauge.root,
     },
     (t: BowlThrow, info) => {
       navigator.vibrate?.(40);
@@ -97,7 +117,17 @@ function buildAim(s: BowlingState) {
       area.innerHTML = '';
       area.append(el(`<div class="center"><h2>Wurf!</h2><p>Schau auf den Fernseher!</p></div>`));
     },
-    { onStart: () => card.dim(), onFail: (reason, info) => card.set(failFeedback(reason, info)) },
+    {
+      onStart: () => {
+        card.dim();
+        gauge.set(0, 0, true);
+      },
+      onFail: (reason, info) => {
+        card.set(failFeedback(reason, info));
+        gauge.set(0, 0, false);
+      },
+      onSample,
+    },
   );
   const stopMotion = input.stop;
 

@@ -210,10 +210,11 @@ export class SumoGame implements MiniGame {
         details: Object.fromEntries(
           this.ids.map((id) => {
             const p = this.players.get(id)!;
-            return [id, `${p.wins} ${p.wins === 1 ? 'Sieg' : 'Siege'} · ${p.pushes}× geschubst${this.bets.detail(id)}`];
+            // Ergebnis-Zeile am TV: 🏆 Rundensiege · 💦 ins Wasser geschubst
+            return [id, `🏆${p.wins} · 💦${p.pushes}${this.bets.detail(id)}`];
           }),
         ),
-        subtitle: champ ? `${champ} beherrscht den Steg!` : 'Alle baden gegangen – Unentschieden!',
+        subtitle: champ ? `🏆 ${champ} – Steg-Champion!` : '💦 Alle im Wasser – unentschieden',
       }),
     );
   }

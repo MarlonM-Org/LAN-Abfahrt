@@ -282,7 +282,7 @@ export class KofferScene extends Phaser.Scene {
               ? `${time}  Papa hupt! TUUT!`
               : `${time}  Packt den Kofferraum voll!`
             : st.sub === 'settle'
-              ? 'Zeit um! Gleich geht die Klappe zu ...'
+              ? '⏱ Zeit um! Klappe zu …'
               : 'Heckklappe zu – Abfahrt!';
       const t = ink(this, WORLD.W / 2, 6, text);
       if (st.sub === 'play' && sec <= 20) t.setColor('#a8342a');

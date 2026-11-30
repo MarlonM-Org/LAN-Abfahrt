@@ -3,15 +3,17 @@
  * direkt vom Server ("Bot hinzufügen" in der Lobby) benutzt.
  */
 import { io, type Socket } from 'socket.io-client';
-import type { ArenaState, GameLive, GameMeta, GameState, IgelState, IgelWeapon, KurveState, ParcoursState, PrivateState, SmashFighter, SmashState, TttState, TurmLane } from '../shared/types';
+import type { ArenaState, BoardBlitz, GameLive, GameMeta, GameState, IgelState, IgelWeapon, KurveState, ParcoursState, PrivateState, SmashFighter, SmashState, TttState, TurmLane } from '../shared/types';
 import { ARENA, type ArenaCell, DIRS, arenaGeo, blastCells } from '../shared/arena';
 import { PARCOURS, PART_DEFS, canPlace, jumpPlan, parcoursMap, snap } from '../shared/parcours';
 import { BAZOOKA, GRENADE, IGEL, IGEL_TAUNTS, PUNCH, type Mask, applyOp, buildTerrain, isTool, ropeAnchor, sameSide, simulateBazooka, surfaceY } from '../shared/igel';
 import { randomLook } from '../shared/avatar';
 import { BOULE, bouleAim, bouleDist, boulePowerFor } from '../shared/boule';
+import { POCKET_X, aimFor } from '../shared/bowling';
 import type { BouleState } from '../shared/types';
 import { FLUNKY_THROWERS, TEAM_INFO, flunkyBotThrow } from '../shared/flunky';
-import { ARCADE_GROUPS, ITEM_INFO, KURVE, ROOMS, TTT, TURM, turmCellOffsets, turmSnapX } from '../shared/games';
+import { ARCADE_GROUPS, BLITZ_SPIELE, ITEM_INFO, KURVE, ROOMS, TTT, TURM, blitzValue, turmCellOffsets, turmSnapX } from '../shared/games';
+import { botBahn, botBlitzPlan, botShopPick, botShowdownPick, botUseItem } from './brettbot';
 import { type TrailCursor, ingestTrail, walkLine } from '../shared/kurve';
 import { lightSwitch, lineFree, nextWaypoint, roomAt, roomInner } from '../shared/house';
 import { SMASH_STAGES, type SmashCharId, isGun, mainPlatform } from '../shared/smash';
@@ -28,7 +30,7 @@ import { spionBot } from './spionbot';
 import { maexBot } from './maexchenbot';
 import { werwarsBot } from './werwarsbot';
 import { busBotTipp } from '../shared/busfahrer';
-import { WACKEL, type WackelPlatform, type WackelState, wackelPlatformUnder, wackelStage, wackelSurfaceY } from '../shared/wackel';
+import { WACKEL, type WackelPlatform, type WackelStage, type WackelState, wackelPlatformUnder, wackelStage, wackelSurfaceY } from '../shared/wackel';
 import { POST, POST_COLORS, POST_PROMPTS } from '../shared/stillepost';
 import type { PostDrawing } from '../shared/types';
 import { WALK_TILES, bfsFrom, distAt, isWalkTile, nextStepTowards, tileCenter, tileOf } from '../shared/fangen';
@@ -64,9 +66,18 @@ import { sektBot } from './sektbot';
 import { bandBot } from './bandbot';
 import { rhythmusBot } from './rhythmusbot';
 import { malerBot } from './malerbot';
+import { geheimcodeBot } from './geheimcodebot';
 import { kopfBot } from './kopfbot';
 import { ubootBot } from './ubootbot';
+import { auktionBot } from './auktionbot';
+import { dracheBot } from './drachebot';
+import { stirnBot } from './stirnbot';
+import { entschaerferBot } from './entschaerferbot';
+import { blitzBot } from './blitzbot';
+import { kartoffelBot } from './kartoffelbot';
 import { type BotSkill, asBotSkill } from '../shared/players';
+import { LOBBY, LOBBY_CABINET_X } from '../shared/lobby';
+import { deltaMemo, restoreLive, syncThrottle } from '../shared/netdelta';
 
 export interface BotOptions {
   url: string;
@@ -77,10 +88,14 @@ export interface BotOptions {
   count?: number;
   /** Einzelspiel: so oft drückt der VIP-Bot im Ergebnis „Nochmal“ (Leaderboard des Abends testen) */
   nochmal?: number;
-  /** Party: Rundenzahl (3, 5, 8) */
+  /** Party: Rundenzahl (3 = Kurzparty mit Zeitbudget, 5, 8) */
   rounds?: number;
+  /** Party: Minispiel-Pool (alle, action, kopf, favoriten, getestet) */
+  pool?: string;
   /** Party: gespeicherten Brettstand fortsetzen (data/party.json) statt neu zu starten */
   resume?: boolean;
+  /** Party: Brett (garten, hafen, berg, zufall) – sonst gilt die Brett-Wahl der Lobby */
+  board?: string;
   /** Kart: Ansicht am Handy statt auf dem TV (`--kartview=phone` – zeigt die TV-Regie in der Draufsicht) */
   kartView?: 'phone' | 'tv';
   /** Turnier: Playlist-ID (sport, arena, kopf) oder eigene Liste „sumo,sprint,maexchen“ */
@@ -119,6 +134,8 @@ export class Bot {
   state: GameState | null = null;
   /** Brett: schon entschiedene Würfelfenster / geloggte Bonus-Karten */
   private boardSeen = new Set<string>();
+  /** Brett: Plan pro Blitz-Spiel (Tipp-Tempo, Stopp-Zeit, Reaktion) */
+  private blitzPlans = new Map<number, ReturnType<typeof botBlitzPlan>>();
   priv: PrivateState = null;
   busy = new Set<string>();
   phasesSeen = new Set<string>();
@@ -187,6 +204,8 @@ export class Bot {
   private quipDone = new Set<string>();
   /** Geisterjagd: Gedächtnis gegen Festhängen an Möbeln */
   private gj = { px: 0, py: 0, checkAt: 0, jitterUntil: 0, jx: 0, jy: 0 };
+  /** Lobby-Halle: wohin der Bot gerade schlendert, wann er wieder losgeht, was er zuletzt am Stick gesendet hat */
+  private lw = { next: 0, target: null as { x: number; y: number } | null, until: 0, sent: '0,0', sentAt: 0 };
 
   constructor(
     public name: string,
@@ -212,6 +231,9 @@ export class Bot {
     // meta (Spieler, Leaderboards – nur bei Änderung) + state (laufendes Spiel) → ein GameState
     let meta: GameMeta | null = null;
     let live: GameLive | null = null;
+    // Felder, die nur als Änderung kommen (Waschbär-Bande: Krater), wieder zusammensetzen – wie TV und Handy
+    const delta = deltaMemo();
+    const syncOk = syncThrottle();
     const onState = (s: GameState) => {
       this.state = s;
       this.react(s);
@@ -221,6 +243,7 @@ export class Bot {
       if (live) onState({ ...m, ...live });
     });
     this.socket.on('state', (l: GameLive) => {
+      if (restoreLive(delta, l) && this.id && syncOk()) this.socket.emit('mini:input', { action: 'sync' });
       live = l;
       if (meta) onState({ ...meta, ...l });
     });
@@ -600,6 +623,47 @@ export class Bot {
     setTimeout(() => this.socket.connected && this.socket.emit('mini:input', { action, payload: p }), this.sendAt - now);
   }
 
+  /**
+   * Brett: Blitz-Spiel bzw. Showdown – BEREIT nach kurzer Zeit, dann Tipp-Sturm (6–11 Hz), Stoppuhr (5 s ± Zittern)
+   * oder Schnellziehen (230–450 ms nach dem Signal, ab und zu ein Fehlstart). Pläne aus `botBlitzPlan()`.
+   */
+  private boardBlitz(z: BoardBlitz) {
+    const key = `blitz-${z.seq}`;
+    if (z.sub === 'ready' && !z.ready.includes(this.id!)) {
+      this.once(`${key}-ready`, async () => {
+        await sleep(rand(300, 1500));
+        this.socket.emit('board:blitz', { seq: z.seq, a: 'ready' });
+      });
+    }
+    if (z.sub !== 'play' || this.boardSeen.has(`${key}-play`)) {
+      if (z.sub === 'play' && z.kind === 'reflex' && z.go && !this.boardSeen.has(`${key}-go`)) {
+        this.boardSeen.add(`${key}-go`);
+        const plan = this.blitzPlans.get(z.seq);
+        if (plan && !plan.falseStart) setTimeout(() => this.socket.emit('board:blitz', { seq: z.seq, a: 'draw', ms: plan.reactMs }), plan.reactMs);
+      }
+      return;
+    }
+    this.boardSeen.add(`${key}-play`);
+    const plan = botBlitzPlan();
+    this.blitzPlans.set(z.seq, plan);
+    const t0 = Date.now();
+    if (z.kind === 'tipp') {
+      const end = t0 + BLITZ_SPIELE.tipp.playMs;
+      const tick = () => {
+        const now = Date.now();
+        const n = Math.floor(((Math.min(now, end) - t0) / 1000) * plan.tapHz);
+        if (n > 0) this.socket.emit('board:blitz', { seq: z.seq, a: 'tap', n });
+        if (now < end) setTimeout(tick, 150);
+      };
+      setTimeout(tick, 150);
+    } else if (z.kind === 'stopp') {
+      setTimeout(() => this.socket.emit('board:blitz', { seq: z.seq, a: 'stop' }), Math.max(300, plan.stopAt));
+    } else if (plan.falseStart) {
+      // Zu nervös: zieht vor dem Signal
+      setTimeout(() => this.socket.emit('board:blitz', { seq: z.seq, a: 'draw', ms: 0 }), rand(700, 1400));
+    }
+  }
+
   /** Führt eine Aktion pro Schlüssel nur einmal gleichzeitig aus */
   /** Grobe Kennung des aktuellen Schritts (wie Room.stepTag) – für das VIP-Weiterschalten */
   private stepTag(s: GameState): string {
@@ -747,9 +811,57 @@ export class Bot {
     }
   }
 
+  /**
+   * Lobby-Halle (Arcade): ab und zu zu einem Automaten schlendern (dort zählt das als Stimme, wenn „Alle dürfen wählen“
+   * an ist) oder ein Stück durch den Gang – mit dem Stick wie ein Mensch, manchmal ein Hüpfer bei der Ankunft.
+   */
+  private lobbyStroll(s: GameState) {
+    const me = s.phase === 'lobby' ? s.lobby?.walk?.figs[this.id] : undefined;
+    const now = Date.now();
+    if (!me) {
+      this.lw.target = null;
+      this.lw.next = 0;
+      this.lw.sent = '0,0';
+      return;
+    }
+    if (!this.lw.next) this.lw.next = now + rand(2500, 9000);
+    if (!this.lw.target) {
+      if (now < this.lw.next) return;
+      const cab = LOBBY_CABINET_X[Math.floor(Math.random() * LOBBY_CABINET_X.length)];
+      this.lw.target =
+        Math.random() < 0.7
+          ? { x: cab + rand(-6, 6), y: LOBBY.Y_MIN + rand(0, 3) }
+          : { x: rand(LOBBY.X_MIN + 6, LOBBY.X_MAX - 6), y: rand(LOBBY.ZONE_Y + 3, LOBBY.Y_MAX) };
+      this.lw.until = now + 7000;
+    }
+    const dx = this.lw.target.x - me[0];
+    const dy = this.lw.target.y - me[1];
+    let x = 0;
+    let y = 0;
+    if (Math.hypot(dx, dy) < 1.5 || now > this.lw.until) {
+      this.lw.target = null;
+      this.lw.next = now + rand(6000, 18000);
+      if (Math.random() < 0.3) this.socket.emit('lobby:hop');
+    } else {
+      const sx = dx / 25;
+      const sy = dy / 6;
+      const m = Math.max(1, Math.hypot(sx, sy));
+      x = Math.round((sx / m) * 10) / 10;
+      y = Math.round((sy / m) * 10) / 10;
+    }
+    const key = `${x},${y}`;
+    // Wie der Stick am Handy: Änderungen sofort, beim Halten alle 250 ms erneut
+    if (key !== this.lw.sent || ((x || y) && now - this.lw.sentAt > 250)) {
+      this.lw.sent = key;
+      this.lw.sentAt = now;
+      this.socket.emit('lobby:move', { x, y });
+    }
+  }
+
   react(s: GameState) {
     if (!this.id) return;
     if (s.phase === 'lobby') this.boardSeen.clear();
+    this.lobbyStroll(s);
     const me = s.players.find((p) => p.id === this.id);
     const tag = s.phase === 'mini' ? `mini:${s.mini?.kind}` : s.phase;
     if (s.phase !== this.lastPhase) {
@@ -774,7 +886,15 @@ export class Bot {
                 : { mode: 'turnier', playlist: this.opts.turnier }
               : this.opts.game
                 ? { mode: this.opts.game }
-                : { mode: 'party', rounds: this.opts.rounds ?? 3, resume: this.opts.resume && !!this.state?.partyResume },
+                : {
+                    mode: 'party',
+                    // 3 Runden = Kurzparty (Standard am Handy), 5/8 = große Party ohne Zeitbudget
+                    kurzparty: (this.opts.rounds ?? 3) === 3,
+                    rounds: this.opts.rounds ?? 3,
+                    pool: this.opts.pool,
+                    resume: this.opts.resume && !!this.state?.partyResume,
+                    ...(this.opts.board ? { board: this.opts.board } : {}),
+                  },
         );
       });
     }
@@ -784,7 +904,7 @@ export class Bot {
         this.resultCount++;
         const drink = this.opts.game === 'drink';
         const cur = this.state ?? s;
-        if (cur.board && cur.results && !cur.results.final) {
+        if (cur.partyActive && cur.results && !cur.results.final) {
           const rows = cur.results.rows.map((r) => `${r.place}. ${cur.players.find((p) => p.id === r.playerId)?.name ?? r.playerId} +${r.coins}`).join(' | ');
           this.opts.log?.(`Ergebnis ${cur.results.title}: ${cur.results.subtitle} – ${rows}`);
         }
@@ -839,19 +959,20 @@ export class Bot {
       const key = `roll-${s.board.round}`;
       if (!this.boardSeen.has(key)) {
         this.boardSeen.add(key);
-        // Item vor dem Würfeln einsetzen (Doppelwürfel, Klau, Taxi) – meistens; das Taxi ersetzt den Wurf
+        // Item vor dem Würfeln einsetzen (je nach Lage, `botUseItem`); das Taxi ersetzt den Wurf, der Tauschring braucht ein Ziel
         const item = s.board.items?.[this.id];
-        const useIt = !!item && ITEM_INFO[item].active && Math.random() < 0.8;
+        const plan = botUseItem(s.board, this.id);
         setTimeout(() => {
-          if (useIt) {
-            this.socket.emit('board:item');
-            this.opts.log?.(`${this.name} setzt ${ITEM_INFO[item!].title} ein`);
+          if (plan.use && item) {
+            this.socket.emit('board:item', plan.target ? { target: plan.target } : undefined);
+            this.opts.log?.(`${this.name} setzt ${ITEM_INFO[item].title} ein${plan.target ? ` (mit ${this.state?.players.find((p) => p.id === plan.target)?.name ?? plan.target})` : ''}`);
           }
-          if (!useIt || item !== 'taxi') this.socket.emit('board:roll');
+          if (!plan.use || item !== 'taxi') this.socket.emit('board:roll');
         }, Math.random() < 0.1 ? rand(6000, 12000) : rand(1000, 5000));
       }
     }
-    // Entscheidungen am Brett: Cocktail immer kaufen, im Laden meist etwas kaufen, an der Gabelung zur Bar (wenn sie dort steht)
+    // Entscheidungen am Brett: Cocktail immer kaufen, am Kiosk passend einkaufen, an der Gabelung zur Bar (wenn sie dort steht),
+    // Teleport (Gartenbahn/Fähre/Seilbahn), wenn die Bar dann näher ist, Showdown meist gegen den Führenden
     if (s.phase === 'board' && s.board?.sub === 'moving' && s.board.ask?.playerId === this.id) {
       const b = s.board;
       const ask = b.ask!;
@@ -859,14 +980,16 @@ export class Bot {
         await sleep(rand(600, 2200));
         let choice: unknown = null;
         if (ask.kind === 'bar') choice = true;
-        else if (ask.kind === 'shop') {
-          const offer = ask.offer ?? [];
-          choice = offer.length && Math.random() < 0.75 ? offer[Math.floor(Math.random() * offer.length)] : null;
-        } else choice = ask.barOnLong ? 'long' : Math.random() < 0.5 ? 'long' : 'short';
-        this.opts.log?.(`${this.name} entscheidet (${ask.kind}): ${String(choice)}`);
+        else if (ask.kind === 'shop') choice = botShopPick(b, this.id!, ask.offer ?? []);
+        else if (ask.kind === 'bahn') choice = botBahn(b, ask);
+        else if (ask.kind === 'showdown') choice = botShowdownPick(b, ask);
+        else choice = ask.barOnLong ? 'long' : Math.random() < 0.5 ? 'long' : 'short';
+        this.opts.log?.(`${this.name} entscheidet (${ask.kind}): ${ask.kind === 'showdown' ? this.state?.players.find((p) => p.id === choice)?.name ?? String(choice) : String(choice)}`);
         this.socket.emit('board:answer', { seq: ask.seq, choice });
       });
     }
+    // Blitz-Spiel / Showdown: bereit, dann je nach Spiel tippen, stoppen oder ziehen
+    if (s.phase === 'board' && s.board?.blitz && s.board.blitz.ids.includes(this.id)) this.boardBlitz(s.board.blitz);
     // Duell „Teilen oder Klauen“: 60 % teilen
     if (s.phase === 'board' && s.board?.duel?.sub === 'choose') {
       const d = s.board.duel;
@@ -877,6 +1000,55 @@ export class Bot {
           this.opts.log?.(`${this.name} im Duell: ${pick}`);
           this.socket.emit('board:duel', { seq: d.seq, pick });
         });
+      }
+    }
+    // Spiele-Roulette: nach 1–4 s abstimmen – gut die Hälfte schließt sich einer schon abgegebenen Stimme an
+    if (s.phase === 'board' && s.board?.sub === 'roulette' && s.board.roulette?.pick === null && s.board.order.includes(this.id) && !(this.id in s.board.roulette.votes)) {
+      const r = s.board.roulette;
+      this.once(`vote-${r.seq}`, async () => {
+        await sleep(rand(1000, 4000));
+        const now = this.state?.board?.roulette;
+        if (!now || now.seq !== r.seq || now.pick !== null) return;
+        const cast = Object.values(now.votes);
+        const idx = cast.length && Math.random() < 0.55 ? cast[Math.floor(Math.random() * cast.length)] : Math.floor(Math.random() * now.offers.length);
+        this.opts.log?.(`${this.name} stimmt für ${now.offers[idx]}`);
+        this.socket.emit('board:vote', { seq: now.seq, idx });
+      });
+    }
+    if (s.phase === 'board' && s.board?.sub === 'roulette' && s.board.roulette?.pick != null && this.leader) {
+      const r = s.board.roulette;
+      if (!this.boardSeen.has(`roulette-${r.seq}`)) {
+        this.boardSeen.add(`roulette-${r.seq}`);
+        const counts = r.offers.map((k, i) => `${k} ${Object.values(r.votes).filter((v) => v === i).length}`).join(', ');
+        const budget = s.board.budget ? ` · Zeit ${Math.round(s.board.budget.usedMs / 60_000)}/${Math.round(s.board.budget.totalMs / 60_000)} min${s.board.budget.tight ? ' (knapp)' : ''}` : '';
+        this.opts.log?.(`Roulette: ${counts} → ${r.offers[r.pick!]}${r.tied ? ' (Los)' : ''}${budget}`);
+      }
+    }
+    if (s.phase === 'board' && s.board?.blitz?.sub === 'done' && this.leader) {
+      const z = s.board.blitz;
+      if (!this.boardSeen.has(`blitz-done-${z.seq}`)) {
+        this.boardSeen.add(`blitz-done-${z.seq}`);
+        const nm = (id: string) => s.players.find((p) => p.id === id)?.name ?? id;
+        const rows = (z.places ?? []).map((g, i) => `${i + 1}. ${g.map((id) => `${nm(id)} ${blitzValue(z.kind, z.scores[id])}`).join(' = ')}`).join(' | ');
+        this.opts.log?.(`${z.mode === 'showdown' ? 'Showdown' : 'Blitz'} ${BLITZ_SPIELE[z.kind].title}: ${rows || 'niemand'} → ${z.result}`);
+      }
+    }
+    if (s.phase === 'board' && s.board?.sub === 'standings' && this.leader && s.board.standings) {
+      const st = s.board.standings;
+      if (!this.boardSeen.has(`standings-${st.round}`)) {
+        this.boardSeen.add(`standings-${st.round}`);
+        const nm = (id: string) => s.players.find((p) => p.id === id)?.name ?? id;
+        this.opts.log?.(`Zwischenstand nach Runde ${st.round}: ${st.rows.map((r) => `${r.place}. ${nm(r.id)} ${r.cocktails}C ${r.coins}M${r.prev !== null && r.prev !== r.place ? (r.prev > r.place ? ' ▲' : ' ▼') : ''}`).join(' | ')}`);
+      }
+    }
+    if (s.phase === 'board' && s.board?.sub === 'ranking' && this.leader && s.board.ranking) {
+      const r = s.board.ranking;
+      if (r.shown && !this.boardSeen.has(`ranking-${r.shown}`)) {
+        this.boardSeen.add(`ranking-${r.shown}`);
+        const nm = (id: string) => s.players.find((p) => p.id === id)?.name ?? id;
+        const step = r.steps[r.shown - 1];
+        const place = r.rows.find((row) => row.id === step[0])?.place ?? 0;
+        this.opts.log?.(`Rangliste: ${place > 4 ? 'ab Platz 5' : `Platz ${place}`}: ${step.map(nm).join(', ')}`);
       }
     }
     if (s.phase === 'board' && s.board?.duel?.sub === 'done' && this.leader) {
@@ -1196,16 +1368,21 @@ export class Bot {
     if (m.kind === 'bowling' && m.state.sub === 'aim' && m.state.turn === this.id) {
       const bw = m.state;
       this.once(`bowl-${bw.aimSeq}`, async () => {
+        // Ziel: neben den Kopfpin; gelegentlich mit Drall von außen in die Pocket (Linksdrall → 1-3, Rechtsdrall → 1-2)
+        const speed = rand(0.45, 0.95);
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const spin = Math.random() < 0.4 ? -side * rand(0.3, 0.85) : 0;
+        const plan = aimFor(spin, speed, side * (spin ? POCKET_X : rand(2, 9))) ?? { start: 0, angle: 0 };
+        // mit Streuung wie ein Mensch (Start ±6 cm, Richtung, Drall ±15 %)
+        const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.4;
+        const start = Math.max(-1, Math.min(1, plan.start + gauss() * 0.15));
         // Startposition einstellen (sieht man auf dem TV), dann werfen
-        const start = rand(-0.5, 0.5);
         await sleep(rand(500, 900));
-        this.send('aim', { start: start / 2 });
+        this.send('aim', { start: Math.round((start / 2) * 20) / 20 });
         await sleep(rand(300, 600));
         this.send('aim', { start });
         await sleep(rand(500, 1200));
-        // Haken grob Richtung Mitte, Richtung leicht korrigieren – mit Streuung
-        const spin = -start * rand(0.4, 1.1) + rand(-0.2, 0.2);
-        this.send('throw', { seq: bw.aimSeq, start, speed: rand(0.35, 1), angle: rand(-0.3, 0.3), spin });
+        this.send('throw', { seq: bw.aimSeq, start, speed, angle: plan.angle + gauss() * 0.08, spin: spin * (1 + gauss() * 0.15) });
       });
     }
 
@@ -1396,6 +1573,8 @@ export class Bot {
 
     if (m.kind === 'uboot') ubootBot(this, m.state);
 
+    if (m.kind === 'drache') dracheBot(this, m.state);
+
     if (m.kind === 'geist' && m.state.sub === 'play') {
       const g = m.state;
       const p = this.priv?.kind === 'geist' ? this.priv.state : null;
@@ -1426,6 +1605,12 @@ export class Bot {
     if (m.kind === 'maexchen') maexBot(this, m.state, () => (this.state?.mini?.kind === 'maexchen' ? this.state.mini.state : null));
     if (m.kind === 'werwars') werwarsBot(this, m.state, !!me?.isVip);
     if (m.kind === 'maler') malerBot(this, m.state);
+    if (m.kind === 'auktion') auktionBot(this, m.state);
+    if (m.kind === 'stirn') stirnBot(this, m.state, !!me?.isVip);
+    if (m.kind === 'geheimcode') geheimcodeBot(this, m.state);
+    if (m.kind === 'entschaerfer') entschaerferBot(this, m.state);
+    if (m.kind === 'blitz') blitzBot(this, m.state, this.human.miss);
+    if (m.kind === 'kartoffel') kartoffelBot(this, m.state, this.human);
 
     if (m.kind === 'murder') {
       const ms = m.state;
@@ -1932,6 +2117,9 @@ function shuffleArr<T>(arr: T[]): T[] {
   return a;
 }
 
+/** Eigene Munition (kommt wie am Handy über `private`, nicht im Stand) */
+const igelAmmo = (bot: Bot) => (bot.priv?.kind === 'igel' ? bot.priv.state.ammo : undefined);
+
 /** Igel-Krieg: kurz laufen (gern zu einer Kiste), dann per Simulation zielen und schießen */
 function igelBot(bot: Bot, st: IgelState) {
   const cur = () => (bot.state?.mini?.kind === 'igel' ? bot.state.mini.state : null);
@@ -1966,7 +2154,7 @@ function igelBot(bot: Bot, st: IgelState) {
         const now = still();
         const h = now && myHog(now);
         if (!now || !h) return;
-        await igelShoot(bot, planIgelShot(now, bot.id, h.id));
+        await igelShoot(bot, planIgelShot(now, bot.id, h.id, undefined, igelAmmo(bot)));
       });
     }
     if (st.sub === 'retreatAll') {
@@ -1994,14 +2182,14 @@ function igelBot(bot: Bot, st: IgelState) {
       await igelWalk(bot, s1, s1.hogs[s1.activeHog!]);
       const now = still();
       if (!now) return;
-      const plan = planIgelShot(now, bot.id, now.activeHog!);
+      const plan = planIgelShot(now, bot.id, now.activeHog!, undefined, igelAmmo(bot));
       await igelShoot(bot, plan);
       // Schrotflinte: zweiter Schuss im selben Zug
       if (plan.weapon === 'shotgun') {
         await sleep(900);
         const again = still();
         if (again && again.shotsLeft > 0) {
-          const p2 = planIgelShot(again, bot.id, again.activeHog!, 'shotgun');
+          const p2 = planIgelShot(again, bot.id, again.activeHog!, 'shotgun', igelAmmo(bot));
           bot.send('aim', { angle: p2.angle, power: p2.power });
           await sleep(300);
           bot.send('fire', { angle: p2.angle, power: p2.power });
@@ -2026,7 +2214,7 @@ const igelWantsTool = () => !!process.env.IGEL_BOT_TOOLS || Math.random() < 0.3;
  */
 async function igelTool(bot: Bot, st: IgelState, hogId: number, still: () => IgelState | null) {
   const hog = st.hogs[hogId];
-  const ammo = st.ammo[bot.id];
+  const ammo = igelAmmo(bot);
   if (!hog || !ammo) return;
   const foe = st.hogs.filter((h) => h.state === 'ok' && !sameSide(st, h.owner, bot.id)).sort((a, b) => Math.abs(a.x - hog.x) - Math.abs(b.x - hog.x))[0];
   const toward: 1 | -1 = foe ? (foe.x >= hog.x ? 1 : -1) : hog.x < st.w / 2 ? 1 : -1;
@@ -2148,15 +2336,14 @@ function igelMask(st: IgelState): Mask {
  * Bot-Zielwahl: Bazooka per Simulation (meister Schaden beim Gegner), Schlag bei direktem Nachbarn,
  * Möwen-Luftschlag auf den nächsten Gegner, selten Wasserbombe/Teleport. Teamkameraden werden geschont.
  */
-export function planIgelShot(st: IgelState, me: string, hogId: number, force?: IgelWeapon): IgelPlan {
+export function planIgelShot(st: IgelState, me: string, hogId: number, force?: IgelWeapon, ammo?: Record<IgelWeapon, number>): IgelPlan {
   const hog = st.hogs[hogId];
   const enemies = st.hogs.filter((h) => h.state === 'ok' && !sameSide(st, h.owner, me));
   const friends = st.hogs.filter((h) => h.state === 'ok' && sameSide(st, h.owner, me));
   const near = [...enemies].sort((a, b) => Math.hypot(a.x - hog.x, a.y - hog.y) - Math.hypot(b.x - hog.x, b.y - hog.y))[0];
-  const ammo = st.ammo[me];
   // Zum Testen aller Waffen: IGEL_BOT_CHAOS=1 npm run bots -- 8 --game=igel
   if (!force && process.env.IGEL_BOT_CHAOS && Math.random() < 0.6) {
-    const pool = (Object.keys(ammo ?? {}) as IgelWeapon[]).filter((w) => ammo[w] !== 0 && !isTool(w));
+    const pool = (Object.keys(ammo ?? {}) as IgelWeapon[]).filter((w) => ammo?.[w] !== 0 && !isTool(w));
     const w = pool[Math.floor(Math.random() * pool.length)] ?? 'bazooka';
     const toward = near ? (near.x >= hog.x ? 0 : Math.PI) : 0;
     const angle = toward + (toward ? 0.5 : -0.5) + rand(-0.3, 0.3);
@@ -2852,7 +3039,10 @@ interface WackelBotMemory {
   hangSince: number;
 }
 
-const wackelBotMem = new WeakMap<Bot, WackelBotMemory>();
+/** Was der Wackel-Bot vom Bot braucht (im Test reicht ein Ersatz-Objekt) */
+export type WackelBotHost = { id: string; send(action: string, payload?: unknown): void };
+
+const wackelBotMem = new WeakMap<WackelBotHost, WackelBotMemory>();
 
 /** Nächste Kante der Plattform (x) in Richtung dir */
 function wackelEdgeX(p: WackelPlatform, dir: number) {
@@ -2863,8 +3053,10 @@ function wackelEdgeX(p: WackelPlatform, dir: number) {
  * Wackel-Bot: torkelt zum nächsten Gegner, haut zu, wenn er nah ist, packt ihn ab und zu und
  * schleppt ihn zur nächsten Kante, wo er ihn ins Wasser wirft. Hängt er selbst an einer Kante,
  * klettert er mit SPRINGEN hoch; am Rand ohne Beute dreht er um.
+ * Baugerüst: stemmt sich gegen Böen (nah an der Kante oder ganz oben duckt er sich). Güterzug: duckt sich, wenn eine
+ * Brücke kommt. Bretter/Waggons, die im Sudden Death gleich wegbrechen, verlässt er.
  */
-function wackelBot(bot: Bot, st: WackelState) {
+export function wackelBot(bot: WackelBotHost, st: WackelState) {
   let mem = wackelBotMem.get(bot);
   if (!mem) wackelBotMem.set(bot, (mem = { nextAt: 0, moving: false, grabbing: false, holdSince: 0, dragDir: 1, slop: rand(0.05, 0.3), aggro: rand(0.3, 0.8), lastJump: 0, lastPunch: 0, hangSince: 0 }));
   const me = st.players[bot.id];
@@ -2884,7 +3076,10 @@ function wackelBot(bot: Bot, st: WackelState) {
   mem.nextAt = now + rand(90, 150);
   if (me.stun) return stop();
 
-  const stage = wackelStage(st.stage);
+  // Bretter/Waggons, die gleich wegbrechen (oder schon weg sind), gibt es für den Bot nicht
+  const full = wackelStage(st.stage);
+  const doomed = new Set((st.drop ?? []).map((d) => full.platforms[d.i]));
+  const stage: WackelStage = doomed.size ? { ...full, platforms: full.platforms.filter((p) => !doomed.has(p)) } : full;
   const tilt = (st.tilt * Math.PI) / 1800;
   const mx = me.parts[0];
   const my = me.parts[1];
@@ -2893,6 +3088,50 @@ function wackelBot(bot: Bot, st: WackelState) {
     mem!.moving = true;
     bot.send('stick', { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 });
   };
+  const grabOff = () => {
+    if (!mem!.grabbing) return;
+    mem!.grabbing = false;
+    bot.send('btn', { b: 'grab', down: false, x: 0, y: 0 });
+  };
+
+  // Güterzug: Brücke kommt → loslassen und ducken, bis sie vorbei ist (wer an der Kante hängt, bleibt unten)
+  const br = st.bridge;
+  if (br && (br[1] > 0 ? br[1] < 1400 : br[0] > mx - 40)) {
+    if (me.grab === 2) return;
+    grabOff();
+    send(0, 1);
+    return;
+  }
+  // Baugerüst: Böe (kurz vorher und solange sie weht) – dagegenstemmen; nah an der Kante bzw. ganz oben ducken
+  const wind = st.wind;
+  if (wind && wind[1] < 500 && me.grab === 0) {
+    const dir = wind[0];
+    const edgeDist = plat ? (dir > 0 ? plat.x + plat.w - mx : mx - plat.x) : 0;
+    const top = !!plat && !stage.platforms.some((p) => p.y < plat.y - 10);
+    grabOff();
+    if (!plat || edgeDist < 70 || top) send(-dir * 0.35, 1);
+    else send(-dir * 0.9, 0);
+    return;
+  }
+  // Steht auf einem Brett/Waggon, das gleich wegbricht → zur nächsten sicheren Plattform (Lücken überspringen)
+  const onDoomed = [...doomed].some((p) => {
+    const sy = wackelSurfaceY(p, mx);
+    return sy !== null && Math.abs(sy - (my + WACKEL.STAND_H)) < 14;
+  });
+  if (onDoomed && me.grab !== 2) {
+    const safe = stage.platforms.map((p) => ({ p, d: Math.abs(p.x + p.w / 2 - mx) + Math.abs(p.y - my) })).sort((a, b) => a.d - b.d)[0]?.p;
+    if (safe) {
+      const dirX = Math.sign(safe.x + safe.w / 2 - mx) || 1;
+      const edge = dirX > 0 ? safe.x - mx : mx - (safe.x + safe.w);
+      grabOff();
+      if (edge < 34 && edge > -10 && now - mem.lastJump > 700) {
+        mem.lastJump = now;
+        bot.send('btn', { b: 'jump', down: true, x: dirX, y: -1 });
+      }
+      send(dirX, 0);
+      return;
+    }
+  }
   const grab = (on: boolean, x = 0, y = 0) => {
     if (mem!.grabbing === on) return;
     mem!.grabbing = on;
@@ -2946,8 +3185,8 @@ function wackelBot(bot: Bot, st: WackelState) {
   let wantX = Math.sign(dx) || me.f;
   let wantY = 0;
 
-  // Wasser steigt: hoch hinaus
-  if (st.sudden && plat) {
+  // Wasser steigt: hoch hinaus (Gerüst/Zug haben keine Flut)
+  if (st.sudden && plat && stage.fallY === undefined) {
     const higher = stage.platforms.filter((p) => p.y < plat.y - 10).sort((a, b) => Math.abs(a.x + a.w / 2 - mx) - Math.abs(b.x + b.w / 2 - mx))[0];
     if (higher) {
       const cx = higher.x + higher.w / 2;
@@ -2959,15 +3198,17 @@ function wackelBot(bot: Bot, st: WackelState) {
     }
   }
 
-  // Randvermeidung: vor der Kante umdrehen, außer der Gegner steht gleich dahinter (springen)
+  // Randvermeidung: vor der Kante umdrehen, außer der Gegner steht gleich dahinter (springen).
+  // Über dem Abgrund (Gerüst/Zug) schaut der Bot weiter voraus und springt Lücken entschlossen mit Anlauf.
   if (plat) {
-    const ahead = mx + wantX * 14;
+    const abyss = stage.fallY !== undefined;
+    const ahead = mx + wantX * (abyss ? 24 : 14);
     const sy = wackelSurfaceY(plat, ahead, tilt);
     if (sy === null) {
-      const landing = wackelPlatformUnder(stage, mx + wantX * 30, my + WACKEL.STAND_H, tilt, 60);
-      if (landing && Math.abs(dx) > 20 && now - mem.lastJump > 900 && Math.random() < 0.5) {
+      const landing = wackelPlatformUnder(stage, mx + wantX * (abyss ? 44 : 30), my + WACKEL.STAND_H, tilt, 60);
+      if (landing && Math.abs(dx) > 20 && now - mem.lastJump > 900 && (abyss || Math.random() < 0.5)) {
         mem.lastJump = now;
-        bot.send('btn', { b: 'jump', down: true, x: wantX, y: -1 });
+        bot.send('btn', { b: 'jump', down: true, x: wantX, y: abyss ? -0.5 : -1 });
       } else if (Math.abs(dx) > 16 || dist > 26) wantX = -wantX * 0.6;
       else wantX *= 0.3;
     }

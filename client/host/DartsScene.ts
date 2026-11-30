@@ -37,6 +37,7 @@ import { GOLD, LIGHT, background, ensureTex, txt } from './ui';
 import { Juice } from './juice';
 import { sfx } from './sfx';
 import { say } from './speech';
+import { introFacts } from './hinweis';
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 const { CX, CY, S } = DART_TV;
@@ -298,11 +299,13 @@ export class DartsScene extends Phaser.Scene {
     this.queue = [];
     if (st.sub === 'throw') {
       const last = st.round >= st.rounds;
-      this.showBanner(last ? 'LETZTE RUNDE!' : `RUNDE ${st.round}`, last ? 'Danach gewinnt der niedrigste Rest' : `von ${st.rounds} · 3 Darts für alle`, last ? '#ff9a7a' : GOLD, 1600);
+      // Text-Diät: Zahl + Symbol; die letzte Runde sagt zusätzlich der Sprecher an
+      this.showBanner(last ? 'LETZTE RUNDE!' : `RUNDE ${st.round}`, last ? '🏆 = kleinster Rest' : `von ${st.rounds} · 🎯×${DARTS.DARTS_PER_ROUND} für alle`, last ? '#ff9a7a' : GOLD, 1600);
+      if (last) say('Letzte Runde!');
     } else if (st.sub === 'tally' && st.tally) {
       const t = st.tally;
-      const lines = [`Vorne: ${this.names(t.lead)} – Rest ${t.rest}`];
-      if (t.busts.length) lines.push(`Überworfen: ${this.names(t.busts, 8)}`);
+      const lines = [`🏆 ${this.names(t.lead)} · Rest ${t.rest}`];
+      if (t.busts.length) lines.push(`💥 ${this.names(t.busts, 8)}`);
       if (st.round + 1 === st.rounds) lines.push('Gleich: LETZTE RUNDE!');
       this.showBanner(`RUNDE ${st.round} VORBEI`, lines.join('\n'), GOLD, DARTS.TALLY_MS);
     } else if (st.sub === 'over') {
@@ -310,13 +313,14 @@ export class DartsScene extends Phaser.Scene {
       const win = this.names(st.winners, 12);
       const many = st.winners.length > 1;
       if (outs.length) {
-        const sub = many ? `${win} checken gleichzeitig aus!` : outs.length > 1 ? `${win} gewinnt – weniger Darts!` : `${win} gewinnt!`;
+        // Wer gewinnt, sagt der Sprecher – das Banner zeigt nur Symbol + Name
+        const sub = many ? `🤝 ${win} gleichzeitig` : outs.length > 1 ? `🏆 ${win} · weniger Darts` : `🏆 ${win}`;
         this.showBanner('CHECKOUT!', sub, GOLD, DARTS.OVER_MS);
         sfx('fanfare');
         this.juice.burst(CX, 70, 'confetti', 40);
       } else {
         const rest = st.players.find((p) => p.id === st.winners[0])?.rest ?? st.start;
-        this.showBanner('ENDSTAND', `Nach ${st.rounds} Runden: ${win} (Rest ${rest})`, GOLD, DARTS.OVER_MS);
+        this.showBanner('ENDSTAND', `🏆 ${win} · Rest ${rest}`, GOLD, DARTS.OVER_MS);
       }
       say(many ? 'Gleichstand!' : `${shortName(st.winners[0], 20)} gewinnt!`);
     } else this.hideBanner();
@@ -507,16 +511,16 @@ export class DartsScene extends Phaser.Scene {
     if (want === this.intro.visible && this.intro.length) return;
     this.intro.removeAll(true).setVisible(want);
     if (!want) return;
-    this.intro.add(chalkboard(this, 34, 52, 412, 166));
-    this.intro.add(chalk(this, 240, 66, `DARTS · ${st.start} SINGLE OUT`, { size: 16, color: CHALK_HI }));
-    this.intro.add(
-      chalk(
-        this,
-        240,
-        92,
-        `Jeder startet bei ${st.start} – wer zuerst GENAU\nauf 0 kommt, gewinnt. Alle werfen GLEICHZEITIG,\n${DARTS.DARTS_PER_ROUND} Darts pro Runde, höchstens ${st.rounds} Runden.\n\nHandy: Finger halten + ziehen = zielen,\nloslassen = werfen (oder Sensor + tippen).\nDas Fadenkreuz atmet – den Moment abpassen!\n\nUnter 0 = ÜBERWORFEN: Runde zählt nicht.`,
-      ),
-    );
+    this.intro.add(chalkboard(this, 34, 60, 412, 140));
+    this.intro.add(chalk(this, 240, 76, `DARTS · ${st.start} SINGLE OUT`, { size: 16, color: CHALK_HI }));
+    // Text-Diät: Piktogramme + Fakten statt neun Zeilen Kreide (Steuerung stand auf der Regelkarte)
+    const facts = [
+      ['🎯', `${st.start} → genau 0`],
+      ['👥', 'alle gleichzeitig'],
+      ['🔁', `${DARTS.DARTS_PER_ROUND}× · max. ${st.rounds} Runden`],
+      ['💥', 'unter 0 = ÜBERWORFEN'],
+    ] as const;
+    this.intro.add(introFacts(this, 'darts', 240, 102, facts, { maxW: 390, arrow: 0xd8d2b8 }).objs);
   }
 
   private renderSide(st: DartsState) {

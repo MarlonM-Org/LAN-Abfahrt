@@ -233,8 +233,8 @@ export class FangenScene extends Phaser.Scene {
       const big = txt(this, WORLD.W / 2, 106, runnerName, { size: 16, color: GOLD });
       if (big.width > 340) big.setScale(340 / big.width);
       this.overlay.add(big);
-      this.overlay.add(txt(this, WORLD.W / 2, 128, ids.length > 1 ? 'sind die Phantome und verstecken sich!' : 'ist das Phantom und versteckt sich!', { color: '#fff4d6' }));
-      this.overlay.add(txt(this, WORLD.W / 2, 146, `Fänger: Augen zu ... ${Math.max(1, Math.ceil(st.endsIn / 1000))}`, { color: '#ffb867' }));
+      this.overlay.add(txt(this, WORLD.W / 2, 128, ids.length > 1 ? '= 👻 Phantome · verstecken sich!' : '= 👻 Phantom · versteckt sich!', { color: '#fff4d6' }));
+      this.overlay.add(txt(this, WORLD.W / 2, 146, `🙈 Fänger: Augen zu … ${Math.max(1, Math.ceil(st.endsIn / 1000))}`, { color: '#ffb867' }));
     } else if ((st.sub === 'roundEnd' || st.sub === 'over') && st.outcome) {
       const list = st.outcomes?.length ? st.outcomes : [st.outcome];
       const caught = list.filter((o) => o.caught).length;

@@ -15,6 +15,7 @@ import type {
   Phase,
   PlayerPublic,
   NochmalState,
+  PhoneLive,
   PrivateState,
   ResultsState,
   ServerHello,
@@ -23,7 +24,9 @@ import type {
 } from '../shared/types';
 import { sanitizeLook } from '../shared/avatar';
 import { type BotSkill, asBotSkill, freePlayerColor } from '../shared/players';
-import { DEFAULT_NHIE, DEFAULT_QUESTIONS, DRINK_KINDS, MINI_INFO, PARTY_ROUND_OPTIONS, groupPlaces, isWarmupKind, placeCoins, teamLabel } from '../shared/games';
+import { COLOR_MODES, COLOR_MODE_INFO, type ColorMode, asColorMode } from '../shared/farbsicht';
+import { ladeFarbsicht, speichereFarbsicht } from './farbsicht';
+import { DEFAULT_NHIE, DEFAULT_QUESTIONS, DRINK_KINDS, MINI_INFO, groupPlaces, isWarmupKind, placeCoins, teamLabel } from '../shared/games';
 import { BombGame, NhieGame } from './drinkgames';
 import { BusfahrerGame } from './busfahrer';
 import { KingsCupGame } from './kingscup';
@@ -56,6 +59,8 @@ import { BandGame } from './band';
 import { WrapGame } from './wrap';
 import { StarsGame } from './stars';
 import { Board, type PartySave, partyResumeInfo, resumeSave } from './board';
+import { type PartySettings, parsePartySettings } from './partyplan';
+import { type BoardId, type BoardPick, asBoardPick, isBoardId, resolveBoardPick } from '../shared/boards';
 import { FlunkyGame } from './flunky';
 import { GeistGame } from './geist';
 import { SumoGame } from './sumo';
@@ -65,7 +70,11 @@ import { DartsGame } from './darts';
 import { AutoballGame } from './autoball';
 import { KopfballGame } from './kopfball';
 import { UbootGame } from './uboot';
-import { type MiniCtx, type MiniGame, type MiniResult, PRACTICE_OUT_MS, asRecord, splitTeams } from './minigame';
+import { AuktionGame } from './auktion';
+import { DracheGame } from './drache';
+import { BlitzGame } from './blitz';
+import { KartoffelGame } from './kartoffel';
+import { type MiniCtx, type MiniGame, type MiniResult, type SnapOpts, PRACTICE_OUT_MS, asRecord, splitTeams } from './minigame';
 import { MurderGame } from './murder';
 import { QuestionStore } from './questions';
 import { SprintGame } from './sprint';
@@ -74,6 +83,8 @@ import { TeppichGame } from './teppich';
 import { KugelGame } from './kugel';
 import { type BalanceKind, isBalanceKind, parseSample } from '../shared/balance';
 import { Records } from './records';
+import { Profiles } from './profiles';
+import type { ProfileResponse, ProfileWelcome } from '../shared/profile';
 import { TttGame } from './ttt';
 import { WweGame } from './wwe';
 import { FliegerGame } from './flieger';
@@ -85,13 +96,16 @@ import { TouristGame } from './tourist';
 import { WerwolfGame } from './werwolf';
 import { WolfrundeGame } from './wolfrunde';
 import { reviewedKinds } from './reviewed';
+import { LobbyHall } from './lobbyHall';
+import { FLOW_FULL_AFTER_MS, StateFlow } from './netflow';
+import { LOBBY } from '../shared/lobby';
 import { SpruecheGame } from './sprueche';
 import { PixelGame } from './pixel';
 import { WpistoleGame } from './wpistole';
 import { AngelnGame } from './angeln';
 import { SektGame } from './sekt';
 import { KofferGame } from './koffer';
-import { WackelGame } from './wackel';
+import { type WackelChoice, WackelGame } from './wackel';
 import { SuessGame } from './suess';
 import { UmzugGame } from './umzug';
 import { FunkGame } from './funk';
@@ -102,6 +116,9 @@ import { liederTon } from './liederton';
 import { MaexGame } from './maexchen';
 import { WerwarsGame } from './werwars';
 import { MalerGame } from './maler';
+import { StirnGame } from './stirn';
+import { GeheimcodeGame } from './geheimcode';
+import { EntschaerferGame } from './entschaerfer';
 import { KickList, OFFLINE_REMOVE_MS } from './players';
 import { EmoteFeed } from './spectator';
 import { FxLog } from './fx';
@@ -125,6 +142,11 @@ const DISCONNECT_GRACE_MS = 3_000;
 const HOLD_TIMEOUT_MS = 700;
 /** Mindestabstand zwischen zwei Sendungen – unter dem 33-ms-Takt der 30-Hz-Spiele, damit kein Stand verloren geht */
 const FLUSH_MS = 30;
+/**
+ * Wer den vollen Stand bekommt (Lasttest-Ticket 3): TV-Seiten und Bots (rechnen mit Positionen). Alle anderen
+ * Verbindungen – die Handys – bekommen die Handy-Fassung (`MiniGame.phoneSnapshot()`, ohne Emotes).
+ */
+const FULL_STATE_ROOMS = ['hosts', 'bots'];
 
 /**
  * Gehaltene Eingaben, die ohne Nachschub auf „neutral“ fallen (z. B. Handy gesperrt, während der Daumen
@@ -170,7 +192,7 @@ function practiceOut(snap: MiniSnapshot, humans: string[]): boolean {
   });
 }
 
-export type HostCommand = 'abort' | 'continue' | 'removeBots' | 'again' | 'menu' | 'resetSession' | 'board' | 'skip';
+export type HostCommand = 'abort' | 'continue' | 'removeBots' | 'again' | 'menu' | 'resetSession' | 'board' | 'skip' | 'colorMode';
 
 interface Player extends PlayerPublic {
   socketId: string | null;
@@ -188,7 +210,7 @@ interface Player extends PlayerPublic {
  * Start-Optionen eines Minispiels: Kart-Strecke („Nochmal“ fährt die nächste), feste Teams vom Spielbrett,
  * Teams der Aufwärmrunde (gelten auch fürs echte Spiel)
  */
-type MiniOpts = { track?: number; teams?: MiniTeams | null; warmTeams?: MiniTeams | null };
+type MiniOpts = { track?: number; teams?: MiniTeams | null; warmTeams?: MiniTeams | null; kurz?: boolean };
 
 /** Ein einziger Raum pro Server – das reicht für den Abend mit der Freundesgruppe. */
 export class Room {
@@ -215,6 +237,10 @@ export class Room {
   private metaKey = '';
   /** Socket-ID → zuletzt gesendetes `private` (JSON) – unverändert wird nicht nochmal geschickt */
   private privKeys = new Map<string, string>();
+  /** Laufende Nummer der Stände (`GameLive.stateSeq`) – TV und Handys bestätigen sie (Flusskontrolle, Ticket 6) */
+  private stateSeq = 0;
+  /** Flusskontrolle: Wer zu viele unbestätigte Stände unterwegs hat, bekommt erst nach der Bestätigung den neuesten */
+  private flow = new StateFlow();
   /** Spieler-ID → Timer der Gnadenfrist (playerDisconnected erst nach DISCONNECT_GRACE_MS) */
   private graceTimers = new Map<string, NodeJS.Timeout>();
   /** Gehaltene Eingaben: `${Spieler}|${Aktion}` → wann zuletzt gekommen */
@@ -223,12 +249,23 @@ export class Room {
   private bots: Bot[] = [];
   /** Stärke der Lobby-Bots (VIP schaltet um) */
   private botSkill: BotSkill = 'normal';
+  /** Farbsicht-Modus des TVs (VIP/Laptop) – nur Anzeige, gespeichert in data/farbsicht.json */
+  private colorMode: ColorMode = ladeFarbsicht();
   /** Ewige Tabelle (data/arcade.json) */
   private leaderboard = new Leaderboard();
   /** Bestleistungen der Board-Spiele (Weite, Zeiten) über alle Abende */
   private records = new Records();
   /** Leaderboard des Abends (nur im Speicher) */
   private session = new SessionBoard();
+  /** Spieler-Profile über alle Abende (data/profiles.json) – zählt dasselbe wie das Leaderboard, dazu Party/Turnier und Titel */
+  private profiles = new Profiles();
+  /** Abschnitt des Protokolls für die Titel im Profil: Serverstart + wie oft das Leaderboard des Abends zurückgesetzt wurde */
+  private readonly titleBoot = Date.now().toString(36);
+  private titleResets = 0;
+  /** Zuletzt in die Profile übernommener Stand der Titel (Abschnitt + Titel + Träger) */
+  private titleKey = '';
+  /** Wer seit dem Serverstart schon „Willkommen zurück“ am TV bekommen hat (Name, klein) */
+  private welcomed = new Set<string>();
   /** Lobby: Leaderboard des Abends groß auf dem TV zeigen (VIP-Handy oder Laptop-Taste L) */
   private showBoard = false;
   /** Laufendes/letztes Spiel ist ein Einzelspiel aus der Lobby (Arcade, Laptop-Auswahl, Einzelspiel-Liste) → Punkte + „Nochmal“ */
@@ -273,6 +310,8 @@ export class Room {
   private skipSince = 0;
   /** Online-Adresse (Cloudflare-Tunnel), sobald bekannt – Handys bieten sie in der Lobby zum Teilen an */
   private onlineUrl: string | null = null;
+  /** Lobby-Halle: Spiele auf den Automaten, Rampenlicht und (Arcade) die frei laufenden Figuren – Stimme = davorstehen */
+  private hall = new LobbyHall({ reviewed: () => reviewedKinds() });
 
   constructor(
     private io: Server,
@@ -281,6 +320,7 @@ export class Room {
   ) {
     setInterval(() => this.tick(), 1000).unref();
     setInterval(() => this.releaseStaleHolds(), 100).unref();
+    setInterval(() => this.lobbyTick(), LOBBY.TICK_MS).unref();
   }
 
   /** Tunnel steht (bzw. ist weg) → per `meta` an alle */
@@ -297,9 +337,18 @@ export class Room {
     const inCouple = () => !!playerId && !!this.dateRun?.state.couple.includes(playerId);
 
     socket.emit('server:hello', { boot: BOOT_ID, kinds: MINI_KINDS } satisfies ServerHello);
+    // Flusskontrolle (Lasttest-Ticket 6): TV und Handys bestätigen jeden Stand – wer im Rückstand war, bekommt danach den neuesten
+    socket.on('state:ack', (n: unknown) => {
+      if (!socket.connected) return;
+      const resume = this.flow.ack(socket.id, Number(n));
+      if (resume) this.catchUp(socket, resume.heldMs);
+    });
+    socket.on('disconnect', () => this.flow.drop(socket.id));
     // Einmal komplett: seltene Daten (meta) + laufender Zustand – danach kommen nur noch Änderungen
+    // (`full`: auch Felder, die sonst nur als Änderung im Stand stehen, z. B. die Krater der Waschbär-Bande).
+    // Noch ist offen, ob das ein Handy wird – also die Handy-Fassung; TV und Bots melden sich gleich und bekommen den vollen.
     socket.emit('meta', this.meta());
-    socket.emit('state', this.live());
+    socket.emit('state', this.phoneLive(this.live({ full: true }), { full: true }));
 
     // Steuerung am Laptop (TV-Seite): nur von Verbindungen, die vom Laptop selbst kommen – nicht über den Online-Tunnel
     const local = isLaptop(socket.handshake);
@@ -308,7 +357,7 @@ export class Room {
       socket.join('hosts');
       socket.emit('host:info', { local, online } satisfies HostInfo);
       socket.emit('meta', this.meta());
-      socket.emit('state', this.live());
+      socket.emit('state', this.live({ full: true }));
     });
 
     // Laptop: Spiel aus der Arcade-Auswahl (Taste A) starten – gleiche Rechte wie die übrige Laptop-Steuerung
@@ -366,6 +415,7 @@ export class Room {
         const color = freePlayerColor([...this.players.values()].map((o) => o.color));
         p = { id, name, look: sanitizeLook(msg.look), color, connected: false, isVip: false, socketId: null, joinedAt: now, connectedSince: now, disconnectedAt: 0 };
         this.players.set(p.id, p);
+        if (msg.bot !== true) this.welcomeBack(name);
       }
       p.name = name;
       p.look = sanitizeLook(msg.look);
@@ -379,6 +429,11 @@ export class Room {
       if (!p.isBot && !this.hostId) this.hostId = p.id;
       playerId = p.id;
       socket.join('players');
+      // Bots rechnen mit dem vollen Stand (Positionen, Feld …) – Handys bekommen die schlanke Fassung
+      if (p.isBot) {
+        socket.join('bots');
+        socket.emit('state', this.live({ full: true }));
+      } else socket.leave('bots');
       this.ensureVip();
       reply({ ok: true, playerId: p.id });
       this.changed();
@@ -406,8 +461,7 @@ export class Room {
         // Gespeicherten Brettstand (data/party.json) fortsetzen – Spieler werden über ID bzw. Namen wiedererkannt
         const from = req.resume === true ? resumeSave(ids.map((id) => ({ id, name: this.nameOf(id) }))) : undefined;
         if (from === null) return socket.emit('toast', 'Keine passende gespeicherte Party gefunden.');
-        const rounds = PARTY_ROUND_OPTIONS.includes(Number(req.rounds)) ? Number(req.rounds) : 5;
-        this.startParty(ids, rounds, req.longGames === true, from ?? undefined);
+        this.startParty(ids, parsePartySettings(req, from?.board ?? this.pickBoard(req)), from ?? undefined);
       } else if (req.mode === 'turnier') {
         const err = this.startTurnier(req);
         if (err) socket.emit('toast', err);
@@ -426,6 +480,7 @@ export class Room {
     socket.on('vip:arcadeVote', (on: unknown) => {
       if (!isVip() || this.phase !== 'lobby') return;
       this.arcadeVotes = on ? (this.arcadeVotes ?? new Map()) : null;
+      if (!on) this.hall.forgetVotes();
       this.changed();
     });
 
@@ -435,8 +490,27 @@ export class Room {
       const kind = typeof raw === 'string' && MINI_KINDS.includes(raw as MiniKind) ? (raw as MiniKind) : null;
       if (!kind || this.arcadeVotes.get(playerId) === kind) this.arcadeVotes.delete(playerId);
       else if (!fitsPlayers(kind, this.connectedIds().length)) return socket.emit('toast', this.fitError(kind) ?? 'Passt gerade nicht.');
-      else this.arcadeVotes.set(playerId, kind);
+      else {
+        this.arcadeVotes.set(playerId, kind);
+        // Ein Automat schaltet auf das gewünschte Spiel (Rampenlicht mit Titel)
+        this.hall.feature(kind, Date.now());
+      }
+      // Liste hat Vorrang vor dem Automaten, vor dem man gerade steht
+      this.hall.noteListVote(playerId);
       this.changed();
+    });
+
+    // Lobby-Halle (Arcade): eigene Figur mit dem Stick laufen lassen, hüpfen, Automaten umschalten (🪙)
+    socket.on('lobby:move', (raw: unknown) => {
+      if (!playerId || !this.walkActive()) return;
+      const m = asRecord(raw);
+      this.hall.input(playerId, m.x, m.y, Date.now());
+    });
+    socket.on('lobby:hop', () => {
+      if (playerId && this.walkActive() && this.hall.hop(playerId, Date.now())) this.changed();
+    });
+    socket.on('lobby:switch', () => {
+      if (playerId && this.walkActive() && this.hall.switchCab(playerId, Date.now())) this.changed();
     });
 
     // Regelkarte: „Bereit!“ vom Handy (Bots sofort)
@@ -480,6 +554,12 @@ export class Room {
       this.changed();
     });
 
+    // Farbsicht-Modus des TVs (gilt für alle, Handys folgen, wenn sie nichts Eigenes gewählt haben) – jederzeit
+    socket.on('vip:colorMode', (v: unknown) => {
+      if (!isVip()) return;
+      this.setColorMode(asColorMode(v));
+    });
+
     // Ewige Tabelle (alle Abende) löschen
     socket.on('vip:resetLeaderboard', () => {
       if (!isVip() || this.phase !== 'lobby') return;
@@ -510,6 +590,7 @@ export class Room {
       if (isVip() && this.phase === 'lobby' && (mode === 'party' || mode === 'date' || mode === 'drink' || mode === 'arcade' || mode === 'turnier')) {
         this.mode = mode;
         this.arcadeVotes?.clear();
+        this.hall.forgetVotes();
         this.changed();
       }
     });
@@ -524,7 +605,12 @@ export class Room {
     });
 
     socket.on('vip:mini', (action: string) => {
-      if (isVip() && this.phase === 'mini') this.mini?.vipAction?.(String(action));
+      if (isVip()) this.vipMini(String(action));
+    });
+
+    // Laptop: dieselben VIP-Aktionen fürs laufende Spiel bzw. die Aufwärmrunde (z. B. Wackel-Bühnenwahl per Zahlentaste)
+    socket.on('host:vip', (action: unknown) => {
+      if (local) this.vipMini(String(action ?? ''));
     });
 
     // VIP-Menü am Handy: Zug/Phase überspringen (gleiche Logik wie Taste S am Laptop)
@@ -546,15 +632,24 @@ export class Room {
     socket.on('board:roll', () => {
       if (playerId && this.phase === 'board') this.board?.roll(playerId);
     });
-    // Brett-Entscheidungen: Item vor dem Würfeln, Antwort auf Bar/Laden/Gabelung, geheime Duell-Wahl
-    socket.on('board:item', () => {
-      if (playerId && this.phase === 'board') this.board?.useItem(playerId);
+    // Brett-Entscheidungen: Item vor dem Würfeln (Tauschring mit Ziel), Antwort auf Bar/Kiosk/Gabelung/Gartenbahn/Showdown, geheime Duell-Wahl
+    socket.on('board:item', (msg?: { target?: unknown }) => {
+      if (playerId && this.phase === 'board') this.board?.useItem(playerId, asRecord(msg).target);
+    });
+    // Blitz-Spiel / Showdown: BEREIT, Tipps, Stopp, Ziehen
+    socket.on('board:blitz', (msg: { seq: number; a?: unknown; n?: unknown; ms?: unknown }) => {
+      const m = asRecord(msg);
+      if (playerId && this.phase === 'board') this.board?.blitzInput(playerId, Number(m.seq), m.a, m);
     });
     socket.on('board:answer', (msg: { seq: number; choice?: unknown }) => {
       if (playerId && this.phase === 'board') this.board?.answer(playerId, Number(asRecord(msg).seq), asRecord(msg).choice);
     });
     socket.on('board:duel', (msg: { seq: number; pick?: unknown }) => {
       if (playerId && this.phase === 'board') this.board?.duelPick(playerId, Number(asRecord(msg).seq), asRecord(msg).pick);
+    });
+    // Spiele-Roulette: Stimme für einen der Vorschläge
+    socket.on('board:vote', (msg: { seq: number; idx?: unknown }) => {
+      if (playerId && this.phase === 'board') this.board?.vote(playerId, Number(asRecord(msg).seq), asRecord(msg).idx);
     });
 
     // Eingaben ans laufende Minispiel – in der Aufwärmrunde (Phase `intro`) ans Übungsspiel, dort ohne Wetten
@@ -573,6 +668,17 @@ export class Room {
       if (!playerId || this.phase !== 'results') return;
       this.syncStage();
       if (this.stage.pose(playerId, asRecord(msg).down === true)) this.changed();
+    });
+
+    // Handy-Übung für neue Gäste (client/controller/onboarding.ts): nur in der Lobby, nur Menschen – der TV zeigt „🎓 übt noch“.
+    // Der Spielstart wartet nicht darauf; verlässt der Raum die Lobby oder geht das Handy weg, ist das Flag weg.
+    socket.on('player:onboarding', (on: unknown) => {
+      const p = me();
+      if (!p || p.isBot || p.removed) return;
+      const want = on === true && this.phase === 'lobby' && p.connected;
+      if (!!p.onboarding === want) return;
+      p.onboarding = want;
+      this.changed();
     });
 
     // Zuschauer-Emotes: generisch für alle Spiele (das Minispiel merkt davon nichts). Keine Abklingzeit, nur ein stiller
@@ -610,6 +716,7 @@ export class Room {
       p.connected = false;
       p.socketId = null;
       p.disconnectedAt = Date.now();
+      p.onboarding = false;
       // Handy weg, während es auf HOCKE lag → Figur steht wieder auf
       this.stage.release(playerId);
       if (this.phase === 'lobby') {
@@ -628,16 +735,19 @@ export class Room {
     });
 
     this.handleKicks(socket, () => playerId);
+    this.handleProfiles(socket, () => playerId, local);
   }
 
   // ---------------------------------------------------------------- Ablauf
 
-  private startParty(ids: string[], rounds: number, longGames = false, from?: PartySave) {
+  private startParty(ids: string[], settings: PartySettings, from?: PartySave) {
     this.session.endSeries();
     this.board?.dispose();
-    this.board = new Board(ids, rounds, {
+    this.lastBoard = from?.board ?? settings.board;
+    this.board = new Board(ids, settings, {
       onChange: () => this.changed(),
-      startMini: (kind, teams) => this.startMini(kind, teams ? { teams } : undefined),
+      // Brett-Teams (Feldfarbe) und Kurzform (`ctx.kurz`) gehen an Aufwärmrunde und echtes Spiel
+      startMini: (kind, teams, kurz) => this.startMini(kind, teams || kurz ? { ...(teams ? { teams } : {}), ...(kurz ? { kurz } : {}) } : undefined),
       isConnected: (id) => this.inPlay(id),
       nameOf: (id) => this.nameOf(id),
       connectedCount: () => this.gameIds().length,
@@ -647,10 +757,13 @@ export class Room {
       // Nach den Bonus-Cocktails: Endstand
       onFinish: () => {
         this.results = this.finalResults();
+        this.profileFinal('party', this.results);
         this.phase = 'results';
         this.changed();
       },
-    }, longGames, from);
+      // Pool „Getestete“: Spiele mit Feedback (docs/status.json)
+      reviewed: () => reviewedKinds(),
+    }, from);
     this.results = null;
     this.phase = 'board';
     this.changed();
@@ -733,6 +846,8 @@ export class Room {
   private resetSession() {
     this.session.reset();
     this.fx.clear();
+    // Titel des alten Abschnitts bleiben im Profil stehen, ab jetzt sammelt ein neuer
+    this.titleResets += 1;
     this.streaks.clear();
     if (this.results) delete this.results.points;
     this.changed();
@@ -752,6 +867,39 @@ export class Room {
     const best = Math.max(...counts.values());
     const top = [...counts].filter(([, c]) => c === best).map(([k]) => k);
     return top[Math.floor(Math.random() * top.length)];
+  }
+
+  // ---------------------------------------------------------------- Lobby-Halle (frei laufende Figuren)
+
+  /** Laufen gibt es in der Arcade-Auswahl am TV: Lobby, Arcade-Modus, kein Leaderboard groß auf dem TV */
+  private walkActive(): boolean {
+    return this.phase === 'lobby' && this.mode === 'arcade' && !this.showBoard;
+  }
+
+  /** Lobby lief im letzten Takt (sonst: Figuren beim Verlassen einmal zurücksetzen) */
+  private hallLive = false;
+
+  /**
+   * Lobby-Takt (`LOBBY.TICK_MS`): Spielerliste abgleichen, Rampenlicht weiterschieben, Figuren bewegen und
+   * Stimmen vom Davorstehen übernehmen. Sendet nur, wenn sich etwas geändert hat – steht alles, bleibt es still.
+   */
+  private lobbyTick() {
+    if (this.phase !== 'lobby') {
+      if (this.hallLive) this.hall.reset(this.arcadeVotes);
+      this.hallLive = false;
+      return;
+    }
+    this.hallLive = true;
+    const now = Date.now();
+    const players = [...this.players.values()].filter((p) => !p.removed).map((p) => ({ id: p.id, connected: p.connected }));
+    let dirty = this.hall.sync(players, now);
+    dirty = this.hall.rotate(now) || dirty;
+    if (this.walkActive()) {
+      dirty = this.hall.step(now) || dirty;
+      const n = this.connectedIds().length;
+      dirty = this.hall.applyVotes(this.arcadeVotes, (k) => fitsPlayers(k, n)) || dirty;
+    }
+    if (dirty) this.changed();
   }
 
   /** Stimmen nur von Spielern, die gerade da sind */
@@ -785,6 +933,36 @@ export class Room {
   private introSeen = new Set<MiniKind>();
   /** Smash-Arena: gewählte Figur pro Spieler (Aufwärmrunde → echtes Spiel → „Nochmal“, gilt den ganzen Abend) */
   private smashPicks = new Map<string, SmashCharId>();
+  /** Wackel-Prügelei: Bühnenwahl (VIP/Laptop in der Aufwärmrunde; gilt den Abend über, `mix` = alle im Wechsel) */
+  private wackelChoice: WackelChoice = { stage: 'mix' };
+  /** Party: Brett-Wahl der Lobby (VIP/Laptop, gilt den Abend über; „Zufall“ = jedes Mal ein anderes) und das zuletzt gespielte */
+  private partyBoard: BoardPick = 'zufall';
+  private lastBoard: BoardId | null = null;
+
+  /**
+   * VIP-Aktion (Handy-VIP oder Laptop) ans laufende Minispiel – in der Aufwärmrunde ans Übungsspiel (z. B. Bühnenwahl).
+   * In der Lobby: `brett:<id>` = Brett für die nächste Party (Party-Einstellung am Handy, Zahlentasten am Laptop).
+   */
+  private vipMini(action: string) {
+    if (this.phase === 'mini') this.mini?.vipAction?.(action);
+    else if (this.phase === 'intro') this.intro?.game?.vipAction?.(action);
+    else if (this.phase === 'lobby' && action.startsWith('brett:')) {
+      const pick = action.slice(6);
+      if (pick !== 'zufall' && !isBoardId(pick)) return;
+      this.partyBoard = asBoardPick(pick);
+      this.changed();
+    }
+  }
+
+  /**
+   * Brett der nächsten Party: `PARTY_BOARD=<id>` am Server erzwingt eins (zum Testen), sonst der Start-Wunsch (Bots
+   * `--board=`), sonst die Brett-Wahl der Lobby; „Zufall“ nimmt nicht dasselbe wie beim letzten Mal.
+   */
+  private pickBoard(req: Record<string, unknown>): BoardId {
+    const env = process.env.PARTY_BOARD;
+    const pick: BoardPick = env && (env === 'zufall' || isBoardId(env)) ? env : req.board === 'zufall' || isBoardId(req.board) ? req.board : this.partyBoard;
+    return resolveBoardPick(pick, this.lastBoard);
+  }
 
   /**
    * Minispiel starten – vorher die Regelkarte (Ziel, Steuerung, „Bereit!“) bzw. bei Echtzeit-Spielen
@@ -968,6 +1146,7 @@ export class Room {
       board: !!this.board,
       teams: opts?.teams ?? null,
       warmTeams: opts?.warmTeams ?? null,
+      ...(opts?.kurz ? { kurz: true } : {}),
       ...(practice ? { practice: true } : {}),
       log: practice ? () => undefined : (type, data) => this.fx.push(type, data, kind),
       record: (k: BalanceKind, id, value, detail) => {
@@ -1062,7 +1241,7 @@ export class Room {
       case 'spion':
         return new SpionGame(ids, ctx);
       case 'wackel':
-        return new WackelGame(ids, ctx);
+        return new WackelGame(ids, ctx, this.wackelChoice);
       case 'skisprung':
         return new SkisprungGame(ids, ctx);
       case 'teppich':
@@ -1128,6 +1307,20 @@ export class Room {
         return new MalerGame(ids, ctx);
       case 'uboot':
         return new UbootGame(ids, ctx);
+      case 'auktion':
+        return new AuktionGame(ids, ctx);
+      case 'drache':
+        return new DracheGame(ids, ctx);
+      case 'stirn':
+        return new StirnGame(ids, ctx);
+      case 'geheimcode':
+        return new GeheimcodeGame(ids, ctx);
+      case 'entschaerfer':
+        return new EntschaerferGame(ids, ctx);
+      case 'blitz':
+        return new BlitzGame(ids, ctx);
+      case 'kartoffel':
+        return new KartoffelGame(ids, ctx);
     }
   }
 
@@ -1167,6 +1360,7 @@ export class Room {
     this.results = { title: MINI_INFO[kind].title, subtitle: r.subtitle, rows, final: false, ...hearts };
     if (this.singleActive && !this.board && !this.dateRun && !this.drinkRun) this.scoreSingle(kind, r);
     this.logMiniEnd(kind, r, snap);
+    this.syncProfileTitles();
     this.phase = 'results';
     this.changed();
   }
@@ -1192,6 +1386,14 @@ export class Room {
     for (const [id, pts] of Object.entries(points)) this.leaderboard.add(this.nameOf(id), kind, pts, winners.has(id));
     this.leaderboard.save();
     this.session.score(kind, points, winners, this.present());
+    // Profile: dieselben Punkte und Sieger, nur Menschen
+    this.profiles.recordGame(
+      kind,
+      Object.entries(points).flatMap(([id, pts]) => {
+        const p = this.players.get(id);
+        return p && !p.isBot ? [{ name: p.name, look: p.look, points: pts, won: winners.has(id), coop }] : [];
+      }),
+    );
     if (this.results) {
       this.results.points = points;
       // Reihenfolge und Plätze nach Arcade-Punkten (wichtig bei Trinkspielen)
@@ -1271,6 +1473,8 @@ export class Room {
     this.singleActive = false;
     this.arcadeActive = false;
     this.results = null;
+    // Wer vor dem Spiel noch übte, wurde vom Spielstart mitgenommen – kein altes „übt noch“ in der neuen Lobby
+    if (this.phase !== 'lobby') for (const p of this.players.values()) p.onboarding = false;
     this.phase = 'lobby';
     // Entfernte Spieler und Bots endgültig raus; Offline-Menschen bleiben (grau), bis ihre Frist abläuft
     for (const [id, p] of this.players) if (p.removed || (!p.connected && (p.isBot || this.lobbyExpired(p)))) this.players.delete(id);
@@ -1335,6 +1539,11 @@ export class Room {
       this.showBoard = !this.showBoard;
       this.changed();
       return { ok: true, msg: this.showBoard ? 'Leaderboard des Abends' : 'Lobby' };
+    }
+    if (cmd === 'colorMode') {
+      const next = COLOR_MODES[(COLOR_MODES.indexOf(this.colorMode) + 1) % COLOR_MODES.length];
+      this.setColorMode(next);
+      return { ok: true, msg: `Farbsicht: ${COLOR_MODE_INFO[next].label}` };
     }
     if (cmd === 'removeBots') {
       if (this.phase !== 'lobby') return { ok: false, msg: 'Bots nur in der Lobby entfernen (erst abbrechen).' };
@@ -1694,6 +1903,7 @@ export class Room {
       return this.startMini(t.kinds[i]);
     }
     this.results = this.turnierFinal();
+    this.profileFinal('turnier', this.results);
     this.phase = 'results';
     this.changed();
   }
@@ -1753,6 +1963,82 @@ export class Room {
       this.turnierBoard.score(kind, this.results.points, winners, this.present());
       this.turnier.played += 1;
     }
+  }
+
+  // ================================================================ Spieler-Profile (server/profiles.ts)
+  // Zählt dasselbe wie das Leaderboard (scoreSingle), dazu Party-/Turnier-Endstände und die Titel des Abends.
+  // Bots nie, Aufwärmrunden nie (die laufen nicht über finishMini). Lesen: Handys (nur Spieler im Raum),
+  // Löschen: nur der Laptop (`isLaptop()` – über den Tunnel nie).
+
+  private handleProfiles(socket: Socket, myId: () => string | null, local: boolean) {
+    const reply = (ack: unknown, r: ProfileResponse) => typeof ack === 'function' && (ack as (r: ProfileResponse) => void)(r);
+    // Profil ansehen: das eigene bzw. eines Spielers, der gerade im Raum ist (Spielerliste). Der Laptop darf
+    // zusätzlich jedes gespeicherte Profil per Name öffnen.
+    socket.on('profile:get', (raw: unknown, ack?: unknown) => {
+      const req = asRecord(raw);
+      const id = typeof req.id === 'string' && req.id ? req.id : myId();
+      const p = id ? this.players.get(id) : undefined;
+      let name = p && !p.removed ? p.name : null;
+      if (!name && local && typeof req.name === 'string') name = req.name.trim().slice(0, 24) || null;
+      if (!name) return reply(ack, { ok: false, error: 'Spieler nicht gefunden.' });
+      if (p?.isBot) return reply(ack, { ok: true, name, bot: true, profile: null });
+      reply(ack, { ok: true, name, profile: this.profiles.view(name, (n) => this.records.forName(n)), ...(local ? { canReset: true } : {}) });
+    });
+    // Laptop: alle gespeicherten Profile (Panel „Spieler“ → Profile)
+    socket.on('host:profiles', (ack?: unknown) => {
+      if (typeof ack !== 'function') return;
+      ack(local ? { ok: true, list: this.profiles.list() } : { ok: false, error: 'Nur direkt am Laptop (localhost) erlaubt.' });
+    });
+    // Laptop: ein Profil zurücksetzen (= löschen; beim nächsten gewerteten Spiel fängt es neu an). VIP darf das nicht.
+    socket.on('host:profileReset', (name: unknown, ack?: unknown) => {
+      const done = (r: { ok: boolean; error?: string }) => typeof ack === 'function' && (ack as (r: { ok: boolean; error?: string }) => void)(r);
+      if (!local) return done({ ok: false, error: 'Nur direkt am Laptop (localhost) erlaubt.' });
+      const n = String(name ?? '').trim();
+      if (!n || !this.profiles.reset(n)) return done({ ok: false, error: 'Profil nicht gefunden.' });
+      done({ ok: true });
+    });
+  }
+
+  /** Neuer Beitritt eines bekannten Spielers → einmal pro Serverstart dezent am TV begrüßen */
+  private welcomeBack(name: string) {
+    const key = name.trim().toLocaleLowerCase('de');
+    if (this.welcomed.has(key)) return;
+    const w = this.profiles.welcome(name);
+    if (!w) return;
+    this.welcomed.add(key);
+    this.io.to('hosts').emit('profile:welcome', w satisfies ProfileWelcome);
+  }
+
+  /** Party-Champion bzw. Siegerehrung des Turniers ins Profil (Platz 1 = Sieg, nur Menschen) */
+  private profileFinal(type: 'party' | 'turnier', res: ResultsState) {
+    this.profiles.recordFinal(
+      type,
+      res.rows.flatMap((r) => {
+        const p = this.players.get(r.playerId);
+        return p && !p.isBot && !p.removed ? [{ name: p.name, look: p.look, won: r.place === 1 }] : [];
+      }),
+    );
+  }
+
+  /**
+   * Titel des Abends (gleicher Stand wie `meta.evening`) in die Profile der Menschen im Raum übernehmen – nach jedem
+   * Minispiel und bei jedem Flush, falls sich etwas geändert hat (z. B. Münzen auf dem Brett → „Pechvogel“).
+   */
+  private syncProfileTitles() {
+    const stats = this.fx.stats([...this.players.keys()]);
+    const epoch = `${this.titleBoot}-${this.titleResets}`;
+    const humans = [...this.players.values()].filter((p) => !p.isBot && !p.removed);
+    const key = `${epoch}|${humans.map((p) => `${p.id}:${p.name}`).join(',')}|${stats.titles.map((t) => `${t.id}:${t.playerId}:${t.text}`).join(',')}`;
+    if (key === this.titleKey) return;
+    this.titleKey = key;
+    this.profiles.syncTitles(
+      epoch,
+      humans.map((p) => ({
+        name: p.name,
+        look: p.look,
+        titles: stats.titles.filter((t) => t.playerId === p.id).map((t) => ({ id: t.id, icon: t.icon, title: t.title, text: t.text })),
+      })),
+    );
   }
 
   /** Brett: Münzen gewonnen/verloren (ohne Cocktail-Käufe) aus dem Unterschied zum letzten Flush */
@@ -1870,12 +2156,19 @@ export class Room {
     return [...this.players.values()].map(({ id, name, look, connected, removed, isBot }) => ({ id, name, look, connected, removed, isBot }));
   }
 
+  private setColorMode(mode: ColorMode) {
+    if (mode === this.colorMode) return;
+    this.colorMode = mode;
+    speichereFarbsicht(mode);
+    this.changed();
+  }
+
   /** Selten wechselnde Daten – gehen als `meta` nur bei Änderung raus. */
   private meta(now = Date.now()): GameMeta {
     return {
       players: [...this.players.values()]
         .sort((a, b) => a.joinedAt - b.joinedAt)
-        .map(({ id, name, look, color, connected, isVip, disconnectedAt, removed, isBot }) => ({
+        .map(({ id, name, look, color, connected, isVip, disconnectedAt, removed, isBot, onboarding }) => ({
           id,
           name,
           look,
@@ -1885,12 +2178,14 @@ export class Room {
           ...(!connected && disconnectedAt ? { offlineMs: now - disconnectedAt } : {}),
           ...(removed ? { removed } : {}),
           ...(isBot ? { bot: true } : {}),
+          ...(onboarding && connected && this.phase === 'lobby' ? { onboarding: true } : {}),
         })),
       joinUrl: this.joinUrl,
       onlineUrl: this.onlineUrl,
       customNhieCount: this.nhie.all.length,
       botCount: this.bots.length,
       botSkill: this.botSkill,
+      colorMode: this.colorMode,
       leaderboard: this.leaderboard.list,
       customQuestionCount: this.questions.all.length,
       customPostCount: this.posts.all.length,
@@ -1901,6 +2196,8 @@ export class Room {
       timeOfDay: this.board?.state.timeOfDay ?? clockTimeOfDay(new Date(now)),
       evening: this.fx.stats([...this.players.keys()]),
       reviewed: reviewedKinds(now),
+      // Ändert sich nur beim Spielstart – deshalb hier statt in jedem Stand (Lasttest-Ticket 5)
+      inGame: this.phase === 'mini' ? this.miniIds : this.phase === 'intro' && this.intro?.game ? this.intro.ids : null,
     };
   }
 
@@ -1918,30 +2215,44 @@ export class Room {
     return this.stage.state();
   }
 
-  /** Laufender Zustand – geht bei jeder Änderung als `state` raus. */
-  private live(): GameLive {
+  /** Laufender Zustand – geht bei jeder Änderung als `state` raus (`full`: für einen einzelnen Neuankömmling, siehe `SnapOpts`). */
+  private live(opts?: SnapOpts): GameLive {
     return {
       phase: this.phase,
+      stateSeq: this.stateSeq,
       partyActive: !!this.board,
       mode: this.mode,
       date: this.dateRun?.state ?? null,
       drinkActive: !!this.drinkRun,
       arcadeActive: this.arcadeActive,
-      board: this.board?.state ?? null,
-      mini: this.liveGame()?.snapshot() ?? null,
+      // Brett (≈ 5 KB) nur auf dem Brett – Regelkarte, Minispiel und Ergebnis lesen es nicht (Lasttest-Ticket 1)
+      board: this.phase === 'board' ? (this.board?.view() ?? null) : null,
+      mini: this.liveGame()?.snapshot(opts) ?? null,
       miniSeq: this.miniSeq,
       results: this.results,
       winnerStage: this.syncStage(),
-      inGame: this.phase === 'mini' ? this.miniIds : this.phase === 'intro' && this.intro?.game ? this.intro.ids : null,
       arcadeVote: this.arcadeVotes ? { votes: Object.fromEntries(this.currentVotes()) } : null,
+      lobby: this.phase === 'lobby' ? this.hall.snapshot(this.walkActive()) : null,
       skippable: this.skippable(),
       nochmal: this.nochmalState(),
       intro: this.introState(),
       showBoard: this.phase === 'lobby' && this.showBoard,
       partyResume: this.phase === 'lobby' ? partyResumeInfo() : null,
+      partyBoard: this.phase === 'lobby' ? this.partyBoard : undefined,
       emotes: this.emotes.state(),
       turnier: this.turnierState(),
     };
+  }
+
+  /**
+   * Handy-Fassung des laufenden Zustands (Lasttest-Ticket 3): Minispiel per `phoneSnapshot()` (falls das Spiel eine
+   * hat), keine Emotes (zeigt nur der TV). Alles andere wie `tv`.
+   */
+  private phoneLive(tv: GameLive, opts?: SnapOpts): PhoneLive {
+    const { emotes: _emotes, mini, ...rest } = tv;
+    const game = this.liveGame();
+    // Spiele ohne Handy-Fassung schicken den vollen Stand (die umgestellten haben alle `phoneSnapshot()`)
+    return { ...rest, mini: game?.phoneSnapshot ? game.phoneSnapshot(opts) : (mini as PhoneLive['mini']) };
   }
 
   /** Bündelt Zustandsänderungen: sofort senden, aber höchstens alle 30 ms (bei 20-/30-Hz-Spielen also ohne Wartezeit). */
@@ -1956,6 +2267,7 @@ export class Room {
     const now = Date.now();
     this.lastFlush = now;
     this.trackBoardCoins();
+    this.syncProfileTitles();
     // meta nur bei Änderung – „offline seit …“ zählt minutengenau (die Clients rechnen dazwischen selbst weiter)
     const meta = this.meta(now);
     const key = JSON.stringify(meta, (k, v) => (k === 'offlineMs' ? Math.floor(v / 60_000) : v));
@@ -1963,19 +2275,50 @@ export class Room {
       this.metaKey = key;
       this.io.emit('meta', meta);
     }
-    this.io.emit('state', this.live());
-    // Geheime Infos (z. B. Rolle im Mörderspiel) nur an den jeweiligen Spieler – und nur, wenn sie sich geändert haben
+    // Flusskontrolle (Ticket 6): Verbindungen mit vollem Fenster (WLAN-Loch, App im Hintergrund) bekommen diesen Stand
+    // nicht – nach ihrer Bestätigung gleich den neuesten (`catchUp`). `meta` oben geht trotzdem an alle.
+    const held = this.flow.hold(now);
+    // Geheime bzw. eigene Infos (Rolle im Mörderspiel, eigene Leben/Munition …) nur an den jeweiligen Spieler – und nur,
+    // wenn sie sich geändert haben. Vor dem Stand, damit ein Handy-Screen beides zusammen vorfindet.
     const seen = new Set<string>();
     for (const p of this.players.values()) {
       if (!p.socketId) continue;
       seen.add(p.socketId);
-      const boardPriv = this.phase === 'board' ? this.board?.privateFor(p.id) : null;
-      const priv: PrivateState = boardPriv ? { kind: 'board', state: boardPriv } : (this.liveGame()?.privateFor?.(p.id) ?? null);
-      const json = JSON.stringify(priv);
-      if (this.privKeys.get(p.socketId) === json) continue;
-      this.privKeys.set(p.socketId, json);
-      this.io.to(p.socketId).emit('private', priv);
+      // Angehalten: auch `private` erst mit dem Nachschub – dann der neueste (ersetzt die verpassten vollständig)
+      if (!held.has(p.socketId)) this.pushPrivate(p);
     }
     for (const sid of this.privKeys.keys()) if (!seen.has(sid)) this.privKeys.delete(sid);
+    // Voller Stand an TV und Bots, Handy-Fassung an alle anderen (zwei Sendungen statt einer, Lasttest-Ticket 3)
+    this.stateSeq++;
+    const tv = this.live();
+    const skip = [...held];
+    this.io.to(FULL_STATE_ROOMS).except(skip).emit('state', tv);
+    this.io.except([...FULL_STATE_ROOMS, ...skip]).emit('state', this.phoneLive(tv));
+    this.flow.sent(this.stateSeq);
+  }
+
+  /** `private` an einen Spieler – nur, wenn es sich seit der letzten Sendung an seine Verbindung geändert hat */
+  private pushPrivate(p: Player) {
+    if (!p.socketId) return;
+    const boardPriv = this.phase === 'board' ? this.board?.privateFor(p.id) : null;
+    const priv: PrivateState = boardPriv ? { kind: 'board', state: boardPriv } : (this.liveGame()?.privateFor?.(p.id) ?? null);
+    const json = JSON.stringify(priv);
+    if (this.privKeys.get(p.socketId) === json) return;
+    this.privKeys.set(p.socketId, json);
+    this.io.to(p.socketId).emit('private', priv);
+  }
+
+  /**
+   * Flusskontrolle (Ticket 6): Eine angehaltene Verbindung hat bestätigt und ist wieder frei → sofort der neueste Stand
+   * (vorher `private`, falls geändert). Auch in einer ruhigen Phase, in der sonst nichts mehr käme – der letzte Stand geht
+   * nie verloren. War sie länger angehalten, als Delta-Felder im Stand stehen, als Schlüsselbild (`full`).
+   */
+  private catchUp(socket: Socket, heldMs: number) {
+    if (!socket.connected) return;
+    for (const p of this.players.values()) if (p.socketId === socket.id) this.pushPrivate(p);
+    const opts: SnapOpts | undefined = heldMs >= FLOW_FULL_AFTER_MS ? { full: true } : undefined;
+    const tv = this.live(opts);
+    socket.emit('state', FULL_STATE_ROOMS.some((r) => socket.rooms.has(r)) ? tv : this.phoneLive(tv, opts));
+    this.flow.sentTo(socket.id, this.stateSeq);
   }
 }

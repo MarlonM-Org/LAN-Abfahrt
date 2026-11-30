@@ -33,6 +33,7 @@ import { CameraRig } from './camera';
 import { Juice } from './juice';
 import { sfx } from './sfx';
 import { say, spokenName } from './speech';
+import { type Fact, introFacts } from './hinweis';
 import { Countdown, GOLD, LIGHT, NameTags, RED_INK, background, ensureTex, fitText, ink, panel, tagName, txt } from './ui';
 
 const { W, H, BAR_TOP, LAUNCH_X, PXM, LAND_Y, SKYLINE_SF, SKYLINE_W, ROOFS_SF, ROOFS_W, MOON, SKY_PAD } = SEKT_TV;
@@ -319,7 +320,8 @@ export class SektScene extends Phaser.Scene {
       // ältere Fähnchen verblassen
       for (const f of this.flags.values()) this.styleFlag(f, st);
     } else if (st.sub === 'shake') {
-      this.showBanner('SCHÜTTELN!', 'Loslassen = PLOPP!  ·  Rot = PENG!', 1300);
+      // Was zu tun ist, steht oben in der Zeile unter dem Durchgang – das Banner ist nur der Startschuss
+      this.showBanner('SCHÜTTELN!', '', 1300);
       this.juice.shake(1);
     } else if (st.sub === 'show') {
       this.startShow(st, first);
@@ -601,7 +603,8 @@ export class SektScene extends Phaser.Scene {
     this.time.delayedCall(first ? 200 : 1800, () => {
       if (this.st?.sub !== 'show' || this.st.round !== st.round) return;
       const c = pcol(top.pid);
-      this.showBanner(fmtM(top.m), `${nameOf(top.pid)} – weitester Korken in Durchgang ${st.round}`, SEKT.SHOW_MS - 2100, nightInk(c.hex));
+      // Name + Weite sagt der Sprecher – das Banner zeigt nur Symbol, Name und Durchgang
+      this.showBanner(fmtM(top.m), `🍾 ${nameOf(top.pid)} · Durchgang ${st.round}`, SEKT.SHOW_MS - 2100, nightInk(c.hex));
       sfx('coin');
       say(`${spokenName(playerById(top.pid)?.name)}: ${spoken(top.m)} Meter`);
       // Rekord (weiter als alles aus den Durchgängen davor) oder richtig weit: kleines Feuerwerk über dem Fähnchen
@@ -619,7 +622,7 @@ export class SektScene extends Phaser.Scene {
     const top = this.farthest(null);
     if (!top) {
       this.rig.follow(HOME, 1);
-      this.showBanner('KEIN SIEGER', 'Alle Flaschen geplatzt – was für eine Sauerei!', SEKT.OVER_MS);
+      this.showBanner('KEIN SIEGER', '💥 Alle Flaschen geplatzt!', SEKT.OVER_MS);
       sfx('lose');
       return;
     }
@@ -630,7 +633,7 @@ export class SektScene extends Phaser.Scene {
       if (this.st?.sub !== 'over') return;
       const winners = Object.entries(st.players).filter(([, p]) => p.best === top.m).map(([id]) => id);
       const names = winners.map((id) => nameOf(id)).join(' & ');
-      this.showBanner(winners.length > 1 ? 'GLEICHSTAND!' : `SIEG: ${names}`, `${winners.length > 1 ? `${names} – ` : 'Weitester Korken: '}${fmtM(top.m)}`, SEKT.OVER_MS, nightInk(pcol(winners[0]).hex));
+      this.showBanner(winners.length > 1 ? 'GLEICHSTAND!' : `SIEG: ${names}`, `${winners.length > 1 ? `🤝 ${names} · ` : '🍾 '}${fmtM(top.m)}`, SEKT.OVER_MS, nightInk(pcol(winners[0]).hex));
       sfx('fanfare');
       const f = this.flags.get(`${top.pid}-${firstRound}`);
       if (f) {
@@ -673,10 +676,16 @@ export class SektScene extends Phaser.Scene {
 
   private buildIntro(st: SektState) {
     const n = st.order.length;
-    this.intro.add(panel(this, 66, 36, 348, 96));
-    this.intro.add(ink(this, 240, 45, 'SEKTKORKEN', { size: 16, color: RED_INK }));
-    this.intro.add(ink(this, 240, 67, `Daumen auf den Korken und schütteln!\nLoslassen = PLOPP – mehr Druck = weiter.\nZu lange im Roten = PENG, 0 Meter.\n${SEKT.ROUNDS} Durchgänge – der beste Wurf zählt.`));
-    this.intro.add(ink(this, 240, 119, `${n} Flaschen an der Bar`, { color: RED_INK }).setScale(0.75));
+    this.intro.add(panel(this, 76, 34, 328, 102));
+    this.intro.add(ink(this, 240, 43, 'SEKTKORKEN', { size: 16, color: RED_INK }));
+    // Text-Diät: Piktogramme + Fakten statt vier Zeilen (Daumen/Schütteln zeigt die Regelkarte)
+    const facts: Fact[] = [
+      ['💪', 'Druck = weiter'],
+      ['🟥', 'zu lang = PENG'],
+      st.rounds > 1 ? ['🔁', `${st.rounds}× · bester zählt`] : ['⚡', 'Blitz: 1 Wurf'],
+      ['🍾', `${n} Flaschen`],
+    ];
+    this.intro.add(introFacts(this, 'sekt', 240, 60, facts, { maxW: 310 }).objs);
   }
 
   private renderBoard(st: SektState) {
@@ -730,7 +739,7 @@ export class SektScene extends Phaser.Scene {
     const waiting = st.order.filter((id) => st.players[id]?.st === 'wait').length;
     const call =
       st.sub === 'countdown' ? (waiting ? `Daumen auf den Korken! (${waiting} fehlen)` : 'Alle Daumen drauf!')
-      : st.sub === 'shake' ? 'Schütteln! Loslassen = PLOPP · Rot zu lange = PENG'
+      : st.sub === 'shake' ? '📳 Schütteln · 👍 los = PLOPP · 🟥 = PENG'
       : '';
     if (this.call.text !== call) this.call.setText(call);
     this.big.setText(st.sub === 'countdown' && sec > 0 ? String(sec) : '');

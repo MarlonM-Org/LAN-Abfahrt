@@ -297,9 +297,10 @@ export class TttGame implements MiniGame {
       this.ctx.finish({
         groups: groupByScore(this.ids, (id) => this.scores[id]),
         details: Object.fromEntries(
-          this.ids.map((id) => [id, `${this.scores[id]} ${Math.abs(this.scores[id]) === 1 ? 'Punkt' : 'Punkte'} · ${this.traitorRounds[id]}× Verräter`]),
+          // TV-Zeile: ⭐ Punkte · 🔪 so oft Verräter gewesen
+          this.ids.map((id) => [id, `⭐${this.scores[id]} · 🔪${this.traitorRounds[id]}×`]),
         ),
-        subtitle: `${innocent}× gewannen die Unschuldigen, ${traitor}× die Verräter`,
+        subtitle: `😇 Unschuldige ${innocent} : ${traitor} Verräter 🔪`,
       }),
     );
   }

@@ -2,6 +2,7 @@ import type { GolfBallPub, GolfFx, GolfFxKind, GolfState, MiniSnapshot, SkipInfo
 import { GOLF, GOLF_HOLES, type GolfBody, golfFreeSpot, golfIdealPutt, golfOnTee, golfPowerToSpeed, golfSkipScore, golfStep, golfWalls } from '../shared/golf';
 import { playerColor } from '../shared/players';
 import { type MiniCtx, type MiniGame, Timers, asRecord, endsIn, groupByScore, shuffle, waitLabel } from './minigame';
+import { FxWindow } from './fxwindow';
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const num = (v: unknown, def = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : def);
@@ -44,6 +45,8 @@ export class GolfGame implements MiniGame {
   private scores: Record<string, (number | null)[]> = {};
   private fx: GolfFx[] = [];
   private fxSeq = 0;
+  /** Im Stand nur die Effekte der letzten Sekunde (Lasttest-Ticket 4, server/fxwindow.ts) */
+  private fxWin = new FxWindow();
   private walls: number[][] = [];
   private doneAt = 0;
   private playStart = 0;
@@ -52,14 +55,14 @@ export class GolfGame implements MiniGame {
   /** Loch wurde vorzeitig beendet (VIP „Nächstes Loch“) – Handy/TV erklären die Wertung */
   private ended = false;
   private timers = new Timers();
-  /** Party-Modus: nur 5 Bahnen (Pacing auf dem Spielbrett), sonst alle */
+  /** Party-Modus: nur 5 Bahnen (Pacing), Kurzform vom Spielbrett: 3, sonst alle */
   private holeCount: number;
 
   constructor(
     private ids: string[],
     private ctx: MiniCtx,
   ) {
-    this.holeCount = ctx.mode === 'party' ? Math.min(5, GOLF_HOLES.length) : GOLF_HOLES.length;
+    this.holeCount = Math.min(ctx.kurz ? GOLF.KURZ_HOLES : ctx.mode === 'party' ? 5 : GOLF_HOLES.length, GOLF_HOLES.length);
     this.order = shuffle(ids);
     this.order.forEach((id, i) => {
       // Ballfarbe = Spielerfarbe des Abends
@@ -294,6 +297,7 @@ export class GolfGame implements MiniGame {
   private addFx(id: string, k: GolfFxKind, x: number, y: number, n?: number) {
     this.fx.push({ seq: ++this.fxSeq, id, k, x: r1(x), y: r1(y), ...(n !== undefined ? { n } : {}) });
     if (this.fx.length > 16) this.fx.splice(0, this.fx.length - 16);
+    this.fxWin.stamp(this.fxSeq);
   }
 
   /**
@@ -435,10 +439,9 @@ export class GolfGame implements MiniGame {
     this.timers.later(4000, () =>
       this.ctx.finish({
         groups: groupByScore(this.ids, (id) => -this.total(id)),
-        details: Object.fromEntries(this.ids.map((id) => [id, `${this.total(id)} Schläge (${rel(this.total(id))})`])),
-        subtitle: tie
-          ? `Gleichstand mit ${this.total(best)} Schlägen!`
-          : `${this.ctx.nameOf(best)} gewinnt mit ${this.total(best)} Schlägen${aces ? ` · ${aces}× Hole-in-one` : ''}!`,
+        // ⛳ Schläge (Par-Bilanz) – weniger ist besser
+        details: Object.fromEntries(this.ids.map((id) => [id, `⛳ ${this.total(id)} (${rel(this.total(id))})`])),
+        subtitle: tie ? `🤝 Gleichstand · ⛳ ${this.total(best)}` : `🏆 ${this.ctx.nameOf(best)} · ⛳ ${this.total(best)} Schläge${aces ? ` · ${aces}× Hole-in-one` : ''}`,
       }),
     );
   }
@@ -474,7 +477,7 @@ export class GolfGame implements MiniGame {
         balls,
         scores: this.scores,
         par: GOLF_HOLES.slice(0, this.holeCount).map((h) => h.par),
-        fx: this.fx,
+        fx: this.fxWin.recent(this.fx),
         ...(this.ended ? { ended: true } : {}),
       },
     };

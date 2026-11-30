@@ -234,8 +234,8 @@ export class SuessScene extends Phaser.Scene {
       this.overlay.add(this.add.rectangle(W / 2, 126, 400, 72, 0x1d1838, 0.88).setStrokeStyle(2, thieves ? 0xffd25e : 0x6f9be8));
       this.overlay.add(txt(this, W / 2, 100, thieves ? 'NASCHKATZEN GEWINNEN!' : 'WÄCHTER GEWINNEN!', { size: 16, color: thieves ? GOLD : '#9ec3ff' }));
       const sub = thieves
-        ? `${o.total} Süßigkeiten im Versteck – ${Math.ceil(o.leftMs / 1000)}s vor Schluss!`
-        : `Nur ${o.total}/${o.target} geschafft · ${o.catches}x geschnappt`;
+        ? `🍬 ${o.total} im Versteck · ⏱ ${Math.ceil(o.leftMs / 1000)} s übrig`
+        : `🍬 ${o.total}/${o.target} · 🚨 ${o.catches}× geschnappt`;
       this.overlay.add(txt(this, W / 2, 124, sub, { color: '#fff4d6' }));
       if (st.round < st.rounds) this.overlay.add(txt(this, W / 2, 142, 'Gleich: neue Wächter!', { color: '#ffb867' }).setScale(0.8));
     }

@@ -205,7 +205,8 @@ export class TurmGame implements MiniGame {
   private start() {
     this.sub = 'play';
     this.startedAt = Date.now();
-    this.deadline = this.startedAt + TURM.TIME_MS;
+    // Kurzform vom Spielbrett: 90 s, dann zählt die Höhe
+    this.deadline = this.startedAt + (this.ctx.kurz ? TURM.KURZ_MS : TURM.TIME_MS);
     this.nextGust = this.startedAt + TURM.GUST_EVERY_MS;
     for (const lane of this.lanes) this.spawn(lane);
     let last = Date.now();
@@ -608,17 +609,17 @@ export class TurmGame implements MiniGame {
     const subtitle = !winner
       ? 'Wackelig war’s!'
       : winner.place
-        ? `${this.ctx.nameOf(winner.id)} hat das Gipfelkreuz erreicht!`
+        ? `🏆 ${this.ctx.nameOf(winner.id)} am Gipfelkreuz!`
         : winner.height > 0
-          ? `${this.ctx.nameOf(winner.id)} baut den höchsten Turm!`
-          : 'Alles ist in den See gefallen ...';
+          ? `🏆 ${this.ctx.nameOf(winner.id)} · höchster Turm ${m(winner.height)}`
+          : '💦 Alles in den See gefallen …';
     this.timers.later(3000, () =>
       this.ctx.finish({
         groups: groupByScore(this.ids, score),
         details: Object.fromEntries(
           this.lanes.map((l) => [
             l.id,
-            l.place ? `Gipfel nach ${((l.finishMs ?? 0) / 1000).toFixed(0)}s` : `${m(l.height)}${l.frozen ? ' (eingefroren)' : ''}`,
+            l.place ? `⛰ Gipfel · ${((l.finishMs ?? 0) / 1000).toFixed(0)} s` : `📏 ${m(l.height)}${l.frozen ? ' ❄' : ''}`,
           ]),
         ),
         subtitle,
@@ -664,6 +665,7 @@ export class TurmGame implements MiniGame {
       state: {
         sub: this.sub,
         endsIn: Math.max(0, this.deadline - now),
+        ...(this.ctx.kurz ? { kurz: true } : {}),
         gustIn: this.sub === 'play' ? Math.max(0, this.nextGust - now) : 0,
         lanes,
       },

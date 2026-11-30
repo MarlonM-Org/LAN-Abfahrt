@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { LeaderEntry, MiniKind } from '../shared/types';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
-const FILE = path.resolve(dir, '../data/arcade.json');
+const FILE = process.env.ARCADE_FILE ?? path.resolve(dir, '../data/arcade.json');
 
 /**
  * Arcade-Leaderboard: Punkte pro Spielername über alle Abende hinweg.

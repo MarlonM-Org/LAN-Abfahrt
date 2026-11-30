@@ -11,6 +11,7 @@ import { pcol } from './playerColor';
 import { GOLD, LIGHT, background, ensureTex, ink, panel, prop, txt } from './ui';
 import { Juice } from './juice';
 import { sfx } from './sfx';
+import { introFacts } from './hinweis';
 
 const FEET = ANGELN.FEET_Y;
 const LOST_TEXT: Record<Exclude<AngelLost, null>, string> = {
@@ -442,10 +443,9 @@ export class AngelnScene extends Phaser.Scene {
     let sub = '';
     if (st.sub === 'intro') {
       title = 'ANGELN';
-      sub = 'Auswerfen: Schwung/Wischen\nweiter = tiefer = größere Fische\nBiss? Anschlagen! Dann drillen:\nSpannung im Grünen halten!';
     } else if (st.sub === 'last') {
       title = 'ZEIT UM!';
-      sub = 'Die letzten Drills laufen noch …';
+      sub = '🎣 Die letzten Drills …';
     } else if (st.sub === 'over') {
       title = 'PETRI HEIL!';
       sub = st.record ? `Größter Fang: ${FISH[st.record.kind].name}, ${fmtKg(st.record.kg)}` : 'Feierabend am See.';
@@ -453,9 +453,14 @@ export class AngelnScene extends Phaser.Scene {
     if (!title) return;
     const cx = WORLD.W / 2 + 20;
     const h = st.sub === 'intro' ? 104 : 64;
-    this.banner.add(panel(this, cx - 150, 62, 300, h, 'dark'));
+    const w = st.sub === 'intro' ? 340 : 300;
+    this.banner.add(panel(this, cx - w / 2, 62, w, h, 'dark'));
     this.banner.add(txt(this, cx, 72, title, { size: 16, color: GOLD }));
-    this.banner.add(txt(this, cx, 96, sub, { color: LIGHT, wrap: 284 }));
+    // Text-Diät: im Intro Piktogramme + Stichworte statt vier Zeilen Erklärung
+    if (st.sub === 'intro') {
+      const facts = [['🎣', 'weit = tief'], ['🐟', 'tief = groß'], ['❗', 'Biss: anschlagen'], ['🟩', 'im Grünen halten']] as const;
+      this.banner.add(introFacts(this, 'angeln', cx, 94, facts, { maxW: 330, arrow: 0xd8c8a8 }).objs);
+    } else this.banner.add(txt(this, cx, 96, sub, { color: LIGHT, wrap: 284 }));
     this.banner.setAlpha(0).setY(-8);
     this.tweens.add({ targets: this.banner, alpha: 1, y: 0, duration: 250, ease: 'Back.out' });
     if (st.sub === 'last') this.tweens.add({ targets: this.banner, alpha: 0, delay: 2500, duration: 500 });

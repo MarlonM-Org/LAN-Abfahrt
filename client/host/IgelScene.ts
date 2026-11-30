@@ -12,14 +12,15 @@ import { themeIcon, uiIcon, weaponIcon } from '../art/igelIcons';
 import { playerColor } from '../../shared/players';
 import { bus, getState, playerById } from './store';
 import { pcol } from './playerColor';
-import { GOLD, ensureTex, ink, panel, txt } from './ui';
+import { GOLD, ensureTex, ink, panel, tagName, txt } from './ui';
 import type { IgelAim, IgelObj, IgelProjType, IgelThemeId, IgelWeapon } from '../../shared/types';
-import { aimPath, applyOp, isThrown, isTool, squadOf } from '../../shared/igel';
+import { aimPath, applyOp, isThrown, isTool, sameSide, squadOf } from '../../shared/igel';
 import { Pix } from '../art/pix';
 import { Juice } from './juice';
 import { sfx } from './sfx';
 import { SnapBuffer, lerp, lerpJump } from './interp';
-import { say } from './speech';
+import { say, spokenName } from './speech';
+import { PipRecorder, pipReplay } from './replay';
 
 const TERRAIN_KEY = 'igel_terrain';
 const lookKey = (l: RaccoonLook) => `${l.scarf}_${l.hat}_${l.hatColor}`;
@@ -158,6 +159,13 @@ export class IgelScene extends Phaser.Scene {
   private rpIcon!: Phaser.GameObjects.Image;
   private rpBg!: Phaser.GameObjects.Image;
   private rpSeed = -1;
+  /**
+   * Volltreffer/Selbsttreffer im Bild-im-Bild (replay.ts): Ringpuffer des TV-Bilds; pro Schuss im Rundlauf
+   * Schaden und K.O.s – beim nächsten Zug läuft der Moment in der Ecke nochmal, das Spiel geht darunter weiter.
+   */
+  private pip: PipRecorder | null = null;
+  private pipAt = 0;
+  private shot: { shooter: string; fireAt: number; enemy: number; self: number; kos: number; selfKo: boolean; lastAt: number; victims: Set<string> } | null = null;
 
   constructor() {
     super('igel');
@@ -203,6 +211,9 @@ export class IgelScene extends Phaser.Scene {
     this.lastSay = 0;
     this.rp = null;
     this.rpSeed = -1;
+    this.shot = null;
+    this.pipAt = 0;
+    this.pip = new PipRecorder(this, { fps: 12, seconds: 9 });
 
     // Kameras: Hauptkamera für die Welt (Zoom/Schwenk, eigene Steuerung in applyView()), HUD-Kamera fix darüber.
     // Alles, was neu in die Szene kommt, sieht die HUD-Kamera nicht – außer beim HUD-Aufbau.
@@ -461,6 +472,7 @@ export class IgelScene extends Phaser.Scene {
         this.hogs.set(h.id, v);
       }
       if (h.state !== v.state) {
+        if (h.state !== 'ok' && v.state === 'ok') this.noteKo(h.owner);
         if (h.state === 'dead') {
           v.spr.setTexture(ensureTex(this, 'igel_grave', gravestone)).setAngle(0).setFlipX(false);
           v.held.setVisible(false);
@@ -507,6 +519,7 @@ export class IgelScene extends Phaser.Scene {
       if (f.seq <= this.lastFx) continue;
       this.lastFx = f.seq;
       this.playFx(f);
+      this.noteFx(st, f);
     }
 
     this.syncObjs(st);
@@ -534,10 +547,13 @@ export class IgelScene extends Phaser.Scene {
     }
     if (this.rp && st.sub !== 'replay') this.stopReplay();
 
+    // Neuer Zug: war der letzte Schuss ein Volltreffer/Selbsttreffer? → Bild im Bild
+    if (st.sub !== this.lastSub && (st.sub === 'aim' || st.sub === 'replay' || st.sub === 'over')) this.shotDone(st);
+
     // Phasenwechsel im Simultan-Modus
     if (st.sub !== this.lastSub) {
       if (st.sub === 'aimAll') {
-        this.showBanner('ALLE ZIELEN!', `${Math.round(st.endsIn / 1000)} Sekunden – dann fliegt alles!`, 1500);
+        this.showBanner('ALLE ZIELEN!', `⏱ ${Math.round(st.endsIn / 1000)} s · dann 🚀 alles!`, 1500);
         sfx('whistle');
       } else if (st.sub === 'flightAll') {
         this.showBanner('FEUER!', '', 900);
@@ -550,7 +566,7 @@ export class IgelScene extends Phaser.Scene {
     if (st.sub === 'countdown') {
       this.banner.setText('WASCHBÄR-BANDE!');
       const sq = st.squads ? `${st.squads.map((s) => s.name).join(' · ')}  –  ` : '';
-      this.bannerSub.setText(`${sq}${st.simul ? 'ALLE GLEICHZEITIG  –  ' : ''}Los geht's in ${Math.max(1, Math.ceil(st.endsIn / 1000))} ...`);
+      this.bannerSub.setText(`${sq}${st.simul ? '👥 ALLE GLEICHZEITIG  –  ' : ''}⏱ ${Math.max(1, Math.ceil(st.endsIn / 1000))} …`);
     } else if (this.rp) {
       this.banner.setText('');
       this.bannerSub.setText('');
@@ -559,13 +575,83 @@ export class IgelScene extends Phaser.Scene {
       const squadWin = st.squads ? st.squads.filter((s) => s.members.some((m) => winners.includes(m))) : null;
       const n = squadWin ? squadWin.length : winners.length;
       this.banner.setText(n === 1 ? 'SIEG!' : n === 0 ? 'ALLE NASS!' : 'ZEIT UM!');
-      this.bannerSub.setText(n === 1 ? `${squadWin ? `Team ${squadWin[0].name}` : (playerById(winners[0])?.name ?? '?')} beherrscht den Campingplatz` : '');
+      this.bannerSub.setText(n === 1 ? `🏆 ${squadWin ? `Team ${squadWin[0].name}` : (playerById(winners[0])?.name ?? '?')} · 🏕️` : '');
     } else if (!this.banner.getData('fx')) {
       this.banner.setText('');
       this.bannerSub.setText('');
     }
 
     this.renderHud(st);
+  }
+
+  // ---------------------------------------------------------------- Volltreffer im Bild-im-Bild
+
+  /** Schuss mitzählen (nur Rundlauf – dort ist klar, wer geschossen hat) */
+  private noteFx(st: IgelState, f: IgelFx) {
+    if (st.simul) return;
+    if (f.type === 'fire' && st.active) {
+      if (!this.shot || this.shot.shooter !== st.active) this.shot = { shooter: st.active, fireAt: performance.now(), enemy: 0, self: 0, kos: 0, selfKo: false, lastAt: 0, victims: new Set() };
+      return;
+    }
+    const shot = this.shot;
+    if (!shot || f.type !== 'dmg' || f.hog === undefined || !f.text?.startsWith('-')) return;
+    const n = Number(f.text.slice(1)) || 0;
+    const owner = st.hogs.find((h) => h.id === f.hog)?.owner;
+    if (!owner) return;
+    if (owner === shot.shooter) shot.self += n;
+    else if (!sameSide(st, owner, shot.shooter)) {
+      shot.enemy += n;
+      shot.victims.add(owner);
+    }
+    shot.lastAt = performance.now();
+  }
+
+  /** Waschbär K.O. oder ertrunken – zählt zum laufenden Schuss */
+  private noteKo(owner: string) {
+    const shot = this.shot;
+    if (!shot) return;
+    if (owner === shot.shooter) shot.selfKo = true;
+    else {
+      shot.kos += 1;
+      shot.victims.add(owner);
+    }
+    shot.lastAt = performance.now();
+  }
+
+  /** Zug vorbei: großer Treffer oder Eigentor → die letzten Sekunden klein in der Ecke wiederholen */
+  private shotDone(st: IgelState) {
+    const shot = this.shot;
+    this.shot = null;
+    if (!shot || !this.pip || !shot.lastAt || st.sub !== 'aim') return;
+    const selfHit = shot.self >= 20 || shot.selfKo;
+    const full = shot.enemy >= 50 || shot.kos > 0;
+    if (!selfHit && !full) return;
+    // Nicht jeden Zug: ohne K.O. höchstens alle 25 s ein Fenster
+    if (!shot.kos && !shot.selfKo && performance.now() - this.pipAt < 25_000) return;
+    this.pipAt = performance.now();
+    const name = tagName(playerById(shot.shooter)?.name ?? '?');
+    const victims = [...shot.victims].map((id) => tagName(playerById(id)?.name ?? '?'));
+    const list = victims.length > 2 ? `${victims.slice(0, 2).join(', ')} & Co.` : victims.join(' und ');
+    const before = Math.min(4500, Math.max(1800, shot.lastAt - shot.fireAt + 900));
+    const funny = selfHit && (shot.self >= shot.enemy || shot.selfKo);
+    // Fenster unten in der Ecke, die vom Waschbären am Zug weiter weg ist (der zielt ja gerade)
+    const act = st.activeHog !== null ? st.hogs.find((h) => h.id === st.activeHog) : undefined;
+    const cam = this.cameras.main;
+    const sx = act ? (act.x - cam.worldView.x) * cam.zoom : 0;
+    pipReplay(this.pip, {
+      kind: 'igel',
+      moment: shot.lastAt,
+      before,
+      after: 1300,
+      corner: act && sx < IGEL.W / 2 ? 'br' : 'bl',
+      // Mitte des Bilds (ohne HUD-Leisten oben/unten): die Kamera folgt dem Geschoss, der Treffer liegt dort
+      crop: { x: 72, y: 40, w: 336, h: 189 },
+      title: funny ? (shot.selfKo ? 'SELBST VERSENKT!' : 'SELBSTTREFFER!') : shot.kos > 1 ? 'DOPPEL-K.O.!' : shot.kos ? 'VOLLTREFFER – K.O.!' : 'VOLLTREFFER!',
+      color: funny ? '#ff8a7a' : undefined,
+      sub: funny ? `💥 ${name} → ${name}${shot.self ? ` (−${shot.self})` : ''}` : `🎯 ${name} → ${list}${shot.enemy ? ` (−${shot.enemy})` : ''}`,
+      say: funny ? `Das tat weh – ${spokenName(name)} hat sich selbst erwischt!` : undefined,
+      score: funny ? 52 + Math.min(25, shot.self / 2) + (shot.selfKo ? 12 : 0) : 40 + Math.min(30, shot.enemy / 3) + shot.kos * 12,
+    });
   }
 
   /** Mausefallen, Gaskartuschen und Picknickkörbe (an Luftballons, solange sie schweben) */
@@ -768,7 +854,7 @@ export class IgelScene extends Phaser.Scene {
         break;
       case 'holy':
         sfx('fanfare');
-        this.showBanner('HALLELUJA!', 'Die Heilige Mülltonne fliegt ...', 1600);
+        this.showBanner('HALLELUJA!', '🗑️ Die Heilige Mülltonne …', 1600);
         this.juice.burst(f.x, f.y, 'spark', 16);
         break;
       case 'shot': {
@@ -1358,7 +1444,7 @@ export class IgelScene extends Phaser.Scene {
       const name = st.active ? (playerById(st.active)?.name ?? '?') : '?';
       const ahs = st.hogs[st.activeHog!];
       // Team-Modus: wer schon raus ist, steuert den Igel eines Mitspielers
-      const sub = ahs && st.active && ahs.owner !== st.active ? `mit ${playerById(ahs.owner)?.name ?? '?'}s Waschbär` : '';
+      const sub = ahs && st.active && ahs.owner !== st.active ? `🦝 von ${playerById(ahs.owner)?.name ?? '?'}` : '';
       this.showBanner(`${name} ist dran`, sub, 1400);
       sfx('select');
     }

@@ -160,8 +160,8 @@ export class PixelGame implements MiniGame {
     this.ctx.onChange();
     const best = this.best;
     const subtitle = best
-      ? `Publikumsliebling: ${this.ctx.nameOf(best.by)} mit „${best.prompt}“ (${best.votes} ${best.votes === 1 ? 'Stimme' : 'Stimmen'})`
-      : 'Keine Stimmen – die Galerie bleibt geheimnisvoll.';
+      ? `❤️ ${this.ctx.nameOf(best.by)} · „${best.prompt}“ · 🗳️ ${best.votes}`
+      : '🖼️ Keine Stimmen – die Galerie schweigt';
     this.timers.later(600, () =>
       this.ctx.finish({
         groups: groupByScore(this.ids, (id) => s.points[id] ?? 0),

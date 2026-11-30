@@ -319,7 +319,8 @@ console.log('Platzierung nach Ausscheiden, dann Rumpf:');
   t.run(UBOOT.END_MS + 100);
   const g = t.results[0]?.groups ?? [];
   check(JSON.stringify(g) === JSON.stringify([['a'], ['d'], ['b'], ['c']]), `Reihenfolge a (2 Rumpf), d (1), b, c: ${JSON.stringify(g)}`);
-  check(/überlebt 2\/2/.test(t.results[0]?.details.a ?? '') && /gesunken/.test(t.results[0]?.details.c ?? ''), `Details: „${t.results[0]?.details.a}“ / „${t.results[0]?.details.c}“`);
+  // Details als Symbol + Zahl: ❤ Rumpf übrig bzw. 💀 gesunken
+  check(/^❤2\/2/.test(t.results[0]?.details.a ?? '') && /^💀/.test(t.results[0]?.details.c ?? ''), `Details: „${t.results[0]?.details.a}“ / „${t.results[0]?.details.c}“`);
   t.game.dispose();
 }
 

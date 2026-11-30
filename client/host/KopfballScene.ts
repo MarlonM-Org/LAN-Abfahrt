@@ -6,6 +6,7 @@ import { kopfBall, kopfBody, kopfGoal, kopfHoop, kopfHudPix, kopfLeg, kopfLines,
 import { bus, getState, playerById } from './store';
 import { ensurePortrait } from './textures';
 import { pcol } from './playerColor';
+import { addSymbol, teamSymbol } from './farbsicht';
 import { Countdown, GOLD, backPlate, ensureTex, ink, tagName, txt } from './ui';
 import { Juice } from './juice';
 import { SnapBuffer, lerpJump } from './interp';
@@ -187,6 +188,7 @@ export class KopfballScene extends Phaser.Scene {
     const marker = this.add.image(0, -KB.HEAD_Y - KB.HEAD_R - 12, ensureTex(this, 'kb_marker', kopfMarker)).setTint(pcol(id).num);
     const name = txt(this, 0, -KB.HEAD_Y - KB.HEAD_R - 22, tagName(pl.name), { size: 8, color: pcol(id).hex }).setScale(0.6);
     const root = this.add.container(p.x, p.y, [body, leg, head, marker, name]).setDepth(p.t === 'A' ? 300 : 290);
+    addSymbol(root, this, id, -name.displayWidth / 2 - 4, name.y + 2.5, 6);
     const shadow = this.add.ellipse(p.x, KB.GROUND + 1, 22, 5, 0x000000, 0.25).setStrokeStyle(1, TEAM_INFO[p.t].colorNum, 0.9).setDepth(45);
     const f: Fig = { root, body, leg, head, marker, name, shadow, team: p.t, x: p.x, y: p.y, air: p.air, ks: p.ks, kickT: -1e9, h: p.h };
     this.figs.set(id, f);
@@ -349,11 +351,12 @@ export class KopfballScene extends Phaser.Scene {
     const korb = st.mode === 'korb';
     if (st.sub === 'countdown') {
       this.banner.setText('3');
-      this.sub.setText(`${this.kickLine(st)}\nBis ${st.target} ${KB_WORDS[st.mode].target} oder ${fmtClock(st.clock)} min${korb ? '\nWurf aus der eigenen Hälfte: 3 Punkte' : ''}`);
+      // Text-Diät: Ziel und Zeit als Symbol + Zahl
+      this.sub.setText(`${this.kickLine(st)}\n🏆 ${st.target} ${KB_WORDS[st.mode].target} · ⏱ ${fmtClock(st.clock)} min${korb ? '\n🏀 aus eigener Hälfte = 3' : ''}`);
       say(`${KB_WORDS[st.mode].kick} für ${TEAM_INFO[st.kick].name}`, { rate: 1.25 });
     } else if (st.sub === 'kickoff') {
       this.banner.setText(st.overtime ? (korb ? 'GOLDEN BASKET' : 'GOLDEN GOAL') : KB_WORDS[st.mode].kick.toUpperCase()).setColor(st.overtime ? '#ff9a6a' : GOLD);
-      this.sub.setText(`${TEAM_INFO[st.kick].name}${st.overtime ? ' · der nächste Treffer gewinnt!' : ''}${st.practice ? '\nAufwärmen – nichts zählt' : ''}`);
+      this.sub.setText(`${TEAM_INFO[st.kick].name}${st.overtime ? ' · ⚡ nächster Treffer' : ''}${st.practice ? '\nAufwärmen – nichts zählt' : ''}`);
       sfx('whistle', { vol: 0.5 });
       if (st.overtime) {
         say(korb ? 'Golden Basket! Der nächste Korb gewinnt.' : 'Golden Goal! Das nächste Tor gewinnt.');
@@ -457,6 +460,8 @@ export class KopfballScene extends Phaser.Scene {
       const left = t === 'A';
       this.hud.add(this.add.rectangle(left ? 8 : 472, 5, 4, 22, info.colorNum).setOrigin(left ? 0 : 1, 0).setStrokeStyle(1, 0x070912));
       this.hud.add(ink(this, left ? 16 : 464, 21, info.name.toUpperCase(), { origin: [left ? 0 : 1, 0], color: hi.text }));
+      const ts = teamSymbol(this, t, left ? 10 : 470, 10, 8);
+      if (ts) this.hud.add(ts);
       mine.forEach((id, i) => {
         const pl = playerById(id);
         if (!pl) return;
@@ -465,6 +470,7 @@ export class KopfballScene extends Phaser.Scene {
         const alpha = p.out ? 0.25 : p.off ? 0.5 : 1;
         this.hud.add(this.add.rectangle(cx, 3, 16, 15, pcol(id).num).setOrigin(0.5, 0).setAlpha(alpha));
         this.hud.add(this.add.image(cx, 3, ensurePortrait(this, pl.look)).setOrigin(0.5, 0).setAlpha(alpha));
+        addSymbol(this.hud, this, id, cx + 7, 15);
       });
       // Anstoß bzw. Einwurf: kleiner Ball neben dem Team
       if (st.kick === t && (st.sub === 'countdown' || st.sub === 'kickoff' || st.hold)) {

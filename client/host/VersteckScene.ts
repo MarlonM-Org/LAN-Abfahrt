@@ -9,8 +9,9 @@ import { Pix } from '../art/pix';
 import { hideProp, hidePropKey } from '../art/hideprops';
 import { bus, getState, playerById } from './store';
 import { figure, playAvatar } from './textures';
-import { GREEN_INK, INK, RED_INK, background, ensureTex, ink, nameTag, panel, txt } from './ui';
+import { GREEN_INK, INK, RED_INK, background, ensureTex, fitText, ink, nameTag, panel, txt } from './ui';
 import { sfx } from './sfx';
+import { factChips } from './hinweis';
 
 // ------------------------------------------------------------------ Haus malen
 
@@ -364,20 +365,18 @@ export class VersteckScene extends Phaser.Scene {
       const h = m.round === 1 ? 168 : 120;
       const y = 135 - h / 2 + 10;
       this.overlay.add(panel(this, 60, y, 360, h));
-      this.overlay.add(ink(this, WORLD.W / 2, y + 12, m.round === 1 ? 'Versteckspiel mit Möbeln' : `Runde ${m.round}`, { size: 16, color: RED_INK }));
+      // Langer Titel: lieber verkleinern als über den Rand laufen
+      this.overlay.add(fitText(ink(this, WORLD.W / 2, y + 12, m.round === 1 ? 'Versteckspiel mit Möbeln' : `Runde ${m.round}`, { size: 16, color: RED_INK }), 340));
       this.overlay.add(ink(this, WORLD.W / 2, y + 36, `Sucher: ${names(m.seekers)}`, { color: RED_INK, wrap: 330 }));
       m.seekers.forEach((id, i) => {
         const pl = playerById(id);
         if (pl) this.overlay.add(figure(this, pl.look, WORLD.W / 2 + (i - (m.seekers.length - 1) / 2) * 30, y + 84, 2));
       });
-      this.overlay.add(ink(this, WORLD.W / 2, y + 90, 'Alle anderen: verwandelt euch in Möbel!', { wrap: 330 }));
+      this.overlay.add(ink(this, WORLD.W / 2, y + 90, '🪴 Alle anderen: werdet Möbel!', { wrap: 330 }));
       if (m.round === 1) {
-        this.overlay.add(
-          ink(this, WORLD.W / 2, y + 112, 'Steht da, wo so ein Ding hingehört –\nund EINRASTEN, sonst wackelt ihr.\nPfeifen gibt Punkte, verrät aber den Raum.', {
-            color: '#7a5a3a',
-            wrap: 340,
-          }),
-        );
+        // Text-Diät: drei Symbol-Chips statt drei Sätzen
+        const facts = [['📍', 'passender Ort'], ['🔒', 'EINRASTEN'], ['😗', 'Pfeifen = Punkte, verrät dich']] as const;
+        this.overlay.add(factChips(this, facts, WORLD.W / 2, y + 120, { maxW: 340 }).objs);
       }
       return;
     }
@@ -392,7 +391,7 @@ export class VersteckScene extends Phaser.Scene {
       this.overlay.add(g);
       this.overlay.add(txt(this, r.x + r.w / 2, r.y + 12, 'AUGEN\nZU!', { color: C.gold }));
       const back = this.add.rectangle(WORLD.W / 2, 128, 420, 34, 0x2d1b12, 0.75);
-      const banner = txt(this, WORLD.W / 2, 116, `${names(m.seekers)}: Augen zu!\nAlle anderen: Versteckt euch!`, { color: C.gold, wrap: 400 });
+      const banner = txt(this, WORLD.W / 2, 116, `🙈 ${names(m.seekers)}: Augen zu!\n🪴 Alle anderen: verstecken!`, { color: C.gold, wrap: 400 });
       this.overlay.add([back, banner]);
       this.tweens.add({ targets: [back, banner], alpha: 0, delay: 3500, duration: 800 });
       return;

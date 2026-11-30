@@ -1,9 +1,10 @@
 import '@fontsource/press-start-2p/400.css';
-import type { GameLive, GameMeta, GameState, JoinResponse, MiniSnapshot, PrivateState } from '../../shared/types';
-import { type Screen, LS, app, el, kartViewPref, me, message, socket, store, toast } from './core';
+import type { GameMeta, JoinResponse, PhoneGameState, PhoneLive, PhoneMiniSnapshot, PrivateState } from '../../shared/types';
+import { type Screen, LS, app, el, kartViewPref, me, message, send, socket, store, toast } from './core';
 import { startTimeSync } from '../timesync';
 import { knownKind, watchServerVersion } from '../version';
 import { buildEdit, buildLobby } from './screens/lobby';
+import { buildLobbyWalk, lobbyTab } from './screens/lobbyWalk';
 import { pickBoard } from './screens/board';
 import { pickResults } from './screens/results';
 import { pickFlunky } from './screens/flunky';
@@ -59,6 +60,13 @@ import { pickWolfrunde } from './screens/wolfrunde';
 import { pickWerwars } from './screens/werwars';
 import { pickMaler } from './screens/maler';
 import { pickUboot } from './screens/uboot';
+import { pickAuktion } from './screens/auktion';
+import { pickDrache } from './screens/drache';
+import { pickStirn } from './screens/stirn';
+import { pickGeheimcode } from './screens/geheimcode';
+import { pickEntschaerfer } from './screens/entschaerfer';
+import { pickBlitz } from './screens/blitz';
+import { pickKartoffel } from './screens/kartoffel';
 import { pickIntro } from './screens/intro';
 import { WARM_PREFIX, pickWarmup, syncWarmup } from './warmup';
 import { buildKicked, initVipPlayersButton } from './players';
@@ -66,11 +74,17 @@ import { initVipMenu } from './vipMenu';
 import { onRotate, syncOrientation } from './orientation';
 import { attachSpectator } from './spectator';
 import { initZoomGuard, setInGame } from './zoom';
+import { initButtonHaptics } from './haptic';
 import { pickFunk } from './screens/funk';
 import { pickKugel, pickSkisprung, pickTeppich } from './screens/balance';
 import { pickBand } from './screens/band';
+import { onboardingScreen } from './onboarding';
+import { remapSnapshotColors } from '../../shared/farbsicht';
+import { ackState, deltaMemo, restoreLive, syncThrottle } from '../../shared/netdelta';
+import { syncPhoneColorMode } from './farbsicht';
 
 initZoomGuard();
+initButtonHaptics();
 
 let screenKey = '';
 let updater: (() => void) | null = null;
@@ -174,17 +188,30 @@ socket.on('private', (p: PrivateState) => {
 // Der Server schickt seltene Daten (meta) und den laufenden Zustand (state) getrennt –
 // die Screens lesen weiter alles aus store.state.
 let meta: GameMeta | null = null;
-let live: GameLive | null = null;
+let live: PhoneLive | null = null;
+/** Felder, die nur als Änderung kommen (Waschbär-Bande: Krater), wieder zusammensetzen – Lücke → Schlüsselbild (shared/netdelta.ts) */
+const delta = deltaMemo();
+const syncOk = syncThrottle();
 socket.on('meta', (m: GameMeta) => {
   meta = m;
+  syncPhoneColorMode(m.colorMode);
   if (live) onState({ ...m, ...live });
 });
-socket.on('state', (l: GameLive) => {
+socket.on('state', (l: PhoneLive) => {
+  // Flusskontrolle (Ticket 6): sofort bestätigen – nach einem Funkloch schickt der Server dann nur den neuesten Stand
+  ackState(socket, l);
+  if (restoreLive(delta, l) && store.joined && syncOk()) send('sync');
+  remapSnapshotColors(l.mini);
   live = l;
   if (meta) onState({ ...meta, ...l });
 });
+// Farbsicht gewechselt (TV-Modus oder eigene Wahl): Screen in den neuen Farben neu bauen
+window.addEventListener('farbsicht', () => {
+  screenKey = '';
+  render();
+});
 
-function onState(s: GameState) {
+function onState(s: PhoneGameState) {
   const prevKey = timerKey(store.state);
   store.state = s;
   const key = timerKey(s);
@@ -207,7 +234,7 @@ function onState(s: GameState) {
 }
 
 /** Countdown nur neu setzen, wenn sich die Spielphase ändert (oder eine neue Instanz startet: Aufwärmrunde → Spiel) */
-function timerKey(s: GameState | null) {
+function timerKey(s: PhoneGameState | null) {
   if (!s?.mini) return '';
   const st = s.mini.state as unknown as Record<string, unknown>;
   return `${s.miniSeq ?? 0}-${s.mini.kind}-${st.sub}-${st.round ?? ''}-${st.phaseNo ?? ''}`;
@@ -279,7 +306,12 @@ function pickScreen(): Screen {
 
   switch (s.phase) {
     case 'lobby':
-      return [`lobby-${vip}-${s.mode}-${s.mode === 'arcade' && s.arcadeVote ? 'vote' : ''}`, () => buildLobby(vip, () => ((store.editing = true), render()))];
+      // Erster Beitritt dieses Handys: erst die kurze Handy-Übung (onboarding.ts), sonst das Lobby-Menü
+      const ob = onboardingScreen();
+      if (ob) return ob;
+      // Arcade: Reiter „🕹️ Laufen“ – eigene Figur in der Halle am TV (vor einem Automaten stehen = Stimme)
+      if (lobbyTab(vip) === 'walk') return [`lobby-walk-${vip}`, () => buildLobbyWalk(vip, render)];
+      return [`lobby-${vip}-${s.mode}-${s.mode === 'arcade' && s.arcadeVote ? 'vote' : ''}`, () => buildLobby(vip, () => ((store.editing = true), render()), render)];
     case 'board':
       return s.board ? withPrefix('b', pickBoard(s.board)) : ['wait', message('Warte ...')];
     case 'results':
@@ -310,7 +342,7 @@ function pickScreen(): Screen {
 }
 
 /** Screen des laufenden Minispiels (auch für das Übungsspiel der Aufwärmrunde) */
-function pickMini(m: MiniSnapshot, vip: boolean): Screen {
+function pickMini(m: PhoneMiniSnapshot, vip: boolean): Screen {
   switch (m.kind) {
     case 'flunky':
       return pickFlunky(m.state);
@@ -439,6 +471,20 @@ function pickMini(m: MiniSnapshot, vip: boolean): Screen {
       return pickMaler(m.state);
     case 'uboot':
       return pickUboot(m.state);
+    case 'auktion':
+      return pickAuktion(m.state, vip);
+    case 'drache':
+      return pickDrache(m.state);
+    case 'stirn':
+      return pickStirn(m.state, vip);
+    case 'geheimcode':
+      return pickGeheimcode(m.state);
+    case 'entschaerfer':
+      return pickEntschaerfer(m.state);
+    case 'blitz':
+      return pickBlitz(m.state);
+    case 'kartoffel':
+      return pickKartoffel(m.state);
   }
   return outdatedScreen();
 }

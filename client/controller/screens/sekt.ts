@@ -47,9 +47,9 @@ export function pickSekt(s: SektState): Screen {
     if (!motionPossible()) mode = 'touch';
     else return ['sk-ask', buildAsk];
   }
-  if (s.sub === 'intro') return [`sk-intro-${mode}`, () => buildIntro(mode!)];
+  if (s.sub === 'intro') return [`sk-intro-${mode}`, () => buildIntro(mode!, s.rounds)];
   if (s.sub === 'show') return [`sk-show-${s.round}`, () => buildShow(s.round)];
-  return [`sk-play-${s.round}-${mode}`, () => buildPlay(s.round, mode!)];
+  return [`sk-play-${s.round}-${mode}`, () => buildPlay(s.round, mode!, s.rounds)];
 }
 
 function buildInfo(title: string, sub: string) {
@@ -169,7 +169,8 @@ function shakeSource(root: HTMLElement, m: Mode, pad: HTMLElement | null, onLeve
 
 // ------------------------------------------------------------------ Intro
 
-function buildIntro(m: Mode) {
+/** `rounds`: Durchgänge (Kurzform vom Spielbrett: einer) */
+function buildIntro(m: Mode, rounds = SEKT.ROUNDS) {
   const root = el(`
     <div class="sk sk-introbox">
       <h2>Gleich wird geschüttelt!</h2>
@@ -179,7 +180,7 @@ function buildIntro(m: Mode) {
         <li><b>Loslassen = PLOPP!</b> Mehr Druck = weiter. Zu lange im <span class="sk-r">Roten</span> = PENG, 0 m.</li>
       </ol>
       ${m === 'motion' ? '<div class="sk-test"><span>Test: schüttel mal!</span><div class="sk-meter"><i></i></div></div>' : ''}
-      <p class="sk-hint">${SEKT.ROUNDS} Durchgänge – der beste Wurf zählt.</p>
+      <p class="sk-hint">${rounds > 1 ? `${rounds} Durchgänge – der beste Wurf zählt.` : 'Blitz-Runde: ein Wurf entscheidet!'}</p>
     </div>
   `);
   app.append(root);
@@ -196,10 +197,10 @@ function buildIntro(m: Mode) {
 
 // ------------------------------------------------------------------ Durchgang
 
-function buildPlay(round: number, m: Mode) {
+function buildPlay(round: number, m: Mode, rounds = SEKT.ROUNDS) {
   const root = el(`
     <div class="sk sk-${m}">
-      <div class="sk-top"><span>Durchgang ${round}/${SEKT.ROUNDS}</span><span class="sk-best"></span><span class="sk-time"></span></div>
+      <div class="sk-top"><span>${rounds > 1 ? `Durchgang ${round}/${rounds}` : 'Blitz-Runde'}</span><span class="sk-best"></span><span class="sk-time"></span></div>
       <div class="sk-call"></div>
       <div class="sk-mid">
         <div class="sk-gauge"><i class="sk-red"></i><i class="sk-fill"></i><i class="sk-edge"></i><b class="sk-pct"></b></div>

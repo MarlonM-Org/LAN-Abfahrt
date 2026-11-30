@@ -1,4 +1,4 @@
-import type { MiniSnapshot } from '../shared/types';
+import type { MiniSnapshot, PhoneMiniSnapshot, PrivateState } from '../shared/types';
 import {
   CANDY_KINDS,
   SOURCE_TILES,
@@ -8,6 +8,7 @@ import {
   type SuessCandy,
   type SuessEvent,
   type SuessOutcome,
+  type SuessPhone,
   type SuessState,
   type SuessStats,
   boxFree,
@@ -211,10 +212,10 @@ export class SuessGame implements MiniGame {
         ),
         subtitle:
           thiefWins === this.history.length
-            ? 'Die Naschkatzen haben jede Runde die Minibar leergeräumt!'
+            ? `🍬 Naschkatzen ${thiefWins}:0 – Minibar leer!`
             : guardWins === this.history.length
-              ? 'Die Wächter haben jede Runde die Süßigkeiten gerettet!'
-              : `Naschkatzen ${thiefWins} : ${guardWins} Wächter`,
+              ? `🚨 Wächter ${guardWins}:0 – alles gerettet!`
+              : `🍬 Naschkatzen ${thiefWins} : ${guardWins} Wächter 🚨`,
       }),
     );
   }
@@ -404,6 +405,50 @@ export class SuessGame implements MiniGame {
   }
 
   // ---------------------------------------------------------------- Zustand
+
+  /**
+   * Handy: Phase, Uhr, Fortschritt, Wächter-Positionen („Wächter in der Nähe!“), dickste Beute (Hinweis der Wächter),
+   * Punkte (Zuschauer-Leiste) – Süßigkeiten, Ereignisse und Naschkatzen zeigt nur der TV (Lasttest-Ticket 3)
+   */
+  phoneSnapshot(): PhoneMiniSnapshot {
+    const now = Date.now();
+    const r1 = (v: number) => Math.round(v * 10) / 10;
+    let fat: SuessPhone['fat'] = null;
+    for (const [id, t] of this.thieves) {
+      if (t.state !== 'run' || t.carry <= 0 || inStash(t.x, t.y)) continue;
+      if (!fat || t.carry > fat.carry) fat = { id, carry: t.carry, x: r1(t.x), y: r1(t.y) };
+    }
+    return {
+      kind: 'suess',
+      state: {
+        sub: this.sub,
+        endsIn: Math.max(0, this.deadline - now),
+        round: this.round,
+        rounds: this.rounds,
+        target: this.target,
+        total: this.total,
+        guards: Object.fromEntries([...this.guards.entries()].map(([id, g]) => [id, { x: r1(g.x), y: r1(g.y) }])),
+        fat,
+        points: this.points,
+        outcome: this.outcome,
+      },
+    };
+  }
+
+  /** Eigene Rolle und Werte fürs Handy (Beute, Tempo, Sprint, Statistik) */
+  privateFor(id: string): PrivateState {
+    const now = Date.now();
+    const r1 = (v: number) => Math.round(v * 10) / 10;
+    const stats = this.stats[id] ?? { delivered: 0, caught: 0, catches: 0 };
+    const t = this.thieves.get(id);
+    if (t) {
+      const thief = { x: r1(t.x), y: r1(t.y), carry: t.carry, state: t.state, respawnIn: t.state === 'out' ? Math.max(0, t.respawnAt - now) : 0, safe: inStash(t.x, t.y) };
+      return { kind: 'suess', state: { role: 'thief', thief, stats } };
+    }
+    const g = this.guards.get(id);
+    if (g) return { kind: 'suess', state: { role: 'guard', guard: { sprinting: now < g.sprintUntil, sprintLeft: Math.max(0, g.sprintReady - now) }, stats } };
+    return null;
+  }
 
   snapshot(): MiniSnapshot {
     const now = Date.now();

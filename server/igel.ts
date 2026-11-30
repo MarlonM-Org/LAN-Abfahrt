@@ -1,4 +1,4 @@
-import type { IgelAim, IgelFx, IgelHog, IgelObj, IgelOp, IgelProjType, IgelRecFrame, IgelReplay, IgelSquad, IgelState, IgelThemeId, IgelWeapon, MiniSnapshot, SkipInfo } from '../shared/types';
+import type { IgelAim, IgelFx, IgelHog, IgelObj, IgelOp, IgelPhone, IgelProjType, IgelRecFrame, IgelReplay, IgelSquad, IgelState, IgelThemeId, IgelWeapon, MiniSnapshot, PhoneMiniSnapshot, PrivateState, SkipInfo } from '../shared/types';
 import { possessive } from '../shared/players';
 import {
   AIRSTRIKE,
@@ -36,6 +36,8 @@ import {
   igelSuddenMs,
   igelTurnMs,
   igelWidth,
+  IGEL_KURZ,
+  igelKurzWidth,
   isSolid,
   isTool,
   launch,
@@ -54,9 +56,16 @@ import {
   themeWind,
   windFactor,
 } from '../shared/igel';
-import { type MiniCtx, type MiniGame, Timers, asRecord, groupByScore, shuffle } from './minigame';
+import { type MiniCtx, type MiniGame, type SnapOpts, Timers, asRecord, groupByScore, shuffle } from './minigame';
+import { FxWindow } from './fxwindow';
 
 const TICK_MS = 50;
+/**
+ * Netz (Lasttest, Ticket 2): Krater-Operationen stehen so lange im Stand (danach nur noch im Schlüsselbild),
+ * die Aufnahme „Schuss des Abends“ so lange ab Beginn der Phase `replay`, ein angefordertes Schlüsselbild so lange.
+ * Zusammengesetzt wird am Empfänger (`restoreLive()` in shared/netdelta.ts).
+ */
+const NET = { OPS_WINDOW_MS: 1500, BEST_MS: 600, KEY_MS: 300 };
 const STEPS = Math.round(TICK_MS / 1000 / IGEL.DT);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -149,6 +158,13 @@ export class IgelGame implements MiniGame {
   private w: number;
   private mask: Mask;
   private ops: IgelOp[] = [];
+  /** Serverzeit jeder Operation (gleiche Indizes wie `ops`) – für das Fenster im Stand */
+  private opsAt: number[] = [];
+  /** Bis dahin tragen die Stände alle Operationen (Schlüsselbild auf Anfrage) */
+  private keyUntil = 0;
+  private keyReq = 0;
+  /** Beginn der Phase `replay` (die Aufnahme geht nur in den ersten Ständen mit) */
+  private replayAt = 0;
   private water: number = IGEL.WATER_Y;
   private wind = 0;
   /** Spieler in Zugreihenfolge (Anzeige) */
@@ -182,6 +198,8 @@ export class IgelGame implements MiniGame {
   private projSeq = 0;
   private fx: IgelFx[] = [];
   private fxSeq = 0;
+  /** Im Stand nur die Effekte der letzten Sekunde (Ticket 4) */
+  private fxWin = new FxWindow();
   private startedAt = Date.now();
   private suddenDeath = false;
   private damage: Record<string, number> = {};
@@ -219,7 +237,9 @@ export class IgelGame implements MiniGame {
     const n = ids.length;
     // Zum Testen mit wenigen Spielern: IGEL_W=960 npm run dev
     const forcedW = Number(process.env.IGEL_W);
-    this.w = forcedW ? clamp(Math.round(forcedW / 40) * 40, IGEL.W, IGEL.W_MAX) : igelWidth(n);
+    // Kurzform vom Spielbrett: kleinere Insel, 1 Waschbär, 60 LP, früheres Hochwasser, kürzeres Höchstlimit
+    const kurz = !!ctx.kurz;
+    this.w = forcedW ? clamp(Math.round(forcedW / 40) * 40, IGEL.W, IGEL.W_MAX) : kurz ? igelKurzWidth(n) : igelWidth(n);
     this.mask = genTerrain(this.seed, this.w);
     /** Mengen (Kartuschen, Minen, Kisten) wachsen mit der Inselbreite */
     const area = this.w / IGEL.W;
@@ -245,13 +265,13 @@ export class IgelGame implements MiniGame {
     }
     this.turnMs = this.simul ? SIMUL.AIM_MS : igelTurnMs(n);
     // Simultan schießt jeder pro Runde – volle 100 HP, damit die Partie nicht nach 3 Runden vorbei ist
-    this.maxHp = this.simul ? IGEL.HP : igelMaxHp(n);
+    this.maxHp = kurz ? IGEL_KURZ.HP : this.simul ? IGEL.HP : igelMaxHp(n);
     // Zum Testen kürzer: IGEL_SUDDEN_MS=20000 npm run dev
-    this.suddenMs = Number(process.env.IGEL_SUDDEN_MS) || igelSuddenMs(n) * (this.theme === 'flut' ? 0.5 : 1);
+    this.suddenMs = Number(process.env.IGEL_SUDDEN_MS) || (kurz ? IGEL_KURZ.SUDDEN_MS : igelSuddenMs(n)) * (this.theme === 'flut' ? 0.5 : 1);
     if (this.theme === 'flut') this.water -= 10;
     // Startwind leicht, danach driftet er pro Zug
     this.wind = Math.round((Math.random() - 0.5) * 0.8 * 100) / 100;
-    const perPlayer = n <= 4 ? 2 : 1;
+    const perPlayer = n <= 4 && !kurz ? 2 : 1;
     for (const id of ids) {
       this.damage[id] = 0;
       this.hogPtr[id] = 0;
@@ -499,7 +519,7 @@ export class IgelGame implements MiniGame {
       }
     }
     const alive = this.sides.filter((s) => this.sideAlive(s));
-    if (alive.length <= 1 || now - this.startedAt >= IGEL.HARD_CAP_MS) return this.end();
+    if (alive.length <= 1 || now - this.startedAt >= (this.ctx.kurz ? IGEL_KURZ.HARD_CAP_MS : IGEL.HARD_CAP_MS)) return this.end();
     this.nextCycle();
   }
 
@@ -841,7 +861,7 @@ export class IgelGame implements MiniGame {
 
   private explodeAt(x: number, y: number, r: number, maxDmg: number, owner: string | null) {
     carve(this.mask, x, y, r);
-    this.ops.push([Math.round(x), Math.round(y), r, 'carve']);
+    this.pushOp([Math.round(x), Math.round(y), r, 'carve']);
     this.addFx({ type: 'boom', x, y, r });
     const now = Date.now();
     for (const h of this.hogs) {
@@ -988,12 +1008,28 @@ export class IgelGame implements MiniGame {
     if (!this.simul && h.id === this.activeHog && this.sub === 'aim') this.toSettle();
   }
 
+  /** Terrain-Operation merken (die Maske ist schon geändert) */
+  private pushOp(op: IgelOp) {
+    this.ops.push(op);
+    this.opsAt.push(Date.now());
+  }
+
+  /** Die nächsten Stände tragen alle Krater (Empfänger mit Lücke, siehe shared/netdelta.ts) */
+  private keyframe() {
+    const now = Date.now();
+    if (now - this.keyReq < NET.KEY_MS) return;
+    this.keyReq = now;
+    this.keyUntil = now + NET.KEY_MS;
+    this.ctx.onChange();
+  }
+
   private addFx(f: Omit<IgelFx, 'seq'>) {
     const fx: IgelFx = { ...f, x: Math.round(f.x), y: Math.round(f.y), seq: ++this.fxSeq };
     if (f.x2 !== undefined) fx.x2 = Math.round(f.x2);
     if (f.y2 !== undefined) fx.y2 = Math.round(f.y2);
     this.fx.push(fx);
     if (this.fx.length > 40) this.fx.shift();
+    this.fxWin.stamp(fx.seq);
     if (this.rec && this.rec.fx.length < 160 && fx.type !== 'taunt' && fx.type !== 'quip' && fx.type !== 'water') this.rec.fx.push({ ...fx, t: Date.now() });
     this.dirty = true;
   }
@@ -1002,6 +1038,8 @@ export class IgelGame implements MiniGame {
 
   input(id: string, action: string, payload: unknown) {
     if (action === 'taunt') return this.taunt(id, asRecord(payload));
+    // Handy/Bot mit Lücke in den Kratern → Schlüsselbild
+    if (action === 'sync') return this.keyframe();
     const pl = asRecord(payload);
     if (action === 'fuse') {
       const s = Math.round(Number(pl.s));
@@ -1213,7 +1251,7 @@ export class IgelGame implements MiniGame {
         if (!ops.length) return null;
         for (const op of ops) {
           applyOp(this.mask, op);
-          this.ops.push(op);
+          this.pushOp(op);
         }
         const last = ops[ops.length - 1];
         this.addFx({ type: 'pow', x: (ops[0][0] + last[0]) / 2, y: (ops[0][1] + last[1]) / 2 - 8, text: 'Brett!' });
@@ -1350,7 +1388,7 @@ export class IgelGame implements MiniGame {
         if (!ops.length) return;
         for (const op of ops) {
           applyOp(this.mask, op);
-          this.ops.push(op);
+          this.pushOp(op);
         }
         const last = ops[ops.length - 1];
         this.addFx({ type: 'dig', x: last[0], y: last[1] });
@@ -1581,19 +1619,20 @@ export class IgelGame implements MiniGame {
     const sideName = (side: string) => (this.squads ? `Team ${this.squads[Number(side.slice(1))].name}` : this.ctx.nameOf(side));
     const subtitle =
       alive.length === 1
-        ? `${sideName(alive[0])} beherrscht den Campingplatz!`
+        ? `🏆 ${sideName(alive[0])} beherrscht den Platz!`
         : alive.length === 0
-          ? 'Alle baden gegangen – Unentschieden!'
-          : 'Zeit um – die meisten Lebenspunkte gewinnen!';
+          ? '💦 Alle baden gegangen – unentschieden'
+          : '⏱ Zeit um – die meisten ❤ gewinnen';
     this.finishFn = () =>
       this.ctx.finish({
         groups: groupByScore(this.ids, score),
         details: Object.fromEntries(
           this.ids.map((id) => {
+            // TV-Zeile: ❤ Lebenspunkte bzw. 💀 raus · 💥 Schaden (Team dahinter, steht ganz am Handy)
             const side = this.sideOf(id);
-            const dmg = `${this.damage[id] ?? 0} Schaden`;
-            const team = this.squads ? `${sideName(side)} · ` : '';
-            return [id, outSide(side) ? `${team}ausgeschieden · ${dmg}` : `${team}${sideHp(side)} HP übrig · ${dmg}`];
+            const dmg = `💥${this.damage[id] ?? 0}`;
+            const team = this.squads ? ` · ${sideName(side)}` : '';
+            return [id, outSide(side) ? `💀 · ${dmg}${team}` : `❤${sideHp(side)} · ${dmg}${team}`];
           }),
         ),
         subtitle,
@@ -1601,6 +1640,7 @@ export class IgelGame implements MiniGame {
     if (this.best) {
       // Erst der „Schuss des Abends“ in Zeitlupe, dann das Ergebnis
       this.sub = 'replay';
+      this.replayAt = Date.now();
       this.ctx.onChange();
       this.timers.later(REPLAY.LEAD_MS + this.best.ms + REPLAY.TAIL_MS, () => this.toOver(2400));
     } else this.toOver(3200);
@@ -1613,27 +1653,99 @@ export class IgelGame implements MiniGame {
     this.timers.later(ms, () => this.finishFn?.());
   }
 
-  snapshot(): MiniSnapshot {
+  /**
+   * Krater im Stand: die der letzten `NET.OPS_WINDOW_MS` ab Index `opsFrom` – alle bei `full` (Neuankömmling) bzw.
+   * im angeforderten Schlüsselbild
+   */
+  private opsWire(now: number, full: boolean): { ops: IgelOp[]; opsFrom: number } {
+    if (full || now < this.keyUntil) return { ops: this.ops, opsFrom: 0 };
+    let i = this.ops.length;
+    while (i > 0 && now - this.opsAt[i - 1] <= NET.OPS_WINDOW_MS) i--;
+    return { ops: this.ops.slice(i), opsFrom: i };
+  }
+
+  /** Munition, Zünder und gewählte Waffe gehen nur ans eigene Handy – und nur, wenn sie sich ändern */
+  privateFor(id: string): PrivateState {
+    if (!this.ammo[id]) return null;
+    return { kind: 'igel', state: { weapon: this.weaponOf[id], fuse: this.fuseOf[id], ammo: this.ammo[id] } };
+  }
+
+  /** TV: „mir fehlen Krater bzw. die Aufnahme“ → Schlüsselbild (nur aus dem Heimnetz, siehe Room) */
+  hostInput(action: string) {
+    if (action === 'sync') this.keyframe();
+  }
+
+  /** Wer als Nächstes dran ist (Rundlauf) */
+  private nextUp(): string | null {
+    if (this.simul || this.sub === 'over') return null;
+    const nextIdx = this.nextSideFrom(this.sidePtr);
+    if (nextIdx < 0) return null;
+    const side = this.sides[nextIdx];
+    const members = this.membersOf(side);
+    const next = members[(this.memberPtr[side] ?? 0) % members.length];
+    return next !== this.active ? next : null;
+  }
+
+  private timed() {
+    return this.sub === 'aim' || this.sub === 'retreat' || this.sub === 'aimAll' || this.sub === 'retreatAll' || this.sub === 'countdown';
+  }
+
+  /**
+   * Handy: Minikarte (Terrain, Waschbären, Kisten, Geschosse), Zug, Teams, Wind, Hochwasser – ohne Effekte, Ziellinien,
+   * Schaden, Aufnahme (Lasttest-Ticket 3). Eigene Waffe/Munition kommen über privateFor().
+   */
+  phoneSnapshot(opts?: SnapOpts): PhoneMiniSnapshot {
     const now = Date.now();
-    let next: string | null = null;
-    if (!this.simul && this.sub !== 'over') {
-      const nextIdx = this.nextSideFrom(this.sidePtr);
-      if (nextIdx >= 0) {
-        const side = this.sides[nextIdx];
-        const members = this.membersOf(side);
-        next = members[(this.memberPtr[side] ?? 0) % members.length];
-      }
-    }
-    const timed = this.sub === 'aim' || this.sub === 'retreat' || this.sub === 'aimAll' || this.sub === 'retreatAll' || this.sub === 'countdown';
+    const full = !!opts?.full || now < this.keyUntil;
+    const r0 = Math.round;
     return {
       kind: 'igel',
       state: {
         sub: this.sub,
         simul: this.simul,
-        endsIn: timed ? Math.max(0, this.deadline - now) : 0,
+        endsIn: this.timed() ? Math.max(0, this.deadline - now) : 0,
         seed: this.seed,
         w: this.w,
-        ops: this.ops,
+        ...this.opsWire(now, full),
+        water: this.water,
+        wind: this.wind,
+        teams: this.teams,
+        squads: this.squads,
+        hogs: this.hogs.map((h) => {
+          const v: IgelPhone['hogs'][number] = { id: h.id, owner: h.owner, x: r0(h.x), y: r0(h.y), hp: h.hp, state: h.state };
+          if (h.anchor) v.rope = [r0(h.anchor.x), r0(h.anchor.y)];
+          if (h.chute) v.chute = true;
+          return v;
+        }),
+        objs: this.objs.map((o) => ({ type: o.type, x: r0(o.x), y: r0(o.y) })),
+        projs: this.projs.map((p) => ({ x: r0(p.x), y: r0(p.y) })),
+        turn: this.turn,
+        active: this.active,
+        activeHog: this.activeHog,
+        next: this.nextUp(),
+        weapon: this.active ? this.weaponOf[this.active] : 'bazooka',
+        locked: [...this.locked],
+        shotsLeft: this.shotsLeft,
+        suddenDeath: this.suddenDeath,
+        suddenIn: Math.max(0, this.startedAt + this.suddenMs - now),
+        maxHp: this.maxHp,
+        theme: this.theme,
+      },
+    };
+  }
+
+  snapshot(opts?: SnapOpts): MiniSnapshot {
+    const now = Date.now();
+    const full = !!opts?.full || now < this.keyUntil;
+    return {
+      kind: 'igel',
+      state: {
+        sub: this.sub,
+        simul: this.simul,
+        endsIn: this.timed() ? Math.max(0, this.deadline - now) : 0,
+        seed: this.seed,
+        w: this.w,
+        ...this.opsWire(now, full),
         water: this.water,
         wind: this.wind,
         teams: this.teams,
@@ -1654,17 +1766,16 @@ export class IgelGame implements MiniGame {
         turn: this.turn,
         active: this.active,
         activeHog: this.activeHog,
-        next: next !== this.active ? next : null,
+        next: this.nextUp(),
         weapon: this.active ? this.weaponOf[this.active] : 'bazooka',
-        weapons: this.weaponOf,
-        fuse: this.fuseOf,
-        ammo: this.ammo,
+        // TV: Waffe zu jeder Ziellinie (Alle gleichzeitig); die eigene Waffe kennt das Handy aus privateFor()
+        weapons: this.simul && this.sub === 'aimAll' ? Object.fromEntries(Object.keys(this.aims).map((id) => [id, this.weaponOf[id]])) : {},
         aim: this.aim,
         aims: this.aims,
         locked: [...this.locked],
         shotsLeft: this.shotsLeft,
         projs: this.projs.map((p) => ({ id: p.id, type: p.type, x: r1(p.x), y: r1(p.y), owner: p.owner })),
-        fx: this.fx,
+        fx: this.fxWin.recent(this.fx, now),
         suddenDeath: this.suddenDeath,
         suddenIn: Math.max(0, this.startedAt + this.suddenMs - now),
         maxHp: this.maxHp,
@@ -1674,7 +1785,8 @@ export class IgelGame implements MiniGame {
         theme: this.theme,
         grav: this.grav,
         windMul: this.windMul,
-        best: this.sub === 'replay' && this.best ? replayOf(this.best) : null,
+        // Die Aufnahme (bis ≈ 40 KB) nur in den ersten Ständen der Wiederholung – der TV hält sie fest (shared/netdelta.ts)
+        best: this.sub === 'replay' && this.best && (full || now - this.replayAt < NET.BEST_MS) ? replayOf(this.best) : null,
       },
     };
   }

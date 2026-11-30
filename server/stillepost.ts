@@ -228,7 +228,7 @@ export class StillepostGame implements MiniGame {
     this.ctx.onChange();
     const best = this.best;
     const subtitle = best
-      ? `Publikumsliebling: ${this.ctx.nameOf(best.by)} mit ${best.entry.kind === 'drawing' ? 'einem Kunstwerk' : `„${shorten(best.entry.text ?? '', 40)}“`}`
+      ? `❤️ ${this.ctx.nameOf(best.by)} · ${best.entry.kind === 'drawing' ? '🖍️ Kunstwerk' : `„${shorten(best.entry.text ?? '', 26)}“`}`
       : 'Hauptsache, es wurde gelacht!';
     this.timers.later(800, () =>
       this.ctx.finish({

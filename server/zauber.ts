@@ -198,10 +198,11 @@ export class ZauberGame implements MiniGame {
         details: Object.fromEntries(
           this.ids.map((id) => {
             const p = this.players.get(id)!;
-            return [id, `${p.wins} ${p.wins === 1 ? 'Sieg' : 'Siege'} · ${p.kills} K.O. · ${p.dmg} Schaden`];
+            // Ergebnis-Zeile am TV: 🏆 Rundensiege · 💀 K.O. · 💥 Schaden
+            return [id, `🏆${p.wins} · 💀${p.kills} · 💥${p.dmg}`];
           }),
         ),
-        subtitle: champ ? `${champ} ist Erzmagier der Zauber-Arena!` : 'Unentschieden in der Zauber-Arena!',
+        subtitle: champ ? `🏆 ${champ} – Erzmagier!` : '🤝 Unentschieden',
       }),
     );
   }

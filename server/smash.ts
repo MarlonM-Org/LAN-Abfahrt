@@ -1,4 +1,4 @@
-import type { MiniSnapshot, SmashAnim, SmashFighter, SmashFx, SmashProjectile, SmashState } from '../shared/types';
+import type { MiniSnapshot, PhoneMiniSnapshot, PrivateState, SmashAnim, SmashFighter, SmashFx, SmashPrivate, SmashProjectile, SmashState } from '../shared/types';
 import {
   ATTACKS,
   type AttackId,
@@ -34,6 +34,7 @@ import {
 } from '../shared/smash';
 import { type SmashMoveId, isSmashChar } from '../shared/smashChars';
 import { type MiniCtx, type MiniGame, Timers, asRecord, groupByScore, shuffle } from './minigame';
+import { FxWindow } from './fxwindow';
 import { FIGUREN, LAND_CANCEL, boxAt } from './smashFiguren';
 import { BetBook } from './spectator';
 
@@ -245,6 +246,8 @@ export class SmashGame implements MiniGame {
   private projectiles: Projectile[] = [];
   private fx: SmashFx[] = [];
   private fxSeq = 0;
+  /** Im Stand nur die Effekte der letzten Sekunde (Lasttest-Ticket 4, server/fxwindow.ts) */
+  private fxWin = new FxWindow();
   private nextId = 1;
   private sub: SmashState['sub'] = 'countdown';
   private deadline = Date.now() + SMASH.COUNTDOWN_MS;
@@ -1344,6 +1347,7 @@ export class SmashGame implements MiniGame {
   pushFx(type: SmashFx['type'], x: number, y: number, p: number, id?: string) {
     this.fx.push({ seq: ++this.fxSeq, type, x: r1(x), y: r1(y), p: Math.round(p * 100) / 100, ...(id ? { id } : {}) });
     if (this.fx.length > 16) this.fx.shift();
+    this.fxWin.stamp(this.fxSeq);
   }
 
   // ---------------------------------------------------------------- Ende
@@ -1371,18 +1375,19 @@ export class SmashGame implements MiniGame {
     this.winner = groups[0]?.length === 1 ? groups[0][0] : null;
     this.ctx.onChange();
     const timeUp = all.filter((f) => f.state !== 'out').length > 1;
-    const ko = (n: number) => (n === 1 ? '1 K.O.' : `${n} K.O.s`);
+    // TV-Zeile: ❤ Leben (bzw. 💀 raus), Schaden in %, 💥 K.O.s
+    const ko = (n: number) => `💥${n}`;
     this.timers.later(SMASH.END_MS, () =>
       this.ctx.finish({
         groups,
         details: Object.fromEntries(
-          all.map((f) => [f.id, (f.state === 'out' ? `raus · ${ko(f.kos)}` : `${f.stocks} Leben, ${Math.round(f.pct)}% · ${ko(f.kos)}`) + this.bets.detail(f.id)]),
+          all.map((f) => [f.id, (f.state === 'out' ? `💀 · ${ko(f.kos)}` : `❤${f.stocks} · ${Math.round(f.pct)}% · ${ko(f.kos)}`) + this.bets.detail(f.id)]),
         ),
         subtitle: this.winner
-          ? `${this.ctx.nameOf(this.winner)} beherrscht ${this.stage.acc}!`
+          ? `🏆 ${this.ctx.nameOf(this.winner)} beherrscht ${this.stage.acc}!`
           : timeUp
-            ? 'Zeit um! Die meisten Leben gewinnen.'
-            : 'Unentschieden!',
+            ? '⏱ Zeit um – die meisten ❤ gewinnen'
+            : '🤝 Unentschieden',
       }),
     );
   }
@@ -1411,6 +1416,66 @@ export class SmashGame implements MiniGame {
     return Math.abs(f.vx) > 20 ? 'run' : 'idle';
   }
 
+  /** Ein Kämpfer, wie TV und Bots ihn sehen */
+  private fighterView(f: Fighter, now: number): SmashFighter {
+    return {
+      x: r1(f.x),
+      y: r1(f.y),
+      vx: Math.round(f.vx),
+      vy: Math.round(f.vy),
+      face: f.face,
+      anim: this.anim(f, now),
+      atkSeq: f.atkSeq,
+      pct: Math.round(f.pct),
+      stocks: Math.max(0, f.stocks),
+      shield: Math.round(f.shield),
+      jumps: f.jumps,
+      ground: f.ground >= 0,
+      special: f.special,
+      cd: Math.max(0, f.cdUntil - now),
+      cdMax: f.cdMax,
+      ...this.charSnap(f, now),
+      ...this.loadSnap(f, now),
+      hold: f.hold,
+      ...(isGun(f.hold) ? { ammo: f.ammo } : {}),
+      inv: now < f.invUntil,
+      ...(f.held ? { held: true } : {}),
+      ...(f.state === 'fight' && !this.ctx.isConnected(f.id) ? { away: true } : {}),
+      state: f.state,
+      kos: f.kos,
+      place: f.place,
+    };
+  }
+
+  /** Zuschauer-Leiste: Lebende, Runde, Wetten offen?, Sieger */
+  private spectatorArgs(): [string[], number, boolean, string | null | undefined] {
+    return [this.aliveIds(), 1, this.sub === 'fight', this.sub === 'over' ? this.winner : undefined];
+  }
+
+  /** Handy: Phase, Figurenwahl, Uhr, Sieger, Zuschauer-Leiste – die Bühne zeigt nur der TV (Lasttest-Ticket 3) */
+  phoneSnapshot(): PhoneMiniSnapshot {
+    return {
+      kind: 'smash',
+      state: {
+        sub: this.sub,
+        ...(this.canPick() && this.sub !== 'over' ? { pick: true } : {}),
+        endsIn: Math.max(0, this.deadline - Date.now()),
+        winner: this.winner,
+        spectator: this.bets.phoneInfo(...this.spectatorArgs()),
+      },
+    };
+  }
+
+  /** Eigener Kämpfer fürs Handy (Prozente, Leben, Abklingzeit, Aufladen, Waffe …) – nur bei Änderung */
+  privateFor(id: string): PrivateState {
+    const f = this.fighters.get(id);
+    if (!f) return null;
+    const v = this.fighterView(f, Date.now());
+    const mine: SmashPrivate = { anim: v.anim, pct: v.pct, stocks: v.stocks, shield: v.shield, special: v.special, cd: v.cd, cdMax: v.cdMax, hold: v.hold, state: v.state, kos: v.kos, spec: this.bets.own(id) };
+    for (const k of ['char', 'move', 'charge', 'held', 'load', 'ammo'] as const) if (v[k] !== undefined) (mine as Record<string, unknown>)[k] = v[k];
+    return { kind: 'smash', state: mine };
+  }
+
   snapshot(): MiniSnapshot {
     const now = Date.now();
     const beams: SmashState['beams'] = [];
@@ -1429,38 +1494,7 @@ export class SmashGame implements MiniGame {
         stage: this.stage.id,
         t: this.sub === 'fight' ? now - this.fightStart : this.sub === 'over' ? this.last - this.fightStart : 0,
         ts: now,
-        fighters: Object.fromEntries(
-          [...this.fighters.values()].map((f) => [
-            f.id,
-            {
-              x: r1(f.x),
-              y: r1(f.y),
-              vx: Math.round(f.vx),
-              vy: Math.round(f.vy),
-              face: f.face,
-              anim: this.anim(f, now),
-              atkSeq: f.atkSeq,
-              pct: Math.round(f.pct),
-              stocks: Math.max(0, f.stocks),
-              shield: Math.round(f.shield),
-              jumps: f.jumps,
-              ground: f.ground >= 0,
-              special: f.special,
-              cd: Math.max(0, f.cdUntil - now),
-              cdMax: f.cdMax,
-              ...this.charSnap(f, now),
-              ...this.loadSnap(f, now),
-              hold: f.hold,
-              ...(isGun(f.hold) ? { ammo: f.ammo } : {}),
-              inv: now < f.invUntil,
-              ...(f.held ? { held: true } : {}),
-              ...(f.state === 'fight' && !this.ctx.isConnected(f.id) ? { away: true } : {}),
-              state: f.state,
-              kos: f.kos,
-              place: f.place,
-            },
-          ]),
-        ),
+        fighters: Object.fromEntries([...this.fighters.values()].map((f) => [f.id, this.fighterView(f, now)])),
         beams,
         projectiles: this.projectiles.map(({ id, type, x, y, vx, vy, t0, p, owner, armAt, ground }) => ({
           id,
@@ -1475,9 +1509,9 @@ export class SmashGame implements MiniGame {
           ...(armAt !== undefined ? { armed: ground !== undefined && now >= armAt } : {}),
         })),
         items: this.items.map(({ id, type, x, y }) => ({ id, type, x: r1(x), y: r1(y) })),
-        fx: this.fx,
+        fx: this.fxWin.recent(this.fx, now),
         winner: this.winner,
-        spectator: this.bets.info(this.aliveIds(), 1, this.sub === 'fight', this.sub === 'over' ? this.winner : undefined),
+        spectator: this.bets.info(...this.spectatorArgs()),
       },
     };
   }

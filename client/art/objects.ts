@@ -316,7 +316,7 @@ export function crate(): Pix {
 // ------------------------------------------------------------------ Spielbrett
 
 /** Trittstein mit farbigem Edelstein in der Mitte */
-export function fieldStone(gem: string, symbol?: 'q' | 's' | 'd' | 'b'): Pix {
+export function fieldStone(gem: string, symbol?: 'q' | 's' | 'd' | 'b' | 'z' | 'v' | 't'): Pix {
   const p = new Pix(18, 15);
   p.ellipse(9, 8, 8, 6, C.stone);
   p.overlayOn(() => {
@@ -332,6 +332,10 @@ export function fieldStone(gem: string, symbol?: 'q' | 's' | 'd' | 'b'): Pix {
   if (symbol === 'd') p.map(7, 4, ['#...#', '.#.#.', '..#..', '.#.#.', '#...#'], { '#': C.white });
   // Laden: Einkaufstasche
   if (symbol === 'b') p.map(7, 3, ['.#.#.', '#####', '#...#', '#...#', '#####'], { '#': C.ink });
+  // Spielbrett Party 3.0: Blitz (Blitz-Spiel), Stern (Showdown), Lok (Gartenbahn)
+  if (symbol === 'z') p.map(8, 3, ['..#', '.#.', '###', '.#.', '#..'], { '#': C.ink });
+  if (symbol === 'v') p.map(7, 3, ['..#..', '#####', '.###.', '.#.#.'], { '#': C.white });
+  if (symbol === 't') p.map(7, 4, ['#####', '#.#.#', '#####', '.#.#.'], { '#': C.white });
   p.outline(C.outline);
   return p;
 }

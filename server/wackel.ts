@@ -1,17 +1,24 @@
 import Matter from 'matter-js';
-import type { MiniSnapshot } from '../shared/types';
+import type { MiniSnapshot, PhoneMiniSnapshot, PrivateState } from '../shared/types';
 import {
   WACKEL,
   WACKEL_STAGES,
   type WackelFx,
+  type WackelPick,
   type WackelPlatform,
   type WackelPlayer,
   type WackelStage,
+  type WackelStageId,
   type WackelState,
+  isWackelPick,
+  isWackelStage,
+  wackelSpawns,
+  wackelStage,
   wackelSurfaceY,
   wackelTilt,
 } from '../shared/wackel';
 import { type MiniCtx, type MiniGame, PRACTICE_RESPAWN_MS, Timers, asRecord, groupByScore, shuffle } from './minigame';
+import { FxWindow } from './fxwindow';
 
 const { Bodies, Body, Composite, Constraint, Engine } = Matter;
 
@@ -25,6 +32,20 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const armAngleFor = (dx: number, dy: number) => Math.atan2(-dx, dy);
 
 type ArmIdx = 0 | 1;
+
+/**
+ * Bühnenwahl des Abends – gehört dem Raum (`Room.wackelChoice`), überlebt Aufwärmrunde → echtes Spiel → „Nochmal“.
+ * Der VIP (bzw. der Laptop) ändert sie in der Aufwärmrunde über `vipAction('stage:<id>')`; `mix` = alle im Wechsel.
+ */
+export interface WackelChoice {
+  stage: WackelPick;
+}
+
+/** Feste Bühne zum Testen: WACKEL_STAGE=zug npx tsx server/index.ts (übersteuert die Wahl) */
+export function forcedWackelStage(): WackelStageId | null {
+  const f = process.env.WACKEL_STAGE;
+  return isWackelStage(f) ? f : null;
+}
 
 interface Hold {
   c: Matter.Constraint;
@@ -76,6 +97,12 @@ interface P {
   groundY: number;
   heldBy: string | null;
   hookHitAt: number;
+  /** Duckt sich gerade (Stick nach unten, nur auf Bühnen mit `duck`) */
+  duck: boolean;
+  /** Von der Brücke erwischt (wird aus dem Bild geräumt) – 0 = nein */
+  sweptAt: number;
+  /** Plattform unter den Füßen (Index in platBodies, −1 = keine) */
+  groundIdx: number;
   jumpBuf: number;
   lastHitBy: string | null;
   lastHitAt: number;
@@ -102,10 +129,22 @@ export class WackelGame implements MiniGame {
   private engine: Matter.Engine;
   private stage: WackelStage = WACKEL_STAGES[0];
   private stageIdx = Math.floor(Math.random() * WACKEL_STAGES.length);
-  private platBodies: { p: WackelPlatform; b: Matter.Body }[] = [];
+  /** Plattformen dieser Runde (Kopien – abgekoppelte Waggons rollen weg); `off` = weggebrochen, nicht mehr in der Physik */
+  private platBodies: { p: WackelPlatform; b: Matter.Body; off?: boolean }[] = [];
   private hook: Matter.Body | null = null;
   private wave: { x: number; dir: 1 | -1 } | null = null;
   private nextWaveAt = 0;
+  /** Baugerüst: Böe (Warnung bis `at`, weht bis `until`) */
+  private wind: { dir: 1 | -1; at: number; until: number } | null = null;
+  private nextWindAt = 0;
+  /** Güterzug: Brücke (Warnung bis `at`, dann rauscht sie bei x von rechts nach links durch) */
+  private bridge: { x: number; at: number; type: number } | null = null;
+  private nextBridgeAt = 0;
+  private bridgeCount = 0;
+  /** Sudden Death auf Gerüst/Zug: wegbrechende Bretter bzw. abgekoppelte Waggons */
+  private drops: { i: number; at: number; dx: number; dy: number; v: number }[] = [];
+  private dropIdx = 0;
+  private nextDropAt = 0;
   private sub: WackelState['sub'] = 'countdown';
   private round = 0;
   private deadline = 0;
@@ -117,6 +156,8 @@ export class WackelGame implements MiniGame {
   private deaths: string[] = [];
   private fx: WackelFx[] = [];
   private fxSeq = 0;
+  /** Im Stand nur die Effekte der letzten Sekunde (Lasttest-Ticket 4, server/fxwindow.ts) */
+  private fxWin = new FxWindow();
   /** Physik-Zeit (ms) seit Rundenstart – für Schaukeln und Haken */
   private simT = 0;
   private timers = new Timers();
@@ -124,9 +165,13 @@ export class WackelGame implements MiniGame {
   /** Aufwärmrunde: eigene Kollisionsgruppe für jede neue Puppe */
   private respawnSeq = 0;
 
+  /**
+   * @param choice Bühnenwahl des Abends (gehört dem Raum; wird hier beim Umwählen in der Aufwärmrunde fortgeschrieben)
+   */
   constructor(
     private ids: string[],
     private ctx: MiniCtx,
+    private choice: WackelChoice = { stage: 'mix' },
   ) {
     this.engine = Engine.create({ positionIterations: 6, velocityIterations: 4, constraintIterations: 2 });
     this.engine.gravity.scale = 0.00075;
@@ -134,7 +179,7 @@ export class WackelGame implements MiniGame {
       this.players.set(id, {
         id, doll: null, alive: false, f: 1, sx: 0, sy: 0, lx: 1, ly: 0, grabHeld: false, holds: [null, null], grabCdUntil: 0,
         punch: null, punchSeq: 0, punchArm: 1, punchReadyAt: 0, stunUntil: 0, airUntil: 0, grounded: false, groundY: 0, heldBy: null,
-        hookHitAt: 0, jumpBuf: 0, lastHitBy: null, lastHitAt: 0, diedAt: 0, deadX: 0, deadY: 0, hits: 0, wins: 0, outs: 0, survival: 0,
+        hookHitAt: 0, duck: false, sweptAt: 0, groundIdx: -1, jumpBuf: 0, lastHitBy: null, lastHitAt: 0, diedAt: 0, deadX: 0, deadY: 0, hits: 0, wins: 0, outs: 0, survival: 0,
       });
     }
     let last = Date.now();
@@ -165,13 +210,25 @@ export class WackelGame implements MiniGame {
 
   // ---------------------------------------------------------------- Bühne & Puppen
 
+  /** Bühne dieser Runde: per WACKEL_STAGE erzwungen, die gewählte – oder bei „Alle im Wechsel“ reihum */
+  private roundStage(): WackelStage {
+    const id = forcedWackelStage() ?? (this.choice.stage !== 'mix' ? this.choice.stage : null);
+    return id ? wackelStage(id) : WACKEL_STAGES[this.stageIdx % WACKEL_STAGES.length];
+  }
+
   private buildStage() {
     Composite.clear(this.engine.world, false);
     this.platBodies = [];
     this.hook = null;
     this.wave = null;
-    this.stage = WACKEL_STAGES[this.stageIdx % WACKEL_STAGES.length];
-    for (const p of this.stage.platforms) {
+    this.wind = null;
+    this.bridge = null;
+    this.drops = [];
+    this.dropIdx = 0;
+    this.nextDropAt = 0;
+    this.stage = this.roundStage();
+    for (const p0 of this.stage.platforms) {
+      const p = { ...p0 };
       const b = Bodies.rectangle(p.x + p.w / 2, p.y + p.h / 2, p.w, p.h, { isStatic: true, friction: 0.55, frictionStatic: 0.8, label: 'plat' });
       this.platBodies.push({ p, b });
       Composite.add(this.engine.world, b);
@@ -229,8 +286,7 @@ export class WackelGame implements MiniGame {
     this.fx = [];
     this.buildStage();
     const active = shuffle(this.ids.filter((id) => this.ctx.isConnected(id)));
-    const n = active.length;
-    const [x0, x1] = this.stage.spawnX;
+    const spawns = wackelSpawns(this.stage, active.length);
     for (const [id, p] of this.players) {
       const i = active.indexOf(id);
       p.alive = i >= 0;
@@ -243,9 +299,12 @@ export class WackelGame implements MiniGame {
       p.lastHitBy = null;
       p.lastHitAt = 0;
       p.sx = p.sy = 0;
+      p.duck = false;
+      p.sweptAt = 0;
+      p.groundIdx = -1;
       if (i >= 0) {
-        const x = n === 1 ? (x0 + x1) / 2 : x0 + ((x1 - x0) * i) / (n - 1);
-        p.doll = this.makeDoll(id, i, x, this.stage.spawnY);
+        const [x, y] = spawns[i];
+        p.doll = this.makeDoll(id, i, x, y);
         p.f = x < 240 ? 1 : -1;
         p.lx = p.f;
         p.ly = 0;
@@ -259,6 +318,8 @@ export class WackelGame implements MiniGame {
       // Aufwärmrunde: kein Zeitlimit, keine Flut
       this.deadline = this.ctx.practice ? 0 : this.playStart + K.ROUND_MS;
       this.nextWaveAt = this.playStart + 5000 + Math.random() * 3000;
+      if (this.stage.hazard === 'wind') this.nextWindAt = this.playStart + 4000 + Math.random() * 2500;
+      if (this.stage.hazard === 'bridge') this.nextBridgeAt = this.playStart + 4500 + Math.random() * 2500;
       this.ctx.onChange();
     });
     this.ctx.onChange();
@@ -302,16 +363,18 @@ export class WackelGame implements MiniGame {
     const groups = groupByScore(this.ids, score);
     const top = groups[0] ?? [];
     const champ = top.length === 1 ? this.ctx.nameOf(top[0]) : null;
+    const dry = this.stage.fallY === undefined;
     this.timers.later(1500, () =>
       this.ctx.finish({
         groups,
         details: Object.fromEntries(
           this.ids.map((id) => {
             const p = this.players.get(id)!;
-            return [id, `${p.wins} ${p.wins === 1 ? 'Sieg' : 'Siege'} · ${p.outs}× rausgeworfen`];
+            // Ergebnis-Zeile am TV: 🏆 Rundensiege · 💥 andere rausgeworfen
+            return [id, `🏆${p.wins} · 💥${p.outs}`];
           }),
         ),
-        subtitle: champ ? `${champ} bleibt als Einzige(r) trocken!` : 'Alle baden gegangen – Unentschieden!',
+        subtitle: champ ? `🏆 ${champ} ${dry ? 'bleibt trocken!' : 'hält sich oben!'}` : dry ? '💦 Alle im Wasser – unentschieden' : '💥 Alle abgestürzt – unentschieden',
       }),
     );
   }
@@ -342,7 +405,8 @@ export class WackelGame implements MiniGame {
         this.sudden = true;
         this.deadline = this.playStart + K.ROUND_CAP_MS;
       }
-      if (this.sudden) this.sea = K.SEA_Y - ((now - this.playStart - K.ROUND_MS) / 1000) * K.RISE_PX_S;
+      // Flut nur über Wasser – Gerüst und Zug haben eigene Sudden-Death-Gefahren (hazards)
+      if (this.sudden && this.stage.fallY === undefined) this.sea = K.SEA_Y - ((now - this.playStart - K.ROUND_MS) / 1000) * K.RISE_PX_S;
       if (!this.endAt && this.alive().length <= 1) this.endAt = now + K.END_DELAY_MS;
       if (!this.endAt && now >= this.playStart + K.ROUND_CAP_MS) this.endAt = now;
       if (this.endAt && now >= this.endAt) return this.endRound(now);
@@ -350,8 +414,16 @@ export class WackelGame implements MiniGame {
     this.ctx.onChange();
   }
 
-  /** Welle, Schaukeln, Kranhaken */
+  /** Welle, Schaukeln, Kranhaken, Wind, Brücken, wegbrechende Plattformen */
   private hazards(now: number, play: boolean) {
+    if (this.stage.hazard === 'wind') this.windStep(now, play);
+    else if (this.stage.hazard === 'bridge') this.bridgeStep(now, play);
+    if (this.stage.collapse) this.dropStep(now, play);
+    if (this.stage.hazard === 'wave' || this.stage.hazard === 'hook') this.seaHazards(now, play);
+  }
+
+  /** Steg und Kutter (unverändert): Welle bzw. Schaukeln + Kranhaken */
+  private seaHazards(now: number, play: boolean) {
     if (this.stage.hazard === 'wave') {
       if (play && !this.wave && now >= this.nextWaveAt) {
         const dir: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
@@ -403,19 +475,30 @@ export class WackelGame implements MiniGame {
     const t = d.torso;
     const stunned = now < p.stunUntil;
     const tilt = wackelTilt(this.simT);
+    // Ducken (nur Gerüst/Zug): Stick nach unten – die Puppe geht tief in die Hocke und wird dabei auch knapp über dem Boden getragen
+    const wantDuck = !!this.stage.duck && play && !stunned && !p.sweptAt && p.sy > 0.5;
+    const low = wantDuck ? 1 : K.STAND_H - 9;
     // Boden unter den Füßen?
     let groundY: number | null = null;
-    for (const { p: pl } of this.platBodies) {
+    let groundIdx = -1;
+    for (let k = 0; k < this.platBodies.length; k++) {
+      const { p: pl, off } = this.platBodies[k];
+      if (off) continue;
       const sy = wackelSurfaceY(pl, t.position.x, tilt);
       if (sy === null) continue;
       const dy = sy - t.position.y;
-      if (dy >= K.STAND_H - 9 && dy <= K.STAND_H + 5 && (groundY === null || sy < groundY)) groundY = sy;
+      if (dy >= low && dy <= K.STAND_H + 5 && (groundY === null || sy < groundY)) {
+        groundY = sy;
+        groundIdx = k;
+      }
     }
     const hanging = p.holds.some((h) => h && h.kind !== 'player');
     p.grounded = groundY !== null && now >= p.airUntil && !hanging;
     if (groundY !== null) p.groundY = groundY;
+    p.groundIdx = p.grounded ? groundIdx : -1;
 
     const held = !!p.heldBy;
+    p.duck = wantDuck && p.grounded && !held;
     const balance = stunned ? 0 : held ? 0.3 : hanging ? 0.35 : 1;
     const ang = wrap(t.angle);
     const vx0 = t.velocity.x;
@@ -425,13 +508,18 @@ export class WackelGame implements MiniGame {
     const sx = play ? p.sx : 0;
 
     if (balance > 0) {
-      // Aufrichten (mit leichtem Lehnen in Laufrichtung)
-      const lean = p.grounded ? sx * 0.22 : 0;
+      // Aufrichten (mit leichtem Lehnen in Laufrichtung; geduckt weit nach vorn gebeugt)
+      const lean = p.duck ? p.f * K.DUCK_LEAN : p.grounded ? sx * 0.22 : 0;
       Body.setAngularVelocity(t, t.angularVelocity * 0.78 + (lean - ang) * 0.085 * balance);
       if (p.grounded) {
-        const dy = groundY! - K.STAND_H - t.position.y;
+        const dy = groundY! - (p.duck ? K.DUCK_H : K.STAND_H) - t.position.y;
         if (dy < 0) vy = Math.max(-2.6, vy * 0.55 + dy * 0.2 * balance);
-        vx = approach(vx, sx * K.WALK * (p.holds[0]?.kind === 'player' || p.holds[1]?.kind === 'player' ? 0.8 : 1) * balance, 0.22);
+        let target = sx * K.WALK * (p.holds[0]?.kind === 'player' || p.holds[1]?.kind === 'player' ? 0.8 : 1) * balance;
+        if (p.duck) target *= K.DUCK_WALK;
+        // Gerüst: die Böe schiebt (geduckt kaum); Zug: ein abgekoppelter Waggon nimmt mit, wer draufsteht
+        const push = this.windAt(now, t.position.y, p.duck) * K.WIND_DRIFT + this.carry(p.groundIdx);
+        if (push) target += push;
+        vx = approach(vx, target, 0.22);
       } else if (!hanging) {
         vx = approach(vx, Math.abs(sx) > 0.2 ? sx * K.WALK * 0.9 : vx, 0.06);
       }
@@ -441,6 +529,12 @@ export class WackelGame implements MiniGame {
       // Beine: hängen nach unten, beim Laufen pendeln sie
       const phase = Math.abs(sx) > 0.2 && p.grounded ? Math.sin(this.simT / 95) * 0.55 : 0;
       d.legs.forEach((l, i) => {
+        if (p.duck) {
+          // Hocke: Beine weit zur Seite gespreizt, damit der Rumpf tief runterkommt
+          const target = i === 0 ? 1.2 : -1.2;
+          Body.setAngularVelocity(l, l.angularVelocity * 0.6 + wrap(target - l.angle) * 0.25);
+          return;
+        }
         const target = t.angle + (i === 0 ? phase : -phase);
         Body.setAngularVelocity(l, l.angularVelocity * 0.7 + wrap(target - l.angle) * 0.12 * balance);
       });
@@ -506,7 +600,7 @@ export class WackelGame implements MiniGame {
       else if (!pu.hit && dt >= 30) {
         const fist = this.handPos(d.arms[pu.arm]);
         for (const o of this.players.values()) {
-          if (o === p || !o.alive || !o.doll) continue;
+          if (o === p || !o.alive || !o.doll || o.sweptAt) continue;
           const part = o.doll.parts.find((b) => Math.hypot(b.position.x - fist.x, b.position.y - fist.y) < K.PUNCH_R + (b === o.doll!.head ? 2 : 1));
           if (!part) continue;
           pu.hit = true;
@@ -557,7 +651,7 @@ export class WackelGame implements MiniGame {
     let bestPart: Matter.Body | null = null;
     let bestOwner: P | null = null;
     for (const o of this.players.values()) {
-      if (o === p || !o.alive || !o.doll) continue;
+      if (o === p || !o.alive || !o.doll || o.sweptAt) continue;
       for (const b of o.doll.parts) {
         const dist = Math.hypot(b.position.x - hand.x, b.position.y - hand.y) - (b === o.doll.head ? 2 : 0);
         if (dist < bestD) {
@@ -592,7 +686,8 @@ export class WackelGame implements MiniGame {
     if (p.grounded) return;
     const tilt = wackelTilt(this.simT);
     const ty = d.torso.position.y;
-    for (const { p: pl, b } of this.platBodies) {
+    for (const { p: pl, b, off } of this.platBodies) {
+      if (off) continue;
       for (const side of [-1, 1] as const) {
         const ex = side < 0 ? pl.x + 1 : pl.x + pl.w - 1;
         const ey = wackelSurfaceY(pl, ex, tilt);
@@ -661,14 +756,17 @@ export class WackelGame implements MiniGame {
     }
   }
 
-  /** Wer im Wasser (oder weit draußen) ist, ist raus */
+  /** Wer im Wasser bzw. im Abgrund (oder weit draußen) ist, ist raus */
   private water(now: number) {
     let deepest: P | null = null;
+    const abyss = this.stage.fallY;
     for (const p of this.players.values()) {
       if (!p.alive || !p.doll) continue;
       const t = p.doll.torso.position;
       if (t.y > 290 || t.x < -50 || t.x > 530) this.fall(p, now);
-      else if (t.y > this.sea + 3) {
+      else if (abyss !== undefined) {
+        if (t.y > abyss + 3) this.fall(p, now);
+      } else if (t.y > this.sea + 3) {
         // Bei steigendem Wasser pro Schritt nur der Tiefste – so gibt es auch in der Flut eine Reihenfolge
         if (!this.sudden) this.fall(p, now);
         else if (!deepest || t.y > deepest.doll!.torso.position.y) deepest = p;
@@ -682,8 +780,10 @@ export class WackelGame implements MiniGame {
     const d = p.doll;
     p.alive = false;
     p.diedAt = now;
+    const abyss = this.stage.fallY !== undefined;
+    const swept = !!p.sweptAt;
     p.deadX = d ? clamp(d.torso.position.x, 8, 472) : 240;
-    p.deadY = clamp(this.sea, 20, 250) + 4;
+    p.deadY = abyss ? (d ? clamp(d.torso.position.y, 20, 262) : 250) : clamp(this.sea, 20, 250) + 4;
     this.deaths.push(p.id);
     this.release(p, now, false);
     // Wer diesen Spieler festhält, lässt los
@@ -701,8 +801,151 @@ export class WackelGame implements MiniGame {
       const k = this.players.get(p.lastHitBy);
       if (k) k.outs += 1;
     }
-    this.pushFx('platsch', p.deadX, p.deadY, p.id);
+    this.pushFx(!abyss ? 'platsch' : swept ? 'swept' : 'sturz', p.deadX, p.deadY, p.id);
     if (this.ctx.practice) this.timers.later(PRACTICE_RESPAWN_MS, () => this.respawn(p));
+  }
+
+  // ---------------------------------------------------------------- Gerüst: Wind
+
+  /** Aktuelle Böe mit Richtung (0 = still), weich an- und abschwellend; im Sudden Death stärker */
+  private windForce(now: number) {
+    const w = this.wind;
+    if (!w || now < w.at || this.sub !== 'play') return 0;
+    const ramp = Math.max(0, Math.min(1, (now - w.at) / 350, (w.until - now) / 350));
+    return w.dir * ramp * (this.sudden ? K.WIND_SD : 1);
+  }
+
+  /** Je höher, desto stärker (unterste Bretter ≈ ×0,85, oberste ≈ ×1,35) */
+  private windHeight(y: number) {
+    return 0.65 + 0.75 * clamp((236 - y) / 120, 0, 1);
+  }
+
+  /** Wind am Boden (Faktor mit Richtung) – geduckt bläst er kaum */
+  private windAt(now: number, y: number, duck: boolean) {
+    const f = this.windForce(now);
+    return f ? f * this.windHeight(y) * (duck ? K.DUCK_WIND : 1) : 0;
+  }
+
+  /** Böen kommen mit Vorwarnung (TV: Fahnen und Planen flattern, Pfeil; Handy: Hinweis) und schieben alle seitlich */
+  private windStep(now: number, play: boolean) {
+    if (!play) return;
+    if (this.sudden && !this.wind) this.nextWindAt = Math.min(this.nextWindAt, now + K.WIND_SD_MAX_MS);
+    if (!this.wind && now >= this.nextWindAt) {
+      const dir: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
+      this.wind = { dir, at: now + K.WIND_WARN_MS, until: now + K.WIND_WARN_MS + K.WIND_MS };
+    }
+    if (this.wind && now >= this.wind.until) {
+      this.wind = null;
+      const [a, b] = this.sudden ? [K.WIND_SD_MIN_MS, K.WIND_SD_MAX_MS] : [K.WIND_MIN_MS, K.WIND_MAX_MS];
+      this.nextWindAt = now + a + Math.random() * (b - a);
+    }
+    const f = this.windForce(now);
+    if (!f) return;
+    // In der Luft (und benommen) reißt die Böe alle Körperteile mit; wer steht, wird über die Laufsteuerung geschoben (control)
+    for (const p of this.players.values()) {
+      if (!p.alive || !p.doll || (p.grounded && now >= p.stunUntil)) continue;
+      const hang = p.holds.some((h) => h && h.kind !== 'player') ? 0.4 : 1;
+      const a = f * this.windHeight(p.doll.torso.position.y) * K.WIND_AIR * hang;
+      for (const b of p.doll.parts) Body.setVelocity(b, { x: b.velocity.x + a, y: b.velocity.y });
+    }
+  }
+
+  // ---------------------------------------------------------------- Zug: Brücken
+
+  /** Brücken kommen mit Vorwarnung von vorn (rechts) und räumen alles ab, was über ihre Unterkante ragt */
+  private bridgeStep(now: number, play: boolean) {
+    if (play) {
+      if (this.sudden && !this.bridge) this.nextBridgeAt = Math.min(this.nextBridgeAt, now + K.BRIDGE_SD_MAX_MS);
+      if (!this.bridge && now >= this.nextBridgeAt) this.bridge = { x: 480 + K.BRIDGE_HALF + 30, at: now + K.BRIDGE_WARN_MS, type: this.bridgeCount++ % 2 };
+      const br = this.bridge;
+      if (br && now >= br.at) {
+        br.x -= K.BRIDGE_SPEED;
+        const by = this.stage.bridgeY ?? 150;
+        for (const p of this.players.values()) {
+          if (!p.alive || !p.doll || p.sweptAt) continue;
+          const d = p.doll;
+          if ([d.head, d.torso].some((b) => b.position.y < by && Math.abs(b.position.x - br.x) < K.BRIDGE_HALF)) this.sweep(p, now);
+        }
+        if (br.x < -K.BRIDGE_HALF - 30) {
+          this.bridge = null;
+          const [a, b] = this.sudden ? [K.BRIDGE_SD_MIN_MS, K.BRIDGE_SD_MAX_MS] : [K.BRIDGE_MIN_MS, K.BRIDGE_MAX_MS];
+          this.nextBridgeAt = now + a + Math.random() * (b - a);
+        }
+      }
+    }
+    // Abgeräumte fliegen mit der Brücke aus dem Bild (durch alles hindurch)
+    for (const p of this.players.values()) {
+      if (!p.alive || !p.doll || !p.sweptAt) continue;
+      for (const b of p.doll.parts) Body.setVelocity(b, { x: Math.min(b.velocity.x, -K.BRIDGE_SPEED * 0.9), y: Math.min(b.velocity.y, 0.6) - 0.05 });
+      if (play && now - p.sweptAt > 1600) this.fall(p, now);
+    }
+  }
+
+  /** Brücke erwischt einen Kopf: betäubt, losgelassen und mitgerissen – wer ihn hält, verliert ihn */
+  private sweep(p: P, now: number) {
+    const d = p.doll!;
+    p.sweptAt = now;
+    p.duck = false;
+    this.stun(p, now, 5000, { x: -K.BRIDGE_SPEED, y: -0.8 }, null);
+    for (const o of this.players.values()) {
+      for (const i of [0, 1] as const) if (o.holds[i]?.target === p.id) this.release(o, now, false, i);
+    }
+    p.heldBy = null;
+    for (const b of d.parts) b.collisionFilter = { ...b.collisionFilter, mask: 0 };
+    this.pushFx('bridge', d.head.position.x, d.head.position.y, p.id);
+  }
+
+  // ---------------------------------------------------------------- Gerüst/Zug: Sudden Death
+
+  /** Tempo (px/Schritt), mit dem die Plattform unter den Füßen gerade wegrollt (abgekoppelter Waggon) */
+  private carry(idx: number) {
+    if (idx < 0 || !this.drops.length || this.stage.collapse?.dir !== 'back') return 0;
+    const d = this.drops.find((x) => x.i === idx);
+    return d ? -d.v : 0;
+  }
+
+  /** Im Sudden Death brechen Bretter weg bzw. werden hinten Waggons abgekoppelt – jeweils mit Vorwarnung */
+  private dropStep(now: number, play: boolean) {
+    const c = this.stage.collapse!;
+    if (play && this.sudden && !this.ctx.practice) {
+      if (!this.nextDropAt) this.nextDropAt = now + c.first;
+      if (this.dropIdx < c.order.length && now >= this.nextDropAt) {
+        this.drops.push({ i: c.order[this.dropIdx++], at: now + K.DROP_WARN_MS, dx: 0, dy: 0, v: 0 });
+        this.nextDropAt = now + c.every;
+      }
+    }
+    for (const d of this.drops) {
+      const pb = this.platBodies[d.i];
+      if (!pb || now < d.at) continue;
+      if (c.dir === 'down') {
+        // Brett bricht: raus aus der Physik (wer daran hängt, fällt mit) – fällt nur noch in der Anzeige
+        if (!pb.off) {
+          this.unplug(pb, now);
+          this.pushFx('break', pb.p.x + pb.p.w / 2, pb.p.y);
+        }
+        if (d.dy < 200) {
+          d.v = Math.min(9, d.v + 0.22);
+          d.dy += d.v;
+        }
+      } else if (!pb.off) {
+        // Waggon abgekoppelt: bleibt zurück und rollt immer schneller nach links aus dem Bild – wer draufsteht, fährt mit
+        if (!d.v) this.pushFx('break', pb.p.x + pb.p.w, pb.p.y);
+        d.v = Math.min(5, d.v + 0.035);
+        d.dx -= d.v;
+        pb.p.x -= d.v;
+        Body.setPosition(pb.b, { x: pb.b.position.x - d.v, y: pb.b.position.y });
+        if (pb.p.x + pb.p.w < -40) this.unplug(pb, now);
+      }
+    }
+  }
+
+  /** Plattform aus der Physik nehmen; wer sich an ihr festhält, lässt los */
+  private unplug(pb: { p: WackelPlatform; b: Matter.Body; off?: boolean }, now: number) {
+    pb.off = true;
+    Composite.remove(this.engine.world, pb.b);
+    for (const o of this.players.values()) {
+      for (const i of [0, 1] as const) if (o.holds[i] && o.holds[i]!.c.bodyB === pb.b) this.release(o, now, false, i);
+    }
   }
 
   /** Aufwärmrunde: neue Puppe auf der Startlinie – möglichst weit weg von den anderen */
@@ -711,15 +954,16 @@ export class WackelGame implements MiniGame {
     if (!this.ctx.isConnected(p.id)) return void this.timers.later(1000, () => this.respawn(p));
     const [x0, x1] = this.stage.spawnX;
     const xs = [...this.players.values()].filter((o) => o.alive && o.doll).map((o) => o.doll!.torso.position.x);
+    const cands: [number, number][] = this.stage.spawns ?? Array.from({ length: 7 }, (_, i): [number, number] => [x0 + ((x1 - x0) * i) / 6, this.stage.spawnY]);
     let x = (x0 + x1) / 2;
+    let y = this.stage.spawnY;
     let best = -1;
-    for (let i = 0; i <= 6; i++) {
-      const cx = x0 + ((x1 - x0) * i) / 6;
+    for (const [cx, cy] of cands) {
       const d = Math.min(999, ...xs.map((ox) => Math.abs(ox - cx)));
-      if (d > best) [best, x] = [d, cx];
+      if (d > best) [best, x, y] = [d, cx, cy];
     }
-    Object.assign(p, { alive: true, holds: [null, null], heldBy: null, punch: null, grabHeld: false, stunUntil: 0, airUntil: 0, grabCdUntil: 0, punchReadyAt: 0, lastHitBy: null, lastHitAt: 0, sx: 0, sy: 0 });
-    p.doll = this.makeDoll(p.id, 100 + ++this.respawnSeq, x, this.stage.spawnY);
+    Object.assign(p, { alive: true, holds: [null, null], heldBy: null, punch: null, grabHeld: false, stunUntil: 0, airUntil: 0, grabCdUntil: 0, punchReadyAt: 0, lastHitBy: null, lastHitAt: 0, sx: 0, sy: 0, duck: false, sweptAt: 0, groundIdx: -1 });
+    p.doll = this.makeDoll(p.id, 100 + ++this.respawnSeq, x, y);
     p.f = x < 240 ? 1 : -1;
     p.lx = p.f;
     p.ly = 0;
@@ -729,6 +973,7 @@ export class WackelGame implements MiniGame {
   private pushFx(type: WackelFx['type'], x: number, y: number, id?: string) {
     this.fx.push({ seq: ++this.fxSeq, type, x: Math.round(x), y: Math.round(y), ...(id ? { id } : {}) });
     if (this.fx.length > 14) this.fx.shift();
+    this.fxWin.stamp(this.fxSeq);
   }
 
   // ---------------------------------------------------------------- Eingaben
@@ -800,6 +1045,20 @@ export class WackelGame implements MiniGame {
     this.ctx.onChange();
   }
 
+  /**
+   * VIP bzw. Laptop in der Aufwärmrunde: Bühne wählen (`stage:<id>` oder `stage:mix`). Die Wahl gilt für den Abend
+   * (Raum-Objekt `choice`); die Übung startet frisch auf der gewählten Bühne (der Raum startet still eine neue Übungsinstanz).
+   */
+  vipAction(action: string) {
+    const m = /^stage:(.+)$/.exec(action);
+    if (!m || !this.ctx.practice || forcedWackelStage()) return;
+    const pick = m[1];
+    if (!isWackelPick(pick) || pick === this.choice.stage) return;
+    this.choice.stage = pick;
+    this.timers.clear();
+    this.ctx.finish({ groups: [this.ids], details: {}, subtitle: '' });
+  }
+
   playerDisconnected(id: string) {
     const p = this.players.get(id);
     if (!p) return;
@@ -811,6 +1070,55 @@ export class WackelGame implements MiniGame {
   }
 
   // ---------------------------------------------------------------- Zustand
+
+  /**
+   * Handy: Phase, Uhr, Bühne und Gefahren (Böe/Brücke), Bühnenwahl, pro Spieler nur lebt/Siege (Zuschauer-Leiste,
+   * Endstand) – Puppen, Plattformen und Effekte zeigt nur der TV (Lasttest-Ticket 3)
+   */
+  phoneSnapshot(): PhoneMiniSnapshot {
+    const now = Date.now();
+    return {
+      kind: 'wackel',
+      state: {
+        sub: this.sub,
+        endsIn: Math.max(0, this.deadline - now),
+        round: this.round,
+        winRounds: K.WIN_ROUNDS,
+        stage: this.stage.id,
+        sudden: this.sudden,
+        wind: this.wind ? [this.wind.dir, Math.max(0, this.wind.at - now), Math.round(Math.abs(this.windForce(now)) * 100)] : null,
+        bridge: this.bridge ? [Math.round(this.bridge.x), Math.max(0, this.bridge.at - now), this.bridge.type] : null,
+        pick: this.choice.stage,
+        choose: !!this.ctx.practice && !forcedWackelStage(),
+        players: Object.fromEntries([...this.players].map(([id, p]) => [id, { alive: p.alive, wins: p.wins }])),
+        roundWinner: this.roundWinner,
+      },
+    };
+  }
+
+  /** Eigene Puppe fürs Handy: Abklingzeit, Greifen, benommen, geduckt … – `x` = erstes Körperteil (Brücken-Warnung) */
+  privateFor(id: string): PrivateState {
+    const p = this.players.get(id);
+    if (!p) return null;
+    const now = Date.now();
+    const d = p.doll;
+    return {
+      kind: 'wackel',
+      state: {
+        alive: p.alive,
+        wins: p.wins,
+        outs: p.outs,
+        cd: Math.max(0, p.punchReadyAt - now),
+        grab: p.holds.some((h) => h?.kind === 'player') ? 1 : p.holds.some((h) => !!h) ? 2 : 0,
+        stun: now < p.stunUntil,
+        held: !!p.heldBy,
+        hits: p.hits,
+        duck: p.duck,
+        x: d ? Math.round(d.parts[0].position.x) : 0,
+        swept: !!p.sweptAt,
+      },
+    };
+  }
 
   snapshot(): MiniSnapshot {
     const now = Date.now();
@@ -828,6 +1136,7 @@ export class WackelGame implements MiniGame {
         f: p.f,
         alive: p.alive,
         stun: now < p.stunUntil,
+        duck: p.duck,
         held: !!p.heldBy,
         grab: p.holds.some((h) => h?.kind === 'player') ? 1 : p.holds.some((h) => !!h) ? 2 : 0,
         punch: p.punchSeq,
@@ -851,9 +1160,14 @@ export class WackelGame implements MiniGame {
         tilt: Math.round((wackelTilt(this.simT) * 1800) / Math.PI),
         hook: this.hook ? [Math.round(this.hook.position.x), Math.round(this.hook.position.y)] : null,
         wave: this.wave ? [Math.round(this.wave.x), this.wave.dir] : null,
+        wind: this.wind ? [this.wind.dir, Math.max(0, this.wind.at - now), Math.round(Math.abs(this.windForce(now)) * 100)] : null,
+        bridge: this.bridge ? [Math.round(this.bridge.x), Math.max(0, this.bridge.at - now), this.bridge.type] : null,
+        drop: this.drops.map((d) => ({ i: d.i, warn: Math.max(0, d.at - now), dx: Math.round(d.dx), dy: Math.round(d.dy) })),
+        pick: this.choice.stage,
+        choose: !!this.ctx.practice && !forcedWackelStage(),
         players,
         roundWinner: this.roundWinner,
-        fx: this.fx,
+        fx: this.fxWin.recent(this.fx, now),
       },
     };
   }

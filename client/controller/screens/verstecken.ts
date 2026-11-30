@@ -29,8 +29,8 @@ export function pickVerstecken(s: VerstState): Screen {
   switch (s.sub) {
     case 'intro':
       return p.role === 'seeker'
-        ? [`vs-intro-${r}-s`, message('Du bist SUCHER!', 'Gleich heißt es: Augen zu und nicht auf den Fernseher schauen! Danach findest du die Möbel, die keine sind.')]
-        : [`vs-intro-${r}-h`, message('Du versteckst dich!', 'Lauf zu einem Möbelstück, drück VERWANDELN und dann EINRASTEN. Am besten dort, wo so ein Ding auch hingehört.')];
+        ? [`vs-intro-${r}-s`, message('Du bist SUCHER!', '🙈 Gleich: Augen zu, nicht auf den TV schauen! Dann 🔍 Möbel finden, die keine sind.')]
+        : [`vs-intro-${r}-h`, message('Du versteckst dich!', '🪴 Zum passenden Möbel · VERWANDELN · 🔒 EINRASTEN')];
     case 'hide':
       if (p.role === 'seeker') return [`vs-blind-${r}`, buildBlind];
       return [`vs-hider-${r}`, buildHider];

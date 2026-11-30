@@ -11,6 +11,7 @@ import { Countdown, GOLD, LIGHT, background, ensureTex, txt } from './ui';
 import { Juice } from './juice';
 import { SnapBuffer, lerpAngle, lerpJump } from './interp';
 import { sfx } from './sfx';
+import { hintArrow, introFacts } from './hinweis';
 
 interface CarView {
   root: Phaser.GameObjects.Container;
@@ -349,23 +350,15 @@ export class AutoballScene extends Phaser.Scene {
 
   private buildIntro() {
     if (this.intro.length) return;
-    this.intro.add(this.glassPanel(50, 64, 380, 140));
-    this.intro.add(txt(this, WORLD.W / 2, 74, 'AUTO-FUSSBALL', { size: 16, color: GOLD }));
-    const lines = [
-      'Schiebt den Riesenball ins Tor des',
-      'anderen Teams!',
-      '',
-      `${TEAM_INFO.A.short.toUpperCase()} spielt nach rechts ->`,
-      `<- ${TEAM_INFO.B.short.toUpperCase()} spielt nach links`,
-      '',
-      'Handy quer: Stick = Richtung wie hier,',
-      'dazu GAS, BREMSE und BOOST',
-      '3 Minuten – bei Gleichstand Golden Goal',
-    ];
-    lines.forEach((l, i) => {
-      const color = l.endsWith('->') ? TEAM_INFO.A.color : l.startsWith('<-') ? TEAM_INFO.B.color : LIGHT;
-      this.intro.add(txt(this, WORLD.W / 2, 98 + i * 11, l, { color }));
-    });
+    this.intro.add(this.glassPanel(80, 70, 320, 110));
+    this.intro.add(txt(this, WORLD.W / 2, 80, 'AUTO-FUSSBALL', { size: 16, color: GOLD }));
+    // Text-Diät: Spielrichtung als farbige Pfeile, Fakten als Symbol-Chips statt neun Zeilen
+    this.intro.add(introFacts(this, 'autoball', WORLD.W / 2, 100, [['⏱', `${Math.round(AFB.MATCH_MS / 60000)} min`], ['⚡', 'Gleichstand = Golden Goal']], { maxW: 300, arrow: 0xd8e0ee }).objs);
+    // Spielrichtung: Teamname + wippender Pfeil in Teamfarbe (Gelb spielt nach rechts, Blau nach links)
+    this.intro.add(txt(this, WORLD.W / 2 - 74, 160, TEAM_INFO.A.short.toUpperCase(), { size: 16, color: TEAM_INFO.A.color, origin: [0.5, 0.5] }));
+    this.intro.add(hintArrow(this, WORLD.W / 2 - 12, 160, 'right', TEAM_INFO.A.color, 2));
+    this.intro.add(hintArrow(this, WORLD.W / 2 + 12, 160, 'left', TEAM_INFO.B.color, 2));
+    this.intro.add(txt(this, WORLD.W / 2 + 74, 160, TEAM_INFO.B.short.toUpperCase(), { size: 16, color: TEAM_INFO.B.color, origin: [0.5, 0.5] }));
   }
 
   private confetti(x: number, y: number, team: Team) {
@@ -479,13 +472,13 @@ export class AutoballScene extends Phaser.Scene {
       } else if (st.sub === 'play' && this.lastSub !== 'play' && !this.bannerUntil) this.hideBanner();
       if (st.sub === 'over' && this.lastSub !== 'over') {
         if (st.winner) {
-          this.showBanner('ABPFIFF!', `${TEAM_INFO[st.winner].name} gewinnt ${st.score[st.winner]}:${st.score[st.winner === 'A' ? 'B' : 'A']}!`);
+          this.showBanner('ABPFIFF!', `🏆 ${TEAM_INFO[st.winner].name} ${st.score[st.winner]}:${st.score[st.winner === 'A' ? 'B' : 'A']}`);
           this.confetti(WORLD.W / 2, 120, st.winner);
           this.goalLights(st.winner, st.winner === 'A' ? AFB.X1 + 6 : AFB.X0 - 6);
           sfx('whistle');
           sfx('fanfare', { delay: 0.4 });
 
-        } else this.showBanner('ABPFIFF!', `Unentschieden ${st.score.A}:${st.score.B}`);
+        } else this.showBanner('ABPFIFF!', `🤝 ${st.score.A}:${st.score.B}`);
       }
     }
     this.lastSub = st.sub;

@@ -305,23 +305,18 @@ export class DartsGame implements MiniGame {
     let subtitle: string;
     if (outs.length === 1) {
       const last = this.darts.find((d) => d.owner === outs[0].id && d.out);
-      subtitle = `${name(outs[0].id)} checkt${last ? ` mit ${dartsSay(last)}` : ''} aus!`;
+      subtitle = `🏆 ${name(outs[0].id)} checkt aus${last ? ` · mit ${dartsSay(last)}` : ''}`;
     } else if (outs.length > 1) {
-      subtitle =
-        this.winners.length > 1
-          ? `${names(this.winners)} checken gleichzeitig aus!`
-          : `${name(this.winners[0])} checkt mit weniger Darts aus als ${names(outs.filter((p) => p.id !== this.winners[0]).map((p) => p.id))}!`;
+      const win = this.player(this.winners[0]);
+      subtitle = this.winners.length > 1 ? `🤝 ${names(this.winners)} – gleichzeitig aus` : `🏆 ${name(this.winners[0])} · aus mit ${win?.out ?? '?'} Darts`;
     } else {
       const rest = this.player(this.winners[0])?.rest ?? DARTS.START;
-      subtitle =
-        this.winners.length > 1
-          ? `Nach ${DARTS.MAX_ROUNDS} Runden Gleichstand mit Rest ${rest}!`
-          : `Nach ${DARTS.MAX_ROUNDS} Runden: ${name(this.winners[0])} mit Rest ${rest} vorn!`;
+      subtitle = this.winners.length > 1 ? `🤝 ${DARTS.MAX_ROUNDS} Runden · Gleichstand, Rest ${rest}` : `🏆 ${name(this.winners[0])} · Rest ${rest} nach ${DARTS.MAX_ROUNDS} Runden`;
     }
     this.timers.later(DARTS.OVER_MS, () =>
       this.ctx.finish({
         groups,
-        details: Object.fromEntries(this.players.map((p) => [p.id, p.out ? `ausgecheckt (${p.out} Darts)` : `Rest ${p.rest}`])),
+        details: Object.fromEntries(this.players.map((p) => [p.id, p.out ? `✅ aus · ${p.out} Darts` : `Rest ${p.rest}`])),
         subtitle,
       }),
     );

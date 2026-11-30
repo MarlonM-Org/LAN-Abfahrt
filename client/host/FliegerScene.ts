@@ -597,10 +597,11 @@ export class FliegerScene extends Phaser.Scene {
         this.docked = false;
         if (s.stage === 0) {
           this.banner.setText('ANSCHNALLEN!');
-          this.sub.setText('Jedes Handy ist ein Cockpit unseres klapprigen Frachters. Eure Anweisung betrifft meist ein ANDERES Handy – also laut rufen!');
+          // Text-Diät: Symbol + Stichwort statt zwei Sätzen
+          this.sub.setText('📱 = Cockpit · 📢 Befehle gelten meist ANDEREN – laut rufen!');
         } else {
           this.banner.setText(`ETAPPE ${s.stage + 1}`);
-          this.sub.setText(`Nächster Halt: ${R[s.stage + 1]}! Neue Cockpits – die Zeit wird knapper.`);
+          this.sub.setText(`🛬 ${R[s.stage + 1]} · neue Cockpits · ⏱ knapper`);
           this.juice.sfx('whoosh', { vol: 0.6 });
         }
         this.pulse(this.banner);

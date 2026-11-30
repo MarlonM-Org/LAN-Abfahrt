@@ -1,4 +1,4 @@
-import type { FieldType, ItemKind, KurvePower, MiniKind, MiniTeams, Point, Team, TttItemKind, TttRole, TttShopItem } from './types';
+import type { BlitzKind, ItemKind, KurvePower, MiniKind, MiniTeams, Team, TttItemKind, TttRole, TttShopItem } from './types';
 
 export interface MiniInfo {
   title: string;
@@ -71,18 +71,18 @@ export const MINI_INFO: Record<MiniKind, MiniInfo> = {
   autoball: { title: 'Auto-Fußball', icon: '⚽', inspiredBy: 'Rocket League', tagline: 'Stick, Gas, Boost – schiebt den Riesenball ins Tor!', minPlayers: 2 , orientation: 'landscape' },
   wpistole: { title: 'Wasserpistolen-Duell', icon: '🔫', inspiredBy: 'Wild Gunman', tagline: 'Hand ans Holster ... ZIEHT! Wer zuerst spritzt, bleibt trocken.', minPlayers: 2 , orientation: 'portrait' },
   zauber: { title: 'Zauber-Arena', icon: '🧙', inspiredBy: 'Spellsworn', tagline: 'Feuerbälle, Eilzauber, Lava – wer bleibt auf der Plattform?', minPlayers: 2 , orientation: 'landscape' },
-  angeln: { title: 'Angeln', icon: '🎣', tagline: 'Auswerfen, anschlagen, drillen – wer zieht den dicksten Hecht aus dem See?', minPlayers: 2 , orientation: 'portrait' },
+  angeln: { title: 'Angeln', icon: '🎣', tagline: 'Auswerfen, anschlagen, drillen – wer zieht den dicksten Hecht?', minPlayers: 2 , orientation: 'portrait' },
   spion: { title: 'Spion unter Gästen', icon: '🎭', inspiredBy: 'Hidden in Plain Sight', tagline: 'Alle tragen Maske – nur dein Handy weiß, wer du bist!', minPlayers: 3 , orientation: 'portrait' },
   wackel: { title: 'Wackel-Prügelei', icon: '🤸', inspiredBy: 'Gang Beasts', tagline: 'Labbrige Puppen, wackliger Boden – greifen, hauen, reinwerfen!', minPlayers: 2, maxPlayers: 8, orientation: 'landscape' },
   koffer: { title: 'Kofferpacken', icon: '🚗', tagline: 'Alles muss mit! Stapelt den Kofferraum voll, bevor Papa hupt.', minPlayers: 2 , orientation: 'landscape' },
   suess: { title: 'Süßigkeiten-Klau', icon: '🍬', inspiredBy: 'Animal Crossing: Sweet Day', tagline: 'Nachts Süßes klauen – aber je voller die Taschen, desto langsamer!', minPlayers: 3 , orientation: 'landscape' },
-  umzug: { title: 'Umzugschaos', icon: '📦', inspiredBy: 'Moving Out', tagline: 'Sofa, Kühlschrank, Gartenzwerg – alles in den Laster, bevor der Vermieter klingelt!', minPlayers: 2, orientation: 'landscape' },
+  umzug: { title: 'Umzugschaos', icon: '📦', inspiredBy: 'Moving Out', tagline: 'Sofa, Kühlschrank, Gartenzwerg – ab in den Laster!', minPlayers: 2, orientation: 'landscape' },
   werwolf: { title: 'Werwölfe im Dorf', icon: '🐺', tagline: 'Vollmond über dem Dorf – wer von euch hat Fell unterm Shirt?', minPlayers: 6 , orientation: 'portrait' },
   // Erzähler + mindestens 4 Karten (WR_MIN_CARDS)
   wolfrunde: { title: 'Werwolf mit Erzähler', icon: '🌕', inspiredBy: 'Die Werwölfe von Düsterwald', tagline: 'Einer erzählt – alle anderen ziehen eine geheime Karte.', minPlayers: 5, orientation: 'portrait' },
   funk: { title: 'Funkfrequenz', icon: '📻', inspiredBy: 'Wavelength', tagline: 'Ein Hinweis, zwei Pole – trefft ihr die geheime Frequenz?', minPlayers: 4, orientation: 'portrait' },
   schaetz: { title: 'Schätzkönig', icon: '🧮', inspiredBy: 'Wits & Wagers', tagline: 'Keine Ahnung? Egal – schätzen, dann auf die beste Zahl wetten!', minPlayers: 3, orientation: 'portrait' },
-  lexikon: { title: 'Lügen-Lexikon', icon: '📚', inspiredBy: 'Fibbage', tagline: 'Seltsames Wort, kurioser Fakt – erfindet Antworten, findet die Wahrheit!', minPlayers: 3, orientation: 'portrait' },
+  lexikon: { title: 'Lügen-Lexikon', icon: '📚', inspiredBy: 'Fibbage', tagline: 'Seltsames Wort? Erfindet Antworten – und findet die Wahrheit!', minPlayers: 3, orientation: 'portrait' },
   lieder: { title: 'Guess the Song', icon: '🎶', inspiredBy: 'SongPop', tagline: 'Der Song läuft – tipp den richtigen Titel, bevor die anderen es tun!', minPlayers: 2, orientation: 'portrait' },
   maexchen: { title: 'Mäxchen', icon: '🎲', tagline: 'Würfeln, ansagen, bluffen – glaubst du das oder deckst du auf?', minPlayers: 2, orientation: 'portrait' },
   werwars: { title: 'Wer war’s?', icon: '🕵️‍♀️', inspiredBy: "Who's Who", tagline: 'Peinliche Geständnisse, anonym auf dem TV – wer hat das geschrieben?', minPlayers: 3, orientation: 'portrait' },
@@ -93,6 +93,18 @@ export const MINI_INFO: Record<MiniKind, MiniInfo> = {
   maler: { title: 'Montagsmaler live', icon: '✏️', inspiredBy: 'skribbl.io', tagline: 'Einer malt live auf den TV – wer’s zuerst errät, kassiert!', minPlayers: 3, orientation: 'portrait' },
   // max. 8: die größte Karte (shared/uboot.ts) hat Platz für 8 Startplätze mit genug Abstand
   uboot: { title: 'U-Boot-Jagd', icon: '⚓', inspiredBy: 'Schiffe versenken', tagline: 'Unsichtbar unter Wasser – lauschen, pingen, Torpedo los!', minPlayers: 2, maxPlayers: 8, orientation: 'landscape' },
+  // max. 8: Bieterreihe am TV (8 Figuren mit Bieterkarte) und genug Hinweise pro Spieler bei höchstens 10 Fundstücken
+  auktion: { title: 'Flohmarkt-Auktion', icon: '🔨', inspiredBy: 'Kuhhandel', tagline: 'Verdeckt bieten auf Trödel – Schatz oder Fälschung?', minPlayers: 3, maxPlayers: 8, orientation: 'portrait' },
+  // Team Gelb gegen Team Blau, 1 gegen 1 bis 6 gegen 6 – Kraft pro Kopf normiert, ungleiche Teams sind fair
+  drache: { title: 'Drachenboot', icon: '🐉', tagline: 'Die Trommel gibt den Takt – paddelt alle zugleich!', minPlayers: 2, orientation: 'portrait' },
+  // ab 4: zwei Teams mit je mindestens einem Erklärer neben dem Rater; nur der Rater hält quer (Screen-Übersteuerung)
+  stirn: { title: 'Stirnraten', icon: '🙆', inspiredBy: 'Heads Up', tagline: 'Handy an die Stirn – dein Team erklärt, du rätst!', minPlayers: 4, orientation: 'any' },
+  // ab 4: jedes Team braucht einen Funker und mindestens einen Rater
+  geheimcode: { title: 'Geheimcode', icon: '🔐', inspiredBy: 'Codenames', tagline: 'Ein Wort, eine Zahl – findet eure Agenten, bevor der ALARM losgeht!', minPlayers: 4, orientation: 'portrait' },
+  entschaerfer: { title: 'Bombenentschärfer', icon: '🧨', inspiredBy: 'Keep Talking and Nobody Explodes', tagline: 'Einer hat die Bombe, die anderen das Handbuch – redet miteinander!', minPlayers: 2, orientation: 'portrait' },
+  blitz: { title: 'Blitz-Chaos', icon: '⚡', inspiredBy: 'WarioWare', tagline: '5-Sekunden-Spiele am Handy, alle gleichzeitig – 3 Leben!', minPlayers: 2, orientation: 'portrait' },
+  // ab 3: zu zweit wäre es nur Hin und Her; ab 7 Lebenden kreisen zwei Kartoffeln
+  kartoffel: { title: 'Heiße Kartoffel', icon: '🥔', tagline: 'Wisch sie weiter, bevor sie platzt – wer verbrennt sich die Finger?', minPlayers: 3, orientation: 'portrait' },
 };
 
 /** „🏎️ Kart-Rennen“ – Titel mit Icon für Listen und Ansagen */
@@ -102,83 +114,115 @@ export const miniInspired = (kind: MiniKind) => (MINI_INFO[kind].inspiredBy ? `�
 
 // ------------------------------------------------------------------ Regelkarte (Phase `intro`)
 
-/** Ein Steuer-Piktogramm der Regelkarte: Emoji + kurzer Text */
+/**
+ * Wie eine Steuer-Zeile auf der Handy-Silhouette der Regelkarte aussieht (`shared/howto.ts` zeichnet sie):
+ * `stick` = Stick links, `button`/`hold` = Knopf antippen/halten (Beschriftung aus `keys`), `tap` = auf etwas tippen,
+ * `swipe` = wischen/ziehen, `tilt` = Handy schwingen/kippen/richten (Sensor), `shake` = schütteln, `type` = Tastatur,
+ * `vote` = aus einer Liste wählen, `draw` = malen, `slider` = Schieber, `secret` = geheime Karte, `tv` = auf den TV
+ * schauen, `say` = laut sagen, `lean` = Balance Board lehnen, `info` = nur Regel (Icon groß).
+ */
+export type HowToKind = 'stick' | 'button' | 'hold' | 'tap' | 'swipe' | 'tilt' | 'shake' | 'type' | 'vote' | 'draw' | 'slider' | 'secret' | 'tv' | 'say' | 'lean' | 'info';
+
+/** Eine Steuer-Zeile der Regelkarte: Emoji + kurzer Text (≤ 32 Zeichen, `npm run check:texte`) */
 export interface HowToControl {
   icon: string;
+  /** Knöpfe nach dem Muster „KNOPF: was er tut“ bzw. „LINKS / RECHTS: …“ – die GROSSEN Wörter vor dem Doppelpunkt werden zu Knöpfen auf der Silhouette */
   text: string;
+  /** Bedienelement auf der Silhouette – nur setzen, wenn die Ableitung aus Icon + Text (`controlKind()` in `shared/howto.ts`) danebenliegt */
+  kind?: HowToKind;
+  /** Knopf-Beschriftungen – nur setzen, wenn sie nicht vor dem Doppelpunkt stehen */
+  keys?: string[];
+}
+
+export interface HowTo {
+  /** Ein kurzer Satz: Worum geht’s? (≤ 70 Zeichen) */
+  goal: string;
+  /** 2–3 Steuer-Zeilen – jede wird ein Schritt der Daumen-Animation */
+  controls: HowToControl[];
+  /** 2–3 Ziel-Piktogramme (Emojis, z. B. Figur → Flagge → Pokal); ohne Angabe: Spiel-Icon → 🏆 */
+  picto?: string[];
 }
 
 /**
- * Regelkarte vor jedem Minispiel (TV + Handy, Raum-Phase `intro`): ein Satz Ziel und 2–3 Steuer-Zeilen
- * (Emoji + kurzer Text, z. B. „BOMBE: Bombe legen“). Spiele aus `WARMUP_KINDS` zeigen statt der Karte eine
- * Aufwärmrunde mit der echten Steuerung – dort steht nur der Ziel-Satz in der Leiste.
- * Pflicht für jedes neue Minispiel – Texte kurz halten (eine Zeile ≈ 34 Zeichen, höchstens 3 Steuer-Zeilen).
+ * Regelkarte vor jedem Minispiel (TV + Handy, Raum-Phase `intro`): Titel, Ziel-Piktogramme + ein Satz, darunter eine
+ * Handy-Silhouette mit den echten Bedienelementen und Daumen-Animation (`shared/howto.ts`), daneben die Steuer-Zeilen.
+ * Spiele aus `WARMUP_KINDS` zeigen statt der Karte eine Aufwärmrunde mit der echten Steuerung – dort stehen die
+ * Piktogramme in der Leiste und die Silhouette kurz in der Bildmitte.
+ * Pflicht für jedes neue Minispiel. Texte kurz halten: Ziel ≤ 70 Zeichen, Steuer-Zeile ≤ 32 Zeichen, höchstens 3 Zeilen
+ * (`npm run check:texte` prüft das).
  */
-export const MINI_HOWTO: Record<MiniKind, { goal: string; controls: HowToControl[] }> = {
-  flunky: { goal: 'Trefft die Flasche und trinkt, bis sie wieder steht – wer zuerst leer ist (oder nach 10 Runden vorn), gewinnt.', controls: [{ icon: '🎯', text: 'Pfeil hoch/runter (Wind vorhalten)' }, { icon: '💪', text: 'Schwung/Wischen: Kraft = Weite' }, { icon: '🍺', text: 'Treffer: TRINKEN! / LAUFEN! tippen' }] },
-  wwe: { goal: 'Wer würde eher …? Stimmt geheim ab – Punkte gibt’s für die Mehrheit.', controls: [{ icon: '🗳️', text: 'Spieler antippen = Stimme' }, { icon: '🤫', text: 'Geheim – niemand sieht es' }, { icon: '📺', text: 'Auflösung auf dem TV' }] },
-  sprint: { goal: 'Sobald die Sonne aufgeht: als Erster das Handtuch auf den Liegestuhl!', controls: [{ icon: '🌙', text: 'Warten, bis die Sonne kommt' }, { icon: '👆', text: 'JETZT!: so schnell wie möglich' }, { icon: '⚠️', text: 'Zu früh = Fehlstart' }] },
-  murder: { goal: 'Erledigt Aufgaben im Herrenhaus – und entlarvt den Mörder, bevor er alle erwischt.', controls: [{ icon: '🤫', text: 'Rolle geheim (gedrückt halten)' }, { icon: '🚪', text: 'Raum antippen = hingehen' }, { icon: '🚨', text: 'Leiche melden, dann abstimmen' }] },
-  descent: { goal: 'Springt gemeinsam den Abhang zum Rhein hinunter – Steinen ausweichen!', controls: [{ icon: '↔️', text: 'LINKS / RECHTS: laufen' }, { icon: '⤴️', text: 'SPRINGEN!: über Steine' }] },
-  rhythm: { goal: 'Tippt jede Kachel im Takt, wenn sie unten ankommt – die beste Trefferquote gewinnt.', controls: [{ icon: '🎧', text: 'Soundcheck: zum TV-Klick tippen' }, { icon: '🎹', text: '4 Tasten: Kachel an der Linie' }, { icon: '🔊', text: 'Ton am TV an – nach Gehör spielen' }] },
-  wrap: { goal: 'Greift die Zutaten in der richtigen Reihenfolge vom Rad.', controls: [{ icon: '📺', text: 'Reihenfolge steht auf dem TV' }, { icon: '✋', text: 'GREIFEN!: wenn die Zutat oben ist' }] },
-  stars: { goal: 'Verbindet die Sterne gemeinsam zu Sternbildern.', controls: [{ icon: '✨', text: 'Wischen: von Stern zu Stern' }, { icon: '📺', text: 'Vorlage auf dem TV' }] },
-  nhie: { goal: 'Ich hab noch nie … – wer es schon getan hat, trinkt!', controls: [{ icon: '👆', text: '„Noch nie!“ oder „Hab ich schon!“' }, { icon: '🍻', text: 'Als Einziger? Doppelt trinken' }] },
-  hilo: { goal: 'Vier Karten tippen, dann die Pyramide – wer am Ende die meisten Handkarten hat, fährt den Bus.', controls: [{ icon: '🃏', text: 'Rot/Schwarz · Höher · Dazwischen · Symbol' }, { icon: '🍻', text: 'Falsch: 1, 2, 3, 4 Schlücke' }, { icon: '🔺', text: 'Pyramide: gleiche Karte ablegen, verteilen' }] },
-  bomb: { goal: 'Sagt einen Begriff zur Kategorie und gebt die Bombe weiter – bevor sie knallt!', controls: [{ icon: '🗣️', text: 'Begriff laut sagen' }, { icon: '💣', text: 'WEITERGEBEN!: Bombe abgeben' }, { icon: '💥', text: 'Knall bei dir = 3 Schlücke' }] },
-  kingscup: { goal: 'Reihum Karte ziehen und die Regel befolgen – auf den König!', controls: [{ icon: '🃏', text: 'Du bist dran: Karte ziehen' }, { icon: '📺', text: 'Die Regel steht auf dem TV' }, { icon: '⚡', text: 'Knopf-Rennen: schnell sein!' }] },
-  sup: { goal: 'Paddelt zu zweit bis zum Bootshaus – gleichmäßig, sonst kippt das Board!', controls: [{ icon: '🚣', text: 'LINKS / RECHTS: paddeln' }, { icon: '⚖️', text: 'Gleichmäßig – sonst PLATSCH' }, { icon: '🪨', text: 'Felsen und Treibholz ausweichen' }] },
-  tidy: { goal: 'Fegt das Chaos mit dem Besen in den Korb eures Teams!', controls: [{ icon: '🕹️', text: 'Stick: laufen, der Besen dreht mit' }, { icon: '🧹', text: 'Besen voran schieben – auch im Bogen' }, { icon: '💨', text: 'SPRINT: Sachen geradeaus schießen' }] },
-  flieger: { goal: 'Ruft euch die Anweisungen zu – sie betreffen meist ein anderes Handy!', controls: [{ icon: '📣', text: 'Anweisung oben laut vorlesen' }, { icon: '🎛️', text: 'Eigene Knöpfe und Schalter' }, { icon: '⛽', text: 'Verpasst = weniger Sprit' }] },
-  kurve: { goal: 'Zieht eure Spur und rammt keine Spur! Am Rand geht’s auf der anderen Seite weiter.', controls: [{ icon: '↩️', text: 'LINKS / RECHTS: halten = lenken' }, { icon: '⭐', text: 'Power-ups einsammeln' }, { icon: '🏆', text: 'Wer überlebt, punktet' }] },
-  arena: { goal: 'Sprengt euch durchs Bomben-Werk – wer als Letzte(r) steht, gewinnt.', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '💣', text: 'BOMBE: Bombe legen' }, { icon: '🚨', text: 'Nach 60 s rücken die Wände zu' }] },
-  sekt: { goal: 'Schüttelt Druck in die Flasche und lasst los, bevor sie im Roten platzt – der weiteste Korken gewinnt!', controls: [{ icon: '👍', text: 'Daumen auf den Korken halten' }, { icon: '📳', text: 'Schütteln = Druck (sonst: reiben)' }, { icon: '🍾', text: 'Loslassen = PLOPP! Bester von 3' }] },
-  bowling: { goal: 'Räumt alle Pins ab – Strike!', controls: [{ icon: '📱', text: 'Knopf halten, Handy schwingen, loslassen' }, { icon: '👆', text: 'Ohne Sensor: nach oben wischen' }, { icon: '🎳', text: 'Reihum – zwei Würfe pro Frame' }] },
-  enten: { goal: 'Schießt Enten, Möwen und Reiher – aber keine Angler!', controls: [{ icon: '📱', text: 'Handy auf den TV richten' }, { icon: '👆', text: 'Tippen = schießen' }, { icon: '🔄', text: 'Nach unten wischen = laden' }] },
-  ttt: { goal: 'Stromausfall! Findet die Verräter – im Dunkeln zeigt der Fernseher nur Umrisse. Verräter knipsen heimlich das Licht aus.', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '👊', text: 'ANGRIFF: Waffe einsetzen' }, { icon: '💡', text: 'BENUTZEN: Licht an, aufheben' }] },
-  verstecken: { goal: 'Verstecker werden zu Möbeln – Sucher prüfen alles, was verdächtig aussieht.', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '🪴', text: 'VERWANDELN / EINRASTEN: Möbel werden' }, { icon: '🔍', text: 'PRÜFEN: Sucher testet Möbel' }] },
-  parcours: { goal: 'Baut Fallen in die Strecke – und schafft es selbst ins Ziel.', controls: [{ icon: '🕹️', text: 'Stick: Teil setzen, laufen' }, { icon: '🧱', text: 'PLATZIEREN: Teil einbauen' }, { icon: '⤴️', text: 'SPRINGEN: länger = höher' }] },
-  kart: { goal: 'Drei Runden mit Items aus den ?-Boxen – wer kommt zuerst ins Ziel?', controls: [{ icon: '🏎️', text: 'GAS antippen = fährt, BREMSE = aus' }, { icon: '🕹️', text: 'Stick: lenken' }, { icon: '✨', text: 'DRIFT halten, loslassen = Turbo' }] },
-  turm: { goal: 'Stapelt euer Gepäck bis zum Gipfelkreuz und haltet den Turm 2 s.', controls: [{ icon: '↔️', text: '◀ / ▶: verschieben' }, { icon: '🔄', text: '⟳: drehen' }, { icon: '⬇️', text: '▼: halten = schneller fallen' }] },
-  igel: { goal: 'Waschbären am See: Raketen, Dosen, Müllsäcke – wer behält den Campingplatz? Jede Partie zieht eine Themenkarte.', controls: [{ icon: '🦝', text: 'Stick links: laufen, nach oben = Sprung' }, { icon: '🎯', text: 'Ziel-Pad ziehen, dann FEUER' }, { icon: '☂️', text: 'Leine, Schirm, Schaufel: Zug geht weiter' }] },
-  smash: { goal: 'Haut die anderen von der Bühne – je höher die Prozente, desto weiter fliegen sie.', controls: [{ icon: '🕹️', text: 'Stick: laufen, hoch = springen, Richtung = Schlag' }, { icon: '🥊', text: 'SCHLAG (halten = aufladen) / SPEZIAL + Richtung' }, { icon: '🛡️', text: 'SPRUNG / SCHILD: springen, blocken' }] },
-  stillepost: { goal: 'Schreiben, malen, raten – reihum wandert alles weiter. Am Ende wird gelacht.', controls: [{ icon: '✍️', text: 'Satz schreiben' }, { icon: '🖍️', text: 'Das Bild dazu malen' }, { icon: '🤔', text: 'Bild beschreiben' }] },
-  fangen: { goal: 'Das Phantom ist unsichtbar – fangt es gemeinsam (oder entkommt als Phantom)!', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '💨', text: 'SPRINT / ABLENKUNG: Spezialknopf' }, { icon: '👣', text: 'Auf Fußspuren achten, rufen!' }] },
-  geist: { goal: 'Ein unsichtbarer Geist spukt – leuchtet ihn an, bevor er euch erschreckt.', controls: [{ icon: '🕹️', text: 'Stick: laufen, Lampe zeigt nach vorn' }, { icon: '🔦', text: 'LICHT AN: Geist anleuchten' }, { icon: '👻', text: 'Als Geist: unsichtbar schweben' }] },
-  grill: { goal: 'Arbeitet die Bestellungen ab: schnippeln, grillen, servieren!', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '🥕', text: 'NEHMEN: aufheben, ablegen' }, { icon: '🔪', text: 'AKTION: halten = schneiden, löschen' }] },
-  boule: { goal: 'Bringt eure Kugeln am nächsten ans Schweinchen.', controls: [{ icon: '⚪', text: 'Legen oder Schießen wählen' }, { icon: '📱', text: 'Knopf halten, Handy schwingen' }, { icon: '👆', text: 'Ohne Sensor: nach oben wischen' }] },
-  sumo: { goal: 'Schubst die anderen vom Steg – wer zuletzt steht, gewinnt.', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '💥', text: 'REMPELN: kurzer Sprint' }, { icon: '🌊', text: 'Der Steg bricht weg!' }] },
-  kopfball: { goal: 'Team Gelb gegen Team Blau: köpft und kickt den Ball ins gegnerische Tor!', controls: [{ icon: '🕹️', text: 'Stick: laufen (hoch = springen)' }, { icon: '⤴️', text: 'SPRUNG: hoch zum Kopfball' }, { icon: '🦶', text: 'SCHUSS: Fuß raus – Richtung Tor' }] },
-  kopfkorb: { goal: 'Team Gelb gegen Team Blau: Ball in den gegnerischen Korb – von hinter der Mitte zählt er 3!', controls: [{ icon: '🕹️', text: 'Stick: laufen (hoch = springen)' }, { icon: '⤴️', text: 'SPRUNG: köpfen und dunken' }, { icon: '🏀', text: 'WURF: im hohen Bogen zum Korb' }] },
-  tourist: { goal: 'Alle kennen den Ort – nur der Tourist nicht. Findet ihn durch Fragen!', controls: [{ icon: '🃏', text: 'Karte zeigt Ort + Rolle (geheim)' }, { icon: '🗣️', text: 'Reihum fragen: Spieler antippen' }, { icon: '☝️', text: 'Verdacht? Anklagen!' }] },
-  sprueche: { goal: 'Schreibt die lustigste Antwort – die anderen stimmen ab.', controls: [{ icon: '✍️', text: 'Lücke lustig füllen' }, { icon: '🗳️', text: 'Lieblingsantwort wählen' }, { icon: '🏆', text: 'Stimmen = Punkte' }] },
-  pixel: { goal: 'Malt das Thema in 16 × 16 Pixeln – die Vernissage stimmt ab.', controls: [{ icon: '🎨', text: 'Farbe wählen, tippen oder wischen' }, { icon: '🪣', text: 'Eimer, Radierer, Zurück' }, { icon: '🗳️', text: 'Lieblingsbild wählen' }] },
-  bogen: { goal: 'Ein Treffer und du bist raus – verschossene Pfeile wieder einsammeln!', controls: [{ icon: '🕹️', text: 'Stick: laufen und zielen' }, { icon: '🏹', text: 'SCHUSS: Pfeil abfeuern' }, { icon: '⤴️', text: 'SPRUNG / DASH: springen, ausweichen' }] },
-  darts: { goal: 'Von 301 genau auf 0 – alle werfen gleichzeitig, unter 0 ist überworfen.', controls: [{ icon: '👆', text: 'Finger halten + ziehen: zielen' }, { icon: '🎯', text: 'Loslassen: werfen (Atmen abpassen!)' }, { icon: '📱', text: 'Sensor: Handy bewegen, tippen' }] },
-  golf: { goal: 'Alle putten gleichzeitig, Bälle stoßen sich an – wer braucht die wenigsten Schläge?', controls: [{ icon: '⛳', text: 'Zurückziehen wie Schleuder' }, { icon: '📏', text: 'Ziehweg = Kraft' }, { icon: '📱', text: 'Mit Sensor: Handy pendeln' }] },
-  autoball: { goal: 'Team Gelb gegen Team Blau: schiebt den Riesenball ins gegnerische Tor!', controls: [{ icon: '🕹️', text: 'Stick: Richtung wie am TV' }, { icon: '🏎️', text: 'GAS / BREMSE: fahren' }, { icon: '🚀', text: 'BOOST: Turbo (lädt nach)' }] },
-  wpistole: { goal: 'Wer nach „ZIEHT!“ zuerst trifft, bleibt trocken – wer zuckt, kriegt den Eimer.', controls: [{ icon: '✋', text: 'Hand ans Holster, warten' }, { icon: '📣', text: 'Erst bei „ZIEHT!“ ziehen' }, { icon: '💦', text: 'Zielen und spritzen' }] },
-  zauber: { goal: 'Schleudert die anderen in die Lava – wer zuletzt steht, gewinnt.', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '🔥', text: 'ANGRIFF: Feuerball' }, { icon: '💨', text: 'EILE: kurzer Sprint' }] },
-  angeln: { goal: 'Wer zieht den dicksten Fisch aus dem See?', controls: [{ icon: '🎣', text: 'Auswerfen: halten und schwingen' }, { icon: '❗', text: 'ANSCHLAGEN: beim Biss sofort' }, { icon: '🌀', text: 'Drill: halten = kurbeln' }] },
-  spion: { goal: 'Erledige unauffällig deine vier Aufträge – und enttarne die anderen Spione.', controls: [{ icon: '🗺️', text: 'Karte antippen = hinschlendern' }, { icon: '✋', text: 'PLAUDERN / ERLEDIGEN: Aufträge' }, { icon: '🎊', text: 'Konfetti-Bombe: Spion enttarnen' }] },
-  wackel: { goal: 'Werft die anderen labbrigen Puppen ins Wasser!', controls: [{ icon: '🕹️', text: 'Stick: torkeln und lehnen' }, { icon: '👊', text: 'HAUEN / SPRINGEN: in Stick-Richtung' }, { icon: '🤲', text: 'GREIFEN: halten = festkleben' }] },
-  koffer: { goal: 'Packt den Kofferraum voll – was über die Kante hängt, fällt raus.', controls: [{ icon: '↔️', text: '◀ / ▶: verschieben' }, { icon: '🔄', text: '⟳: drehen' }, { icon: '⬇️', text: '▼: halten = rein damit' }] },
-  suess: { goal: 'Klaut nachts Süßes und bringt die Beute ins Versteck – der Wächter jagt euch!', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '🍬', text: 'ABLEGEN / SPRINT: Beute, Tempo' }, { icon: '🐢', text: 'Volle Taschen = langsam' }] },
-  umzug: { goal: 'Alles muss in den Laster, bevor der Vermieter klingelt!', controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '📦', text: 'GREIFEN: halten = tragen' }, { icon: '💨', text: 'SPRINT: ohne Teil (sonst werfen)' }] },
-  wolfrunde: { goal: 'Ein Erzähler leitet die Runde – dein Handy zeigt dir nur deine eigene Karte.', controls: [{ icon: '🎙️', text: 'VIP wählt den Erzähler' }, { icon: '🃏', text: 'Karte ansehen, Handy weglegen' }, { icon: '💀', text: 'Erzähler markiert die Toten' }] },
-  werwolf: { goal: 'Dorf gegen Werwölfe: Findet die Wölfe, bevor sie euch fressen.', controls: [{ icon: '🃏', text: 'Rolle geheim (verdeckte Karte)' }, { icon: '🌙', text: 'Nachts: alle tippen jemanden an' }, { icon: '🗳️', text: 'Tags: diskutieren, abstimmen' }] },
-  funk: { goal: 'Nur der Funker kennt das Ziel und gibt laut einen Hinweis – sein Team trifft die Frequenz!', controls: [{ icon: '📻', text: 'Schieber: Frequenz einstellen' }, { icon: '🃏', text: 'Funker: Ziel geheim (halten)' }, { icon: '↔️', text: 'Gegner: links/rechts wetten' }] },
-  schaetz: { goal: 'Schätzt die Zahl – dann setzt Chips auf die Karte, die am nächsten dran ist, ohne drüber.', controls: [{ icon: '🔢', text: 'Zahl am Handy eintippen' }, { icon: '🪙', text: '2 Chips setzen (außen = ×3/×4)' }, { icon: '👑', text: 'Beste Karte: Autor +3' }] },
-  lexikon: { goal: 'Erfindet eine glaubwürdige Antwort – und findet dann die Wahrheit zwischen euren Lügen.', controls: [{ icon: '✍️', text: 'Glaubwürdige Lüge schreiben' }, { icon: '👆', text: 'Auf die Wahrheit tippen: +100' }, { icon: '🤥', text: 'Wer auf deine reinfällt: +50' }] },
-  lieder: { goal: 'Ein Song läuft auf dem TV – tippt so schnell wie möglich den richtigen Titel an.', controls: [{ icon: '🎛️', text: 'Vorher: eure Genres wählen' }, { icon: '👆', text: 'Titel antippen – nur ein Versuch' }, { icon: '⚡', text: 'Schneller = mehr Punkte (bis 6)' }] },
-  maexchen: { goal: 'Würfelt geheim, sagt einen höheren Wert an – ehrlich oder geblufft. Wer erwischt wird, verliert!', controls: [{ icon: '📳', text: 'Schütteln = würfeln' }, { icon: '🤥', text: 'Wert ansagen (Bluff?)' }, { icon: '🔍', text: 'AUFDECKEN!: Lüge entlarven' }] },
-  werwars: { goal: 'Beantwortet persönliche Fragen – dann erratet, von wem jede Antwort stammt.', controls: [{ icon: '✍️', text: 'Fragen ehrlich beantworten' }, { icon: '👆', text: 'Avatar des Autors antippen' }, { icon: '🤫', text: 'Keiner errät dich = +3' }] },
-  skisprung: { goal: 'Auf dem Balance Board: im Anlauf ruhig in der Mitte stehen, bei „JETZT ABSPRINGEN!“ einmal kräftig hochdrücken, im Flug leicht nach vorn lehnen – und weit fliegen!', controls: [{ icon: '⚖️', text: '1 Anlauf: ruhig mittig, nicht lehnen' }, { icon: '⤴️', text: '2 Am Tisch: einmal abspringen' }, { icon: '🛫', text: '3 Flug: leicht nach vorn lehnen' }] },
-  teppich: { goal: 'Auf dem Balance Board durch die Wüstenstadt fliegen: Juwelen holen, Türmen und Geiern ausweichen.', controls: [{ icon: '⬆️', text: 'Nach hinten lehnen = steigen' }, { icon: '⬇️', text: 'Nach vorn lehnen = sinken' }, { icon: '➡️', text: 'Rechts = schneller, links = bremsen' }] },
-  kugel: { goal: 'Auf dem Balance Board die Kugel über den schmalen, moosigen Tempelpfad ins Ziel lehnen – ohne in den Abgrund zu rollen.', controls: [{ icon: '⬆️', text: 'Vorn lehnen = Gas' }, { icon: '↪️', text: 'Seitlich = drehen (Hoverboard)' }, { icon: '🛑', text: 'Hinten lehnen = bremsen' }] },
-  band: { goal: 'Jedes Handy ist ein Instrument: Tippt eure Noten im Takt – zusammen groovt die Band!', controls: [{ icon: '🎸', text: 'Instrument wählen (★ = leicht)' }, { icon: '👆', text: 'Tippen, wenn die Note ankommt' }, { icon: '✋', text: 'Lange Noten gedrückt halten' }] },
-  maler: { goal: 'Reihum malt einer ein geheimes Wort live auf den TV – alle anderen tippen, was das sein soll. Schneller = mehr Punkte.', controls: [{ icon: '✏️', text: 'Dran? Wort wählen, am Handy malen' }, { icon: '⌨️', text: 'Sonst: Tipp eintippen, Enter' }, { icon: '💡', text: 'Mit der Zeit kommen Buchstaben' }] },
-  uboot: { goal: 'Die U-Boote sind unsichtbar – lauscht am Sonar, ortet die anderen und versenkt sie mit Torpedos.', controls: [{ icon: '🕹️', text: 'Stick: Kurs – schnell fahren = laut' }, { icon: '🎯', text: 'TORPEDO: geradeaus (Stick ±35°)' }, { icon: '📡', text: 'PING: ortet alle, verrät dich' }] },
+export const MINI_HOWTO: Record<MiniKind, HowTo> = {
+  flunky: { goal: 'Flasche treffen, dann trinken – wer zuerst leer ist, gewinnt!', picto: ['🎯', '🍺', '🏆'], controls: [{ icon: '🎯', text: '▲ / ▼: zielen, Wind vorhalten' }, { icon: '💪', text: 'Schwung/Wischen: Kraft = Weite' }, { icon: '🍺', text: 'TRINKEN! / LAUFEN!: bei Treffer' }] },
+  wwe: { goal: 'Wer würde eher …? Stimmt geheim ab – Punkte gibt’s für die Mehrheit.', picto: ['🗳️', '👥', '⭐'], controls: [{ icon: '🗳️', text: 'Spieler antippen = Stimme' }, { icon: '🤫', text: 'Geheim – niemand sieht es', kind: 'info' }, { icon: '📺', text: 'Auflösung auf dem TV' }] },
+  sprint: { goal: 'Sobald die Sonne aufgeht: als Erster das Handtuch auf den Liegestuhl!', picto: ['🌅', '🏖️', '🏆'], controls: [{ icon: '🌙', text: 'Warten, bis die Sonne kommt' }, { icon: '👆', text: 'JETZT!: so schnell wie möglich' }, { icon: '⚠️', text: 'Zu früh = Fehlstart' }] },
+  murder: { goal: 'Aufgaben erledigen und den Mörder entlarven, bevor er alle erwischt!', picto: ['🔪', '🔍', '🏆'], controls: [{ icon: '🤫', text: 'Rolle geheim (gedrückt halten)' }, { icon: '🚪', text: 'Raum antippen = hingehen' }, { icon: '🚨', text: 'Leiche melden, dann abstimmen' }] },
+  descent: { goal: 'Springt gemeinsam den Abhang zum Rhein hinunter – Steinen ausweichen!', picto: ['⛰️', '🪨', '🌊'], controls: [{ icon: '↔️', text: 'LINKS / RECHTS: laufen' }, { icon: '⤴️', text: 'SPRINGEN!: über Steine' }] },
+  rhythm: { goal: 'Tippt jede Kachel im Takt an der Linie – beste Trefferquote gewinnt!', picto: ['🎹', '🎵', '🏆'], controls: [{ icon: '🎧', text: 'Soundcheck: zum TV-Klick tippen' }, { icon: '🎹', text: '4 Tasten: tippen, Balken halten', kind: 'tap' }, { icon: '🔊', text: 'Ton am TV an – nach Gehör!', kind: 'tv' }] },
+  wrap: { goal: 'Greift die Zutaten in der richtigen Reihenfolge vom Rad.', picto: ['🥬', '🌯', '😋'], controls: [{ icon: '📺', text: 'Reihenfolge steht auf dem TV' }, { icon: '✋', text: 'GREIFEN!: sobald Zutat oben ist' }] },
+  stars: { goal: 'Verbindet die Sterne gemeinsam zu Sternbildern.', picto: ['⭐', '✨', '🌌'], controls: [{ icon: '✨', text: 'Wischen: von Stern zu Stern' }, { icon: '📺', text: 'Vorlage auf dem TV' }] },
+  nhie: { goal: 'Ich hab noch nie … – wer es schon getan hat, trinkt!', picto: ['🙊', '🍻'], controls: [{ icon: '👆', text: '„Noch nie!“ / „Hab ich schon!“', kind: 'vote' }, { icon: '🍻', text: 'Als Einziger? Doppelt trinken' }] },
+  hilo: { goal: 'Vier Karten raten, dann Pyramide – wer die meisten hat, fährt Bus.', picto: ['🃏', '🔺', '🚌'], controls: [{ icon: '🃏', text: 'Rot? Höher? Dazwischen? Symbol?', kind: 'vote' }, { icon: '🍻', text: 'Falsch: 1, 2, 3, 4 Schlücke' }, { icon: '🔺', text: 'Pyramide: gleiche Karte ablegen', kind: 'tap' }] },
+  bomb: { goal: 'Begriff zur Kategorie sagen, Bombe weitergeben – bevor sie knallt!', picto: ['🗣️', '💣', '💥'], controls: [{ icon: '🗣️', text: 'Begriff laut sagen' }, { icon: '💣', text: 'WEITERGEBEN!: Bombe abgeben' }, { icon: '💥', text: 'Knall bei dir = 3 Schlücke' }] },
+  kingscup: { goal: 'Reihum Karte ziehen und die Regel befolgen – auf den König!', picto: ['🃏', '📜', '👑'], controls: [{ icon: '🃏', text: 'Du bist dran: Karte ziehen', kind: 'tap' }, { icon: '📺', text: 'Die Regel steht auf dem TV' }, { icon: '⚡', text: 'Knopf-Rennen: schnell sein!', kind: 'tap' }] },
+  sup: { goal: 'Zu zweit zum Bootshaus paddeln – gleichmäßig, sonst kippt das Board!', picto: ['🏄', '🪨', '🏠'], controls: [{ icon: '🚣', text: 'LINKS / RECHTS: paddeln' }, { icon: '⚖️', text: 'Gleichmäßig – sonst PLATSCH' }, { icon: '🪨', text: 'Felsen und Treibholz ausweichen' }] },
+  tidy: { goal: 'Fegt das Chaos mit dem Besen in den Korb eures Teams!', picto: ['🧹', '🧺', '🏆'], controls: [{ icon: '🕹️', text: 'Stick: laufen, Besen dreht mit' }, { icon: '🧹', text: 'Besen voran: Sachen schieben' }, { icon: '💨', text: 'SPRINT: Sachen wegschießen' }] },
+  flieger: { goal: 'Ruft euch die Anweisungen zu – sie betreffen meist ein anderes Handy!', picto: ['📣', '🎛️', '🚀'], controls: [{ icon: '📣', text: 'Anweisung oben laut vorlesen' }, { icon: '🎛️', text: 'Eigene Knöpfe und Schalter', kind: 'tap' }, { icon: '⛽', text: 'Verpasst = weniger Sprit' }] },
+  kurve: { goal: 'Spur ziehen, keine Spur rammen – am Rand geht’s drüben weiter.', picto: ['🌀', '⭐', '🏆'], controls: [{ icon: '↩️', text: 'LINKS / RECHTS: halten = lenken' }, { icon: '⭐', text: 'Power-ups einsammeln' }, { icon: '🏆', text: 'Wer überlebt, punktet' }] },
+  arena: { goal: 'Sprengt euch durchs Bomben-Werk – wer als Letzte(r) steht, gewinnt.', picto: ['💣', '📦', '🏆'], controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '💣', text: 'BOMBE: Bombe legen' }, { icon: '🚨', text: 'Nach 60 s rücken die Wände zu' }] },
+  sekt: { goal: 'Schütteln, loslassen, bevor sie platzt – der weiteste Korken gewinnt!', picto: ['📳', '🍾', '📏'], controls: [{ icon: '👍', text: 'Daumen auf den Korken halten', kind: 'hold' }, { icon: '📳', text: 'Schütteln = Druck (oder reiben)' }, { icon: '🍾', text: 'Loslassen = PLOPP! Bester von 3' }] },
+  bowling: { goal: 'Räumt alle Pins ab – Strike!', picto: ['🎳', '💥', '🏆'], controls: [{ icon: '📱', text: 'Halten, schwingen, loslassen' }, { icon: '🔄', text: 'Handgelenk drehen = Drall', kind: 'tilt' }, { icon: '👆', text: 'Ohne Sensor: nach oben wischen' }] },
+  enten: { goal: 'Schießt Enten, Möwen und Reiher – aber keine Angler!', picto: ['🦆', '🎯', '🏆'], controls: [{ icon: '📱', text: 'Handy auf den TV richten' }, { icon: '👆', text: 'Tippen = schießen' }, { icon: '🔄', text: 'Nach unten wischen = laden' }] },
+  ttt: { goal: 'Findet die Verräter im Dunkeln – sie knipsen heimlich das Licht aus.', picto: ['💡', '🕵️', '🏆'], controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '👊', text: 'ANGRIFF: Waffe einsetzen' }, { icon: '💡', text: 'BENUTZEN: Licht an, aufheben' }] },
+  verstecken: { goal: 'Verstecker werden zu Möbeln – Sucher prüfen alles Verdächtige.', picto: ['🪴', '🔍', '🏆'], controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '🪴', text: 'VERWANDELN / EINRASTEN: tarnen' }, { icon: '🔍', text: 'PRÜFEN: Sucher testet Möbel' }] },
+  parcours: { goal: 'Baut Fallen in die Strecke – und schafft es selbst ins Ziel.', picto: ['🧱', '🏃', '🏁'], controls: [{ icon: '🕹️', text: 'Stick: Teil setzen, laufen' }, { icon: '🧱', text: 'PLATZIEREN: Teil einbauen' }, { icon: '⤴️', text: 'SPRINGEN: länger = höher' }] },
+  kart: { goal: 'Drei Runden mit Items aus den ?-Boxen – wer kommt zuerst ins Ziel?', picto: ['🏎️', '📦', '🏁'], controls: [{ icon: '🏎️', text: 'GAS / BREMSE: Gas an / aus' }, { icon: '🕹️', text: 'Stick: lenken' }, { icon: '✨', text: 'DRIFT: halten, loslassen = Turbo' }] },
+  turm: { goal: 'Stapelt euer Gepäck bis zum Gipfelkreuz und haltet den Turm 2 s.', picto: ['🧳', '🗼', '⛰️'], controls: [{ icon: '↔️', text: '◀ / ▶: schieben' }, { icon: '🔄', text: 'DREHEN: Teil drehen' }, { icon: '⬇️', text: 'FALLEN: halten = schneller' }] },
+  igel: { goal: 'Raketen, Dosen, Müllsäcke – wer behält den Campingplatz?', picto: ['🦝', '🚀', '🏕️'], controls: [{ icon: '🦝', text: 'Stick: laufen, hoch = Sprung', kind: 'stick' }, { icon: '🎯', text: 'FEUER: erst Ziel-Pad ziehen' }, { icon: '☂️', text: 'Leine, Schirm: Zug geht weiter' }] },
+  smash: { goal: 'Haut die anderen von der Bühne – je höher die Prozente, desto weiter!', picto: ['🥊', '💥', '🏆'], controls: [{ icon: '🕹️', text: 'Stick: laufen, hoch = Sprung' }, { icon: '🥊', text: 'SCHLAG / SPEZIAL: + Richtung' }, { icon: '🛡️', text: 'SPRUNG / SCHILD: hoch / blocken' }] },
+  stillepost: { goal: 'Schreiben, malen, raten – reihum wandert alles weiter. Dann lachen!', picto: ['✍️', '🖍️', '😂'], controls: [{ icon: '✍️', text: 'Satz schreiben' }, { icon: '🖍️', text: 'Das Bild dazu malen' }, { icon: '🤔', text: 'Bild beschreiben', kind: 'type' }] },
+  fangen: { goal: 'Das Phantom ist unsichtbar – fangt es gemeinsam (oder entkommt)!', picto: ['🕵️', '👣', '🏆'], controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '💨', text: 'SPRINT / ABLENKUNG: Spezialknopf', keys: ['SPRINT'] }, { icon: '👣', text: 'Auf Fußspuren achten, rufen!' }] },
+  geist: { goal: 'Unsichtbarer Geist! Leuchtet ihn an, bevor er euch erschreckt.', picto: ['🔦', '👻', '🏆'], controls: [{ icon: '🕹️', text: 'Stick: laufen, Lampe vorn' }, { icon: '🔦', text: 'LICHT AN: Geist anleuchten' }, { icon: '👻', text: 'Als Geist: unsichtbar schweben' }] },
+  grill: { goal: 'Arbeitet die Bestellungen ab: schnippeln, grillen, servieren!', picto: ['🥕', '🔥', '🍽️'], controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '🥕', text: 'NEHMEN: aufheben, ablegen' }, { icon: '🔪', text: 'AKTION: schneiden, löschen', kind: 'hold' }] },
+  boule: { goal: 'Bringt eure Kugeln am nächsten ans Schweinchen.', picto: ['⚪', '🐷', '🏆'], controls: [{ icon: '⚪', text: 'Legen oder Schießen wählen' }, { icon: '📱', text: 'Knopf halten, Handy schwingen' }, { icon: '👆', text: 'Ohne Sensor: nach oben wischen' }] },
+  sumo: { goal: 'Schubst die anderen vom Steg – wer zuletzt steht, gewinnt.', picto: ['🤼', '🌊', '🏆'], controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '💥', text: 'REMPELN: kurzer Sprint' }, { icon: '🌊', text: 'Der Steg bricht weg!' }] },
+  kopfball: { goal: 'Team Gelb gegen Blau: köpft und kickt den Ball ins gegnerische Tor!', picto: ['⚽', '🥅', '🏆'], controls: [{ icon: '🕹️', text: 'Stick: laufen (hoch = springen)' }, { icon: '⤴️', text: 'SPRUNG: hoch zum Kopfball' }, { icon: '🦶', text: 'SCHUSS: Fuß raus – Richtung Tor' }] },
+  kopfkorb: { goal: 'Ball in den Korb der anderen – von hinter der Mitte zählt er 3!', picto: ['🏀', '3️⃣', '🏆'], controls: [{ icon: '🕹️', text: 'Stick: laufen (hoch = springen)' }, { icon: '⤴️', text: 'SPRUNG: köpfen und dunken' }, { icon: '🏀', text: 'WURF: im hohen Bogen zum Korb' }] },
+  tourist: { goal: 'Alle kennen den Ort – nur der Tourist nicht. Findet ihn durch Fragen!', picto: ['🧳', '❓', '☝️'], controls: [{ icon: '🃏', text: 'Karte zeigt Ort + Rolle (geheim)' }, { icon: '🗣️', text: 'Reihum fragen: Spieler antippen', kind: 'vote' }, { icon: '☝️', text: 'Verdacht? Anklagen!', kind: 'tap' }] },
+  sprueche: { goal: 'Schreibt die lustigste Antwort – die anderen stimmen ab.', picto: ['✍️', '😂', '🗳️'], controls: [{ icon: '✍️', text: 'Lücke lustig füllen' }, { icon: '🗳️', text: 'Lieblingsantwort wählen' }, { icon: '🏆', text: 'Stimmen = Punkte', kind: 'info' }] },
+  pixel: { goal: 'Malt das Thema in 16 × 16 Pixeln – die Vernissage stimmt ab.', picto: ['🎨', '🖼️', '🗳️'], controls: [{ icon: '🎨', text: 'Farbe wählen, Pixel tippen' }, { icon: '🪣', text: 'Eimer, Radierer, Zurück' }, { icon: '🗳️', text: 'Lieblingsbild wählen' }] },
+  bogen: { goal: 'Ein Treffer und du bist raus – verschossene Pfeile wieder einsammeln!', picto: ['🏹', '🎯', '🏆'], controls: [{ icon: '🕹️', text: 'Stick: laufen und zielen' }, { icon: '🏹', text: 'SCHUSS: Pfeil abfeuern' }, { icon: '⤴️', text: 'SPRUNG / DASH: hoch, ausweichen' }] },
+  darts: { goal: 'Von 301 genau auf 0 – alle werfen gleichzeitig, unter 0 = überworfen.', picto: ['🎯', '0️⃣', '🏆'], controls: [{ icon: '👆', text: 'Finger halten + ziehen: zielen' }, { icon: '🎯', text: 'Loslassen = Wurf, Atmen abpassen' }, { icon: '📱', text: 'Sensor: Handy bewegen, tippen' }] },
+  golf: { goal: 'Alle putten gleichzeitig – wer braucht die wenigsten Schläge?', picto: ['⛳', '🕳️', '🏆'], controls: [{ icon: '⛳', text: 'Zurückziehen wie Schleuder' }, { icon: '📏', text: 'Ziehweg = Kraft', kind: 'info' }, { icon: '📱', text: 'Mit Sensor: Handy pendeln' }] },
+  autoball: { goal: 'Team Gelb gegen Team Blau: schiebt den Riesenball ins gegnerische Tor!', picto: ['🏎️', '⚽', '🥅'], controls: [{ icon: '🕹️', text: 'Stick: Richtung wie am TV' }, { icon: '🏎️', text: 'GAS / BREMSE: fahren' }, { icon: '🚀', text: 'BOOST: Turbo (lädt nach)' }] },
+  wpistole: { goal: 'Nach „ZIEHT!“ als Erster treffen – wer zu früh zuckt, wird nass!', picto: ['🤠', '💦', '⭐'], controls: [{ icon: '✋', text: 'Holster: Handy runter, warten', kind: 'tilt' }, { icon: '📣', text: 'Erst bei „ZIEHT!“ hochreißen', kind: 'tv' }, { icon: '💦', text: 'Zielen, tippen = spritzen', kind: 'tap' }] },
+  zauber: { goal: 'Schleudert die anderen in die Lava – wer zuletzt steht, gewinnt.', picto: ['🔥', '🌋', '🏆'], controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '🔥', text: 'ANGRIFF: Feuerball' }, { icon: '💨', text: 'EILE: kurzer Sprint' }] },
+  angeln: { goal: 'Wer zieht den dicksten Fisch aus dem See?', picto: ['🎣', '🐟', '🏆'], controls: [{ icon: '🎣', text: 'Auswerfen: halten und schwingen' }, { icon: '❗', text: 'ANSCHLAGEN: beim Biss sofort' }, { icon: '🌀', text: 'HALTEN: kurbeln (Drill)', kind: 'hold' }] },
+  spion: { goal: 'Erledige unauffällig vier Aufträge – und enttarne die anderen Spione.', picto: ['🎭', '✅', '🎊'], controls: [{ icon: '🗺️', text: 'Karte antippen = hinschlendern' }, { icon: '✋', text: 'PLAUDERN / ERLEDIGEN: Aufträge' }, { icon: '🎊', text: 'Konfetti-Bombe: Spion enttarnen' }] },
+  wackel: { goal: 'Werft die anderen Puppen von der Bühne – ins Wasser oder in die Tiefe!', picto: ['🤸', '⬇️', '🏆'], controls: [{ icon: '🕹️', text: 'Stick: torkeln und lehnen' }, { icon: '👊', text: 'HAUEN / SPRINGEN: mit Richtung' }, { icon: '🤲', text: 'GREIFEN: halten = festkleben' }] },
+  koffer: { goal: 'Packt den Kofferraum voll – was über die Kante hängt, fällt raus.', picto: ['🧳', '🚗', '🏆'], controls: [{ icon: '↔️', text: '◀ / ▶: schieben' }, { icon: '🔄', text: 'DREHEN: Teil drehen' }, { icon: '⬇️', text: 'REIN DAMIT: halten', kind: 'hold' }] },
+  suess: { goal: 'Klaut nachts Süßes und bringt es ins Versteck – der Wächter jagt euch!', picto: ['🍬', '🏠', '🏆'], controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '🍬', text: 'ABLEGEN / SPRINT: Beute, Tempo' }, { icon: '🐢', text: 'Volle Taschen = langsam' }] },
+  umzug: { goal: 'Alles muss in den Laster, bevor der Vermieter klingelt!', picto: ['📦', '🚚', '🏆'], controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '📦', text: 'GREIFEN: halten = tragen' }, { icon: '💨', text: 'SPRINT: ohne Teil (sonst werfen)' }] },
+  wolfrunde: { goal: 'Ein Erzähler leitet – dein Handy zeigt nur deine eigene Karte.', picto: ['🌕', '🃏', '🐺'], controls: [{ icon: '🎙️', text: 'VIP wählt den Erzähler' }, { icon: '🃏', text: 'Karte ansehen, Handy weglegen' }, { icon: '💀', text: 'Erzähler markiert die Toten' }] },
+  werwolf: { goal: 'Dorf gegen Werwölfe: Findet die Wölfe, bevor sie euch fressen.', picto: ['🌙', '🐺', '🗳️'], controls: [{ icon: '🃏', text: 'Rolle geheim (verdeckte Karte)' }, { icon: '🌙', text: 'Nachts: alle tippen jemanden an', kind: 'vote' }, { icon: '🗳️', text: 'Tags: diskutieren, abstimmen' }] },
+  funk: { goal: 'Der Funker gibt laut einen Hinweis – sein Team trifft die Frequenz!', picto: ['📻', '🎯', '🏆'], controls: [{ icon: '📻', text: 'Schieber: Frequenz einstellen', kind: 'slider' }, { icon: '🃏', text: 'Funker: Ziel geheim (halten)' }, { icon: '↔️', text: 'Gegner: links/rechts wetten', kind: 'vote' }] },
+  schaetz: { goal: 'Zahl schätzen, dann auf die Nächste setzen – ohne drüber!', picto: ['🔢', '🪙', '👑'], controls: [{ icon: '🔢', text: 'Zahl am Handy eintippen' }, { icon: '🪙', text: '2 Chips setzen (außen = ×3/×4)', kind: 'vote' }, { icon: '👑', text: 'Beste Karte: Autor +3' }] },
+  lexikon: { goal: 'Erfindet eine glaubhafte Lüge – und findet dann die Wahrheit!', picto: ['✍️', '🤥', '✅'], controls: [{ icon: '✍️', text: 'Glaubwürdige Lüge schreiben' }, { icon: '👆', text: 'Auf die Wahrheit tippen: +100', kind: 'vote' }, { icon: '🤥', text: 'Wer auf deine reinfällt: +50' }] },
+  lieder: { goal: 'Ein Song läuft – tippt so schnell wie möglich den richtigen Titel!', picto: ['🎶', '👆', '⚡'], controls: [{ icon: '🎛️', text: 'Vorher: eure Genres wählen' }, { icon: '👆', text: 'Titel antippen – nur ein Versuch', kind: 'vote' }, { icon: '⚡', text: 'Schneller = mehr Punkte (bis 6)' }] },
+  maexchen: { goal: 'Würfeln, höher ansagen oder bluffen – wer erwischt wird, verliert!', picto: ['🎲', '🤥', '🔍'], controls: [{ icon: '📳', text: 'Schütteln = würfeln' }, { icon: '🤥', text: 'Wert ansagen (Bluff?)', kind: 'vote' }, { icon: '🔍', text: 'AUFDECKEN!: Lüge entlarven' }] },
+  werwars: { goal: 'Fragen beantworten – dann raten, von wem jede Antwort stammt.', picto: ['✍️', '🕵️‍♀️', '🏆'], controls: [{ icon: '✍️', text: 'Fragen ehrlich beantworten' }, { icon: '👆', text: 'Avatar des Autors antippen', kind: 'vote' }, { icon: '🤫', text: 'Keiner errät dich = +3', kind: 'info' }] },
+  skisprung: { goal: 'Anlauf ruhig, am Tisch abspringen, im Flug nach vorn lehnen!', picto: ['⚖️', '🎿', '📏'], controls: [{ icon: '⚖️', text: 'Anlauf: ruhig in der Mitte' }, { icon: '⤴️', text: 'Am Tisch: einmal abspringen' }, { icon: '🛫', text: 'Flug: leicht nach vorn lehnen' }] },
+  teppich: { goal: 'Durch die Wüstenstadt fliegen: Juwelen holen, Türmen ausweichen!', picto: ['🧞', '💎', '🏆'], controls: [{ icon: '⬆️', text: 'Nach hinten lehnen = steigen' }, { icon: '⬇️', text: 'Nach vorn lehnen = sinken' }, { icon: '➡️', text: 'Rechts schneller, links bremsen' }] },
+  kugel: { goal: 'Lehnt die Kugel über den Tempelpfad ins Ziel – nicht in den Abgrund!', picto: ['🔮', '🏛️', '🏁'], controls: [{ icon: '⬆️', text: 'Vorn lehnen = Gas' }, { icon: '↪️', text: 'Seitlich = drehen (Hoverboard)' }, { icon: '🛑', text: 'Hinten lehnen = bremsen' }] },
+  band: { goal: 'Jedes Handy ein Instrument: Noten im Takt tippen – die Band groovt!', picto: ['🎸', '🥁', '🎶'], controls: [{ icon: '🎸', text: 'Instrument wählen (★ = leicht)' }, { icon: '👆', text: 'Tippen, wenn die Note ankommt' }, { icon: '✋', text: 'Lange Noten gedrückt halten', kind: 'hold' }] },
+  maler: { goal: 'Einer malt ein geheimes Wort live – wer’s zuerst errät, kassiert!', picto: ['✏️', '🤔', '💡'], controls: [{ icon: '✏️', text: 'Dran? Wort wählen und malen' }, { icon: '⌨️', text: 'Sonst: Tipp eintippen, Enter' }, { icon: '💡', text: 'Mit der Zeit kommen Buchstaben' }] },
+  uboot: { goal: 'Unsichtbar unter Wasser: lauschen, orten und per Torpedo versenken!', picto: ['⚓', '📡', '💥'], controls: [{ icon: '🕹️', text: 'Stick: Kurs, schnell = laut' }, { icon: '🎯', text: 'TORPEDO: geradeaus (Stick ±35°)' }, { icon: '📡', text: 'PING: ortet alle, verrät dich' }] },
+  kartoffel: { goal: 'Kartoffel weiterwischen – wer sie beim Knall hält, verbrennt sich!', picto: ['🥔', '💥', '🏆'], controls: [{ icon: '👆', text: 'Wisch links/rechts: weitergeben', kind: 'swipe' }, { icon: '↗️', text: 'Schräg hoch: Bogen über einen', kind: 'swipe' }, { icon: '💨', text: 'Glüht sie? Erst 3× tippen', kind: 'tap' }] },
+  blitz: { goal: 'Befehl lesen, sofort loslegen – wer 3 Leben verliert, ist raus!', picto: ['⚡', '❤️', '🏆'], controls: [{ icon: '👆', text: 'Tippen, wischen, halten …', kind: 'tap' }, { icon: '📳', text: 'Schütteln & kippen (Sensor)', kind: 'shake' }, { icon: '💔', text: 'Daneben = 1 Leben weg', kind: 'info' }] },
+  auktion: { goal: 'Trödel verdeckt ersteigern – am Ende zählt der echte Wert!', picto: ['🤫', '🔨', '💰'], controls: [{ icon: '🤫', text: 'Geheimer Hinweis am Handy' }, { icon: '🔢', text: 'Gebot eintippen – Höchster zahlt' }, { icon: '🍽️', text: 'Serie: 3 Teile = +45 €' }] },
+  drache: { goal: 'Paddelt im Takt der Trommel – alle zugleich, dann fliegt das Boot!', picto: ['🥁', '🚣', '🏁'], controls: [{ icon: '📱', text: 'Handy wie ein Paddel durchziehen', kind: 'tilt' }, { icon: '👆', text: 'Ohne Sensor: im Takt tippen', kind: 'tap' }, { icon: '🥁', text: 'Spurt = schneller, Ruhe = still!', kind: 'info' }] },
+  stirn: { goal: 'Handy an die Stirn, dein Team erklärt – errate so viele wie möglich!', picto: ['🙆', '🗣️', '🏆'], controls: [{ icon: '⬇️', text: 'Nach unten kippen = erraten', kind: 'tilt' }, { icon: '⬆️', text: 'Nach oben kippen = weiter', kind: 'tilt' }, { icon: '🗣️', text: 'Team erklärt, sagt nie das Wort', kind: 'say' }] },
+  geheimcode: { goal: 'Nur euer Funker kennt den Plan: Agenten finden, nie den ALARM!', picto: ['📡', '🗂️', '🏆'], controls: [{ icon: '📡', text: 'Funker: EIN Wort + Zahl tippen', kind: 'type' }, { icon: '👆', text: 'Team: Karte antippen = Stimme', kind: 'vote' }, { icon: '✅', text: 'AUFDECKEN!: Mehrheit, bis Zahl+1' }] },
+  entschaerfer: { goal: 'Entschärft die Bombe – nur die Experten haben das Handbuch!', picto: ['🧨', '📖', '✂️'], controls: [{ icon: '✂️', text: 'Entschärfer: Module antippen', kind: 'tap' }, { icon: '🗣️', text: 'Experten: Handbuch vorlesen', kind: 'say' }, { icon: '💥', text: '3 Fehler oder 0:00 = BUMM', kind: 'info' }] },
 };
 
 /**
@@ -189,7 +233,7 @@ export const MINI_HOWTO: Record<MiniKind, { goal: string; controls: HowToControl
  * (oder VIP/Laptop starten), beginnt das echte Spiel frisch mit Countdown.
  * Nicht hier: rundenbasierte, Quiz-, Abstimmungs-, Geheimrollen- und Balance-Board-Spiele.
  */
-export const WARMUP_KINDS: MiniKind[] = ['arena', 'sumo', 'kart', 'smash', 'autoball', 'kurve', 'bogen', 'zauber', 'wackel', 'tidy', 'suess', 'umzug', 'grill', 'koffer', 'turm', 'sprint', 'kopfball', 'kopfkorb', 'uboot'];
+export const WARMUP_KINDS: MiniKind[] = ['arena', 'sumo', 'kart', 'smash', 'autoball', 'kurve', 'bogen', 'zauber', 'wackel', 'tidy', 'suess', 'umzug', 'grill', 'koffer', 'turm', 'sprint', 'kopfball', 'kopfkorb', 'uboot', 'drache', 'blitz', 'kartoffel'];
 export const isWarmupKind = (kind: MiniKind) => WARMUP_KINDS.includes(kind);
 
 /** Minispiele im Trinkspiel-Modus */
@@ -199,7 +243,7 @@ export const DRINK_KINDS: MiniKind[] = ['wwe', 'nhie', 'hilo', 'bomb', 'kingscup
 export const fitsPlayers = (kind: MiniKind, n: number) => n >= MINI_INFO[kind].minPlayers && n <= (MINI_INFO[kind].maxPlayers ?? Infinity);
 
 /** Minispiele, die im Party-Modus vorkommen */
-export const PARTY_KINDS: MiniKind[] = ['flunky', 'sprint', 'descent', 'wrap', 'sup', 'tidy', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'murder', 'ttt', 'verstecken', 'parcours', 'kart', 'turm', 'igel', 'smash', 'stillepost', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'kopfball', 'kopfkorb', 'tourist', 'sprueche', 'werwolf', 'wolfrunde', 'pixel', 'bogen', 'darts', 'golf', 'autoball', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'maler', 'band', 'uboot'];
+export const PARTY_KINDS: MiniKind[] = ['flunky', 'sprint', 'descent', 'wrap', 'sup', 'tidy', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'murder', 'ttt', 'verstecken', 'parcours', 'kart', 'turm', 'igel', 'smash', 'stillepost', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'kopfball', 'kopfkorb', 'tourist', 'sprueche', 'werwolf', 'wolfrunde', 'pixel', 'bogen', 'darts', 'golf', 'autoball', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'maler', 'band', 'uboot', 'auktion', 'drache', 'stirn', 'geheimcode', 'entschaerfer', 'blitz', 'kartoffel'];
 /** Versteckte-Rollen-Spiele: eines davon ist das Finale im Party-Modus */
 export const FINALE_KINDS: MiniKind[] = ['murder', 'ttt'];
 /**
@@ -207,7 +251,7 @@ export const FINALE_KINDS: MiniKind[] = ['murder', 'ttt'];
  * Ohne Waschbär-Bande (igel)/Turm (zu lang) und ohne Date-Night-Kapitel (Abstieg, Wraps). Lange Spiele (`MINI_LENGTH`)
  * zieht das Brett nur mit der VIP-Option „Lange Spiele“.
  */
-export const BOARD_KINDS: MiniKind[] = ['flunky', 'sprint', 'sup', 'tidy', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'parcours', 'kart', 'smash', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'bogen', 'darts', 'golf', 'autoball', 'kopfball', 'kopfkorb', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'schaetz', 'lexikon', 'uboot'];
+export const BOARD_KINDS: MiniKind[] = ['flunky', 'sprint', 'sup', 'tidy', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'parcours', 'kart', 'smash', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'bogen', 'darts', 'golf', 'autoball', 'kopfball', 'kopfkorb', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'schaetz', 'lexikon', 'uboot', 'drache', 'entschaerfer', 'blitz', 'kartoffel'];
 
 export type MiniLength = 'kurz' | 'mittel' | 'lang';
 /**
@@ -303,14 +347,27 @@ export const MINI_LENGTH: Record<MiniKind, MiniLength> = {
   maler: 'lang',
   // Countdown 3 s + höchstens 2:30 Tauchfahrt (meist früher vorbei) + 4 s Auftauchen
   uboot: 'mittel',
+  // 8–10 Fundstücke à Bieten ≈ 15–25 s + Zuschlag 5–9 s, dazu die Gutachter-Show ≈ 35 s → ≈ 5–6 min
+  auktion: 'lang',
+  // Countdown 3 s + Rennen meist 60–90 s (spätestens 100 s) + Zieleinlauf und Fotofinish ≈ 10 s
+  drache: 'kurz',
+  // je Runde LOS + 3 s + 60 s Raten + 7 s Auflösung ≈ 75 s; jeder rät einmal (2–4 Runden je Team) → 4 Spieler ≈ 5 min, 8 ≈ 10 min
+  stirn: 'lang',
+  // Funker melden ≈ 15 s + 20 Karten (7/6 Agenten): meist 6–10 Züge à Hinweis 30–60 s + Raten 30–90 s → 8–15 min
+  geheimcode: 'lang',
+  // Spielbrett: eine Bombe mit 4 Modulen ≈ 9 s Rollen + 3 s Countdown + Uhr 3–4 min (meist früher entschärft) + 6 s;
+  // Arcade: 2–3 Bomben (3, 4, 5 Module) ≈ 7–11 min
+  entschaerfer: 'mittel',
+  // Countdown 3 s + Runden à ≈ 5–7 s (Befehl, 3–5 s Spiel, Ergebnis), alle 5 Runden Boss + „Schneller!“ → meist 15–25 Runden ≈ 2–3 min
+  blitz: 'mittel',
+  // Countdown 3 s + je Runde Wurf aus dem Feuer 1,6 s + Lunte 4,5–14 s + BUMM 2,4 s; 3 Leben bis 5 Spieler, 2 ab 6, ab 7
+  // Lebenden zwei Kartoffeln → Bot-Simulation (npm run test:kartoffel): 3 Spieler ≈ 2 min, 5 ≈ 3 min, 8 ≈ 3 min, 12 ≈ 4 min
+  kartoffel: 'mittel',
 };
 /** Minispiele der Date Night */
 export const DATE_KINDS: MiniKind[] = ['descent', 'rhythm', 'wrap', 'stars'];
 
 // ------------------------------------------------------------------ Spielbrett
-
-/** Felder auf dem Rundweg (0–23); dazu kommt die Abkürzung (24–27) – siehe `BOARD_FIELDS` */
-export const BOARD_SIZE = 24;
 
 /**
  * Zeiten auf dem Spielbrett. Alle würfeln gleichzeitig im Würfelfenster (wer nicht würfelt, für den würfelt
@@ -339,6 +396,28 @@ export const BOARD_TIMING = {
   /** Bonus-Cocktails am Ende: Trommelwirbel, dann Auflösung pro Karte */
   BONUS_DRUM_MS: 1600,
   BONUS_SHOW_MS: 3600,
+  /**
+   * Spiele-Roulette: Die Abstimmung selbst hat KEIN Zeitlimit (fertig, wenn alle Verbundenen gestimmt haben, oder per
+   * VIP/Laptop). Danach dreht das Rad am TV kurz bis zum Sieger, die Ansage ist kürzer (das Spiel kennen alle schon).
+   */
+  ROULETTE_CLOSE_MS: 600,
+  ROULETTE_SPIN_MS: 2800,
+  ROULETTE_INTRO_MS: 3500,
+  /**
+   * Blitz-Spiel / Showdown: vor dem Start KEIN Zeitlimit (los, wenn alle bereit sind oder VIP/Laptop), dann Countdown,
+   * Spieldauer (`BLITZ_SPIELE`) und die Auflösung am TV
+   */
+  BLITZ_COUNT_MS: 3000,
+  BLITZ_DONE_MS: 4500,
+  /** Gartenbahn-Fahrt, Windstoß/Tauschring (Figuren rutschen) */
+  BAHN_MS: 1300,
+  SHIFT_MS: 800,
+  /** Zwischenstand-Zeremonie nach jeder Runde (VIP kann weiter) */
+  STANDINGS_MS: 6500,
+  /** Großes Finale: erst alle ab Platz 5, dann 4 … 1 einzeln (der Sieger bleibt länger stehen) */
+  RANK_FIRST_MS: 2200,
+  RANK_STEP_MS: 2100,
+  RANK_LAST_MS: 5500,
 };
 /** Cocktail-Preisstaffel pro Spieler: der erste kostet 10, der zweite 15, ab dem dritten 20 */
 export const COCKTAIL_PRICES = [10, 15, 20];
@@ -357,62 +436,157 @@ export const FINALE_COCKTAILS = 2;
 export const DOUBLE_ROUNDS = 2;
 export const PARTY_ROUND_OPTIONS = [3, 5, 8];
 
-/** Items aus dem Laden (höchstens eins im Inventar) */
-export const ITEM_KINDS: ItemKind[] = ['dice2', 'klau', 'taxi', 'schild'];
-export const ITEM_INFO: Record<ItemKind, { icon: string; title: string; desc: string; price: number; /** Vor dem Würfeln einsetzen (sonst passiv) */ active: boolean }> = {
-  dice2: { icon: '🎲', title: 'Doppelwürfel', desc: 'Nächster Wurf mit zwei Würfeln', price: 5, active: true },
-  klau: { icon: '🦜', title: 'Cocktail-Klau', desc: `Klaut dem Führenden einen Cocktail (hat niemand einen: +${KLAU_COINS} Münzen)`, price: 12, active: true },
-  taxi: { icon: '🚕', title: 'Taxi zur Bar', desc: 'Fährt dich statt zu würfeln direkt zur Bar', price: 8, active: true },
-  schild: { icon: '🛡️', title: 'Schutzschild', desc: 'Neutralisiert das nächste rote Feld oder Pech-Ereignis', price: 4, active: false },
-};
-export const ITEM_MIN_PRICE = Math.min(...ITEM_KINDS.map((k) => ITEM_INFO[k].price));
+// ------------------------------------------------------------------ Brett-Mechaniken (Party 3.0, Stufe 3)
+
+/** Überhol-Bonus: pro Mitspieler, an dem man beim Laufen vorbeizieht, Münzen aus der Bank (höchstens `MAX` pro Zug) */
+export const OVERTAKE = { COINS: 1, MAX: 3 };
+/** Teleport-Feld (Gartenbahn, Fähre, Seilbahn – Stationen je Brett in `shared/boards.ts`): Fahrpreis */
+export const BAHN_PRICE = 3;
+/** Showdown: Wer verliert und keinen Cocktail hat, zahlt so viele Münzen (soweit vorhanden) an den Sieger */
+export const SHOWDOWN_COINS = 8;
+/** Blitz-Spiel: Münzen für Platz 1/2/3 (ohne Eingabe bzw. mit Fehlstart: nichts) */
+export const BLITZ_COINS = [5, 3, 1];
+/** Höchstens ein Blitz-Spiel pro Runde – wer danach auf Blitz landet, bekommt diese Münzen */
+export const BLITZ_SPENT_COINS = 2;
 
 /**
- * Das Brett: Rundweg am Rand der 480 × 270-Welt (0–23, Start oben links, im Uhrzeigersinn) und eine Abkürzung
- * durch den Garten (24–27): An der Gabelung (Feld 12, unten rechts) führt der lange Weg über die untere Reihe
- * (Bar, Ereignis, zwei rote Felder, Duell), die Abkürzung spart drei Felder, hat aber auch ein rotes Feld und keine Bar.
- * `next` = mögliche nächste Felder; an der Gabelung [langer Weg, Abkürzung].
+ * Blitz-Spiele (Blitz-Feld für alle, Showdown 1 gegen 1) – kurz und ohne Regelkarte: Ziel-Satz, Knopf, Spieldauer.
+ * Tipp-Sturm: so oft tippen wie möglich · Stoppuhr: blind bei 5,00 s stoppen (die Uhr verschwindet nach 2 s) ·
+ * Schnellziehen: auf „JETZT!“ warten, dann tippen – zu früh = Fehlstart
  */
-export interface BoardField {
-  x: number;
-  y: number;
-  type: FieldType;
-  next: number[];
+export const BLITZ_SPIELE: Record<BlitzKind, { icon: string; title: string; goal: string; button: string; playMs: number }> = {
+  tipp: { icon: '👆', title: 'Tipp-Sturm', goal: 'Tippe so schnell du kannst!', button: 'TIPP!', playMs: 5000 },
+  stopp: { icon: '⏱️', title: 'Stoppuhr', goal: 'Stoppe blind bei genau 5,00 s!', button: 'STOPP!', playMs: 9000 },
+  reflex: { icon: '🤠', title: 'Schnellziehen', goal: 'Warte auf JETZT! – zu früh = raus!', button: 'ZIEH!', playMs: 7000 },
+};
+export const BLITZ_SPIEL_KINDS = Object.keys(BLITZ_SPIELE) as BlitzKind[];
+export const BLITZ_FELD = {
+  /** Stoppuhr: Ziel und wie lange die Uhr sichtbar bleibt */
+  STOPP_TARGET_MS: 5000,
+  STOPP_SHOW_MS: 2000,
+  /** Schnellziehen: Signal zufällig nach 1,5–4 s, danach noch 2 s zum Ziehen */
+  REFLEX_GO_MIN: 1500,
+  REFLEX_GO_MAX: 4000,
+  REFLEX_AFTER_MS: 2000,
+  /** Schneller als ein Mensch geht nicht (gemeldete Reaktionszeit wird darauf begrenzt) */
+  MIN_REACT_MS: 100,
+  /** Tipp-Sturm: mehr Tipps pro Sekunde zählen nicht */
+  TIPP_MAX_HZ: 16,
+};
+/** So wird ein Blitz-Wert angezeigt: Tipps, gestoppte Zeit, Reaktionszeit */
+export function blitzValue(kind: BlitzKind, v: number | undefined): string {
+  if (v === undefined) return '–';
+  if (kind === 'tipp') return `${v}×`;
+  if (kind === 'reflex') return v < 0 ? 'Fehlstart' : `${v} ms`;
+  return `${(v / 1000).toFixed(2).replace('.', ',')} s`;
 }
-export const FORK_FIELD = 12;
-/** Wo die Abkürzung wieder auf den Rundweg trifft */
-export const MERGE_FIELD = 20;
-export const BOARD_FIELDS: BoardField[] = (() => {
-  const pts: Point[] = [];
-  const left = 36, right = 444, top = 80, bottom = 252;
-  const stepX = (right - left) / 8;
-  const stepY = (bottom - top) / 4;
-  for (let i = 0; i <= 8; i++) pts.push({ x: left + i * stepX, y: top });
-  for (let i = 1; i <= 3; i++) pts.push({ x: right, y: top + i * stepY });
-  for (let i = 0; i <= 8; i++) pts.push({ x: right - i * stepX, y: bottom });
-  for (let i = 1; i <= 3; i++) pts.push({ x: left, y: bottom - i * stepY });
-  // Abkürzung durch den Garten
-  pts.push({ x: 392, y: 222 }, { x: 300, y: 220 }, { x: 208, y: 220 }, { x: 116, y: 222 });
-  const types: Record<number, FieldType> = { 0: 'start', 2: 'shop', 3: 'event', 4: 'red', 6: 'duel', 9: 'event', 11: 'duel', 14: 'red', 15: 'event', 17: 'duel', 19: 'red', 21: 'event', 25: 'red' };
-  return pts.map((p, i) => {
-    let next: number[];
-    if (i === FORK_FIELD) next = [i + 1, BOARD_SIZE];
-    else if (i < BOARD_SIZE) next = [(i + 1) % BOARD_SIZE];
-    else if (i === pts.length - 1) next = [MERGE_FIELD];
-    else next = [i + 1];
-    return { x: p.x, y: p.y, type: types[i] ?? 'blue', next };
-  });
-})();
-/** Feldpositionen (für den TV) */
-export const FIELD_POS: Point[] = BOARD_FIELDS.map((f) => ({ x: f.x, y: f.y }));
-export const FIELD_TYPES: FieldType[] = BOARD_FIELDS.map((f) => f.type);
-/** Die Felder der Abkürzung (ohne Gabelung und Einmündung) */
-export const SHORTCUT_FIELDS = BOARD_FIELDS.map((_, i) => i).filter((i) => i >= BOARD_SIZE);
-/** Die Felder des langen Wegs zwischen Gabelung und Einmündung */
-export const LONG_WAY_FIELDS = BOARD_FIELDS.map((_, i) => i).filter((i) => i > FORK_FIELD && i < MERGE_FIELD);
-/** Wo die Bar stehen darf: blaue Felder des Rundwegs (nie auf der Abkürzung) */
-export const BAR_FIELDS = BOARD_FIELDS.map((f, i) => (f.type === 'blue' && i < BOARD_SIZE ? i : -1)).filter((i) => i >= 0);
 
+// ------------------------------------------------------------------ Party-Modus 3.0: Kurzparty, Pools, Roulette, Kurzformen
+
+/**
+ * Kurzparty (Standard der Party, ≈ 45 min): 3 Runden mit Zeitbudget. Der TV zeigt die Restzeit als Balken; vor jedem
+ * Minispiel rechnet das Brett nach (`server/partyplan.ts`), was noch reinpasst – wird es knapp, nur noch kurze Spiele.
+ * Die großen Varianten (5/8 Runden) laufen ohne Zeitbudget.
+ */
+export const KURZPARTY = { ROUNDS: 3, BUDGET_MIN: 45 };
+
+/**
+ * Kurzformen fürs Spielbrett (`MiniCtx.kurz`): Das Brett startet diese Spiele in kürzerer Form – außerhalb des Bretts
+ * (Arcade, Turnier, Einzelspiel aus der Lobby) ändert sich nichts. Mit der VIP-Option „Lange Spiele“ laufen sie auf dem
+ * Brett in voller Länge. `desc` steht am TV/Handy (Roulette, Ansage), `min` = geschätzte Dauer fürs Zeitbudget.
+ * Wackelturm und Waschbär-Bande kommen nur als Kurzform aufs Brett (voll sind sie zu lang).
+ */
+export const KURZFORM: Partial<Record<MiniKind, { desc: string; min: number }>> = {
+  // Countdown 3,5 s + 90 s + Auswertung 3 s
+  turm: { desc: '90 Sekunden – die Höhe zählt', min: 1.75 },
+  // Countdown 6 s + Hochwasser ab 1:30, spätestens nach 4 min Schluss (meist früher) + Zeitlupe
+  igel: { desc: 'Kleinere Insel, 1 Waschbär, 60 LP, Hochwasser ab 1:30', min: 3.5 },
+  // Countdown 3,5 s + 60 s + Heckklappe 6 s
+  koffer: { desc: '60 Sekunden packen', min: 1.25 },
+  // Vorstellung 10 s + 3 Bahnen à Abschlag 3 s + ≈ 45 s + Karte 12 s
+  golf: { desc: '3 Löcher', min: 3.5 },
+  // Einzähler + höchstens 8 s Schütteln + Weite + Siegerehrung ≈ 25 s
+  sekt: { desc: 'Blitz-Spiel: 1 Durchgang', min: 0.5 },
+};
+
+/** Geschätzte Minuten pro Längen-Kategorie (`MINI_LENGTH`) – fürs Zeitbudget der Kurzparty */
+export const LENGTH_MIN: Record<MiniLength, number> = { kurz: 2, mittel: 3.5, lang: 7 };
+
+/** Geschätzte Dauer eines Minispiels auf dem Brett (mit `kurzform` die Kurzform, falls es eine gibt) */
+export function boardMinutes(kind: MiniKind, kurzform: boolean): number {
+  const k = kurzform ? KURZFORM[kind] : undefined;
+  return k ? k.min : LENGTH_MIN[MINI_LENGTH[kind]];
+}
+
+/**
+ * Schätzwerte für den Zeitplan einer Party (Minuten): Brett-Phase einer Runde (Würfeln, Züge, Bar, Duell) nach
+ * Spielerzahl, alles rund ums Minispiel (Roulette, Ansage, Regelkarte/Aufwärmen, Ergebnis), Finale, Bonus-Cocktails.
+ * Der Planer skaliert sie mit dem gemessenen Tempo der Gruppe.
+ */
+export const PARTY_PLAN = {
+  // mit Blitz-Spielen, Showdowns und der Zwischenstand-Zeremonie (Party 3.0, Stufe 3/4); `extra` = Zuschlag des Bretts
+  // (`BoardDef.planExtraMin`, z. B. wenn die Gabelung früh im Weg liegt)
+  boardMin: (n: number, extra = 0) => 2 + 0.25 * n + extra,
+  AROUND_MIN: 2.5,
+  FINALE_MIN: 9,
+  // Bonus-Cocktails + Rangliste von hinten
+  BONUS_MIN: 1.75,
+};
+
+/** Minispiel-Pool der Party (VIP wählt in der Party-Einstellung) */
+export type PartyPool = 'alle' | 'action' | 'kopf' | 'favoriten' | 'getestet';
+export const PARTY_POOLS: { id: PartyPool; icon: string; label: string; desc: string }[] = [
+  { id: 'alle', icon: '🎲', label: 'Alle', desc: 'Alles, was aufs Brett passt' },
+  { id: 'action', icon: '🕹️', label: 'Action', desc: 'Rennen, raufen, zielen, stapeln' },
+  { id: 'kopf', icon: '🧠', label: 'Kopf & Bauch', desc: 'Schätzen, bluffen, raten, malen' },
+  { id: 'favoriten', icon: '⭐', label: 'Favoriten', desc: 'Deine ⭐ aus der Arcade-Übersicht' },
+  { id: 'getestet', icon: '✅', label: 'Getestete', desc: 'Nur Spiele, die schon getestet sind' },
+];
+export const asPartyPool = (v: unknown): PartyPool => (PARTY_POOLS.some((p) => p.id === v) ? (v as PartyPool) : 'alle');
+
+/**
+ * „Kopf & Bauch“ auf dem Brett: Schätzen, Bluffen, Raten, Malen. Lange davon (Mäxchen, Funk, Montagsmaler, Sprüche)
+ * zieht das Brett wie immer nur mit „Lange Spiele“.
+ */
+export const KOPF_KINDS: MiniKind[] = ['schaetz', 'lexikon', 'spion', 'werwars', 'pixel', 'maexchen', 'funk', 'maler', 'sprueche'];
+
+/** Alles, was das Brett überhaupt spielen kann – Favoriten und Getestete werden darauf beschränkt (kein Finale, keine Date-Night-Kapitel) */
+export const BOARD_POOL_KINDS: MiniKind[] = PARTY_KINDS.filter((k) => !DATE_KINDS.includes(k) && !FINALE_KINDS.includes(k) && k !== 'wolfrunde');
+
+/**
+ * Spiele eines Pools (noch ohne Filter nach Spielerzahl und Länge). „Alle“ = die Brett-Spiele, die Kurzformen
+ * (nur mit `kurzform`) und Kopf & Bauch; „Action“ = Alle ohne Kopf & Bauch; Favoriten/Getestete = was davon das Brett kann.
+ */
+export function partyPoolKinds(pool: PartyPool, o: { kurzform: boolean; reviewed?: readonly MiniKind[]; favorites?: readonly MiniKind[] }): MiniKind[] {
+  const kurz = o.kurzform ? (Object.keys(KURZFORM) as MiniKind[]) : [];
+  const alle = [...new Set([...BOARD_KINDS, ...kurz, ...KOPF_KINDS])];
+  if (pool === 'action') return alle.filter((k) => !KOPF_KINDS.includes(k));
+  if (pool === 'kopf') return [...KOPF_KINDS];
+  if (pool === 'favoriten') return BOARD_POOL_KINDS.filter((k) => o.favorites?.includes(k));
+  if (pool === 'getestet') return BOARD_POOL_KINDS.filter((k) => o.reviewed?.includes(k));
+  return alle;
+}
+
+/** Spiele-Roulette: so viele Vorschläge vor jedem Minispiel */
+export const ROULETTE_OFFERS = 3;
+
+/** Items vom Kiosk (höchstens eins im Inventar), nach Preis sortiert */
+export const ITEM_KINDS: ItemKind[] = ['gluck', 'schild', 'dice2', 'wind', 'ring', 'taxi', 'doppel', 'klau'];
+export const ITEM_INFO: Record<ItemKind, { icon: string; title: string; desc: string; price: number; /** Vor dem Würfeln einsetzen (sonst passiv) */ active: boolean }> = {
+  gluck: { icon: '🍀', title: 'Glückswürfel', desc: 'Würfelt nur 1–3 – zum genauen Zielen', price: 3, active: true },
+  schild: { icon: '🛡️', title: 'Schutzschild', desc: 'Hält Rot, Pech oder Windstoß einmal ab', price: 4, active: false },
+  dice2: { icon: '🎲', title: 'Doppelwürfel', desc: 'Nächster Wurf mit zwei Würfeln', price: 5, active: true },
+  wind: { icon: '💨', title: 'Windstoß', desc: 'Pustet alle anderen 1–3 Felder zurück', price: 6, active: true },
+  ring: { icon: '💍', title: 'Tauschring', desc: 'Tausch den Platz mit jemandem – dann würfeln', price: 7, active: true },
+  taxi: { icon: '🚕', title: 'Taxi zur Bar', desc: 'Fährt dich statt zu würfeln direkt zur Bar', price: 8, active: true },
+  doppel: { icon: '🍸', title: 'Doppelcocktail', desc: 'Dein nächster Cocktail zählt doppelt', price: 10, active: false },
+  klau: { icon: '🦜', title: 'Cocktail-Klau', desc: `Klaut dem Führenden einen Cocktail (sonst +${KLAU_COINS})`, price: 12, active: true },
+};
+export const ITEM_MIN_PRICE = Math.min(...ITEM_KINDS.map((k) => ITEM_INFO[k].price));
+/** Der Kiosk hat bei jedem Besuch ein wechselndes Sortiment: so viele bezahlbare Items (zufällig, nach Preis sortiert) */
+export const KIOSK_OFFER = 5;
+
+/** Münzen auf blauen/roten Feldern (Felder, Wege und Spezialfelder je Brett: `shared/boards.ts`) */
 export const FIELD_COINS = { blue: 3, red: -3 };
 
 /**
@@ -421,7 +595,7 @@ export const FIELD_COINS = { blue: 3, red: -3 };
  */
 export const BOARD_TEAM_CHANCE = 0.65;
 /** Minispiele, die feste Teams übernehmen können (gleich große Teams, z. B. 2 gegen 2) */
-export const TEAM_KINDS: MiniKind[] = ['flunky', 'autoball', 'grill', 'kopfball', 'kopfkorb'];
+export const TEAM_KINDS: MiniKind[] = ['flunky', 'autoball', 'grill', 'kopfball', 'kopfkorb', 'drache'];
 /** … und davon die, die auch mit ungleichen Teams funktionieren (1 gegen 3; Flunky/Grill nicht) */
 export const UNEVEN_TEAM_KINDS: MiniKind[] = ['autoball', 'kopfball', 'kopfkorb'];
 
@@ -824,6 +998,8 @@ export const TURM = {
   /** So lange muss der Turm über dem Ziel stehen bleiben */
   HOLD_MS: 2000,
   TIME_MS: 150000,
+  /** Kurzform aufs Spielbrett (`MiniCtx.kurz`): 90 s, dann zählt die Höhe (wer vorher den Gipfel hält, gewinnt trotzdem) */
+  KURZ_MS: 90000,
   /** Nach dem ersten Gipfel haben die anderen noch so lange Zeit */
   AFTER_FINISH_MS: 20000,
   COUNTDOWN_MS: 3500,
@@ -900,16 +1076,16 @@ const SERIES_WORD: Partial<Record<MiniKind, string>> = { kart: 'Rennen', sup: 'R
 export const seriesLabel = (kind: MiniKind, round: number) => `${SERIES_WORD[kind] ?? 'Runde'} ${round}`;
 
 /** Zufallsauswahl im Arcade-Modus (ohne reine Trinkspiele und ohne Date-Night-Kapitel) */
-export const ARCADE_RANDOM: MiniKind[] = ['flunky', 'sprint', 'sup', 'tidy', 'murder', 'wwe', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'ttt', 'verstecken', 'parcours', 'kart', 'turm', 'igel', 'smash', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'bogen', 'darts', 'golf', 'autoball', 'kopfball', 'kopfkorb', 'pixel', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'maler', 'band', 'uboot'];
+export const ARCADE_RANDOM: MiniKind[] = ['flunky', 'sprint', 'sup', 'tidy', 'murder', 'wwe', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'ttt', 'verstecken', 'parcours', 'kart', 'turm', 'igel', 'smash', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'bogen', 'darts', 'golf', 'autoball', 'kopfball', 'kopfkorb', 'pixel', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'maler', 'band', 'uboot', 'auktion', 'drache', 'stirn', 'geheimcode', 'entschaerfer', 'blitz', 'kartoffel'];
 
 /** Alle Spiele, nach Kategorie sortiert (für das Arcade-Menü) */
 export const ARCADE_GROUPS: { title: string; kinds: MiniKind[] }[] = [
-  { title: 'Action', kinds: ['flunky', 'sprint', 'descent', 'wrap', 'sup', 'tidy', 'kurve', 'arena', 'kart', 'smash', 'parcours', 'sumo', 'bogen', 'autoball', 'kopfball', 'kopfkorb', 'zauber', 'suess', 'wackel', 'uboot'] },
+  { title: 'Action', kinds: ['flunky', 'sprint', 'descent', 'wrap', 'sup', 'tidy', 'kurve', 'arena', 'kart', 'smash', 'parcours', 'sumo', 'bogen', 'autoball', 'kopfball', 'kopfkorb', 'zauber', 'suess', 'wackel', 'uboot', 'drache', 'blitz'] },
   { title: 'Zielen & Werfen', kinds: ['bowling', 'sekt', 'boule', 'darts', 'golf', 'enten', 'wpistole', 'angeln', 'igel', 'turm', 'koffer'] },
-  { title: 'Gemeinsam', kinds: ['rhythm', 'stars', 'flieger', 'grill', 'umzug', 'band'] },
+  { title: 'Gemeinsam', kinds: ['rhythm', 'stars', 'flieger', 'grill', 'umzug', 'band', 'entschaerfer'] },
   { title: 'Geheime Rollen', kinds: ['murder', 'ttt', 'verstecken', 'fangen', 'geist', 'spion', 'tourist', 'werwolf', 'wolfrunde'] },
   { title: 'Balance Board', kinds: ['skisprung', 'teppich', 'kugel'] },
-  { title: 'Partyklassiker', kinds: ['wwe', 'nhie', 'hilo', 'bomb', 'kingscup', 'stillepost', 'sprueche', 'pixel', 'maler', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon'] },
+  { title: 'Partyklassiker', kinds: ['wwe', 'nhie', 'hilo', 'bomb', 'kingscup', 'stillepost', 'sprueche', 'pixel', 'maler', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'auktion', 'stirn', 'geheimcode', 'kartoffel'] },
 ];
 
 /**

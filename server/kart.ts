@@ -1,4 +1,4 @@
-import type { KartCar, KartEvent, KartItem, KartState, MiniSnapshot } from '../shared/types';
+import type { KartCar, KartEvent, KartItem, KartState, MiniSnapshot, PhoneMiniSnapshot } from '../shared/types';
 import { KART, KART_TRACKS, type KartInput, type Track, autopilot, getTrack, keepInside, project, stepKart } from '../shared/kart';
 import { type MiniCtx, type MiniGame, Timers, asRecord, shuffle } from './minigame';
 
@@ -468,16 +468,26 @@ export class KartGame implements MiniGame {
     const groups = [...this.finishOrder.map((id) => [id]), ...dnf.map((c) => [c.id])].filter((g) => this.ids.includes(g[0]));
     const details: Record<string, string> = {};
     for (const c of this.cars.values()) {
-      details[c.id] = c.finished ? `Ziel: ${((c.finishMs ?? 0) / 1000).toFixed(1)}s` : `DNF (Runde ${Math.max(1, c.lap)}/${KART.LAPS})`;
+      details[c.id] = c.finished ? `🏁 ${((c.finishMs ?? 0) / 1000).toFixed(1)} s` : `❌ Runde ${Math.max(1, c.lap)}/${KART.LAPS}`;
     }
     const winner = this.finishOrder[0];
     this.timers.later(3000, () =>
       this.ctx.finish({
         groups,
         details,
-        subtitle: winner ? `${this.ctx.nameOf(winner)} gewinnt ${this.track.def.at}!` : `Keiner ist ${this.track.def.at} ins Ziel gekommen ...`,
+        subtitle: winner ? `🏆 ${this.ctx.nameOf(winner)} gewinnt ${this.track.def.at}!` : `❌ Keiner im Ziel ${this.track.def.at}`,
       }),
     );
+  }
+
+  /**
+   * Handy (Lasttest-Ticket 3): fast alles – die eigene Verfolger-Ansicht (Pseudo-3D) zeichnet alle Karts, Kisten und
+   * Hindernisse, die Vorhersage rechnet mit dem eigenen Kart. Nur, was allein der TV braucht, fällt weg: Splitscreen-
+   * Aufteilung (`panes`, `view`) und Zieleinlauf-Reihenfolge (`finishOrder`).
+   */
+  phoneSnapshot(): PhoneMiniSnapshot {
+    const { panes: _panes, view: _view, finishOrder: _order, ...state } = (this.snapshot() as { kind: 'kart'; state: KartState }).state;
+    return { kind: 'kart', state };
   }
 
   snapshot(): MiniSnapshot {

@@ -292,9 +292,9 @@ export class LexikonGame implements MiniGame {
     const b = this.best;
     const finder = [...this.found].sort((x, y) => y[1] - x[1])[0];
     const subtitle = b
-      ? `Beste Lüge: „${b.text}“ von ${names(b.by)} (${b.fooled}× reingefallen)`
+      ? `Beste Lüge: „${b.text}“ · ${names(b.by)} · 🎣 ${b.fooled}×`
       : finder
-        ? `Wahrheitsfinder: ${this.ctx.nameOf(finder[0])} (${finder[1]}× richtig)`
+        ? `🔍 Wahrheitsfinder: ${this.ctx.nameOf(finder[0])} · ${finder[1]}×`
         : 'Das Lexikon hat alle reingelegt!';
     this.timers.later(600, () =>
       this.ctx.finish({

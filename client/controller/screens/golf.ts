@@ -778,8 +778,8 @@ function buildPlay(hole: number) {
       st = others.length ? `Alle putten gleichzeitig – ${namesList(others)} auch.` : 'Nur noch du auf diesem Loch.';
       ht =
         mode === 'motion'
-          ? 'Ziel auf der Karte antippen, rechts den Knopf halten, wie ein Putter pendeln, loslassen.'
-          : 'Finger aufs Feld, vom Ziel weg zurückziehen (Schleuder) und loslassen. Weiter ziehen = fester.';
+          ? '🎯 Ziel antippen · 📱 Knopf halten, pendeln, loslassen'
+          : '👆 Vom Ball zurückziehen wie eine Schleuder · weiter = fester';
     }
     if (b.auto && !b.d) st = `🤖 Dein Handy war weg – ${b.auto}× hat der Computer für dich geputtet. ${st}`;
     msg.textContent = m;

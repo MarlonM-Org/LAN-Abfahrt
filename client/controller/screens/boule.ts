@@ -21,7 +21,7 @@ export function pickBoule(s: BouleState): Screen {
       'bo-intro',
       message(
         'Boule!',
-        `${team}${s.ballsPer[id]} ${s.ballsPer[id] === 1 ? 'Kugel' : 'Kugeln'} pro Aufnahme. Wer nicht am nächsten am Schweinchen liegt, wirft. Bis ${s.target} Punkte oder ${s.maxEnds} Aufnahmen.`,
+        `${team}⚪ ${s.ballsPer[id]} pro Aufnahme · 🐷 nah ran · 🔙 hinten wirft · 🏆 ${s.target} Punkte (max. ${s.maxEnds} Aufnahmen)`,
       ),
     ];
   }
@@ -141,8 +141,8 @@ function buildAim(s: BouleState) {
     area,
     root,
     {
-      ask: 'Wirf wie beim echten Boule: Handy in die Hand, Knopf halten, Arm von unten nach vorn schwingen, loslassen. Schwung = Weite.',
-      motionHint: 'Halten, Arm schwingen, loslassen. Schwung = Weite, Drehen = Richtung, Handgelenk = Effet.',
+      ask: '📱 Wie echtes Boule: Knopf halten, von unten schwingen, loslassen.',
+      motionHint: '📱 Halten · schwingen · loslassen · 💪 = Weite · ↔ = Richtung',
       padText: 'Kugel nach oben wischen!<br/>Schnell = weit · schräg = Richtung · im Bogen = Effet',
       padClass: 'bo-pad',
     },
