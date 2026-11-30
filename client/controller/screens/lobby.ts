@@ -1,15 +1,103 @@
 import type { Look, MiniKind } from '../../../shared/types';
 import { BEARDS, HAIRS, HAIR_STYLES, SHIRTS, SKINS, randomLook } from '../../../shared/avatar';
-import { ARCADE_GROUPS, ARCADE_SORTS, ARCADE_SORT_KEY, type ArcadeSort, DATE_KINDS, DRINK_KINDS, MINI_INFO, PARTY_KINDS, PARTY_ROUND_OPTIONS, TURNIER_CUSTOM, TURNIER_KINDS, TURNIER_PLAYLISTS, arcadeSections, arcadeSortOf, fitsPlayers, miniInspired } from '../../../shared/games';
+import {
+  ARCADE_GROUPS, ARCADE_SORTS, ARCADE_SORT_KEY, type ArcadeSort, DATE_KINDS, DRINK_KINDS, KURZPARTY, MINI_INFO, PARTY_KINDS, PARTY_POOLS, PARTY_ROUND_OPTIONS,
+  type PartyPool, ROULETTE_OFFERS, TURNIER_CUSTOM, TURNIER_KINDS, TURNIER_PLAYLISTS, arcadeSections, arcadeSortOf, fitsPlayers, miniInspired, partyPoolKinds,
+} from '../../../shared/games';
 import { DATE_COMING_SOON, DATE_VERSIONS } from '../../../shared/dates';
 import { LS, app, avatarCanvas, el, escapeHtml, myColor, paintAvatar, q, socket, store, toast } from '../core';
 import { lobbyPlayerList } from '../players';
 import { BOT_SKILLS, BOT_SKILL_LABEL } from '../../../shared/players';
 import { loadFavorites, toggleFavorite } from '../../favorites';
 import { sessionPanel } from './leaderboard';
+import { onboardingButton } from '../onboarding';
+import { farbsichtPanel, symbolHtml } from '../farbsicht';
+import { lobbyTabs, walkAvailable } from './lobbyWalk';
 
 /** VIP-Schalter im Party-Modus: auch lange Minispiele (> 4 min) aufs Brett – bleibt bis zum Neuladen */
 let partyLongGames = false;
+/** Party-Einstellung (VIP): Minispiel-Pool und Spiele-Roulette – bleiben bis zum Neuladen */
+let partyPool: PartyPool = 'alle';
+let partyRoulette = true;
+
+/**
+ * Party-Einstellung des VIP: Kurzparty (Standard, 3 Runden mit Zeitbudget) als großer Knopf, darunter Minispiel-Pool
+ * und Spiele-Roulette (gelten für jede Party), dann die große Party (5/8 Runden ohne Budget) mit „Lange Spiele“.
+ * Favoriten kommen vom Gerät (☆ in der Arcade-Übersicht) und werden beim Start mitgeschickt.
+ */
+function partySettings(menu: HTMLElement, gated: { btn: HTMLButtonElement; min: number; max?: number; hint?: string }[], resumable: boolean) {
+  const box = el(`<div class="party-set"></div>`).firstElementChild as HTMLElement;
+  const start = (extra: Record<string, unknown>) =>
+    socket.emit('vip:start', { mode: 'party', pool: partyPool, favorites: loadFavorites(), roulette: partyRoulette, ...extra });
+  const kurz = el(`<button class="${resumable ? '' : 'btn-primary '}kurzparty">🎉 Kurzparty · ca. ${KURZPARTY.BUDGET_MIN} min<small>${KURZPARTY.ROUNDS} Runden · kurze Spiele · Zeitbudget am TV</small></button>`).firstElementChild as HTMLButtonElement;
+  kurz.addEventListener('click', () => start({ kurzparty: true }));
+  gated.push({ btn: kurz, min: 2 });
+  box.append(kurz);
+
+  // Minispiel-Pool
+  box.append(el(`<p class="ps-label">Minispiele</p>`));
+  const chips = el(`<div class="pool-chips"></div>`).firstElementChild as HTMLElement;
+  const hint = el(`<p class="pool-hint"></p>`).firstElementChild as HTMLElement;
+  const count = (pool: PartyPool) => partyPoolKinds(pool, { kurzform: true, reviewed: store.state?.reviewed ?? [], favorites: loadFavorites() }).length;
+  const paint = () => {
+    for (const b of chips.querySelectorAll<HTMLButtonElement>('button')) {
+      const on = b.dataset.pool === partyPool;
+      b.classList.toggle('active', on);
+      b.classList.toggle('secondary', !on);
+    }
+    const info = PARTY_POOLS.find((x) => x.id === partyPool)!;
+    const n = count(partyPool);
+    const few = n < ROULETTE_OFFERS ? ` – zu wenige, es wird mit anderen Spielen aufgefüllt` : '';
+    hint.textContent = `${info.desc}: ${n} ${n === 1 ? 'Spiel' : 'Spiele'}${few}.`;
+  };
+  for (const pool of PARTY_POOLS) {
+    const extra = pool.id === 'favoriten' || pool.id === 'getestet' ? ` (${count(pool.id)})` : '';
+    const b = el(`<button class="secondary" data-pool="${pool.id}">${pool.icon} ${escapeHtml(pool.label)}${extra}</button>`).firstElementChild as HTMLButtonElement;
+    b.addEventListener('click', () => {
+      partyPool = pool.id;
+      paint();
+    });
+    chips.append(b);
+  }
+  box.append(chips, hint);
+
+  // Spiele-Roulette
+  const rlLabel = () => `🎡 Spiele-Roulette: ${partyRoulette ? 'AN' : 'AUS (Zufall)'}`;
+  const rl = el(`<button class="small vote-toggle"></button>`).firstElementChild as HTMLButtonElement;
+  const rlPaint = () => {
+    rl.textContent = rlLabel();
+    rl.classList.toggle('on', partyRoulette);
+    rl.classList.toggle('secondary', !partyRoulette);
+  };
+  rl.addEventListener('click', () => {
+    partyRoulette = !partyRoulette;
+    rlPaint();
+  });
+  rlPaint();
+  box.append(rl);
+
+  // Große Party ohne Zeitbudget
+  box.append(el(`<p class="ps-label">Große Party (ohne Zeitbudget)</p>`));
+  const roundRow = el(`<div class="btn-row two"></div>`).firstElementChild as HTMLElement;
+  for (const r of PARTY_ROUND_OPTIONS.filter((x) => x !== KURZPARTY.ROUNDS)) {
+    const b = el(`<button>${r} Runden</button>`).firstElementChild as HTMLButtonElement;
+    b.addEventListener('click', () => start({ rounds: r, longGames: partyLongGames }));
+    roundRow.append(b);
+    gated.push({ btn: b, min: 2 });
+  }
+  box.append(roundRow);
+  const longLabel = () => `Lange Spiele (Bowling, Mäxchen …): ${partyLongGames ? 'AN' : 'AUS'}`;
+  const longTog = el(`<button class="small ${partyLongGames ? '' : 'secondary'}"></button>`).firstElementChild as HTMLButtonElement;
+  longTog.textContent = longLabel();
+  longTog.addEventListener('click', () => {
+    partyLongGames = !partyLongGames;
+    longTog.textContent = longLabel();
+    longTog.classList.toggle('secondary', !partyLongGames);
+  });
+  box.append(longTog, el(`<p class="pool-hint">Ohne „Lange Spiele“ laufen Wackelturm, Waschbär-Bande, Kofferpacken, Minigolf und Sektkorken auf dem Brett als Kurzform.</p>`));
+  paint();
+  menu.append(box);
+}
 
 /**
  * „Online mitspielen“: erscheint, sobald der Laptop einen Tunnel offen hat (`npm run online`).
@@ -119,7 +207,7 @@ export function buildEdit(onDone: () => void) {
   return null;
 }
 
-export function buildLobby(vip: boolean, onEdit: () => void) {
+export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void = () => undefined) {
   const mode = store.state?.mode ?? 'arcade';
   const root = el(`
     <h1>LAN-ABFAHRT</h1>
@@ -139,6 +227,9 @@ export function buildLobby(vip: boolean, onEdit: () => void) {
     <button class="secondary small" data-act="edit">Charakter ändern</button>
   `);
   q(root, '.row-center').append(avatarCanvas(6, store.look));
+  // Arcade: Reiter „📋 Liste · 🕹️ Laufen“ (nur solange am TV gelaufen werden kann – sonst ausgeblendet)
+  const tabs = lobbyTabs('list', onTab);
+  q(root, 'h1').after(tabs);
   const plist = lobbyPlayerList();
   q(root, '.count').after(plist.root);
   const invite = onlineInvite();
@@ -251,23 +342,8 @@ export function buildLobby(vip: boolean, onEdit: () => void) {
       menu.append(b, el(`<p>Mit ${escapeHtml(names)}</p>`));
       gated.push({ btn: b, min: 2 });
     }
-    const roundRow = el(`<div class="btn-row"></div>`);
-    for (const r of PARTY_ROUND_OPTIONS) {
-      const b = el(`<button class="btn-primary">${r} Runden</button>`).firstElementChild as HTMLButtonElement;
-      b.addEventListener('click', () => socket.emit('vip:start', { mode: 'party', rounds: r, longGames: partyLongGames }));
-      q(roundRow, '.btn-row').append(b);
-      gated.push({ btn: b, min: 2 });
-    }
-    menu.append(roundRow);
-    const longLabel = () => `Lange Spiele (Golf, Bowling …): ${partyLongGames ? 'AN' : 'AUS'}`;
-    const longTog = el(`<button class="small ${partyLongGames ? '' : 'secondary'}"></button>`).firstElementChild as HTMLButtonElement;
-    longTog.textContent = longLabel();
-    longTog.addEventListener('click', () => {
-      partyLongGames = !partyLongGames;
-      longTog.textContent = longLabel();
-      longTog.classList.toggle('secondary', !partyLongGames);
-    });
-    menu.append(longTog);
+    // Gibt es eine gespeicherte Party, ist „fortsetzen“ die Hauptaktion (Styleguide: eine pro Screen)
+    partySettings(menu, gated, !!saved);
     singles(PARTY_KINDS);
   } else {
     const label = mode === 'date' ? 'Story ♥' : mode === 'drink' ? 'Trinkspiel' : mode === 'turnier' ? 'Turnier' : 'Party';
@@ -354,13 +430,31 @@ export function buildLobby(vip: boolean, onEdit: () => void) {
     });
   });
   q(root, '[data-act=edit]').addEventListener('click', onEdit);
+  // Handy-Übung für neue Gäste jederzeit wieder (onboarding.ts)
+  q(root, '[data-act=edit]').after(onboardingButton());
+  // Farbsicht (Farbenblind-Modus): eigenes Handy, VIP zusätzlich den Fernseher
+  const farb = farbsichtPanel(vip);
+  q(root, '.bot-row').before(farb.root);
   app.append(root);
 
+  // Laufen in der Halle schickt den Zustand bis zu 20×/s – ändern sich nur die Figuren-Positionen, frischt die Liste
+  // höchstens einmal pro Sekunde auf („offline seit …“ zählt so trotzdem weiter)
+  let seenPlayers: unknown = null;
+  let seenLive = '';
+  let seenAt = 0;
   return () => {
     const st = store.state;
+    const live = st ? `${st.mode}|${st.showBoard}|${!!st.lobby?.walk}|${JSON.stringify(st.arcadeVote ?? null)}|${JSON.stringify(st.partyResume ?? null)}` : '';
+    const now = performance.now();
+    if (st && st.players === seenPlayers && live === seenLive && now - seenAt < 1000) return;
+    seenPlayers = st?.players ?? null;
+    seenLive = live;
+    seenAt = now;
     const n = st?.players.filter((p) => p.connected && !p.removed).length ?? 0;
     const off = st?.players.filter((p) => !p.connected && !p.removed).length ?? 0;
-    q(root, '.hello').innerHTML = `Hi ${escapeHtml(store.name)}!` + ((c) => (c ? ` Du bist <span class="me-color" style="background:${c.hex};color:${c.ink}">${c.name.toUpperCase()}</span>` : ''))(myColor());
+    tabs.classList.toggle('hidden', !walkAvailable());
+    q(root, '.hello').innerHTML = `Hi ${escapeHtml(store.name)}!` + ((c) => (c ? ` Du bist <span class="me-color" style="background:${c.hex};color:${c.ink}">${symbolHtml(c.index, { onColor: true })}${c.name.toUpperCase()}</span>` : ''))(myColor());
+    farb.update();
     q(root, '.count').textContent = `${n} Spieler in der Lobby${st?.botCount ? ` (davon ${st.botCount} Bots)` : ''}${off ? ` · ${off} offline` : ''}`;
     plist.update();
     if (skillBtn) skillBtn.textContent = `Bot-Stärke: ${BOT_SKILL_LABEL[st?.botSkill ?? 'normal']}`;

@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { type BalanceKind, type BoardRecord, RECORD_DIR, type RecordResult } from '../shared/balance';
+import { BALANCE_KINDS, type BalanceKind, type BoardRecord, RECORD_DIR, type RecordResult } from '../shared/balance';
+import { type ProfileRecord, profileKey, recordText } from '../shared/profile';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const FILE = process.env.RECORDS_FILE ?? path.resolve(dir, '../data/records.json');
@@ -50,6 +51,18 @@ export class Records {
       .map(([name, e]) => ({ name, value: e.value, ...(e.detail ? { detail: e.detail } : {}) }))
       .sort((a, b) => (dirHigh ? b.value - a.value : a.value - b.value))
       .slice(0, n);
+  }
+
+  /** Spieler-Profil (`server/profiles.ts`): eigene Bestleistung pro Board-Spiel mit Platz – Name ohne Groß-/Kleinschreibung */
+  forName(name: string): ProfileRecord[] {
+    const key = profileKey(name);
+    const out: ProfileRecord[] = [];
+    for (const kind of BALANCE_KINDS) {
+      const all = this.top(kind, Infinity);
+      const i = all.findIndex((e) => profileKey(e.name) === key);
+      if (i >= 0) out.push({ kind, value: all[i].value, text: recordText(kind, all[i].value), rank: i + 1, of: all.length });
+    }
+    return out;
   }
 
   private save() {

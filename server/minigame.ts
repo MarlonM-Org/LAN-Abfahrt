@@ -50,6 +50,11 @@ export interface MiniCtx {
    */
   practice?: boolean;
   /**
+   * Kurzform fürs Spielbrett (`KURZFORM` in shared/games.ts, z. B. Wackelturm 90 s, Minigolf 3 Löcher): nur das Brett
+   * setzt das (ohne „Lange Spiele“) – Arcade, Turnier und Einzelspiele laufen immer in voller Länge.
+   */
+  kurz?: boolean;
+  /**
    * Markantes Ereignis fürs Protokoll des Abends („Titel des Abends“, server/fx.ts): `p` = Spieler,
    * `n` = Menge (Standard 1), `o` = zweiter Beteiligter. Typen siehe `FxEvent` in shared/types.ts.
    */

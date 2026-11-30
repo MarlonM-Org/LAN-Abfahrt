@@ -111,6 +111,8 @@ export const GOLF = {
    * MAX_STROKES erreicht haben – oder wenn der VIP „Nächstes Loch“ drückt (Wertung: `golfSkipScore`).
    */
   HOLE_S: null as number | null,
+  /** Kurzform aufs Spielbrett (`MiniCtx.kurz`): nur die ersten 3 Bahnen */
+  KURZ_HOLES: 3,
   /** Erklär-Screen (VIP kann überspringen; vorher 6,5 s) */
   INTRO_MS: 10000,
   TEE_MS: 3200,

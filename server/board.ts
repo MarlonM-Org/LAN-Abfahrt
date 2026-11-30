@@ -3,20 +3,26 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { BoardAsk, BoardAward, BoardPrivate, BoardState, BoardStats, DuelPick, ItemKind, MiniKind, MiniTeams, PartyResumeInfo, SkipInfo } from '../shared/types';
 import {
-  BAR_FIELDS, BOARD_FIELDS, BOARD_KINDS, BOARD_TEAM_CHANCE, BOARD_TIMING, DOUBLE_ROUNDS, DUEL_PENALTY, DUEL_POT, FIELD_COINS, FINALE_COCKTAILS, FINALE_KINDS,
-  FIELD_TYPES, ITEM_INFO, ITEM_KINDS, ITEM_MIN_PRICE, KLAU_COINS, LONG_WAY_FIELDS, MINI_INFO, MINI_LENGTH, TEAM_KINDS, UNEVEN_TEAM_KINDS, cocktailPrice, fitsPlayers, miniLabel, teamLabel,
+  BAR_FIELDS, BOARD_FIELDS, BOARD_TEAM_CHANCE, BOARD_TIMING, DOUBLE_ROUNDS, DUEL_PENALTY, DUEL_POT, FIELD_COINS, FINALE_COCKTAILS, FINALE_KINDS,
+  FIELD_TYPES, ITEM_INFO, ITEM_KINDS, ITEM_MIN_PRICE, KLAU_COINS, KURZFORM, LONG_WAY_FIELDS, MINI_INFO, PARTY_PLAN, PARTY_POOLS, asPartyPool, boardMinutes, cocktailPrice,
+  fitsPlayers, miniLabel, teamLabel,
 } from '../shared/games';
 import { TEAM_INFO } from '../shared/flunky';
 import { Timers, shuffle } from './minigame';
+import { type PartySettings, boardCandidates, miniBudget, rouletteOffers, tallyVotes, teamCandidates } from './partyplan';
 
 const {
   STEP_MS, MOVE_LEAD_MS, TAXI_MS, PAUSE_MS, EVENT_PAUSE_MS, INTRO_MS, BONUS_DRUM_MS, BONUS_SHOW_MS, DUEL_REVEAL_MS, DUEL_DONE_MS,
+  ROULETTE_CLOSE_MS, ROULETTE_SPIN_MS, ROULETTE_INTRO_MS,
 } = BOARD_TIMING;
 
 export interface BoardCtx {
   onChange(): void;
-  /** `teams`: Team-Minispiel nach Feldfarbe (2 gegen 2, 1 gegen 3), sonst Jeder gegen jeden */
-  startMini(kind: MiniKind, teams?: MiniTeams | null): void;
+  /**
+   * `teams`: Team-Minispiel nach Feldfarbe (2 gegen 2, 1 gegen 3), sonst Jeder gegen jeden.
+   * `kurz`: Kurzform des Spiels (`KURZFORM`, `MiniCtx.kurz`)
+   */
+  startMini(kind: MiniKind, teams?: MiniTeams | null, kurz?: boolean): void;
   isConnected(id: string): boolean;
   nameOf(id: string): string;
   connectedCount(): number;
@@ -26,6 +32,10 @@ export interface BoardCtx {
   present?(): string[];
   /** Party vorbei (nach den Bonus-Cocktails) → Endstand zeigen */
   onFinish(): void;
+  /** Spiele, die schon getestet sind (`GameMeta.reviewed`) – für den Pool „Getestete“ */
+  reviewed?(): readonly MiniKind[];
+  /** Brettstand in data/party.json sichern (Standard an; Tests schalten es aus) */
+  persist?: boolean;
 }
 
 interface PartyEvent {
@@ -87,11 +97,22 @@ export interface PartySave {
   items: Record<string, ItemKind | null>;
   barField: number;
   lastMini: MiniKind | null;
+  /** Party 3.0 (optional, ältere Stände laden weiterhin): Zeitbudget, Pool, Favoriten, Roulette */
+  budgetMin?: number | null;
+  pool?: string;
+  favorites?: MiniKind[];
+  roulette?: boolean;
+  /** Bisher verbrauchte und geplante Zeit (Zeitbudget) */
+  usedMs?: number;
+  planMin?: number;
+  /** Schon gespielte Minispiele (das Roulette schlägt erst Neues vor) */
+  played?: MiniKind[];
 }
 
 const num = (v: unknown, def = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : def);
 const freshStats = (): BoardStats => ({ miniCoins: 0, red: 0, steps: 0, bought: 0 });
 const isItem = (v: unknown): v is ItemKind => typeof v === 'string' && (ITEM_KINDS as string[]).includes(v);
+const kinds = (v: unknown): MiniKind[] => (Array.isArray(v) ? v.filter((k): k is MiniKind => typeof k === 'string' && k in MINI_INFO) : []);
 
 function readSave(): PartySave | null {
   try {
@@ -121,6 +142,13 @@ function readSave(): PartySave | null {
       items,
       barField: BAR_FIELDS.includes(bar) ? bar : BAR_FIELDS[0],
       lastMini: typeof raw.lastMini === 'string' && raw.lastMini in MINI_INFO ? (raw.lastMini as MiniKind) : null,
+      budgetMin: typeof raw.budgetMin === 'number' && raw.budgetMin > 0 ? raw.budgetMin : null,
+      pool: asPartyPool(raw.pool),
+      favorites: kinds(raw.favorites),
+      roulette: raw.roulette !== false,
+      usedMs: Math.max(0, num(raw.usedMs)),
+      planMin: Math.max(0, num(raw.planMin)),
+      played: kinds(raw.played),
     };
   } catch {
     return null; // keine (lesbare) Party gespeichert
@@ -129,7 +157,8 @@ function readSave(): PartySave | null {
 
 let saved: PartySave | null = readSave();
 
-function writeSave(data: PartySave | null) {
+function writeSave(data: PartySave | null, enabled = true) {
+  if (!enabled) return;
   saved = data;
   try {
     if (!data) return fs.rmSync(FILE, { force: true });
@@ -224,21 +253,48 @@ export class Board {
   private duelSeq = 0;
   /** Geheime Duell-Wahl (geht nur per `private` an den jeweiligen Spieler) */
   private duelPicks: Record<string, DuelPick> = {};
+  /** Einstellungen der Party (Runden, Lange Spiele, Zeitbudget, Pool, Roulette) */
+  private settings: PartySettings;
+  /** Zeitbudget: Start der Uhr (nach einem Neustart zurückgerechnet) und Ende (nach dem Finale steht sie) */
+  private clockStart = Date.now();
+  private clockEnd = 0;
+  /** Bisher geplante Minuten (Schätzwerte der gelaufenen Abschnitte) – daraus misst der Planer das Tempo der Gruppe */
+  private planMin = 0;
+  /** Schon gespielte Minispiele dieser Party (Roulette schlägt erst Neues vor) */
+  private played: MiniKind[] = [];
+  private rouletteSeq = 0;
+  /** Alle Verbundenen haben gestimmt – gleich wird aufgelöst */
+  private voteClosing = false;
 
   constructor(
     ids: string[],
-    maxRounds: number,
+    /** Runden, „Lange Spiele“ (auch Minispiele über 4 min, keine Kurzformen), Zeitbudget, Pool, Roulette */
+    settings: PartySettings,
     private ctx: BoardCtx,
-    /** VIP-Option „Lange Spiele“: auch Minispiele über 4 min ziehen (sonst nur kurz + mittel) */
-    private longGames = false,
     /** Gespeicherten Stand fortsetzen (IDs schon auf die Spieler im Raum abgebildet, siehe resumeSave) */
     from?: PartySave,
   ) {
+    this.settings = from
+      ? {
+          rounds: from.maxRounds,
+          longGames: from.longGames,
+          budgetMin: from.budgetMin ?? null,
+          pool: asPartyPool(from.pool),
+          favorites: from.favorites ?? [],
+          roulette: from.roulette !== false,
+        }
+      : { ...settings, favorites: [...settings.favorites] };
+    const maxRounds = this.settings.rounds;
     const order = from ? from.players.map((p) => p.id) : shuffle(ids);
     const each = <T,>(make: (id: string) => T) => Object.fromEntries(order.map((id) => [id, make(id)]));
+    const budgetMin = this.settings.budgetMin;
     this.state = {
       round: from?.round ?? 1,
       maxRounds: from?.maxRounds ?? maxRounds,
+      roulette: null,
+      budget: budgetMin ? { totalMs: budgetMin * 60_000, usedMs: from?.usedMs ?? 0, tight: false } : null,
+      kurzform: !this.settings.longGames,
+      pool: this.settings.pool,
       order,
       turnIdx: 0,
       sub: 'roll',
@@ -257,13 +313,15 @@ export class Board {
       stats: each((id) => ({ ...freshStats(), ...from?.stats[id] })),
       bonus: null,
       joined: [],
-      message: from ? `Weiter geht's – Runde ${from.round} von ${from.maxRounds}!` : 'Willkommen zum Gartenfest! Alle starten mit 10 Münzen.',
+      message: from ? `Weiter geht's – Runde ${from.round} von ${from.maxRounds}!` : this.welcome(),
       messageSeq: 1,
       nextMini: null,
     };
     if (from) {
-      this.longGames = from.longGames;
       this.lastMini = from.lastMini;
+      this.clockStart = Date.now() - (from.usedMs ?? 0);
+      this.planMin = from.planMin ?? 0;
+      this.played = [...(from.played ?? [])];
     } else {
       // Erste Bar in Reichweite der ersten Würfe
       this.state.barField = [5, 7, 8][Math.floor(Math.random() * 3)];
@@ -335,12 +393,32 @@ export class Board {
     if (d.chosen.length >= 2) this.timers.later(500, () => this.revealDuel());
   }
 
-  /** VIP/Laptop: für alle würfeln, die noch nicht gewürfelt haben – bzw. Entscheidung/Duell auflösen, Minispiel-Ansage überspringen */
+  /** Spiele-Roulette: Stimme für einen Vorschlag (Index in `offers`) – umentscheiden geht, bis aufgelöst ist */
+  vote(playerId: string, seq: number, idx: unknown) {
+    const s = this.state;
+    const r = s.roulette;
+    if (s.sub !== 'roulette' || !r || r.seq !== seq || r.pick !== null || !(playerId in s.pos) || this.gone(playerId)) return;
+    const i = Number(idx);
+    if (!Number.isInteger(i) || i < 0 || i >= r.offers.length || r.votes[playerId] === i) return;
+    r.votes = { ...r.votes, [playerId]: i };
+    this.ctx.onChange();
+    this.checkVotes();
+  }
+
+  /** Zustand für TV/Handys – mit aktuellem Stand des Zeitbudgets */
+  view(): BoardState {
+    const b = this.state.budget;
+    if (b) b.usedMs = Math.round(this.usedMs() / 1000) * 1000;
+    return this.state;
+  }
+
+  /** VIP/Laptop: für alle würfeln, die noch nicht gewürfelt haben – bzw. Entscheidung/Duell/Abstimmung auflösen, Minispiel-Ansage überspringen */
   skippable(): SkipInfo | null {
     const s = this.state;
     if (s.sub === 'roll') return { label: 'Für alle würfeln' };
     if (s.sub === 'moving' && s.ask) return { label: `Für ${this.ctx.nameOf(s.ask.playerId)} entscheiden` };
     if (s.sub === 'moving' && s.duel?.sub === 'choose') return { label: 'Duell auflösen' };
+    if (s.sub === 'roulette' && s.roulette && s.roulette.pick === null) return { label: 'Abstimmung beenden' };
     if (s.sub === 'intro' && s.nextMini) return { label: 'Minispiel starten', info: true };
     return null;
   }
@@ -350,21 +428,27 @@ export class Board {
     if (s.sub === 'roll') return this.closeWindow();
     if (s.sub === 'moving' && s.ask) return this.resolveAsk(this.defaultAnswer());
     if (s.sub === 'moving' && s.duel?.sub === 'choose') return this.revealDuel();
+    if (s.sub === 'roulette' && s.roulette?.pick === null) return this.resolveRoulette();
     if (s.sub === 'intro' && s.nextMini) {
       this.timers.clear();
-      this.ctx.startMini(s.nextMini, s.teams);
+      this.ctx.startMini(s.nextMini, s.teams, this.kurzOf(s.nextMini));
     }
   }
 
-  /** Handy weg: das Brett wartet trotzdem (Marlon: „3 s ist zu schnell“) – weiter geht's, wenn er zurück ist oder der VIP überspringt */
+  /**
+   * Handy weg: das Brett wartet trotzdem (Marlon: „3 s ist zu schnell“) – weiter geht's, wenn er zurück ist oder der VIP
+   * überspringt. Nur die Abstimmung im Roulette wartet nicht auf ihn (seine Stimme fehlt dann einfach).
+   */
   playerDisconnected(_id: string) {
     this.ctx.onChange();
+    this.checkVotes();
   }
 
   /** Spieler entfernt: Würfelfenster wartet nicht auf ihn, seine Züge werden übersprungen */
   playerGone(id: string) {
     this.checkAllRolled();
     this.withoutPlayer(id);
+    this.checkVotes();
   }
 
   /** Offene Entscheidung/Duell-Wahl eines vom VIP entfernten Spielers sofort auflösen */
@@ -378,6 +462,11 @@ export class Board {
       this.ctx.onChange();
       if (d.chosen.length >= 2) this.timers.later(500, () => this.revealDuel());
     }
+  }
+
+  /** Kurzform für dieses Spiel? (nur auf dem Brett und ohne „Lange Spiele“) */
+  kurzOf(kind: MiniKind): boolean {
+    return !this.settings.longGames && !!KURZFORM[kind];
   }
 
   /** Party-Finale: so viele Cocktails bekommen die Sieger dieses Minispiels (0 = kein Finale) */
@@ -436,8 +525,10 @@ export class Board {
     this.move = null;
     s.ask = null;
     s.duel = null;
+    s.roulette = null;
     s.using = {};
     this.duelPicks = {};
+    this.voteClosing = false;
     s.joined = this.addLatecomers();
     s.sub = 'roll';
     s.rolls = {};
@@ -786,44 +877,114 @@ export class Board {
     return Math.round(((0.8 * (s.round - 1)) / (s.maxRounds - 1)) * 100) / 100;
   }
 
+  /**
+   * Brett-Phase vorbei → nächstes Minispiel: Finale (Mord/Verräter) in der letzten Runde, sonst Kandidaten aus dem Pool
+   * (Spielerzahl, Länge, Zeitbudget – `server/partyplan.ts`), ggf. als Team-Spiel nach Feldfarbe, und dann das
+   * Spiele-Roulette (drei Vorschläge, alle stimmen ab) bzw. ohne Roulette direkt per Zufall.
+   */
   private intro() {
     const s = this.state;
     this.move = null;
     s.ask = null;
     s.duel = null;
-    // Finale: eines der Versteckte-Rollen-Spiele (Mord oder Verräter)
     const n = this.ctx.connectedCount();
-    const finales = FINALE_KINDS.filter((k) => fitsPlayers(k, n));
-    const isFinale = s.round === s.maxRounds && finales.length > 0;
-    // Nur Spiele, die zur Spielerzahl passen (z. B. Urlaubs-Fangen ab 3, max. 8 Spieler)
-    // … und standardmäßig nur kurze/mittlere (≤ 4 min), damit die Party nicht stockt
-    const fitsAll = BOARD_KINDS.filter((k) => fitsPlayers(k, n));
-    const short = fitsAll.filter((k) => MINI_LENGTH[k] !== 'lang');
-    const fitting = this.longGames || !short.length ? fitsAll : short;
-    const pool: MiniKind[] = fitting.filter((k) => k !== this.lastMini);
-    if (!pool.length) pool.push(...(fitting.length ? fitting : BOARD_KINDS));
+    this.planMin += PARTY_PLAN.boardMin(n);
     const pick = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
-    // Team-Minispiel nach Feldfarbe (Rot gegen Blau): nur Spiele, die zu den Teamgrößen passen und gerade dran sein dürfen
-    let teams = isFinale || Math.random() >= BOARD_TEAM_CHANCE ? null : this.teamsByField();
-    const teamPool = teams ? (teams.A.length === teams.B.length ? TEAM_KINDS : UNEVEN_TEAM_KINDS).filter((k) => pool.includes(k)) : [];
-    if (!teamPool.length) teams = null;
+    // Finale: eines der Versteckte-Rollen-Spiele (Mord oder Verräter)
+    const finales = FINALE_KINDS.filter((k) => fitsPlayers(k, n));
+    if (s.round === s.maxRounds && finales.length > 0) return this.announce(pick(finales), null, { finale: true });
+    // Was passt noch? Spielerzahl, Länge (ohne „Lange Spiele“ höchstens mittel), Pool, Zeitbudget
+    const maxMin = miniBudget({
+      budgetMin: this.settings.budgetMin,
+      usedMin: this.usedMs() / 60_000,
+      plannedMin: this.planMin,
+      round: s.round,
+      maxRounds: s.maxRounds,
+      n,
+      finale: finales.length > 0,
+    });
+    const input = { n, settings: this.settings, reviewed: this.ctx.reviewed?.() ?? [], last: this.lastMini, maxMin };
+    let { kinds, tight } = boardCandidates(input);
     // Fallback, falls zu wenige übrig sind (z. B. nach Entfernen von Spielern)
-    const kind: MiniKind = (isFinale ? pick(finales) : teams ? pick(teamPool) : pick(pool)) ?? 'sprint';
+    if (!kinds.length) ({ kinds, tight } = boardCandidates({ ...input, last: null }));
+    if (!kinds.length) kinds = ['sprint'];
+    if (s.budget) s.budget.tight = tight;
+    // Team-Minispiel nach Feldfarbe (Rot gegen Blau): nur Spiele, die zu den Teamgrößen passen – mit Roulette mindestens zwei zur Wahl
+    let teams = Math.random() >= BOARD_TEAM_CHANCE ? null : this.teamsByField();
+    const teamPool = teams ? teamCandidates(kinds, teams.A.length === teams.B.length) : [];
+    if (teamPool.length < (this.settings.roulette ? 2 : 1)) teams = null;
+    const pool = teams ? teamPool : kinds;
+    const offers = rouletteOffers(pool, this.played);
+    if (this.settings.roulette && offers.length >= 2) return this.startRoulette(offers, teams);
+    this.announce(offers[0] ?? pick(pool), teams);
+  }
+
+  /** Spiele-Roulette: drei Vorschläge – kein Zeitlimit, fertig, wenn alle Verbundenen gestimmt haben (oder VIP/Laptop beenden) */
+  private startRoulette(offers: MiniKind[], teams: MiniTeams | null) {
+    const s = this.state;
+    s.sub = 'roulette';
+    s.teams = teams;
+    s.nextMini = null;
+    s.roulette = { seq: ++this.rouletteSeq, offers, votes: {}, pick: null };
+    this.voteClosing = false;
+    this.say(teams ? `${teams.label} nach Feldfarbe – welches Team-Spiel? Stimmt am Handy ab!` : 'Spiele-Roulette: Welches Minispiel? Stimmt am Handy ab!');
+    this.ctx.onChange();
+    this.checkVotes();
+  }
+
+  /** Haben alle Verbundenen gestimmt? Wer gerade kein Handy hat, blockiert die Abstimmung nicht (seine Stimme fehlt dann). */
+  private checkVotes() {
+    const s = this.state;
+    const r = s.roulette;
+    if (s.sub !== 'roulette' || !r || r.pick !== null || this.voteClosing) return;
+    const voters = this.active.filter((id) => this.ctx.isConnected(id));
+    if (!voters.length || voters.some((id) => !(id in r.votes))) return;
+    this.voteClosing = true;
+    this.timers.later(ROULETTE_CLOSE_MS, () => this.resolveRoulette());
+  }
+
+  /** Auszählen (Gleichstand per Los), dann dreht das Rad am TV bis zum Sieger – danach die Ansage */
+  private resolveRoulette() {
+    const s = this.state;
+    const r = s.roulette;
+    if (s.sub !== 'roulette' || !r || r.pick !== null) return;
+    this.timers.clear();
+    this.voteClosing = false;
+    const votes = Object.fromEntries(Object.entries(r.votes).filter(([id]) => !this.gone(id)));
+    const { pick, tied } = tallyVotes(r.offers.length, votes);
+    r.pick = pick;
+    if (tied.length > 1) r.tied = tied;
+    const none = !Object.keys(votes).length;
+    this.say(none ? 'Keine Stimmen – das Los entscheidet …' : tied.length > 1 ? 'Gleichstand – das Los entscheidet …' : 'Das Rad dreht sich …');
+    this.ctx.onChange();
+    const kind = r.offers[pick];
+    this.timers.later(ROULETTE_SPIN_MS, () => this.announce(kind, s.teams ?? null, { roulette: true }));
+  }
+
+  /** Minispiel ansagen (TV-Karte), danach startet es – die Ansage kann der VIP überspringen */
+  private announce(kind: MiniKind, teams: MiniTeams | null, o: { finale?: boolean; roulette?: boolean } = {}) {
+    const s = this.state;
+    const kurz = this.kurzOf(kind);
     this.lastMini = kind;
-    this.finaleNow = isFinale;
+    this.played.push(kind);
+    this.finaleNow = !!o.finale;
+    this.planMin += PARTY_PLAN.AROUND_MIN + (o.finale ? PARTY_PLAN.FINALE_MIN : boardMinutes(kind, kurz));
     s.sub = 'intro';
     s.nextMini = kind;
     s.teams = teams;
-    if (isFinale) s.timeOfDay = 1;
+    if (o.finale) s.timeOfDay = 1;
+    const label = `${miniLabel(kind)}${kurz ? ` (Kurzform: ${KURZFORM[kind]!.desc})` : ''}`;
     this.say(
-      isFinale
+      o.finale
         ? `FINALE: ${miniLabel(kind)}! Die Sieger bekommen ${FINALE_COCKTAILS} Cocktails.`
-        : teams
-          ? `${teams.label} nach Feldfarbe – rote Felder als ${TEAM_INFO.A.name}, blaue als ${TEAM_INFO.B.name}: ${miniLabel(kind)}!`
-          : `Minispiel: ${miniLabel(kind)}!`,
+        : teams && !o.roulette
+          ? `${teams.label} nach Feldfarbe – rote Felder als ${TEAM_INFO.A.name}, blaue als ${TEAM_INFO.B.name}: ${label}!`
+          : teams
+            ? `${label}! Rote Felder als ${TEAM_INFO.A.name}, blaue als ${TEAM_INFO.B.name}.`
+            : `Minispiel: ${label}!`,
     );
     this.ctx.onChange();
-    this.timers.later(INTRO_MS, () => this.ctx.startMini(kind, teams));
+    this.timers.later(o.roulette ? ROULETTE_INTRO_MS : INTRO_MS, () => this.ctx.startMini(kind, teams, kurz));
   }
 
   /**
@@ -885,7 +1046,7 @@ export class Board {
     s.duel = null;
     s.bonus = { awards: this.awards(), shown: 0, revealed: false };
     // Die Party ist durch – nichts mehr fortzusetzen
-    writeSave(null);
+    writeSave(null, this.ctx.persist !== false);
     this.ctx.onChange();
     this.timers.later(2400, () => this.bonusStep());
   }
@@ -907,11 +1068,27 @@ export class Board {
       this.ctx.onChange();
       this.timers.later(BONUS_DRUM_MS, () => this.bonusStep());
     } else {
+      // Zeitbudget: die Uhr bleibt beim Endstand stehen
+      this.clockEnd = Date.now();
       this.ctx.onFinish();
     }
   }
 
   // ---------------------------------------------------------------- Helfer
+
+  /** Begrüßung: Kurzparty mit Zeitbudget bzw. große Party, dazu der Pool */
+  private welcome(): string {
+    const set = this.settings;
+    const pool = set.pool !== 'alle' ? ` Minispiele: ${PARTY_POOLS.find((p) => p.id === set.pool)?.label ?? set.pool}.` : '';
+    const plan = set.budgetMin ? ` Kurzparty: ${set.rounds} Runden in ca. ${set.budgetMin} Minuten.` : ` ${set.rounds} Runden.`;
+    return `Willkommen zum Gartenfest!${plan}${pool} Alle starten mit 10 Münzen.`;
+  }
+
+  /** Verbrauchte Zeit der Party (ms) – steht nach dem Finale */
+  private usedMs(): number {
+    const now = this.clockEnd ? Math.min(Date.now(), this.clockEnd) : Date.now();
+    return Math.max(0, now - this.clockStart);
+  }
 
   /** Brettstand zu Rundenbeginn sichern (data/party.json) */
   private persist() {
@@ -920,7 +1097,7 @@ export class Board {
       v: 2,
       savedAt: Date.now(),
       maxRounds: s.maxRounds,
-      longGames: this.longGames,
+      longGames: this.settings.longGames,
       round: s.round,
       players: this.active.map((id) => ({ id, name: this.ctx.nameOf(id) })),
       pos: s.pos,
@@ -930,7 +1107,14 @@ export class Board {
       items: s.items,
       barField: s.barField,
       lastMini: this.lastMini,
-    });
+      budgetMin: this.settings.budgetMin,
+      pool: this.settings.pool,
+      favorites: this.settings.favorites,
+      roulette: this.settings.roulette,
+      usedMs: this.usedMs(),
+      planMin: this.planMin,
+      played: this.played,
+    }, this.ctx.persist !== false);
   }
 
   /** Bar wandert nach einem Kauf auf ein anderes blaues Feld des Rundwegs – der lange Weg ist doppelt so wahrscheinlich */

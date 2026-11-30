@@ -224,6 +224,8 @@ export function defaultSongForScene(scene: string): string {
       return 'party';
     // Wer war's?/Montagsmaler: Party-Stil, aber nicht derselbe Loop wie Lobby und Spielbrett
     case 'werwars': case 'maler':
+    // Stirnraten: Spieleabend-Wohnzimmer, Party-Stil
+    case 'stirn':
       return 'poolparty';
     // Flohmarkt-Auktion: lockerer Party-Groove auf dem Hinterhof (statt „Vollgas“ als Standard)
     case 'auktion':
@@ -237,6 +239,8 @@ export function defaultSongForScene(scene: string): string {
     case 'stillepost':
     // Band: nur bei der Instrument-Wahl – im Song spielt die Szene selbst (Hintergrundmusik geduckt)
     case 'band':
+    // Geheimcode: lange Beratungen am Kartentisch – ruhiger Loop statt „Vollgas“ (Krimi hat schon 7 Szenen)
+    case 'geheimcode':
       return 'strandpromenade';
     case 'sprint': case 'tidy': case 'kurve': case 'koffer': case 'umzug': case 'pixel': case 'schaetz':
       return 'pixel-arcade';
@@ -247,7 +251,8 @@ export function defaultSongForScene(scene: string): string {
     // Trinkspiele (DRINK_KINDS) samt Mäxchen und Sprüche-Duell
     case 'wwe': case 'nhie': case 'hilo': case 'bomb': case 'kingscup': case 'maexchen': case 'sprueche':
       return 'bar';
-    case 'geist': case 'fangen': case 'werwolf': case 'wolfrunde':
+    // Bombenentschärfer: Kellerlabor unter der Neonröhre – Spannung statt Party
+    case 'geist': case 'fangen': case 'werwolf': case 'wolfrunde': case 'entschaerfer':
       return 'spooky';
     // U-Boot-Jagd: Schleichfahrt im Dunkeln – leise Spannung statt Arena-Krach
     case 'murder': case 'ttt': case 'tourist': case 'verstecken': case 'suess': case 'spion': case 'uboot':

@@ -28,7 +28,7 @@ import { spionBot } from './spionbot';
 import { maexBot } from './maexchenbot';
 import { werwarsBot } from './werwarsbot';
 import { busBotTipp } from '../shared/busfahrer';
-import { WACKEL, type WackelPlatform, type WackelState, wackelPlatformUnder, wackelStage, wackelSurfaceY } from '../shared/wackel';
+import { WACKEL, type WackelPlatform, type WackelStage, type WackelState, wackelPlatformUnder, wackelStage, wackelSurfaceY } from '../shared/wackel';
 import { POST, POST_COLORS, POST_PROMPTS } from '../shared/stillepost';
 import type { PostDrawing } from '../shared/types';
 import { WALK_TILES, bfsFrom, distAt, isWalkTile, nextStepTowards, tileCenter, tileOf } from '../shared/fangen';
@@ -64,11 +64,16 @@ import { sektBot } from './sektbot';
 import { bandBot } from './bandbot';
 import { rhythmusBot } from './rhythmusbot';
 import { malerBot } from './malerbot';
+import { geheimcodeBot } from './geheimcodebot';
 import { kopfBot } from './kopfbot';
 import { ubootBot } from './ubootbot';
 import { auktionBot } from './auktionbot';
+import { dracheBot } from './drachebot';
+import { stirnBot } from './stirnbot';
+import { entschaerferBot } from './entschaerferbot';
 import { blitzBot } from './blitzbot';
 import { type BotSkill, asBotSkill } from '../shared/players';
+import { LOBBY, LOBBY_CABINET_X } from '../shared/lobby';
 
 export interface BotOptions {
   url: string;
@@ -79,8 +84,10 @@ export interface BotOptions {
   count?: number;
   /** Einzelspiel: so oft drückt der VIP-Bot im Ergebnis „Nochmal“ (Leaderboard des Abends testen) */
   nochmal?: number;
-  /** Party: Rundenzahl (3, 5, 8) */
+  /** Party: Rundenzahl (3 = Kurzparty mit Zeitbudget, 5, 8) */
   rounds?: number;
+  /** Party: Minispiel-Pool (alle, action, kopf, favoriten, getestet) */
+  pool?: string;
   /** Party: gespeicherten Brettstand fortsetzen (data/party.json) statt neu zu starten */
   resume?: boolean;
   /** Kart: Ansicht am Handy statt auf dem TV (`--kartview=phone` – zeigt die TV-Regie in der Draufsicht) */
@@ -189,6 +196,8 @@ export class Bot {
   private quipDone = new Set<string>();
   /** Geisterjagd: Gedächtnis gegen Festhängen an Möbeln */
   private gj = { px: 0, py: 0, checkAt: 0, jitterUntil: 0, jx: 0, jy: 0 };
+  /** Lobby-Halle: wohin der Bot gerade schlendert, wann er wieder losgeht, was er zuletzt am Stick gesendet hat */
+  private lw = { next: 0, target: null as { x: number; y: number } | null, until: 0, sent: '0,0', sentAt: 0 };
 
   constructor(
     public name: string,
@@ -749,9 +758,57 @@ export class Bot {
     }
   }
 
+  /**
+   * Lobby-Halle (Arcade): ab und zu zu einem Automaten schlendern (dort zählt das als Stimme, wenn „Alle dürfen wählen“
+   * an ist) oder ein Stück durch den Gang – mit dem Stick wie ein Mensch, manchmal ein Hüpfer bei der Ankunft.
+   */
+  private lobbyStroll(s: GameState) {
+    const me = s.phase === 'lobby' ? s.lobby?.walk?.figs[this.id] : undefined;
+    const now = Date.now();
+    if (!me) {
+      this.lw.target = null;
+      this.lw.next = 0;
+      this.lw.sent = '0,0';
+      return;
+    }
+    if (!this.lw.next) this.lw.next = now + rand(2500, 9000);
+    if (!this.lw.target) {
+      if (now < this.lw.next) return;
+      const cab = LOBBY_CABINET_X[Math.floor(Math.random() * LOBBY_CABINET_X.length)];
+      this.lw.target =
+        Math.random() < 0.7
+          ? { x: cab + rand(-6, 6), y: LOBBY.Y_MIN + rand(0, 3) }
+          : { x: rand(LOBBY.X_MIN + 6, LOBBY.X_MAX - 6), y: rand(LOBBY.ZONE_Y + 3, LOBBY.Y_MAX) };
+      this.lw.until = now + 7000;
+    }
+    const dx = this.lw.target.x - me[0];
+    const dy = this.lw.target.y - me[1];
+    let x = 0;
+    let y = 0;
+    if (Math.hypot(dx, dy) < 1.5 || now > this.lw.until) {
+      this.lw.target = null;
+      this.lw.next = now + rand(6000, 18000);
+      if (Math.random() < 0.3) this.socket.emit('lobby:hop');
+    } else {
+      const sx = dx / 25;
+      const sy = dy / 6;
+      const m = Math.max(1, Math.hypot(sx, sy));
+      x = Math.round((sx / m) * 10) / 10;
+      y = Math.round((sy / m) * 10) / 10;
+    }
+    const key = `${x},${y}`;
+    // Wie der Stick am Handy: Änderungen sofort, beim Halten alle 250 ms erneut
+    if (key !== this.lw.sent || ((x || y) && now - this.lw.sentAt > 250)) {
+      this.lw.sent = key;
+      this.lw.sentAt = now;
+      this.socket.emit('lobby:move', { x, y });
+    }
+  }
+
   react(s: GameState) {
     if (!this.id) return;
     if (s.phase === 'lobby') this.boardSeen.clear();
+    this.lobbyStroll(s);
     const me = s.players.find((p) => p.id === this.id);
     const tag = s.phase === 'mini' ? `mini:${s.mini?.kind}` : s.phase;
     if (s.phase !== this.lastPhase) {
@@ -776,7 +833,14 @@ export class Bot {
                 : { mode: 'turnier', playlist: this.opts.turnier }
               : this.opts.game
                 ? { mode: this.opts.game }
-                : { mode: 'party', rounds: this.opts.rounds ?? 3, resume: this.opts.resume && !!this.state?.partyResume },
+                : {
+                    mode: 'party',
+                    // 3 Runden = Kurzparty (Standard am Handy), 5/8 = große Party ohne Zeitbudget
+                    kurzparty: (this.opts.rounds ?? 3) === 3,
+                    rounds: this.opts.rounds ?? 3,
+                    pool: this.opts.pool,
+                    resume: this.opts.resume && !!this.state?.partyResume,
+                  },
         );
       });
     }
@@ -879,6 +943,28 @@ export class Bot {
           this.opts.log?.(`${this.name} im Duell: ${pick}`);
           this.socket.emit('board:duel', { seq: d.seq, pick });
         });
+      }
+    }
+    // Spiele-Roulette: nach 1–4 s abstimmen – gut die Hälfte schließt sich einer schon abgegebenen Stimme an
+    if (s.phase === 'board' && s.board?.sub === 'roulette' && s.board.roulette?.pick === null && s.board.order.includes(this.id) && !(this.id in s.board.roulette.votes)) {
+      const r = s.board.roulette;
+      this.once(`vote-${r.seq}`, async () => {
+        await sleep(rand(1000, 4000));
+        const now = this.state?.board?.roulette;
+        if (!now || now.seq !== r.seq || now.pick !== null) return;
+        const cast = Object.values(now.votes);
+        const idx = cast.length && Math.random() < 0.55 ? cast[Math.floor(Math.random() * cast.length)] : Math.floor(Math.random() * now.offers.length);
+        this.opts.log?.(`${this.name} stimmt für ${now.offers[idx]}`);
+        this.socket.emit('board:vote', { seq: now.seq, idx });
+      });
+    }
+    if (s.phase === 'board' && s.board?.sub === 'roulette' && s.board.roulette?.pick != null && this.leader) {
+      const r = s.board.roulette;
+      if (!this.boardSeen.has(`roulette-${r.seq}`)) {
+        this.boardSeen.add(`roulette-${r.seq}`);
+        const counts = r.offers.map((k, i) => `${k} ${Object.values(r.votes).filter((v) => v === i).length}`).join(', ');
+        const budget = s.board.budget ? ` · Zeit ${Math.round(s.board.budget.usedMs / 60_000)}/${Math.round(s.board.budget.totalMs / 60_000)} min${s.board.budget.tight ? ' (knapp)' : ''}` : '';
+        this.opts.log?.(`Roulette: ${counts} → ${r.offers[r.pick!]}${r.tied ? ' (Los)' : ''}${budget}`);
       }
     }
     if (s.phase === 'board' && s.board?.duel?.sub === 'done' && this.leader) {
@@ -1398,6 +1484,8 @@ export class Bot {
 
     if (m.kind === 'uboot') ubootBot(this, m.state);
 
+    if (m.kind === 'drache') dracheBot(this, m.state);
+
     if (m.kind === 'geist' && m.state.sub === 'play') {
       const g = m.state;
       const p = this.priv?.kind === 'geist' ? this.priv.state : null;
@@ -1429,6 +1517,9 @@ export class Bot {
     if (m.kind === 'werwars') werwarsBot(this, m.state, !!me?.isVip);
     if (m.kind === 'maler') malerBot(this, m.state);
     if (m.kind === 'auktion') auktionBot(this, m.state);
+    if (m.kind === 'stirn') stirnBot(this, m.state, !!me?.isVip);
+    if (m.kind === 'geheimcode') geheimcodeBot(this, m.state);
+    if (m.kind === 'entschaerfer') entschaerferBot(this, m.state);
     if (m.kind === 'blitz') blitzBot(this, m.state, this.human.miss);
 
     if (m.kind === 'murder') {
@@ -2856,7 +2947,10 @@ interface WackelBotMemory {
   hangSince: number;
 }
 
-const wackelBotMem = new WeakMap<Bot, WackelBotMemory>();
+/** Was der Wackel-Bot vom Bot braucht (im Test reicht ein Ersatz-Objekt) */
+export type WackelBotHost = { id: string; send(action: string, payload?: unknown): void };
+
+const wackelBotMem = new WeakMap<WackelBotHost, WackelBotMemory>();
 
 /** Nächste Kante der Plattform (x) in Richtung dir */
 function wackelEdgeX(p: WackelPlatform, dir: number) {
@@ -2867,8 +2961,10 @@ function wackelEdgeX(p: WackelPlatform, dir: number) {
  * Wackel-Bot: torkelt zum nächsten Gegner, haut zu, wenn er nah ist, packt ihn ab und zu und
  * schleppt ihn zur nächsten Kante, wo er ihn ins Wasser wirft. Hängt er selbst an einer Kante,
  * klettert er mit SPRINGEN hoch; am Rand ohne Beute dreht er um.
+ * Baugerüst: stemmt sich gegen Böen (nah an der Kante oder ganz oben duckt er sich). Güterzug: duckt sich, wenn eine
+ * Brücke kommt. Bretter/Waggons, die im Sudden Death gleich wegbrechen, verlässt er.
  */
-function wackelBot(bot: Bot, st: WackelState) {
+export function wackelBot(bot: WackelBotHost, st: WackelState) {
   let mem = wackelBotMem.get(bot);
   if (!mem) wackelBotMem.set(bot, (mem = { nextAt: 0, moving: false, grabbing: false, holdSince: 0, dragDir: 1, slop: rand(0.05, 0.3), aggro: rand(0.3, 0.8), lastJump: 0, lastPunch: 0, hangSince: 0 }));
   const me = st.players[bot.id];
@@ -2888,7 +2984,10 @@ function wackelBot(bot: Bot, st: WackelState) {
   mem.nextAt = now + rand(90, 150);
   if (me.stun) return stop();
 
-  const stage = wackelStage(st.stage);
+  // Bretter/Waggons, die gleich wegbrechen (oder schon weg sind), gibt es für den Bot nicht
+  const full = wackelStage(st.stage);
+  const doomed = new Set((st.drop ?? []).map((d) => full.platforms[d.i]));
+  const stage: WackelStage = doomed.size ? { ...full, platforms: full.platforms.filter((p) => !doomed.has(p)) } : full;
   const tilt = (st.tilt * Math.PI) / 1800;
   const mx = me.parts[0];
   const my = me.parts[1];
@@ -2897,6 +2996,50 @@ function wackelBot(bot: Bot, st: WackelState) {
     mem!.moving = true;
     bot.send('stick', { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 });
   };
+  const grabOff = () => {
+    if (!mem!.grabbing) return;
+    mem!.grabbing = false;
+    bot.send('btn', { b: 'grab', down: false, x: 0, y: 0 });
+  };
+
+  // Güterzug: Brücke kommt → loslassen und ducken, bis sie vorbei ist (wer an der Kante hängt, bleibt unten)
+  const br = st.bridge;
+  if (br && (br[1] > 0 ? br[1] < 1400 : br[0] > mx - 40)) {
+    if (me.grab === 2) return;
+    grabOff();
+    send(0, 1);
+    return;
+  }
+  // Baugerüst: Böe (kurz vorher und solange sie weht) – dagegenstemmen; nah an der Kante bzw. ganz oben ducken
+  const wind = st.wind;
+  if (wind && wind[1] < 500 && me.grab === 0) {
+    const dir = wind[0];
+    const edgeDist = plat ? (dir > 0 ? plat.x + plat.w - mx : mx - plat.x) : 0;
+    const top = !!plat && !stage.platforms.some((p) => p.y < plat.y - 10);
+    grabOff();
+    if (!plat || edgeDist < 70 || top) send(-dir * 0.35, 1);
+    else send(-dir * 0.9, 0);
+    return;
+  }
+  // Steht auf einem Brett/Waggon, das gleich wegbricht → zur nächsten sicheren Plattform (Lücken überspringen)
+  const onDoomed = [...doomed].some((p) => {
+    const sy = wackelSurfaceY(p, mx);
+    return sy !== null && Math.abs(sy - (my + WACKEL.STAND_H)) < 14;
+  });
+  if (onDoomed && me.grab !== 2) {
+    const safe = stage.platforms.map((p) => ({ p, d: Math.abs(p.x + p.w / 2 - mx) + Math.abs(p.y - my) })).sort((a, b) => a.d - b.d)[0]?.p;
+    if (safe) {
+      const dirX = Math.sign(safe.x + safe.w / 2 - mx) || 1;
+      const edge = dirX > 0 ? safe.x - mx : mx - (safe.x + safe.w);
+      grabOff();
+      if (edge < 34 && edge > -10 && now - mem.lastJump > 700) {
+        mem.lastJump = now;
+        bot.send('btn', { b: 'jump', down: true, x: dirX, y: -1 });
+      }
+      send(dirX, 0);
+      return;
+    }
+  }
   const grab = (on: boolean, x = 0, y = 0) => {
     if (mem!.grabbing === on) return;
     mem!.grabbing = on;
@@ -2950,8 +3093,8 @@ function wackelBot(bot: Bot, st: WackelState) {
   let wantX = Math.sign(dx) || me.f;
   let wantY = 0;
 
-  // Wasser steigt: hoch hinaus
-  if (st.sudden && plat) {
+  // Wasser steigt: hoch hinaus (Gerüst/Zug haben keine Flut)
+  if (st.sudden && plat && stage.fallY === undefined) {
     const higher = stage.platforms.filter((p) => p.y < plat.y - 10).sort((a, b) => Math.abs(a.x + a.w / 2 - mx) - Math.abs(b.x + b.w / 2 - mx))[0];
     if (higher) {
       const cx = higher.x + higher.w / 2;
@@ -2963,15 +3106,17 @@ function wackelBot(bot: Bot, st: WackelState) {
     }
   }
 
-  // Randvermeidung: vor der Kante umdrehen, außer der Gegner steht gleich dahinter (springen)
+  // Randvermeidung: vor der Kante umdrehen, außer der Gegner steht gleich dahinter (springen).
+  // Über dem Abgrund (Gerüst/Zug) schaut der Bot weiter voraus und springt Lücken entschlossen mit Anlauf.
   if (plat) {
-    const ahead = mx + wantX * 14;
+    const abyss = stage.fallY !== undefined;
+    const ahead = mx + wantX * (abyss ? 24 : 14);
     const sy = wackelSurfaceY(plat, ahead, tilt);
     if (sy === null) {
-      const landing = wackelPlatformUnder(stage, mx + wantX * 30, my + WACKEL.STAND_H, tilt, 60);
-      if (landing && Math.abs(dx) > 20 && now - mem.lastJump > 900 && Math.random() < 0.5) {
+      const landing = wackelPlatformUnder(stage, mx + wantX * (abyss ? 44 : 30), my + WACKEL.STAND_H, tilt, 60);
+      if (landing && Math.abs(dx) > 20 && now - mem.lastJump > 900 && (abyss || Math.random() < 0.5)) {
         mem.lastJump = now;
-        bot.send('btn', { b: 'jump', down: true, x: wantX, y: -1 });
+        bot.send('btn', { b: 'jump', down: true, x: wantX, y: abyss ? -0.5 : -1 });
       } else if (Math.abs(dx) > 16 || dist > 26) wantX = -wantX * 0.6;
       else wantX *= 0.3;
     }

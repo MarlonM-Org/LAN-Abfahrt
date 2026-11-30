@@ -18,6 +18,7 @@ import { bus, getState, playerById } from './store';
 import { ensurePortrait } from './textures';
 import { Countdown, GOLD, background, ensureTex, fitText, tagName, txt } from './ui';
 import { pcol } from './playerColor';
+import { addSymbol } from './farbsicht';
 import { Juice } from './juice';
 import { sfx } from './sfx';
 import { say, spokenName } from './speech';
@@ -253,8 +254,10 @@ export class BlitzScene extends Phaser.Scene {
       const y = y0 + row * slot;
       const col = pcol(id, i);
       const root = this.add.container(x, y).setDepth(100);
-      const bg = this.add.image(0, 0, ensureTex(this, `bz_cap_${h}_${col.index}`, () => capsulePix(CAP_W, h, col.hex))).setOrigin(0, 0);
+      const bg = this.add.image(0, 0, ensureTex(this, `bz_cap_${h}_${col.hex}`, () => capsulePix(CAP_W, h, col.hex))).setOrigin(0, 0);
       root.add(bg);
+      // Farbsicht-Modus: Spieler-Symbol auf dem Farbstreifen (sonst nichts)
+      addSymbol(root, this, id, 4, h - 6, 6);
       const look = playerById(id)?.look;
       const ps = h >= 30 ? 1.5 : 1;
       if (look) root.add(this.add.image(9, h / 2, ensurePortrait(this, look)).setOrigin(0, 0.5).setScale(ps));

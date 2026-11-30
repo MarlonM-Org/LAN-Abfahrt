@@ -95,6 +95,13 @@ export const MINI_INFO: Record<MiniKind, MiniInfo> = {
   uboot: { title: 'U-Boot-Jagd', icon: '⚓', inspiredBy: 'Schiffe versenken', tagline: 'Unsichtbar unter Wasser – lauschen, pingen, Torpedo los!', minPlayers: 2, maxPlayers: 8, orientation: 'landscape' },
   // max. 8: Bieterreihe am TV (8 Figuren mit Bieterkarte) und genug Hinweise pro Spieler bei höchstens 10 Fundstücken
   auktion: { title: 'Flohmarkt-Auktion', icon: '🔨', inspiredBy: 'Kuhhandel', tagline: 'Verdeckt bieten auf Trödel – Schatz oder Fälschung?', minPlayers: 3, maxPlayers: 8, orientation: 'portrait' },
+  // Team Gelb gegen Team Blau, 1 gegen 1 bis 6 gegen 6 – Kraft pro Kopf normiert, ungleiche Teams sind fair
+  drache: { title: 'Drachenboot', icon: '🐉', tagline: 'Die Trommel gibt den Takt – paddelt alle zugleich!', minPlayers: 2, orientation: 'portrait' },
+  // ab 4: zwei Teams mit je mindestens einem Erklärer neben dem Rater; nur der Rater hält quer (Screen-Übersteuerung)
+  stirn: { title: 'Stirnraten', icon: '🙆', inspiredBy: 'Heads Up', tagline: 'Handy an die Stirn – dein Team erklärt, du rätst!', minPlayers: 4, orientation: 'any' },
+  // ab 4: jedes Team braucht einen Funker und mindestens einen Rater
+  geheimcode: { title: 'Geheimcode', icon: '🔐', inspiredBy: 'Codenames', tagline: 'Ein Wort, eine Zahl – findet eure Agenten, bevor der ALARM losgeht!', minPlayers: 4, orientation: 'portrait' },
+  entschaerfer: { title: 'Bombenentschärfer', icon: '🧨', inspiredBy: 'Keep Talking and Nobody Explodes', tagline: 'Einer hat die Bombe, die anderen das Handbuch – redet miteinander!', minPlayers: 2, orientation: 'portrait' },
   blitz: { title: 'Blitz-Chaos', icon: '⚡', inspiredBy: 'WarioWare', tagline: '5-Sekunden-Spiele am Handy, alle gleichzeitig – 3 Leben!', minPlayers: 2, orientation: 'portrait' },
 };
 
@@ -148,7 +155,7 @@ export const MINI_HOWTO: Record<MiniKind, HowTo> = {
   sprint: { goal: 'Sobald die Sonne aufgeht: als Erster das Handtuch auf den Liegestuhl!', picto: ['🌅', '🏖️', '🏆'], controls: [{ icon: '🌙', text: 'Warten, bis die Sonne kommt' }, { icon: '👆', text: 'JETZT!: so schnell wie möglich' }, { icon: '⚠️', text: 'Zu früh = Fehlstart' }] },
   murder: { goal: 'Aufgaben erledigen und den Mörder entlarven, bevor er alle erwischt!', picto: ['🔪', '🔍', '🏆'], controls: [{ icon: '🤫', text: 'Rolle geheim (gedrückt halten)' }, { icon: '🚪', text: 'Raum antippen = hingehen' }, { icon: '🚨', text: 'Leiche melden, dann abstimmen' }] },
   descent: { goal: 'Springt gemeinsam den Abhang zum Rhein hinunter – Steinen ausweichen!', picto: ['⛰️', '🪨', '🌊'], controls: [{ icon: '↔️', text: 'LINKS / RECHTS: laufen' }, { icon: '⤴️', text: 'SPRINGEN!: über Steine' }] },
-  rhythm: { goal: 'Tippt jede Kachel im Takt an der Linie – beste Trefferquote gewinnt!', picto: ['🎹', '🎵', '🏆'], controls: [{ icon: '🎧', text: 'Soundcheck: zum TV-Klick tippen' }, { icon: '🎹', text: '4 Tasten: Kachel an der Linie', kind: 'tap' }, { icon: '🔊', text: 'Ton am TV an – nach Gehör!', kind: 'tv' }] },
+  rhythm: { goal: 'Tippt jede Kachel im Takt an der Linie – beste Trefferquote gewinnt!', picto: ['🎹', '🎵', '🏆'], controls: [{ icon: '🎧', text: 'Soundcheck: zum TV-Klick tippen' }, { icon: '🎹', text: '4 Tasten: tippen, Balken halten', kind: 'tap' }, { icon: '🔊', text: 'Ton am TV an – nach Gehör!', kind: 'tv' }] },
   wrap: { goal: 'Greift die Zutaten in der richtigen Reihenfolge vom Rad.', picto: ['🥬', '🌯', '😋'], controls: [{ icon: '📺', text: 'Reihenfolge steht auf dem TV' }, { icon: '✋', text: 'GREIFEN!: sobald Zutat oben ist' }] },
   stars: { goal: 'Verbindet die Sterne gemeinsam zu Sternbildern.', picto: ['⭐', '✨', '🌌'], controls: [{ icon: '✨', text: 'Wischen: von Stern zu Stern' }, { icon: '📺', text: 'Vorlage auf dem TV' }] },
   nhie: { goal: 'Ich hab noch nie … – wer es schon getan hat, trinkt!', picto: ['🙊', '🍻'], controls: [{ icon: '👆', text: '„Noch nie!“ / „Hab ich schon!“', kind: 'vote' }, { icon: '🍻', text: 'Als Einziger? Doppelt trinken' }] },
@@ -189,7 +196,7 @@ export const MINI_HOWTO: Record<MiniKind, HowTo> = {
   zauber: { goal: 'Schleudert die anderen in die Lava – wer zuletzt steht, gewinnt.', picto: ['🔥', '🌋', '🏆'], controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '🔥', text: 'ANGRIFF: Feuerball' }, { icon: '💨', text: 'EILE: kurzer Sprint' }] },
   angeln: { goal: 'Wer zieht den dicksten Fisch aus dem See?', picto: ['🎣', '🐟', '🏆'], controls: [{ icon: '🎣', text: 'Auswerfen: halten und schwingen' }, { icon: '❗', text: 'ANSCHLAGEN: beim Biss sofort' }, { icon: '🌀', text: 'HALTEN: kurbeln (Drill)', kind: 'hold' }] },
   spion: { goal: 'Erledige unauffällig vier Aufträge – und enttarne die anderen Spione.', picto: ['🎭', '✅', '🎊'], controls: [{ icon: '🗺️', text: 'Karte antippen = hinschlendern' }, { icon: '✋', text: 'PLAUDERN / ERLEDIGEN: Aufträge' }, { icon: '🎊', text: 'Konfetti-Bombe: Spion enttarnen' }] },
-  wackel: { goal: 'Werft die anderen labbrigen Puppen ins Wasser!', picto: ['🤸', '🌊', '🏆'], controls: [{ icon: '🕹️', text: 'Stick: torkeln und lehnen' }, { icon: '👊', text: 'HAUEN / SPRINGEN: mit Richtung' }, { icon: '🤲', text: 'GREIFEN: halten = festkleben' }] },
+  wackel: { goal: 'Werft die anderen Puppen von der Bühne – ins Wasser oder in die Tiefe!', picto: ['🤸', '⬇️', '🏆'], controls: [{ icon: '🕹️', text: 'Stick: torkeln und lehnen' }, { icon: '👊', text: 'HAUEN / SPRINGEN: mit Richtung' }, { icon: '🤲', text: 'GREIFEN: halten = festkleben' }] },
   koffer: { goal: 'Packt den Kofferraum voll – was über die Kante hängt, fällt raus.', picto: ['🧳', '🚗', '🏆'], controls: [{ icon: '↔️', text: '◀ / ▶: schieben' }, { icon: '🔄', text: 'DREHEN: Teil drehen' }, { icon: '⬇️', text: 'REIN DAMIT: halten', kind: 'hold' }] },
   suess: { goal: 'Klaut nachts Süßes und bringt es ins Versteck – der Wächter jagt euch!', picto: ['🍬', '🏠', '🏆'], controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '🍬', text: 'ABLEGEN / SPRINT: Beute, Tempo' }, { icon: '🐢', text: 'Volle Taschen = langsam' }] },
   umzug: { goal: 'Alles muss in den Laster, bevor der Vermieter klingelt!', picto: ['📦', '🚚', '🏆'], controls: [{ icon: '🕹️', text: 'Stick: laufen' }, { icon: '📦', text: 'GREIFEN: halten = tragen' }, { icon: '💨', text: 'SPRINT: ohne Teil (sonst werfen)' }] },
@@ -209,6 +216,10 @@ export const MINI_HOWTO: Record<MiniKind, HowTo> = {
   uboot: { goal: 'Unsichtbar unter Wasser: lauschen, orten und per Torpedo versenken!', picto: ['⚓', '📡', '💥'], controls: [{ icon: '🕹️', text: 'Stick: Kurs, schnell = laut' }, { icon: '🎯', text: 'TORPEDO: geradeaus (Stick ±35°)' }, { icon: '📡', text: 'PING: ortet alle, verrät dich' }] },
   blitz: { goal: 'Befehl lesen, sofort loslegen – wer 3 Leben verliert, ist raus!', picto: ['⚡', '❤️', '🏆'], controls: [{ icon: '👆', text: 'Tippen, wischen, halten …', kind: 'tap' }, { icon: '📳', text: 'Schütteln & kippen (Sensor)', kind: 'shake' }, { icon: '💔', text: 'Daneben = 1 Leben weg', kind: 'info' }] },
   auktion: { goal: 'Trödel verdeckt ersteigern – am Ende zählt der echte Wert!', picto: ['🤫', '🔨', '💰'], controls: [{ icon: '🤫', text: 'Geheimer Hinweis am Handy' }, { icon: '🔢', text: 'Gebot eintippen – Höchster zahlt' }, { icon: '🍽️', text: 'Serie: 3 Teile = +45 €' }] },
+  drache: { goal: 'Paddelt im Takt der Trommel – alle zugleich, dann fliegt das Boot!', picto: ['🥁', '🚣', '🏁'], controls: [{ icon: '📱', text: 'Handy wie ein Paddel durchziehen', kind: 'tilt' }, { icon: '👆', text: 'Ohne Sensor: im Takt tippen', kind: 'tap' }, { icon: '🥁', text: 'Spurt = schneller, Ruhe = still!', kind: 'info' }] },
+  stirn: { goal: 'Handy an die Stirn, dein Team erklärt – errate so viele wie möglich!', picto: ['🙆', '🗣️', '🏆'], controls: [{ icon: '⬇️', text: 'Nach unten kippen = erraten', kind: 'tilt' }, { icon: '⬆️', text: 'Nach oben kippen = weiter', kind: 'tilt' }, { icon: '🗣️', text: 'Team erklärt, sagt nie das Wort', kind: 'say' }] },
+  geheimcode: { goal: 'Nur euer Funker kennt den Plan: Agenten finden, nie den ALARM!', picto: ['📡', '🗂️', '🏆'], controls: [{ icon: '📡', text: 'Funker: EIN Wort + Zahl tippen', kind: 'type' }, { icon: '👆', text: 'Team: Karte antippen = Stimme', kind: 'vote' }, { icon: '✅', text: 'AUFDECKEN!: Mehrheit, bis Zahl+1' }] },
+  entschaerfer: { goal: 'Entschärft die Bombe – nur die Experten haben das Handbuch!', picto: ['🧨', '📖', '✂️'], controls: [{ icon: '✂️', text: 'Entschärfer: Module antippen', kind: 'tap' }, { icon: '🗣️', text: 'Experten: Handbuch vorlesen', kind: 'say' }, { icon: '💥', text: '3 Fehler oder 0:00 = BUMM', kind: 'info' }] },
 };
 
 /**
@@ -219,7 +230,7 @@ export const MINI_HOWTO: Record<MiniKind, HowTo> = {
  * (oder VIP/Laptop starten), beginnt das echte Spiel frisch mit Countdown.
  * Nicht hier: rundenbasierte, Quiz-, Abstimmungs-, Geheimrollen- und Balance-Board-Spiele.
  */
-export const WARMUP_KINDS: MiniKind[] = ['arena', 'sumo', 'kart', 'smash', 'autoball', 'kurve', 'bogen', 'zauber', 'wackel', 'tidy', 'suess', 'umzug', 'grill', 'koffer', 'turm', 'sprint', 'kopfball', 'kopfkorb', 'uboot', 'blitz'];
+export const WARMUP_KINDS: MiniKind[] = ['arena', 'sumo', 'kart', 'smash', 'autoball', 'kurve', 'bogen', 'zauber', 'wackel', 'tidy', 'suess', 'umzug', 'grill', 'koffer', 'turm', 'sprint', 'kopfball', 'kopfkorb', 'uboot', 'drache', 'blitz'];
 export const isWarmupKind = (kind: MiniKind) => WARMUP_KINDS.includes(kind);
 
 /** Minispiele im Trinkspiel-Modus */
@@ -229,7 +240,7 @@ export const DRINK_KINDS: MiniKind[] = ['wwe', 'nhie', 'hilo', 'bomb', 'kingscup
 export const fitsPlayers = (kind: MiniKind, n: number) => n >= MINI_INFO[kind].minPlayers && n <= (MINI_INFO[kind].maxPlayers ?? Infinity);
 
 /** Minispiele, die im Party-Modus vorkommen */
-export const PARTY_KINDS: MiniKind[] = ['flunky', 'sprint', 'descent', 'wrap', 'sup', 'tidy', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'murder', 'ttt', 'verstecken', 'parcours', 'kart', 'turm', 'igel', 'smash', 'stillepost', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'kopfball', 'kopfkorb', 'tourist', 'sprueche', 'werwolf', 'wolfrunde', 'pixel', 'bogen', 'darts', 'golf', 'autoball', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'maler', 'band', 'uboot', 'auktion', 'blitz'];
+export const PARTY_KINDS: MiniKind[] = ['flunky', 'sprint', 'descent', 'wrap', 'sup', 'tidy', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'murder', 'ttt', 'verstecken', 'parcours', 'kart', 'turm', 'igel', 'smash', 'stillepost', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'kopfball', 'kopfkorb', 'tourist', 'sprueche', 'werwolf', 'wolfrunde', 'pixel', 'bogen', 'darts', 'golf', 'autoball', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'maler', 'band', 'uboot', 'auktion', 'drache', 'stirn', 'geheimcode', 'entschaerfer', 'blitz'];
 /** Versteckte-Rollen-Spiele: eines davon ist das Finale im Party-Modus */
 export const FINALE_KINDS: MiniKind[] = ['murder', 'ttt'];
 /**
@@ -237,7 +248,7 @@ export const FINALE_KINDS: MiniKind[] = ['murder', 'ttt'];
  * Ohne Waschbär-Bande (igel)/Turm (zu lang) und ohne Date-Night-Kapitel (Abstieg, Wraps). Lange Spiele (`MINI_LENGTH`)
  * zieht das Brett nur mit der VIP-Option „Lange Spiele“.
  */
-export const BOARD_KINDS: MiniKind[] = ['flunky', 'sprint', 'sup', 'tidy', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'parcours', 'kart', 'smash', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'bogen', 'darts', 'golf', 'autoball', 'kopfball', 'kopfkorb', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'schaetz', 'lexikon', 'uboot', 'blitz'];
+export const BOARD_KINDS: MiniKind[] = ['flunky', 'sprint', 'sup', 'tidy', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'parcours', 'kart', 'smash', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'bogen', 'darts', 'golf', 'autoball', 'kopfball', 'kopfkorb', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'schaetz', 'lexikon', 'uboot', 'drache', 'entschaerfer', 'blitz'];
 
 export type MiniLength = 'kurz' | 'mittel' | 'lang';
 /**
@@ -335,6 +346,15 @@ export const MINI_LENGTH: Record<MiniKind, MiniLength> = {
   uboot: 'mittel',
   // 8–10 Fundstücke à Bieten ≈ 15–25 s + Zuschlag 5–9 s, dazu die Gutachter-Show ≈ 35 s → ≈ 5–6 min
   auktion: 'lang',
+  // Countdown 3 s + Rennen meist 60–90 s (spätestens 100 s) + Zieleinlauf und Fotofinish ≈ 10 s
+  drache: 'kurz',
+  // je Runde LOS + 3 s + 60 s Raten + 7 s Auflösung ≈ 75 s; jeder rät einmal (2–4 Runden je Team) → 4 Spieler ≈ 5 min, 8 ≈ 10 min
+  stirn: 'lang',
+  // Funker melden ≈ 15 s + 20 Karten (7/6 Agenten): meist 6–10 Züge à Hinweis 30–60 s + Raten 30–90 s → 8–15 min
+  geheimcode: 'lang',
+  // Spielbrett: eine Bombe mit 4 Modulen ≈ 9 s Rollen + 3 s Countdown + Uhr 3–4 min (meist früher entschärft) + 6 s;
+  // Arcade: 2–3 Bomben (3, 4, 5 Module) ≈ 7–11 min
+  entschaerfer: 'mittel',
   // Countdown 3 s + Runden à ≈ 5–7 s (Befehl, 3–5 s Spiel, Ergebnis), alle 5 Runden Boss + „Schneller!“ → meist 15–25 Runden ≈ 2–3 min
   blitz: 'mittel',
 };
@@ -373,6 +393,13 @@ export const BOARD_TIMING = {
   /** Bonus-Cocktails am Ende: Trommelwirbel, dann Auflösung pro Karte */
   BONUS_DRUM_MS: 1600,
   BONUS_SHOW_MS: 3600,
+  /**
+   * Spiele-Roulette: Die Abstimmung selbst hat KEIN Zeitlimit (fertig, wenn alle Verbundenen gestimmt haben, oder per
+   * VIP/Laptop). Danach dreht das Rad am TV kurz bis zum Sieger, die Ansage ist kürzer (das Spiel kennen alle schon).
+   */
+  ROULETTE_CLOSE_MS: 600,
+  ROULETTE_SPIN_MS: 2800,
+  ROULETTE_INTRO_MS: 3500,
 };
 /** Cocktail-Preisstaffel pro Spieler: der erste kostet 10, der zweite 15, ab dem dritten 20 */
 export const COCKTAIL_PRICES = [10, 15, 20];
@@ -390,6 +417,92 @@ export const FINALE_COCKTAILS = 2;
 /** In den letzten Runden zählen blaue/rote Felder doppelt („Endspurt“) */
 export const DOUBLE_ROUNDS = 2;
 export const PARTY_ROUND_OPTIONS = [3, 5, 8];
+
+// ------------------------------------------------------------------ Party-Modus 3.0: Kurzparty, Pools, Roulette, Kurzformen
+
+/**
+ * Kurzparty (Standard der Party, ≈ 45 min): 3 Runden mit Zeitbudget. Der TV zeigt die Restzeit als Balken; vor jedem
+ * Minispiel rechnet das Brett nach (`server/partyplan.ts`), was noch reinpasst – wird es knapp, nur noch kurze Spiele.
+ * Die großen Varianten (5/8 Runden) laufen ohne Zeitbudget.
+ */
+export const KURZPARTY = { ROUNDS: 3, BUDGET_MIN: 45 };
+
+/**
+ * Kurzformen fürs Spielbrett (`MiniCtx.kurz`): Das Brett startet diese Spiele in kürzerer Form – außerhalb des Bretts
+ * (Arcade, Turnier, Einzelspiel aus der Lobby) ändert sich nichts. Mit der VIP-Option „Lange Spiele“ laufen sie auf dem
+ * Brett in voller Länge. `desc` steht am TV/Handy (Roulette, Ansage), `min` = geschätzte Dauer fürs Zeitbudget.
+ * Wackelturm und Waschbär-Bande kommen nur als Kurzform aufs Brett (voll sind sie zu lang).
+ */
+export const KURZFORM: Partial<Record<MiniKind, { desc: string; min: number }>> = {
+  // Countdown 3,5 s + 90 s + Auswertung 3 s
+  turm: { desc: '90 Sekunden – die Höhe zählt', min: 1.75 },
+  // Countdown 6 s + Hochwasser ab 1:30, spätestens nach 4 min Schluss (meist früher) + Zeitlupe
+  igel: { desc: 'Kleinere Insel, 1 Waschbär, 60 LP, Hochwasser ab 1:30', min: 3.5 },
+  // Countdown 3,5 s + 60 s + Heckklappe 6 s
+  koffer: { desc: '60 Sekunden packen', min: 1.25 },
+  // Vorstellung 10 s + 3 Bahnen à Abschlag 3 s + ≈ 45 s + Karte 12 s
+  golf: { desc: '3 Löcher', min: 3.5 },
+  // Einzähler + höchstens 8 s Schütteln + Weite + Siegerehrung ≈ 25 s
+  sekt: { desc: 'Blitz-Spiel: 1 Durchgang', min: 0.5 },
+};
+
+/** Geschätzte Minuten pro Längen-Kategorie (`MINI_LENGTH`) – fürs Zeitbudget der Kurzparty */
+export const LENGTH_MIN: Record<MiniLength, number> = { kurz: 2, mittel: 3.5, lang: 7 };
+
+/** Geschätzte Dauer eines Minispiels auf dem Brett (mit `kurzform` die Kurzform, falls es eine gibt) */
+export function boardMinutes(kind: MiniKind, kurzform: boolean): number {
+  const k = kurzform ? KURZFORM[kind] : undefined;
+  return k ? k.min : LENGTH_MIN[MINI_LENGTH[kind]];
+}
+
+/**
+ * Schätzwerte für den Zeitplan einer Party (Minuten): Brett-Phase einer Runde (Würfeln, Züge, Bar, Duell) nach
+ * Spielerzahl, alles rund ums Minispiel (Roulette, Ansage, Regelkarte/Aufwärmen, Ergebnis), Finale, Bonus-Cocktails.
+ * Der Planer skaliert sie mit dem gemessenen Tempo der Gruppe.
+ */
+export const PARTY_PLAN = {
+  boardMin: (n: number) => 1.5 + 0.25 * n,
+  AROUND_MIN: 2.5,
+  FINALE_MIN: 9,
+  BONUS_MIN: 1.5,
+};
+
+/** Minispiel-Pool der Party (VIP wählt in der Party-Einstellung) */
+export type PartyPool = 'alle' | 'action' | 'kopf' | 'favoriten' | 'getestet';
+export const PARTY_POOLS: { id: PartyPool; icon: string; label: string; desc: string }[] = [
+  { id: 'alle', icon: '🎲', label: 'Alle', desc: 'Alles, was aufs Brett passt' },
+  { id: 'action', icon: '🕹️', label: 'Action', desc: 'Rennen, raufen, zielen, stapeln' },
+  { id: 'kopf', icon: '🧠', label: 'Kopf & Bauch', desc: 'Schätzen, bluffen, raten, malen' },
+  { id: 'favoriten', icon: '⭐', label: 'Favoriten', desc: 'Deine ⭐ aus der Arcade-Übersicht' },
+  { id: 'getestet', icon: '✅', label: 'Getestete', desc: 'Nur Spiele, die schon getestet sind' },
+];
+export const asPartyPool = (v: unknown): PartyPool => (PARTY_POOLS.some((p) => p.id === v) ? (v as PartyPool) : 'alle');
+
+/**
+ * „Kopf & Bauch“ auf dem Brett: Schätzen, Bluffen, Raten, Malen. Lange davon (Mäxchen, Funk, Montagsmaler, Sprüche)
+ * zieht das Brett wie immer nur mit „Lange Spiele“.
+ */
+export const KOPF_KINDS: MiniKind[] = ['schaetz', 'lexikon', 'spion', 'werwars', 'pixel', 'maexchen', 'funk', 'maler', 'sprueche'];
+
+/** Alles, was das Brett überhaupt spielen kann – Favoriten und Getestete werden darauf beschränkt (kein Finale, keine Date-Night-Kapitel) */
+export const BOARD_POOL_KINDS: MiniKind[] = PARTY_KINDS.filter((k) => !DATE_KINDS.includes(k) && !FINALE_KINDS.includes(k) && k !== 'wolfrunde');
+
+/**
+ * Spiele eines Pools (noch ohne Filter nach Spielerzahl und Länge). „Alle“ = die Brett-Spiele, die Kurzformen
+ * (nur mit `kurzform`) und Kopf & Bauch; „Action“ = Alle ohne Kopf & Bauch; Favoriten/Getestete = was davon das Brett kann.
+ */
+export function partyPoolKinds(pool: PartyPool, o: { kurzform: boolean; reviewed?: readonly MiniKind[]; favorites?: readonly MiniKind[] }): MiniKind[] {
+  const kurz = o.kurzform ? (Object.keys(KURZFORM) as MiniKind[]) : [];
+  const alle = [...new Set([...BOARD_KINDS, ...kurz, ...KOPF_KINDS])];
+  if (pool === 'action') return alle.filter((k) => !KOPF_KINDS.includes(k));
+  if (pool === 'kopf') return [...KOPF_KINDS];
+  if (pool === 'favoriten') return BOARD_POOL_KINDS.filter((k) => o.favorites?.includes(k));
+  if (pool === 'getestet') return BOARD_POOL_KINDS.filter((k) => o.reviewed?.includes(k));
+  return alle;
+}
+
+/** Spiele-Roulette: so viele Vorschläge vor jedem Minispiel */
+export const ROULETTE_OFFERS = 3;
 
 /** Items aus dem Laden (höchstens eins im Inventar) */
 export const ITEM_KINDS: ItemKind[] = ['dice2', 'klau', 'taxi', 'schild'];
@@ -455,7 +568,7 @@ export const FIELD_COINS = { blue: 3, red: -3 };
  */
 export const BOARD_TEAM_CHANCE = 0.65;
 /** Minispiele, die feste Teams übernehmen können (gleich große Teams, z. B. 2 gegen 2) */
-export const TEAM_KINDS: MiniKind[] = ['flunky', 'autoball', 'grill', 'kopfball', 'kopfkorb'];
+export const TEAM_KINDS: MiniKind[] = ['flunky', 'autoball', 'grill', 'kopfball', 'kopfkorb', 'drache'];
 /** … und davon die, die auch mit ungleichen Teams funktionieren (1 gegen 3; Flunky/Grill nicht) */
 export const UNEVEN_TEAM_KINDS: MiniKind[] = ['autoball', 'kopfball', 'kopfkorb'];
 
@@ -858,6 +971,8 @@ export const TURM = {
   /** So lange muss der Turm über dem Ziel stehen bleiben */
   HOLD_MS: 2000,
   TIME_MS: 150000,
+  /** Kurzform aufs Spielbrett (`MiniCtx.kurz`): 90 s, dann zählt die Höhe (wer vorher den Gipfel hält, gewinnt trotzdem) */
+  KURZ_MS: 90000,
   /** Nach dem ersten Gipfel haben die anderen noch so lange Zeit */
   AFTER_FINISH_MS: 20000,
   COUNTDOWN_MS: 3500,
@@ -934,16 +1049,16 @@ const SERIES_WORD: Partial<Record<MiniKind, string>> = { kart: 'Rennen', sup: 'R
 export const seriesLabel = (kind: MiniKind, round: number) => `${SERIES_WORD[kind] ?? 'Runde'} ${round}`;
 
 /** Zufallsauswahl im Arcade-Modus (ohne reine Trinkspiele und ohne Date-Night-Kapitel) */
-export const ARCADE_RANDOM: MiniKind[] = ['flunky', 'sprint', 'sup', 'tidy', 'murder', 'wwe', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'ttt', 'verstecken', 'parcours', 'kart', 'turm', 'igel', 'smash', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'bogen', 'darts', 'golf', 'autoball', 'kopfball', 'kopfkorb', 'pixel', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'maler', 'band', 'uboot', 'auktion', 'blitz'];
+export const ARCADE_RANDOM: MiniKind[] = ['flunky', 'sprint', 'sup', 'tidy', 'murder', 'wwe', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'ttt', 'verstecken', 'parcours', 'kart', 'turm', 'igel', 'smash', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'bogen', 'darts', 'golf', 'autoball', 'kopfball', 'kopfkorb', 'pixel', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'maler', 'band', 'uboot', 'auktion', 'drache', 'stirn', 'geheimcode', 'entschaerfer', 'blitz'];
 
 /** Alle Spiele, nach Kategorie sortiert (für das Arcade-Menü) */
 export const ARCADE_GROUPS: { title: string; kinds: MiniKind[] }[] = [
-  { title: 'Action', kinds: ['flunky', 'sprint', 'descent', 'wrap', 'sup', 'tidy', 'kurve', 'arena', 'kart', 'smash', 'parcours', 'sumo', 'bogen', 'autoball', 'kopfball', 'kopfkorb', 'zauber', 'suess', 'wackel', 'uboot', 'blitz'] },
+  { title: 'Action', kinds: ['flunky', 'sprint', 'descent', 'wrap', 'sup', 'tidy', 'kurve', 'arena', 'kart', 'smash', 'parcours', 'sumo', 'bogen', 'autoball', 'kopfball', 'kopfkorb', 'zauber', 'suess', 'wackel', 'uboot', 'drache', 'blitz'] },
   { title: 'Zielen & Werfen', kinds: ['bowling', 'sekt', 'boule', 'darts', 'golf', 'enten', 'wpistole', 'angeln', 'igel', 'turm', 'koffer'] },
-  { title: 'Gemeinsam', kinds: ['rhythm', 'stars', 'flieger', 'grill', 'umzug', 'band'] },
+  { title: 'Gemeinsam', kinds: ['rhythm', 'stars', 'flieger', 'grill', 'umzug', 'band', 'entschaerfer'] },
   { title: 'Geheime Rollen', kinds: ['murder', 'ttt', 'verstecken', 'fangen', 'geist', 'spion', 'tourist', 'werwolf', 'wolfrunde'] },
   { title: 'Balance Board', kinds: ['skisprung', 'teppich', 'kugel'] },
-  { title: 'Partyklassiker', kinds: ['wwe', 'nhie', 'hilo', 'bomb', 'kingscup', 'stillepost', 'sprueche', 'pixel', 'maler', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'auktion'] },
+  { title: 'Partyklassiker', kinds: ['wwe', 'nhie', 'hilo', 'bomb', 'kingscup', 'stillepost', 'sprueche', 'pixel', 'maler', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'auktion', 'stirn', 'geheimcode'] },
 ];
 
 /**
