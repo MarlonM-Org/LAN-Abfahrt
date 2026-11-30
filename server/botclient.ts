@@ -70,6 +70,7 @@ import { ubootBot } from './ubootbot';
 import { auktionBot } from './auktionbot';
 import { dracheBot } from './drachebot';
 import { stirnBot } from './stirnbot';
+import { entschaerferBot } from './entschaerferbot';
 import { type BotSkill, asBotSkill } from '../shared/players';
 import { LOBBY, LOBBY_CABINET_X } from '../shared/lobby';
 
@@ -1517,6 +1518,7 @@ export class Bot {
     if (m.kind === 'auktion') auktionBot(this, m.state);
     if (m.kind === 'stirn') stirnBot(this, m.state, !!me?.isVip);
     if (m.kind === 'geheimcode') geheimcodeBot(this, m.state);
+    if (m.kind === 'entschaerfer') entschaerferBot(this, m.state);
 
     if (m.kind === 'murder') {
       const ms = m.state;

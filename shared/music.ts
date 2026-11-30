@@ -248,7 +248,8 @@ export function defaultSongForScene(scene: string): string {
     // Trinkspiele (DRINK_KINDS) samt Mäxchen und Sprüche-Duell
     case 'wwe': case 'nhie': case 'hilo': case 'bomb': case 'kingscup': case 'maexchen': case 'sprueche':
       return 'bar';
-    case 'geist': case 'fangen': case 'werwolf': case 'wolfrunde':
+    // Bombenentschärfer: Kellerlabor unter der Neonröhre – Spannung statt Party
+    case 'geist': case 'fangen': case 'werwolf': case 'wolfrunde': case 'entschaerfer':
       return 'spooky';
     // U-Boot-Jagd: Schleichfahrt im Dunkeln – leise Spannung statt Arena-Krach
     case 'murder': case 'ttt': case 'tourist': case 'verstecken': case 'suess': case 'spion': case 'uboot':

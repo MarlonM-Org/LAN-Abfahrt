@@ -64,6 +64,7 @@ import { pickAuktion } from './screens/auktion';
 import { pickDrache } from './screens/drache';
 import { pickStirn } from './screens/stirn';
 import { pickGeheimcode } from './screens/geheimcode';
+import { pickEntschaerfer } from './screens/entschaerfer';
 import { pickIntro } from './screens/intro';
 import { WARM_PREFIX, pickWarmup, syncWarmup } from './warmup';
 import { buildKicked, initVipPlayersButton } from './players';
@@ -469,6 +470,8 @@ function pickMini(m: MiniSnapshot, vip: boolean): Screen {
       return pickStirn(m.state, vip);
     case 'geheimcode':
       return pickGeheimcode(m.state);
+    case 'entschaerfer':
+      return pickEntschaerfer(m.state);
   }
   return outdatedScreen();
 }

@@ -43,7 +43,8 @@
     "check:farben": "tsx scripts/farben-check.ts",
     "test:party": "tsx scripts/test-party.ts",
     "test:onboarding": "tsx scripts/test-onboarding.ts",
-    "test:geheimcode": "tsx scripts/test-geheimcode.ts"
+    "test:geheimcode": "tsx scripts/test-geheimcode.ts",
+    "test:bombe": "tsx scripts/test-bombe.ts"
   },
   "dependencies": {
     "@fontsource/press-start-2p": "^5.3.0",

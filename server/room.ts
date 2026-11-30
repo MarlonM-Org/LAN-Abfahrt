@@ -113,6 +113,7 @@ import { WerwarsGame } from './werwars';
 import { MalerGame } from './maler';
 import { StirnGame } from './stirn';
 import { GeheimcodeGame } from './geheimcode';
+import { EntschaerferGame } from './entschaerfer';
 import { KickList, OFFLINE_REMOVE_MS } from './players';
 import { EmoteFeed } from './spectator';
 import { FxLog } from './fx';
@@ -1258,6 +1259,8 @@ export class Room {
         return new StirnGame(ids, ctx);
       case 'geheimcode':
         return new GeheimcodeGame(ids, ctx);
+      case 'entschaerfer':
+        return new EntschaerferGame(ids, ctx);
     }
   }
 
