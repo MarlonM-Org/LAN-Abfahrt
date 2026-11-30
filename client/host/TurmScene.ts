@@ -387,8 +387,8 @@ export class TurmScene extends Phaser.Scene {
       this.hud.add(panel(this, 110, 0, 260, 20));
       const sec = Math.ceil(st.endsIn / 1000);
       const time = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
-      const gust = st.sub === 'play' && st.gustIn < 5000 ? `  Böe in ${Math.ceil(st.gustIn / 1000)}s!` : `  Ziel ${TURM.GOAL} m`;
-      this.hud.add(ink(this, WORLD.W / 2, 6, st.sub === 'countdown' ? `Stapelt bis zum Gipfelkreuz!` : `${time}${gust}`));
+      const gust = st.sub === 'play' && st.gustIn < 5000 ? `  Böe in ${Math.ceil(st.gustIn / 1000)}s!` : st.kurz ? '  Höhe zählt!' : `  Ziel ${TURM.GOAL} m`;
+      this.hud.add(ink(this, WORLD.W / 2, 6, st.sub === 'countdown' ? (st.kurz ? 'Kurz: 90 s – die Höhe zählt!' : `Stapelt bis zum Gipfelkreuz!`) : `${time}${gust}`));
     }
   }
 

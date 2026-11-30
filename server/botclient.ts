@@ -77,8 +77,10 @@ export interface BotOptions {
   count?: number;
   /** Einzelspiel: so oft drückt der VIP-Bot im Ergebnis „Nochmal“ (Leaderboard des Abends testen) */
   nochmal?: number;
-  /** Party: Rundenzahl (3, 5, 8) */
+  /** Party: Rundenzahl (3 = Kurzparty mit Zeitbudget, 5, 8) */
   rounds?: number;
+  /** Party: Minispiel-Pool (alle, action, kopf, favoriten, getestet) */
+  pool?: string;
   /** Party: gespeicherten Brettstand fortsetzen (data/party.json) statt neu zu starten */
   resume?: boolean;
   /** Kart: Ansicht am Handy statt auf dem TV (`--kartview=phone` – zeigt die TV-Regie in der Draufsicht) */
@@ -774,7 +776,14 @@ export class Bot {
                 : { mode: 'turnier', playlist: this.opts.turnier }
               : this.opts.game
                 ? { mode: this.opts.game }
-                : { mode: 'party', rounds: this.opts.rounds ?? 3, resume: this.opts.resume && !!this.state?.partyResume },
+                : {
+                    mode: 'party',
+                    // 3 Runden = Kurzparty (Standard am Handy), 5/8 = große Party ohne Zeitbudget
+                    kurzparty: (this.opts.rounds ?? 3) === 3,
+                    rounds: this.opts.rounds ?? 3,
+                    pool: this.opts.pool,
+                    resume: this.opts.resume && !!this.state?.partyResume,
+                  },
         );
       });
     }
@@ -877,6 +886,28 @@ export class Bot {
           this.opts.log?.(`${this.name} im Duell: ${pick}`);
           this.socket.emit('board:duel', { seq: d.seq, pick });
         });
+      }
+    }
+    // Spiele-Roulette: nach 1–4 s abstimmen – gut die Hälfte schließt sich einer schon abgegebenen Stimme an
+    if (s.phase === 'board' && s.board?.sub === 'roulette' && s.board.roulette?.pick === null && s.board.order.includes(this.id) && !(this.id in s.board.roulette.votes)) {
+      const r = s.board.roulette;
+      this.once(`vote-${r.seq}`, async () => {
+        await sleep(rand(1000, 4000));
+        const now = this.state?.board?.roulette;
+        if (!now || now.seq !== r.seq || now.pick !== null) return;
+        const cast = Object.values(now.votes);
+        const idx = cast.length && Math.random() < 0.55 ? cast[Math.floor(Math.random() * cast.length)] : Math.floor(Math.random() * now.offers.length);
+        this.opts.log?.(`${this.name} stimmt für ${now.offers[idx]}`);
+        this.socket.emit('board:vote', { seq: now.seq, idx });
+      });
+    }
+    if (s.phase === 'board' && s.board?.sub === 'roulette' && s.board.roulette?.pick != null && this.leader) {
+      const r = s.board.roulette;
+      if (!this.boardSeen.has(`roulette-${r.seq}`)) {
+        this.boardSeen.add(`roulette-${r.seq}`);
+        const counts = r.offers.map((k, i) => `${k} ${Object.values(r.votes).filter((v) => v === i).length}`).join(', ');
+        const budget = s.board.budget ? ` · Zeit ${Math.round(s.board.budget.usedMs / 60_000)}/${Math.round(s.board.budget.totalMs / 60_000)} min${s.board.budget.tight ? ' (knapp)' : ''}` : '';
+        this.opts.log?.(`Roulette: ${counts} → ${r.offers[r.pick!]}${r.tied ? ' (Los)' : ''}${budget}`);
       }
     }
     if (s.phase === 'board' && s.board?.duel?.sub === 'done' && this.leader) {

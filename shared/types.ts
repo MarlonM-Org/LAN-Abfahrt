@@ -1213,6 +1213,8 @@ export interface TurmLane {
 export interface TurmState {
   sub: 'countdown' | 'play' | 'over';
   endsIn: number;
+  /** Kurzform vom Spielbrett: 90 s, die Höhe zählt */
+  kurz?: boolean;
   /** Ms bis zur nächsten Windböe (nur Anzeige) */
   gustIn: number;
   lanes: TurmLane[];
@@ -2167,14 +2169,49 @@ export interface BoardAward {
   unit: string;
 }
 
+/**
+ * Spiele-Roulette vor jedem Minispiel (nicht im Finale): drei Vorschläge am TV, Abstimmung am Handy (`board:vote`).
+ * Kein Zeitlimit – fertig, wenn alle Verbundenen gestimmt haben oder VIP/Laptop beenden; Gleichstand per Los.
+ */
+export interface BoardRoulette {
+  seq: number;
+  offers: MiniKind[];
+  /** Stimme pro Spieler: Index in `offers` (öffentlich, wie bei Lego Party – umentscheiden geht bis zur Auflösung) */
+  votes: Record<string, number>;
+  /** Gewinner (Index in `offers`), sobald aufgelöst – dann dreht das Rad am TV */
+  pick: number | null;
+  /** Gleichstand: unter diesen Vorschlägen hat das Los entschieden */
+  tied?: number[];
+}
+
+/** Zeitbudget der Kurzparty (null = ohne Budget, z. B. 5/8 Runden) */
+export interface BoardBudget {
+  totalMs: number;
+  /** Bisher verbraucht (der TV zählt zwischen zwei Zuständen selbst weiter) */
+  usedMs: number;
+  /** Das Budget hat beim letzten Minispiel die Auswahl eingeschränkt („nur noch kurze Spiele“) */
+  tight: boolean;
+}
+
 export interface BoardState {
   round: number;
   maxRounds: number;
   order: string[];
   /** Im Schnelldurchlauf: wer gerade läuft (Index in `order`) */
   turnIdx: number;
-  /** roll = Würfelfenster (alle gleichzeitig), moving = Züge nacheinander, intro = Minispiel-Ansage, bonus = Bonus-Cocktails am Ende */
-  sub: 'roll' | 'moving' | 'intro' | 'bonus';
+  /**
+   * roll = Würfelfenster (alle gleichzeitig), moving = Züge nacheinander, roulette = Spiele-Roulette (Abstimmung),
+   * intro = Minispiel-Ansage, bonus = Bonus-Cocktails am Ende
+   */
+  sub: 'roll' | 'moving' | 'roulette' | 'intro' | 'bonus';
+  /** Spiele-Roulette (nur in `sub === 'roulette'`) */
+  roulette?: BoardRoulette | null;
+  /** Zeitbudget (Kurzparty) */
+  budget?: BoardBudget | null;
+  /** Kurzformen aktiv (`KURZFORM` in shared/games.ts) – aus mit „Lange Spiele“ */
+  kurzform?: boolean;
+  /** Minispiel-Pool der Party */
+  pool?: import('./games').PartyPool;
   pos: Record<string, number>;
   coins: Record<string, number>;
   cocktails: Record<string, number>;
@@ -2569,8 +2606,16 @@ export interface StartRequest {
   /** Turnier „Eigene“: 3–6 Spiele in Reihenfolge */
   kinds?: MiniKind[];
   rounds?: number;
-  /** Party-Modus: auch lange Minispiele (> 4 min) aufs Brett */
+  /** Party-Modus: auch lange Minispiele (> 4 min) aufs Brett – und alle Spiele in voller Länge (keine Kurzformen) */
   longGames?: boolean;
+  /** Party-Modus: Kurzparty (3 Runden, Zeitbudget 45 min, siehe `KURZPARTY`) */
+  kurzparty?: boolean;
+  /** Party-Modus: Minispiel-Pool (Standard „alle“) */
+  pool?: import('./games').PartyPool;
+  /** Party-Modus: Favoriten des VIP-Geräts (☆ in der Arcade-Übersicht, nur für den Pool „Favoriten“) */
+  favorites?: MiniKind[];
+  /** Party-Modus: Spiele-Roulette vor jedem Minispiel (Standard an) */
+  roulette?: boolean;
   /** Party-Modus: gespeicherten Brettstand (data/party.json) fortsetzen */
   resume?: boolean;
   version?: string;

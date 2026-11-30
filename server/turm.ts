@@ -205,7 +205,8 @@ export class TurmGame implements MiniGame {
   private start() {
     this.sub = 'play';
     this.startedAt = Date.now();
-    this.deadline = this.startedAt + TURM.TIME_MS;
+    // Kurzform vom Spielbrett: 90 s, dann zählt die Höhe
+    this.deadline = this.startedAt + (this.ctx.kurz ? TURM.KURZ_MS : TURM.TIME_MS);
     this.nextGust = this.startedAt + TURM.GUST_EVERY_MS;
     for (const lane of this.lanes) this.spawn(lane);
     let last = Date.now();
@@ -664,6 +665,7 @@ export class TurmGame implements MiniGame {
       state: {
         sub: this.sub,
         endsIn: Math.max(0, this.deadline - now),
+        ...(this.ctx.kurz ? { kurz: true } : {}),
         gustIn: this.sub === 'play' ? Math.max(0, this.nextGust - now) : 0,
         lanes,
       },

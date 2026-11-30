@@ -23,7 +23,7 @@ import type {
 } from '../shared/types';
 import { sanitizeLook } from '../shared/avatar';
 import { type BotSkill, asBotSkill, freePlayerColor } from '../shared/players';
-import { DEFAULT_NHIE, DEFAULT_QUESTIONS, DRINK_KINDS, MINI_INFO, PARTY_ROUND_OPTIONS, groupPlaces, isWarmupKind, placeCoins, teamLabel } from '../shared/games';
+import { DEFAULT_NHIE, DEFAULT_QUESTIONS, DRINK_KINDS, MINI_INFO, groupPlaces, isWarmupKind, placeCoins, teamLabel } from '../shared/games';
 import { BombGame, NhieGame } from './drinkgames';
 import { BusfahrerGame } from './busfahrer';
 import { KingsCupGame } from './kingscup';
@@ -56,6 +56,7 @@ import { BandGame } from './band';
 import { WrapGame } from './wrap';
 import { StarsGame } from './stars';
 import { Board, type PartySave, partyResumeInfo, resumeSave } from './board';
+import { type PartySettings, parsePartySettings } from './partyplan';
 import { FlunkyGame } from './flunky';
 import { GeistGame } from './geist';
 import { SumoGame } from './sumo';
@@ -188,7 +189,7 @@ interface Player extends PlayerPublic {
  * Start-Optionen eines Minispiels: Kart-Strecke („Nochmal“ fährt die nächste), feste Teams vom Spielbrett,
  * Teams der Aufwärmrunde (gelten auch fürs echte Spiel)
  */
-type MiniOpts = { track?: number; teams?: MiniTeams | null; warmTeams?: MiniTeams | null };
+type MiniOpts = { track?: number; teams?: MiniTeams | null; warmTeams?: MiniTeams | null; kurz?: boolean };
 
 /** Ein einziger Raum pro Server – das reicht für den Abend mit der Freundesgruppe. */
 export class Room {
@@ -406,8 +407,7 @@ export class Room {
         // Gespeicherten Brettstand (data/party.json) fortsetzen – Spieler werden über ID bzw. Namen wiedererkannt
         const from = req.resume === true ? resumeSave(ids.map((id) => ({ id, name: this.nameOf(id) }))) : undefined;
         if (from === null) return socket.emit('toast', 'Keine passende gespeicherte Party gefunden.');
-        const rounds = PARTY_ROUND_OPTIONS.includes(Number(req.rounds)) ? Number(req.rounds) : 5;
-        this.startParty(ids, rounds, req.longGames === true, from ?? undefined);
+        this.startParty(ids, parsePartySettings(req), from ?? undefined);
       } else if (req.mode === 'turnier') {
         const err = this.startTurnier(req);
         if (err) socket.emit('toast', err);
@@ -556,6 +556,10 @@ export class Room {
     socket.on('board:duel', (msg: { seq: number; pick?: unknown }) => {
       if (playerId && this.phase === 'board') this.board?.duelPick(playerId, Number(asRecord(msg).seq), asRecord(msg).pick);
     });
+    // Spiele-Roulette: Stimme für einen der Vorschläge
+    socket.on('board:vote', (msg: { seq: number; idx?: unknown }) => {
+      if (playerId && this.phase === 'board') this.board?.vote(playerId, Number(asRecord(msg).seq), asRecord(msg).idx);
+    });
 
     // Eingaben ans laufende Minispiel – in der Aufwärmrunde (Phase `intro`) ans Übungsspiel, dort ohne Wetten
     socket.on('mini:input', (msg: { action: string; payload?: unknown }) => {
@@ -632,12 +636,13 @@ export class Room {
 
   // ---------------------------------------------------------------- Ablauf
 
-  private startParty(ids: string[], rounds: number, longGames = false, from?: PartySave) {
+  private startParty(ids: string[], settings: PartySettings, from?: PartySave) {
     this.session.endSeries();
     this.board?.dispose();
-    this.board = new Board(ids, rounds, {
+    this.board = new Board(ids, settings, {
       onChange: () => this.changed(),
-      startMini: (kind, teams) => this.startMini(kind, teams ? { teams } : undefined),
+      // Brett-Teams (Feldfarbe) und Kurzform (`ctx.kurz`) gehen an Aufwärmrunde und echtes Spiel
+      startMini: (kind, teams, kurz) => this.startMini(kind, teams || kurz ? { ...(teams ? { teams } : {}), ...(kurz ? { kurz } : {}) } : undefined),
       isConnected: (id) => this.inPlay(id),
       nameOf: (id) => this.nameOf(id),
       connectedCount: () => this.gameIds().length,
@@ -650,7 +655,9 @@ export class Room {
         this.phase = 'results';
         this.changed();
       },
-    }, longGames, from);
+      // Pool „Getestete“: Spiele mit Feedback (docs/status.json)
+      reviewed: () => reviewedKinds(),
+    }, from);
     this.results = null;
     this.phase = 'board';
     this.changed();
@@ -968,6 +975,7 @@ export class Room {
       board: !!this.board,
       teams: opts?.teams ?? null,
       warmTeams: opts?.warmTeams ?? null,
+      ...(opts?.kurz ? { kurz: true } : {}),
       ...(practice ? { practice: true } : {}),
       log: practice ? () => undefined : (type, data) => this.fx.push(type, data, kind),
       record: (k: BalanceKind, id, value, detail) => {
@@ -1927,7 +1935,7 @@ export class Room {
       date: this.dateRun?.state ?? null,
       drinkActive: !!this.drinkRun,
       arcadeActive: this.arcadeActive,
-      board: this.board?.state ?? null,
+      board: this.board?.view() ?? null,
       mini: this.liveGame()?.snapshot() ?? null,
       miniSeq: this.miniSeq,
       results: this.results,

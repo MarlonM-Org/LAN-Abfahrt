@@ -36,6 +36,8 @@ import {
   igelSuddenMs,
   igelTurnMs,
   igelWidth,
+  IGEL_KURZ,
+  igelKurzWidth,
   isSolid,
   isTool,
   launch,
@@ -219,7 +221,9 @@ export class IgelGame implements MiniGame {
     const n = ids.length;
     // Zum Testen mit wenigen Spielern: IGEL_W=960 npm run dev
     const forcedW = Number(process.env.IGEL_W);
-    this.w = forcedW ? clamp(Math.round(forcedW / 40) * 40, IGEL.W, IGEL.W_MAX) : igelWidth(n);
+    // Kurzform vom Spielbrett: kleinere Insel, 1 Waschbär, 60 LP, früheres Hochwasser, kürzeres Höchstlimit
+    const kurz = !!ctx.kurz;
+    this.w = forcedW ? clamp(Math.round(forcedW / 40) * 40, IGEL.W, IGEL.W_MAX) : kurz ? igelKurzWidth(n) : igelWidth(n);
     this.mask = genTerrain(this.seed, this.w);
     /** Mengen (Kartuschen, Minen, Kisten) wachsen mit der Inselbreite */
     const area = this.w / IGEL.W;
@@ -245,13 +249,13 @@ export class IgelGame implements MiniGame {
     }
     this.turnMs = this.simul ? SIMUL.AIM_MS : igelTurnMs(n);
     // Simultan schießt jeder pro Runde – volle 100 HP, damit die Partie nicht nach 3 Runden vorbei ist
-    this.maxHp = this.simul ? IGEL.HP : igelMaxHp(n);
+    this.maxHp = kurz ? IGEL_KURZ.HP : this.simul ? IGEL.HP : igelMaxHp(n);
     // Zum Testen kürzer: IGEL_SUDDEN_MS=20000 npm run dev
-    this.suddenMs = Number(process.env.IGEL_SUDDEN_MS) || igelSuddenMs(n) * (this.theme === 'flut' ? 0.5 : 1);
+    this.suddenMs = Number(process.env.IGEL_SUDDEN_MS) || (kurz ? IGEL_KURZ.SUDDEN_MS : igelSuddenMs(n)) * (this.theme === 'flut' ? 0.5 : 1);
     if (this.theme === 'flut') this.water -= 10;
     // Startwind leicht, danach driftet er pro Zug
     this.wind = Math.round((Math.random() - 0.5) * 0.8 * 100) / 100;
-    const perPlayer = n <= 4 ? 2 : 1;
+    const perPlayer = n <= 4 && !kurz ? 2 : 1;
     for (const id of ids) {
       this.damage[id] = 0;
       this.hogPtr[id] = 0;
@@ -499,7 +503,7 @@ export class IgelGame implements MiniGame {
       }
     }
     const alive = this.sides.filter((s) => this.sideAlive(s));
-    if (alive.length <= 1 || now - this.startedAt >= IGEL.HARD_CAP_MS) return this.end();
+    if (alive.length <= 1 || now - this.startedAt >= (this.ctx.kurz ? IGEL_KURZ.HARD_CAP_MS : IGEL.HARD_CAP_MS)) return this.end();
     this.nextCycle();
   }
 
