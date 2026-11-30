@@ -1,5 +1,6 @@
 import type { IntroState, MiniKind } from '../../shared/types';
-import { MINI_HOWTO, MINI_INFO } from '../../shared/games';
+import { MINI_INFO } from '../../shared/games';
+import { howToPicto } from '../../shared/howto';
 import { type Screen, el, escapeHtml, me, q, socket, store } from './core';
 import { haptic } from './haptic';
 import { waitingNames } from './screens/intro';
@@ -7,7 +8,7 @@ import { waitingNames } from './screens/intro';
 /**
  * Aufwärmrunde am Handy (Raum-Phase `intro` mit `intro.warm`, Spiele aus `WARMUP_KINDS`): Der echte Controller
  * des Spiels (sein Screen-Modul aus `screens/`) läuft unverändert mit dem Snapshot des Übungsspiels – darüber liegt
- * nur eine schmale Leiste: AUFWÄRMEN, Titel + Ziel (bzw. auf wen gewartet wird), „x/y ✓“, BEREIT (`intro:ready`),
+ * nur eine schmale Leiste: AUFWÄRMEN, Titel + Ziel-Piktogramme (bzw. auf wen gewartet wird), „x/y ✓“, BEREIT (`intro:ready`),
  * der VIP hat zusätzlich „▶ JETZT STARTEN“ (`vip:continue`). Bereit-/Start-Logik wie auf der Regelkarte.
  *
  * Damit die Leiste keinen Spielknopf verdeckt, rutscht `#app` darunter (`html.wu`): `#app` wird `position: fixed`
@@ -51,6 +52,9 @@ export function syncWarmup(key: string) {
 
 // ------------------------------------------------------------------ Leiste
 
+/** „· 💣 → 📦 → 🏆“ – Ziel als Piktogramme statt Satz (die echte Steuerung liegt ja direkt darunter) */
+const pictoLine = (kind: MiniKind) => `· ${howToPicto(kind).join(' → ')}`;
+
 let bar: HTMLElement | null = null;
 /** Für welche Karte (Spiel + Nummer) die Leiste gebaut ist */
 let barFor = '';
@@ -63,7 +67,7 @@ function mountBar(kind: MiniKind, seq: number) {
   bar?.remove();
   barFor = id;
   const info = MINI_INFO[kind];
-  const goal = MINI_HOWTO[kind]?.goal ?? info.tagline;
+  const goal = pictoLine(kind);
   bar = el(`
     <div class="wu-bar">
       <span class="wu-tag">AUFWÄRMEN</span>
@@ -109,10 +113,9 @@ function updateBar() {
     readyBtn.disabled = true;
     readyBtn.textContent = '✓ BEREIT';
   }
-  // Ziel-Satz, bis man selbst bereit ist – danach, auf wen noch gewartet wird
+  // Ziel als Piktogramme, bis man selbst bereit ist – danach, auf wen noch gewartet wird
   const goal = q(b, '.wu-goal');
-  const info = MINI_INFO[st.kind];
-  const text = !mine ? `· ${MINI_HOWTO[st.kind]?.goal ?? info.tagline}` : others.length ? `· Warte auf ${waitingNames(others)} …` : '· Alle bereit – los geht’s!';
+  const text = !mine ? pictoLine(st.kind) : others.length ? `· Warte auf ${waitingNames(others)} …` : '· Alle bereit – los geht’s!';
   if (goal.textContent !== text) goal.textContent = text;
   const vip = !!me()?.isVip;
   const go = q(b, '.wu-go');

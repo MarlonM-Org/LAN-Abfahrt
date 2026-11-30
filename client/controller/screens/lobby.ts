@@ -210,7 +210,7 @@ export function buildLobby(vip: boolean, onEdit: () => void) {
       menu.append(reset);
     }
   } else if (vip && mode === 'turnier') {
-    menu.append(el(`<h2>Turnier</h2><p>Eine Playlist aus 3–6 Spielen, nacheinander mit Regelkarte und Ergebnis. Punkte wie in der Arcade, am Ende Siegerehrung mit Podest und Titeln des Abends. Nachzügler steigen beim nächsten Spiel ein.</p>`));
+    menu.append(el(`<h2>Turnier</h2><p>3–6 Spiele am Stück, Punkte wie in der Arcade – am Ende Siegerehrung.</p>`));
     for (const pl of TURNIER_PLAYLISTS) {
       const games = pl.kinds.map((k) => `${MINI_INFO[k].icon} ${escapeHtml(MINI_INFO[k].title)}`).join(' → ');
       const b = el(`<button class="drink-btn tour-btn">${pl.icon} ${escapeHtml(pl.name)}<br/><small>${games}</small></button>`).firstElementChild as HTMLButtonElement;
@@ -224,7 +224,7 @@ export function buildLobby(vip: boolean, onEdit: () => void) {
     }
     arcadeUpdate = turnierCustom(menu, gated);
   } else if (vip && mode === 'date') {
-    menu.append(el(`<h2>Story</h2><p>Eine Geschichte für genau 2 Spieler – ihr spielt sie zusammen durch und sammelt Herzen.</p>`));
+    menu.append(el(`<h2>Story</h2><p>Eine Geschichte für genau 2 – sammelt zusammen Herzen.</p>`));
     for (const v of DATE_VERSIONS) {
       const b = el(`<button class="date-btn">${v.title}<br/><small>${v.subtitle}</small></button>`).firstElementChild as HTMLButtonElement;
       b.addEventListener('click', () => socket.emit('vip:start', { mode: 'date', version: v.id }));
@@ -234,7 +234,7 @@ export function buildLobby(vip: boolean, onEdit: () => void) {
     for (const t of DATE_COMING_SOON) menu.append(el(`<button class="secondary" disabled>${t} – kommt bald</button>`));
     singles(DATE_KINDS, 'Einzelnes Kapitel');
   } else if (vip && mode === 'drink') {
-    menu.append(el(`<h2>Trinkspiel</h2><p>Partyklassiker reihum: Wer würde eher, Ich hab noch nie, Höher oder Tiefer, Tick-Tack-Bumm. Wasser zählt auch!</p>`));
+    menu.append(el(`<h2>Trinkspiel</h2><p>Partyklassiker reihum – Wasser zählt auch!</p>`));
     const b = el(`<button class="drink-btn">Los geht’s!</button>`).firstElementChild as HTMLButtonElement;
     b.addEventListener('click', () => socket.emit('vip:start', { mode: 'drink' }));
     menu.append(b);

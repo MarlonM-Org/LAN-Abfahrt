@@ -3,11 +3,13 @@ import { TEAM_INFO } from '../../../shared/flunky';
 import { MINI_HOWTO, MINI_INFO, ORIENT_TEXT, miniInspired, teamHandicapText } from '../../../shared/games';
 import { type Screen, app, colorOfId, el, escapeHtml, me, message, nameOf, q, socket, store } from '../core';
 import { haptic } from '../haptic';
+import { controlsHtml, howToCanvas, injectHowToCss, pictoHtml } from '../howto';
 
 /**
  * Regelkarte vor einem Minispiel ohne Aufwärmrunde (Raum-Phase `intro`; Spiele aus `WARMUP_KINDS` zeigen statt der
- * Karte den echten Controller, siehe `../warmup.ts`): Titel, „à la …“, ein Satz Ziel, die Steuer-Zeilen aus
- * `MINI_HOWTO` als gut lesbare Liste, ggf. Teams vom Brett, Haltung – dazu der große **BEREIT!**-Knopf (`intro:ready`).
+ * Karte den echten Controller, siehe `../warmup.ts`): Titel, „à la …“, Ziel als Piktogramme + ein Satz, die
+ * Handy-Silhouette mit Daumen-Animation (wie am TV, `../howto.ts`) und darunter (quer: daneben) die Steuer-Zeilen aus
+ * `MINI_HOWTO`, deren aktive Zeile mitleuchtet, ggf. Teams vom Brett, Haltung – dazu der große **BEREIT!**-Knopf (`intro:ready`).
  * Kein Countdown: Oben „x/y ✓“, unten auf wen noch gewartet wird; der VIP hat „▶ JETZT STARTEN“ (`vip:continue`).
  * Der Screen hat die Haltung des Spiels (drittes Tupel-Element), damit Ansage-Karte und Overlay schon hier greifen.
  */
@@ -35,6 +37,7 @@ function teamsHtml(teams: MiniTeams, kind: MiniKind): string {
 
 function buildIntro(kind: MiniKind, vipAtBuild: boolean, teams: MiniTeams | null) {
   injectCss();
+  injectHowToCss();
   const info = MINI_INFO[kind];
   const how = MINI_HOWTO[kind];
   const insp = miniInspired(kind);
@@ -46,9 +49,9 @@ function buildIntro(kind: MiniKind, vipAtBuild: boolean, teams: MiniTeams | null
         <span class="it-count"></span>
       </div>
       <div class="it-info">
-        <p class="it-goal">${escapeHtml(how.goal)}</p>
+        <div class="it-goalrow">${pictoHtml(kind)}<p class="it-goal">${escapeHtml(how?.goal ?? info.tagline)}</p></div>
         ${teams ? teamsHtml(teams, kind) : ''}
-        <ul class="it-ctrls">${how.controls.slice(0, 3).map((c) => `<li><span>${c.icon}</span><p>${escapeHtml(c.text)}</p></li>`).join('')}</ul>
+        <div class="it-show"><div class="it-cv"></div>${controlsHtml(kind, 'ht-ctrls it-ctrls')}</div>
         <p class="it-orient${info.orientation === 'landscape' ? ' land' : ''}">${ORIENT_TEXT[info.orientation]}</p>
       </div>
       <div class="it-foot">
@@ -56,11 +59,13 @@ function buildIntro(kind: MiniKind, vipAtBuild: boolean, teams: MiniTeams | null
         <p class="it-status"></p>
         <div class="it-vip${vipAtBuild ? '' : ' hidden'}">
           <button class="it-go">▶ JETZT STARTEN</button>
-          <small>Du bist VIP: startet sofort, ohne auf alle zu warten</small>
+          <small>Du bist VIP: startet sofort, ohne zu warten</small>
         </div>
       </div>
     </div>
   `);
+
+  q(root, '.it-cv').append(howToCanvas(kind, 1.9, q(root, '.it-ctrls')));
 
   const ready = q<HTMLButtonElement>(root, '.it-ready');
   ready.addEventListener('pointerdown', (e) => {
@@ -98,7 +103,7 @@ function buildIntro(kind: MiniKind, vipAtBuild: boolean, teams: MiniTeams | null
       ready.textContent = '✓ BEREIT';
     }
     status.textContent = !mine
-      ? `${nReady}/${n} bereit · Drück BEREIT, wenn du so weit bist`
+      ? `${nReady}/${n} bereit`
       : others.length
         ? `Du bist bereit ✓ Warte auf ${waitingNames(others)} …`
         : 'Alle bereit – los geht’s!';
@@ -137,13 +142,12 @@ const CSS = `
 .it-count { flex: none; font-size: 11px; color: var(--ink-soft); white-space: nowrap; }
 .it-count.all { color: #2f7d32; }
 .it-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.it-goal { font-size: 10px; line-height: 1.7; color: var(--ink); text-align: left; }
+.it-goalrow { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.it-goal { flex: 1; min-width: 0; font-size: 9px; line-height: 1.7; color: var(--ink); text-align: left; }
+.it-show { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.it-cv { min-width: 0; }
 .it-teams { font-size: 8px; line-height: 1.7; color: var(--ink); text-align: left; }
 .it-team { padding: 1px 4px; border: 2px solid var(--wood-darker); color: var(--ink); white-space: nowrap; }
-.it-ctrls { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.it-ctrls li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 7px 8px; background: var(--paper-light); border: 2px solid var(--paper-dark); }
-.it-ctrls li span { font-size: 18px; line-height: 1; flex: none; width: 24px; text-align: center; }
-.it-ctrls li p { flex: 1; min-width: 0; margin: 0; font-size: 8px; line-height: 1.6; color: var(--ink); text-align: left; overflow-wrap: anywhere; }
 .it-orient { font-size: 8px; line-height: 1.5; color: var(--ink-soft); text-align: left; }
 .it-orient.land { color: #2f7d32; }
 .it-foot { display: flex; flex-direction: column; gap: 8px; }
@@ -171,11 +175,14 @@ const CSS = `
 :where(html.land-short) .it-title { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
 :where(html.land-short) .it-title b { font-size: 10px; }
 :where(html.land-short) .it-info { grid-area: info; overflow-y: auto; gap: 6px; padding-right: 4px; }
-:where(html.land-short) .it-goal { font-size: 9px; line-height: 1.6; }
-:where(html.land-short) .it-ctrls { gap: 4px; }
-:where(html.land-short) .it-ctrls li { padding: 4px 6px; }
-:where(html.land-short) .it-ctrls li span { font-size: 15px; }
-:where(html.land-short) .it-ctrls li p { font-size: 7px; line-height: 1.5; }
+:where(html.land-short) .it-goal { font-size: 8px; line-height: 1.6; }
+:where(html.land-short) .it-goalrow .ht-picto b { font-size: 16px; }
+:where(html.land-short) .it-show { flex-direction: row; align-items: center; gap: 10px; }
+:where(html.land-short) .it-cv { flex: 1 1 55%; }
+:where(html.land-short) .it-ctrls { flex: 1 1 45%; min-width: 0; }
+:where(html.land-short) .it-ctrls li { padding: 3px 5px; gap: 6px; }
+:where(html.land-short) .it-ctrls li span { font-size: 13px; width: 16px; }
+:where(html.land-short) .it-ctrls li p { font-size: 6px; line-height: 1.5; }
 :where(html.land-short) .it-orient { font-size: 7px; }
 :where(html.land-short) .it-foot { grid-area: foot; justify-content: center; gap: 6px; min-height: 0; }
 :where(html.land-short) #app:has(> .abort) .it-foot { padding-top: 26px; }
