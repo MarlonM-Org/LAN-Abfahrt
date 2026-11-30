@@ -1,20 +1,11 @@
 {
-  "updated": "2026-11-30T16:25",
+  "updated": "2026-11-30T17:42:54.945Z",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [
-    {
-      "type": "in Arbeit · Claude",
-      "kind": null,
-      "title": "Netz: Spielbrett nicht in Minispiel-Ständen + kein Schwall nach Funkloch",
-      "detail": "Lasttest-Tickets 1 und 6: Party-Minispiele ohne Brett-Zustand (≈ −5 KB pro Stand), nach einem WLAN-Loch nur der neueste Stand statt Hunderter",
-      "branch": "claude/magical-faraday-f881v6",
-      "since": "2026-11-30"
-    }
-  ],
+  "inProgress": [],
   "queue": [
     {
       "area": "Spielbrett",
@@ -33,7 +24,7 @@
       "size": "S–M",
       "kind": null,
       "title": "Lasttest 12 Handys + Netz-Robustheit (freigegeben)",
-      "detail": "Automatisierter Teil erledigt (#132): npm run lasttest, lasttest:reconnect, Ergebnisse und Tickets in docs/lasttest.md; Tickets 2–5 umgesetzt (Handys −62…−88 %), Tickets 1 und 6 in Arbeit. Offen für Marlon: Messung mit echten Handys im WLAN (zweiter Rechner oder Handys als Bot-Clients), 2-Stunden-Lauf; optional Ticket 7 (kurze Spieler-IDs, −10…20 %).",
+      "detail": "Automatisierter Teil erledigt (#132): npm run lasttest, lasttest:reconnect, Ergebnisse in docs/lasttest.md; Tickets 1–6 umgesetzt (Handys −62…−88 %, Party-Minispiele −75 %, kein Schwall nach Funkloch). Offen für Marlon: Messung mit echten Handys im WLAN (zweiter Rechner oder Handys als Bot-Clients), 2-Stunden-Lauf, Fenster der Flusskontrolle prüfen (NET_WINDOW, Standard 4); optional Ticket 7 (kurze Spieler-IDs, −10…20 %).",
       "prio": 8
     },
     {
@@ -61,6 +52,11 @@
     }
   ],
   "done": [
+    {
+      "title": "Netz-Tickets 1 und 6: Spielbrett nur noch auf dem Brett (Party-Minispiel pro Handy 200 → 50 kB/s), Flusskontrolle mit Bestätigung pro Stand – nach einem WLAN-Loch kommt nur der neueste Stand statt Hunderter (10 s Loch: 524 → 93 KB in der ersten Sekunde), test:netz",
+      "pr": 132,
+      "date": "2026-11-30"
+    },
     {
       "title": "Bowling: Drall per Handgelenk – Drehung um den Unterarm beim Schwung (↺ Linksdrall, ↻ Rechtsdrall, voll ab 100°), Kugel biegt bis ≈ 58 cm, Pocket-Strikes mit Drall öfter; drehende Kugel + Drall-Spur am TV, Live-Anzeige am Handy, test:bowling",
       "pr": 132,
