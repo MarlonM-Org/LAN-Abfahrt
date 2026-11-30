@@ -95,7 +95,7 @@ import { WpistoleGame } from './wpistole';
 import { AngelnGame } from './angeln';
 import { SektGame } from './sekt';
 import { KofferGame } from './koffer';
-import { WackelGame } from './wackel';
+import { type WackelChoice, WackelGame } from './wackel';
 import { SuessGame } from './suess';
 import { UmzugGame } from './umzug';
 import { FunkGame } from './funk';
@@ -106,6 +106,7 @@ import { liederTon } from './liederton';
 import { MaexGame } from './maexchen';
 import { WerwarsGame } from './werwars';
 import { MalerGame } from './maler';
+import { StirnGame } from './stirn';
 import { KickList, OFFLINE_REMOVE_MS } from './players';
 import { EmoteFeed } from './spectator';
 import { FxLog } from './fx';
@@ -536,7 +537,12 @@ export class Room {
     });
 
     socket.on('vip:mini', (action: string) => {
-      if (isVip() && this.phase === 'mini') this.mini?.vipAction?.(String(action));
+      if (isVip()) this.vipMini(String(action));
+    });
+
+    // Laptop: dieselben VIP-Aktionen fürs laufende Spiel bzw. die Aufwärmrunde (z. B. Wackel-Bühnenwahl per Zahlentaste)
+    socket.on('host:vip', (action: unknown) => {
+      if (local) this.vipMini(String(action ?? ''));
     });
 
     // VIP-Menü am Handy: Zug/Phase überspringen (gleiche Logik wie Taste S am Laptop)
@@ -797,6 +803,14 @@ export class Room {
   private introSeen = new Set<MiniKind>();
   /** Smash-Arena: gewählte Figur pro Spieler (Aufwärmrunde → echtes Spiel → „Nochmal“, gilt den ganzen Abend) */
   private smashPicks = new Map<string, SmashCharId>();
+  /** Wackel-Prügelei: Bühnenwahl (VIP/Laptop in der Aufwärmrunde; gilt den Abend über, `mix` = alle im Wechsel) */
+  private wackelChoice: WackelChoice = { stage: 'mix' };
+
+  /** VIP-Aktion (Handy-VIP oder Laptop) ans laufende Minispiel – in der Aufwärmrunde ans Übungsspiel (z. B. Bühnenwahl) */
+  private vipMini(action: string) {
+    if (this.phase === 'mini') this.mini?.vipAction?.(action);
+    else if (this.phase === 'intro') this.intro?.game?.vipAction?.(action);
+  }
 
   /**
    * Minispiel starten – vorher die Regelkarte (Ziel, Steuerung, „Bereit!“) bzw. bei Echtzeit-Spielen
@@ -1074,7 +1088,7 @@ export class Room {
       case 'spion':
         return new SpionGame(ids, ctx);
       case 'wackel':
-        return new WackelGame(ids, ctx);
+        return new WackelGame(ids, ctx, this.wackelChoice);
       case 'skisprung':
         return new SkisprungGame(ids, ctx);
       case 'teppich':
@@ -1144,6 +1158,8 @@ export class Room {
         return new AuktionGame(ids, ctx);
       case 'drache':
         return new DracheGame(ids, ctx);
+      case 'stirn':
+        return new StirnGame(ids, ctx);
     }
   }
 
