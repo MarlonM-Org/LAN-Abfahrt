@@ -468,7 +468,7 @@ function buildDuelReveal(d: BoardDuel) {
 /** Kopfzeile: Blitz für alle bzw. Showdown gegen wen, um was */
 function blitzHead(z: BoardBlitz): string {
   const me = store.playerId ?? '';
-  if (z.mode === 'blitz') return `<p class="bz-kicker">⚡ BLITZ_FELD-SPIEL · Platz 1–3: +${BLITZ_COINS.join('/+')}</p>`;
+  if (z.mode === 'blitz') return `<p class="bz-kicker">⚡ BLITZ-SPIEL · Platz 1–3: +${BLITZ_COINS.join('/+')}</p>`;
   const opp = z.ids[0] === me ? z.ids[1] : z.ids[0];
   return `<p class="bz-kicker sd">🤠 SHOWDOWN gegen ${escapeHtml(nameOf(opp))} · um 1 🍹</p>`;
 }
@@ -570,7 +570,7 @@ function buildBlitzPlay(z: BoardBlitz) {
     } else {
       const early = !cur.go;
       socket.emit('board:blitz', { seq: z.seq, a: 'draw', ms: early ? 0 : Math.round(performance.now() - goAt) });
-      big.textContent = early ? '✗' : `${Math.round(performance.now() - goAt)} ms`;
+      big.textContent = early ? '✗' : `${Math.max(BLITZ_FELD.MIN_REACT_MS, Math.round(performance.now() - goAt))} ms`;
       small.textContent = early ? 'Fehlstart!' : 'Gezogen!';
       btn.classList.toggle('bad', early);
       haptic(early ? 'bad' : 'win');

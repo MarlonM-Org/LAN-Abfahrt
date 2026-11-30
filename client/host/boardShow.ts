@@ -104,7 +104,7 @@ export class BlitzShow {
     const card = s.add.container(WORLD.W / 2, WORLD.H / 2 + 26);
     card.add(panel(s, -204, -100, 408, 200));
     // Kopf: Blitz bzw. Showdown, Spiel, Ziel
-    card.add(ink(s, 0, -92, sd ? '🤠 SHOWDOWN 🤠' : '⚡ BLITZ_FELD-SPIEL ⚡', { color: sd ? '#b0306a' : RED_INK }));
+    card.add(ink(s, 0, -92, sd ? '🤠 SHOWDOWN 🤠' : '⚡ BLITZ-SPIEL ⚡', { color: sd ? '#b0306a' : RED_INK }));
     card.add(ink(s, 0, -80, `${info.icon} ${info.title}`, { size: 16 }));
     const goal = sd ? `${info.goal}  ·  um 1 🍹 (sonst ${SHOWDOWN_COINS} Münzen)` : `${info.goal}  ·  +${BLITZ_COINS.join('/+')}`;
     card.add(fitText(ink(s, 0, -60, goal, { color: SOFT }), 390));
