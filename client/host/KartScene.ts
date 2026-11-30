@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import type { GameState, KartState } from '../../shared/types';
 import { WORLD } from '../../shared/flunky';
-import { getTrack, wrapAngle } from '../../shared/kart';
-import { paintKartTrack } from '../art/kart';
+import { type TrackDef, getTrack, wrapAngle } from '../../shared/kart';
+import { type KartFx, OFFROAD_DUST, paintKartScene } from '../art/kart';
+import { neonOff } from '../art/kartDeko';
 import { bananaPeel, crow, itemBox, itemIcon, kartBomb, kartSprite } from '../art/kartsprites';
 import { Mode7Renderer } from '../kart3d/render';
 import { KartWorld } from '../kart3d/world';
@@ -90,6 +91,12 @@ export class KartScene extends Phaser.Scene {
   private rig!: CameraRig;
   private shot: { ids: string[]; until: number } = { ids: [], until: 0 };
   private photoDone = false;
+  /** Stimmung der Draufsicht: flackernde Leuchtreklame, Schnee/Nebel, Kaminrauch (nur sichtbar ohne Splitscreen) */
+  private ambient: (Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible)[] = [];
+  private flicker: { img: Phaser.GameObjects.Image; seed: number }[] = [];
+  private smoke: { x: number; y: number }[] = [];
+  private nextSmoke = 0;
+  private dust = 0xdfb878;
 
   constructor() {
     super('kart');
@@ -117,6 +124,11 @@ export class KartScene extends Phaser.Scene {
     this.carFx.clear();
     this.shot = { ids: [], until: 0 };
     this.photoDone = false;
+    this.ambient = [];
+    this.flicker = [];
+    this.smoke = [];
+    this.nextSmoke = 0;
+    this.dust = 0xdfb878;
     this.topdown = this.add.container(0, 0);
     this.juice = new Juice(this, { layer: this.topdown });
     // Regie-Kamera für die Draufsicht; Splitscreen-Ansichten, Rangliste und Banner liegen auf der festen HUD-Kamera
@@ -141,7 +153,9 @@ export class KartScene extends Phaser.Scene {
     if (this.builtTrack === st.track) return;
     this.builtTrack = st.track;
     const track = getTrack(st.track);
-    this.bg = background(this, `kart_${st.track}`, WORLD.W, WORLD.H, (p) => p.draw(paintKartTrack(track, WORLD.W, WORLD.H), 0, 0));
+    const flat = flatScene(st.track);
+    this.bg = background(this, `kart_${st.track}`, WORLD.W, WORLD.H, (p) => p.draw(flat.ground, 0, 0));
+    this.buildAmbient(st.track, track.def.theme, flat.fx);
     ensureTex(this, 'kbox0', () => itemBox(0));
     ensureTex(this, 'kbox1', () => itemBox(2));
     this.boxes = st.boxes.map((b) => this.add.image(b.x, b.y, 'kbox0').setDepth(2));
@@ -318,7 +332,7 @@ export class KartScene extends Phaser.Scene {
         else if (car.drift) {
           const col = car.charged ? (Math.random() < 0.5 ? 0xf0973a : 0xffd25e) : 0x93d3f3;
           for (const side of [-1, 1]) this.puff(bx - Math.sin(v.a) * side * 5, by + Math.cos(v.a) * side * 5, col, 1.5, 200);
-        } else if (car.offroad && !car.finished) this.puff(bx, by, 0xdfb878, 2, 300);
+        } else if (car.offroad && !car.finished) this.puff(bx, by, this.dust, 2, 300);
       }
     }
     for (const g of this.gulls.values()) g.img.setTexture(Math.floor(now / 120) % 2 ? 'kcrow1' : 'kcrow0');
@@ -328,6 +342,46 @@ export class KartScene extends Phaser.Scene {
       b.setY(st.boxes[i].y + Math.sin(now / 300 + i) * 1);
     });
     for (const h of this.hazards.values()) if (h.texture.key === 'kbomb') h.rotation += dms * 0.02;
+    // Leuchtreklame mit Wackelkontakt, Rauch aus dem Kamin der Almhütte
+    const t = performance.now();
+    for (const f of this.flicker) f.img.setVisible(neonOff(t, f.seed));
+    if (this.smoke.length && now > this.nextSmoke) {
+      this.nextSmoke = now + 650;
+      for (const c of this.smoke) this.juice.burst(c.x, c.y, 'smoke', 1);
+    }
+  }
+
+  /** Stimmung je Strecke anlegen (einmal pro Strecke) */
+  private buildAmbient(index: number, theme: TrackDef['theme'], fx: KartFx) {
+    this.dust = theme === 'harbor' ? 0xdfb878 : Phaser.Display.Color.HexStringToColor(OFFROAD_DUST[theme]).color;
+    // Aus-Varianten flackernder Schilder liegen über dem Hintergrund, aber unter Boxen und Karts
+    this.flicker = fx.flicker.map((f, i) => {
+      const img = this.add.image(f.x, f.y, ensureTex(this, `kfl_${index}_${i}`, () => f.off)).setOrigin(0, 0).setVisible(false);
+      this.topdown.add(img);
+      return { img, seed: f.seed };
+    });
+    this.smoke = fx.smoke;
+    if (theme === 'pass') {
+      // Leichter Schneefall und ziehende Nebelschwaden
+      for (let i = 0; i < 3; i++) {
+        // weich: drei ineinanderliegende, sehr blasse Ellipsen
+        const fog = this.add.container(Phaser.Math.Between(0, WORLD.W - 200), 70 + i * 70, [
+          this.add.ellipse(0, 0, 230, 48, 0xffffff, 0.035),
+          this.add.ellipse(-10, 2, 170, 34, 0xffffff, 0.035),
+          this.add.ellipse(-16, 3, 100, 20, 0xffffff, 0.035),
+        ]).setDepth(790);
+        this.tweens.add({ targets: fog, x: `+=${Phaser.Math.Between(120, 200)}`, duration: Phaser.Math.Between(14000, 20000), yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+        this.ambient.push(fog);
+      }
+      for (let i = 0; i < 34; i++) {
+        const f = this.add.rectangle(Phaser.Math.Between(0, WORLD.W), Phaser.Math.Between(20, WORLD.H), 1, 1, 0xffffff, 0.85).setDepth(800);
+        this.tweens.add({ targets: f, y: WORLD.H + 4, duration: Phaser.Math.Between(7000, 12000), repeat: -1, onRepeat: () => f.setPosition(Phaser.Math.Between(0, WORLD.W), 16) });
+        this.tweens.add({ targets: f, x: `+=${Phaser.Math.Between(5, 12)}`, duration: Phaser.Math.Between(1000, 1800), yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+        this.ambient.push(f);
+      }
+    }
+    const top = this.view === 'phone';
+    for (const o of this.ambient) o.setVisible(top);
   }
 
   private countdownBanner(st: KartState) {
@@ -422,6 +476,7 @@ export class KartScene extends Phaser.Scene {
     const top = view === 'phone';
     this.topdown.setVisible(top);
     this.bg?.setVisible(top);
+    for (const o of this.ambient) o.setVisible(top);
     for (const h of this.hazards.values()) h.setVisible(top);
     for (const g of this.gulls.values()) g.img.setVisible(top);
     this.paneLayer.setVisible(!top);
@@ -600,4 +655,15 @@ export class KartScene extends Phaser.Scene {
 }
 
 export const KART_SCENES = [KartScene];
+
+/** Draufsicht einer Strecke (Boden + Flacker-/Rauch-Punkte) – einmal pro Strecke malen, die Szene startet oft neu */
+const flatCache = new Map<number, ReturnType<typeof paintKartScene>>();
+function flatScene(index: number) {
+  let hit = flatCache.get(index);
+  if (!hit) {
+    hit = paintKartScene(getTrack(index), WORLD.W, WORLD.H, true);
+    flatCache.set(index, hit);
+  }
+  return hit;
+}
 

@@ -57,10 +57,10 @@ export type KartView = 'split' | 'phone';
 
 export interface TrackDef {
   name: string;
-  /** "auf der Strandpromenade", "im Hafen" … für Texte */
+  /** "in Neon-City", "im Hafen" … für Texte */
   at: string;
-  /** Thema für die Zeichnung */
-  theme: 'beach' | 'harbor' | 'pool';
+  /** Thema für die Zeichnung (nur Optik – Verlauf, Breite und Spielwerte hängen nicht daran) */
+  theme: 'city' | 'harbor' | 'pass';
   width: number;
   /** Kontrollpunkte (geschlossen, im Uhrzeigersinn); Punkt 0 = Start/Ziel */
   pts: [number, number][];
@@ -71,9 +71,10 @@ export interface TrackDef {
 /** Welt 480 × 270, oben 20 px für die Rangliste */
 export const KART_TRACKS: TrackDef[] = [
   {
-    name: 'Strandpromenade',
-    at: 'auf der Strandpromenade',
-    theme: 'beach',
+    // Verlauf wie die frühere „Strandpromenade“ – nur Optik und Name sind neu (Nacht, nasse Straßen, Leuchtreklame)
+    name: 'Neon-City',
+    at: 'in Neon-City',
+    theme: 'city',
     width: 30,
     pts: [
       [190, 58], [310, 56], [420, 64], [450, 110], [432, 170], [384, 222], [300, 240], [220, 232],
@@ -94,9 +95,10 @@ export const KART_TRACKS: TrackDef[] = [
     boxRows: [0.3, 0.72],
   },
   {
-    name: 'Pool-Runde',
-    at: 'auf der Pool-Runde',
-    theme: 'pool',
+    // Verlauf wie die frühere „Pool-Runde“ – im Innenfeld liegt jetzt ein Bergsee statt des Pools (reine Deko)
+    name: 'Bergpass',
+    at: 'am Bergpass',
+    theme: 'pass',
     width: 32,
     pts: [
       [330, 58], [410, 62], [450, 104], [436, 160], [446, 210], [400, 238], [320, 236], [262, 200],
