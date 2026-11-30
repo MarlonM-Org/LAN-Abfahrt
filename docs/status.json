@@ -1,20 +1,11 @@
 {
-  "updated": "2026-11-30T21:51:53.073Z",
+  "updated": "2026-11-30T22:02:11.304Z",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [
-    {
-      "type": "in Arbeit · Claude",
-      "kind": "drache",
-      "title": "Drachenboot: Takt groß am TV",
-      "detail": "Marlons Feedback (30.11.): Trommel-Takt deutlich am Fernseher zeigen (wie der Ring am Handy), damit man beim Paddeln hochschauen kann",
-      "branch": "claude/magical-faraday-f881v6",
-      "since": "2026-11-30"
-    }
-  ],
+  "inProgress": [],
   "queue": [
     {
       "area": "Spielbrett",
@@ -61,6 +52,11 @@
     }
   ],
   "done": [
+    {
+      "title": "Drachenboot: Takt groß am TV – Trommel oben mittig, Ring trifft genau zum Schlag (wie am Handy), SPURT/RUHE/ENDSPURT sichtbar, Punkte je Paddler",
+      "pr": null,
+      "date": "2026-11-30"
+    },
     {
       "title": "Kopfball-Duell: Gegner treten (SCHUSS trifft Ball und Gegner vor dem Fuß) und nach 3 Tritten in 6 s kurz K.O. – Sternchen am TV, „💫 K.O.“ am Handy, danach kurz unverwundbar",
       "pr": null,
@@ -922,8 +918,8 @@
       "notes": "„Man sollte sich gegenseitig treten und nach einigen Tritten auch kurzzeitig K.O. machen können“ (30.11.) → SCHUSS tritt auch Gegner vor dem Fuß (Rückstoß), 3 Tritte in 6 s = 2 s K.O. mit Sternchen, danach 2 s unverwundbar; Vorwarnung nach 2 Tritten, K.O. groß am Handy. Kopf-Korb ohne Treten"
     },
     "drache": {
-      "status": "in Arbeit",
-      "notes": "„Drachenboot ist cool – der Beat könnte auch auf dem Fernseher angezeigt werden, dann kann ich oben gucken“ (30.11.)"
+      "status": "umgesetzt",
+      "notes": "„Drachenboot ist cool – der Beat könnte auch auf dem Fernseher angezeigt werden, dann kann ich oben gucken“ (30.11.) → große Trommel oben mittig am TV: Ring läuft genau zum Schlag auf den Rand (wie am Handy), SPURT orange und schneller, RUHE mit Hand, Kommandos als Symbol unter der Trommel, je Paddler ein Punkt für die Bewertung"
     }
   },
   "general": [
