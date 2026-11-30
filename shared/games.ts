@@ -379,6 +379,13 @@ export const BOARD_TIMING = {
   /** Bonus-Cocktails am Ende: Trommelwirbel, dann Auflösung pro Karte */
   BONUS_DRUM_MS: 1600,
   BONUS_SHOW_MS: 3600,
+  /**
+   * Spiele-Roulette: Die Abstimmung selbst hat KEIN Zeitlimit (fertig, wenn alle Verbundenen gestimmt haben, oder per
+   * VIP/Laptop). Danach dreht das Rad am TV kurz bis zum Sieger, die Ansage ist kürzer (das Spiel kennen alle schon).
+   */
+  ROULETTE_CLOSE_MS: 600,
+  ROULETTE_SPIN_MS: 2800,
+  ROULETTE_INTRO_MS: 3500,
 };
 /** Cocktail-Preisstaffel pro Spieler: der erste kostet 10, der zweite 15, ab dem dritten 20 */
 export const COCKTAIL_PRICES = [10, 15, 20];
@@ -396,6 +403,92 @@ export const FINALE_COCKTAILS = 2;
 /** In den letzten Runden zählen blaue/rote Felder doppelt („Endspurt“) */
 export const DOUBLE_ROUNDS = 2;
 export const PARTY_ROUND_OPTIONS = [3, 5, 8];
+
+// ------------------------------------------------------------------ Party-Modus 3.0: Kurzparty, Pools, Roulette, Kurzformen
+
+/**
+ * Kurzparty (Standard der Party, ≈ 45 min): 3 Runden mit Zeitbudget. Der TV zeigt die Restzeit als Balken; vor jedem
+ * Minispiel rechnet das Brett nach (`server/partyplan.ts`), was noch reinpasst – wird es knapp, nur noch kurze Spiele.
+ * Die großen Varianten (5/8 Runden) laufen ohne Zeitbudget.
+ */
+export const KURZPARTY = { ROUNDS: 3, BUDGET_MIN: 45 };
+
+/**
+ * Kurzformen fürs Spielbrett (`MiniCtx.kurz`): Das Brett startet diese Spiele in kürzerer Form – außerhalb des Bretts
+ * (Arcade, Turnier, Einzelspiel aus der Lobby) ändert sich nichts. Mit der VIP-Option „Lange Spiele“ laufen sie auf dem
+ * Brett in voller Länge. `desc` steht am TV/Handy (Roulette, Ansage), `min` = geschätzte Dauer fürs Zeitbudget.
+ * Wackelturm und Waschbär-Bande kommen nur als Kurzform aufs Brett (voll sind sie zu lang).
+ */
+export const KURZFORM: Partial<Record<MiniKind, { desc: string; min: number }>> = {
+  // Countdown 3,5 s + 90 s + Auswertung 3 s
+  turm: { desc: '90 Sekunden – die Höhe zählt', min: 1.75 },
+  // Countdown 6 s + Hochwasser ab 1:30, spätestens nach 4 min Schluss (meist früher) + Zeitlupe
+  igel: { desc: 'Kleinere Insel, 1 Waschbär, 60 LP, Hochwasser ab 1:30', min: 3.5 },
+  // Countdown 3,5 s + 60 s + Heckklappe 6 s
+  koffer: { desc: '60 Sekunden packen', min: 1.25 },
+  // Vorstellung 10 s + 3 Bahnen à Abschlag 3 s + ≈ 45 s + Karte 12 s
+  golf: { desc: '3 Löcher', min: 3.5 },
+  // Einzähler + höchstens 8 s Schütteln + Weite + Siegerehrung ≈ 25 s
+  sekt: { desc: 'Blitz-Spiel: 1 Durchgang', min: 0.5 },
+};
+
+/** Geschätzte Minuten pro Längen-Kategorie (`MINI_LENGTH`) – fürs Zeitbudget der Kurzparty */
+export const LENGTH_MIN: Record<MiniLength, number> = { kurz: 2, mittel: 3.5, lang: 7 };
+
+/** Geschätzte Dauer eines Minispiels auf dem Brett (mit `kurzform` die Kurzform, falls es eine gibt) */
+export function boardMinutes(kind: MiniKind, kurzform: boolean): number {
+  const k = kurzform ? KURZFORM[kind] : undefined;
+  return k ? k.min : LENGTH_MIN[MINI_LENGTH[kind]];
+}
+
+/**
+ * Schätzwerte für den Zeitplan einer Party (Minuten): Brett-Phase einer Runde (Würfeln, Züge, Bar, Duell) nach
+ * Spielerzahl, alles rund ums Minispiel (Roulette, Ansage, Regelkarte/Aufwärmen, Ergebnis), Finale, Bonus-Cocktails.
+ * Der Planer skaliert sie mit dem gemessenen Tempo der Gruppe.
+ */
+export const PARTY_PLAN = {
+  boardMin: (n: number) => 1.5 + 0.25 * n,
+  AROUND_MIN: 2.5,
+  FINALE_MIN: 9,
+  BONUS_MIN: 1.5,
+};
+
+/** Minispiel-Pool der Party (VIP wählt in der Party-Einstellung) */
+export type PartyPool = 'alle' | 'action' | 'kopf' | 'favoriten' | 'getestet';
+export const PARTY_POOLS: { id: PartyPool; icon: string; label: string; desc: string }[] = [
+  { id: 'alle', icon: '🎲', label: 'Alle', desc: 'Alles, was aufs Brett passt' },
+  { id: 'action', icon: '🕹️', label: 'Action', desc: 'Rennen, raufen, zielen, stapeln' },
+  { id: 'kopf', icon: '🧠', label: 'Kopf & Bauch', desc: 'Schätzen, bluffen, raten, malen' },
+  { id: 'favoriten', icon: '⭐', label: 'Favoriten', desc: 'Deine ⭐ aus der Arcade-Übersicht' },
+  { id: 'getestet', icon: '✅', label: 'Getestete', desc: 'Nur Spiele, die schon getestet sind' },
+];
+export const asPartyPool = (v: unknown): PartyPool => (PARTY_POOLS.some((p) => p.id === v) ? (v as PartyPool) : 'alle');
+
+/**
+ * „Kopf & Bauch“ auf dem Brett: Schätzen, Bluffen, Raten, Malen. Lange davon (Mäxchen, Funk, Montagsmaler, Sprüche)
+ * zieht das Brett wie immer nur mit „Lange Spiele“.
+ */
+export const KOPF_KINDS: MiniKind[] = ['schaetz', 'lexikon', 'spion', 'werwars', 'pixel', 'maexchen', 'funk', 'maler', 'sprueche'];
+
+/** Alles, was das Brett überhaupt spielen kann – Favoriten und Getestete werden darauf beschränkt (kein Finale, keine Date-Night-Kapitel) */
+export const BOARD_POOL_KINDS: MiniKind[] = PARTY_KINDS.filter((k) => !DATE_KINDS.includes(k) && !FINALE_KINDS.includes(k) && k !== 'wolfrunde');
+
+/**
+ * Spiele eines Pools (noch ohne Filter nach Spielerzahl und Länge). „Alle“ = die Brett-Spiele, die Kurzformen
+ * (nur mit `kurzform`) und Kopf & Bauch; „Action“ = Alle ohne Kopf & Bauch; Favoriten/Getestete = was davon das Brett kann.
+ */
+export function partyPoolKinds(pool: PartyPool, o: { kurzform: boolean; reviewed?: readonly MiniKind[]; favorites?: readonly MiniKind[] }): MiniKind[] {
+  const kurz = o.kurzform ? (Object.keys(KURZFORM) as MiniKind[]) : [];
+  const alle = [...new Set([...BOARD_KINDS, ...kurz, ...KOPF_KINDS])];
+  if (pool === 'action') return alle.filter((k) => !KOPF_KINDS.includes(k));
+  if (pool === 'kopf') return [...KOPF_KINDS];
+  if (pool === 'favoriten') return BOARD_POOL_KINDS.filter((k) => o.favorites?.includes(k));
+  if (pool === 'getestet') return BOARD_POOL_KINDS.filter((k) => o.reviewed?.includes(k));
+  return alle;
+}
+
+/** Spiele-Roulette: so viele Vorschläge vor jedem Minispiel */
+export const ROULETTE_OFFERS = 3;
 
 /** Items aus dem Laden (höchstens eins im Inventar) */
 export const ITEM_KINDS: ItemKind[] = ['dice2', 'klau', 'taxi', 'schild'];
@@ -864,6 +957,8 @@ export const TURM = {
   /** So lange muss der Turm über dem Ziel stehen bleiben */
   HOLD_MS: 2000,
   TIME_MS: 150000,
+  /** Kurzform aufs Spielbrett (`MiniCtx.kurz`): 90 s, dann zählt die Höhe (wer vorher den Gipfel hält, gewinnt trotzdem) */
+  KURZ_MS: 90000,
   /** Nach dem ersten Gipfel haben die anderen noch so lange Zeit */
   AFTER_FINISH_MS: 20000,
   COUNTDOWN_MS: 3500,

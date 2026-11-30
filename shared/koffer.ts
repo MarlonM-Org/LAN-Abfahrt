@@ -41,6 +41,8 @@ export const KOFFER = {
   /** Teile über der Dachlinie oder hinten raus zählen nur so viel */
   OUTSIDE: 0.5,
   TIME_MS: 150000,
+  /** Kurzform aufs Spielbrett (`MiniCtx.kurz`): 60 s packen */
+  KURZ_MS: 60000,
   COUNTDOWN_MS: 3500,
   /** Nach Ablauf: so lange darf noch etwas rausfallen, dann klappt die Heckklappe zu */
   SETTLE_MS: 1500,

@@ -1,5 +1,5 @@
-import type { BoardAsk, BoardDuel, BoardState, DuelPick } from '../../../shared/types';
-import { DUEL_PENALTY, FINALE_COCKTAILS, FINALE_KINDS, ITEM_INFO, MINI_INFO, ORIENT_TEXT, miniInspired } from '../../../shared/games';
+import type { BoardAsk, BoardDuel, BoardState, DuelPick, MiniKind } from '../../../shared/types';
+import { DUEL_PENALTY, FINALE_COCKTAILS, FINALE_KINDS, ITEM_INFO, KURZFORM, MINI_INFO, ORIENT_TEXT, boardMinutes, miniInspired } from '../../../shared/games';
 import { type Screen, app, el, escapeHtml, nameOf, q, socket, store, tapButton } from '../core';
 import { haptic } from '../haptic';
 
@@ -23,16 +23,105 @@ export function pickBoard(b: BoardState): Screen {
     const d = b.duel;
     if (d && (d.a === id || d.b === id)) return [`board-duel-${d.seq}-${d.sub === 'choose' ? 'choose' : 'reveal'}`, () => (d.sub === 'choose' ? buildDuelChoose(d) : buildDuelReveal(d))];
   }
+  if (b.sub === 'roulette' && b.roulette) return [`board-roulette-${b.roulette.seq}`, () => buildRoulette(b.roulette!.seq)];
   if (b.sub === 'intro' && b.nextMini) {
     const info = MINI_INFO[b.nextMini];
     return [`board-intro-${b.round}`, () => {
       const insp = miniInspired(b.nextMini!);
       const finale = b.round === b.maxRounds && FINALE_KINDS.includes(b.nextMini!);
-      app.append(el(`<div class="center"><p>${finale ? `FINALE – die Sieger bekommen ${FINALE_COCKTAILS} Cocktails!` : "Gleich geht's los:"}</p><div class="intro-icon">${info.icon}</div><h1>${escapeHtml(info.title)}</h1>${insp ? `<p class="insp">${escapeHtml(insp)}</p>` : ''}<p>${escapeHtml(info.tagline)}</p><p class="orient-line orient-${info.orientation}">${ORIENT_TEXT[info.orientation]}</p></div>`));
+      const kurz = finale ? undefined : kurzText(b, b.nextMini!);
+      app.append(el(`<div class="center"><p>${finale ? `FINALE – die Sieger bekommen ${FINALE_COCKTAILS} Cocktails!` : "Gleich geht's los:"}</p><div class="intro-icon">${info.icon}</div><h1>${escapeHtml(info.title)}</h1>${insp ? `<p class="insp">${escapeHtml(insp)}</p>` : ''}<p>${escapeHtml(info.tagline)}</p>${kurz ? `<p class="kurz-line">⚡ Kurzform: ${escapeHtml(kurz)}</p>` : ''}<p class="orient-line orient-${info.orientation}">${ORIENT_TEXT[info.orientation]}</p></div>`));
       return null;
     }];
   }
   return ['board-watch', buildWatch];
+}
+
+/** Kurzform-Text zu einem Spiel, wenn das Brett Kurzformen spielt */
+const kurzText = (b: BoardState, kind: MiniKind) => (b.kurzform ? KURZFORM[kind]?.desc : undefined);
+
+/** „≈ 2 min“ – geschätzte Dauer auf dem Brett */
+const minText = (b: BoardState, kind: MiniKind) => {
+  const m = boardMinutes(kind, !!b.kurzform);
+  return m < 1 ? '< 1 min' : `≈ ${String(Math.round(m * 2) / 2).replace('.', ',')} min`;
+};
+
+/**
+ * Spiele-Roulette: drei Vorschläge antippen (umentscheiden geht, bis alle gestimmt haben). Kein Zeitlimit – wer kein
+ * Handy hat, blockiert nicht; VIP/Laptop können die Abstimmung beenden. Den Sieger zeigt erst das Rad am TV.
+ */
+function buildRoulette(seq: number) {
+  const b = store.state!.board!;
+  const r = b.roulette!;
+  const teams = b.teams;
+  const tight = !!b.budget?.tight;
+  const opts = r.offers
+    .map((kind, i) => {
+      const info = MINI_INFO[kind];
+      const insp = miniInspired(kind);
+      const kurz = kurzText(b, kind);
+      return `<button class="rl-opt" data-i="${i}">
+        <span class="rl-icon">${info.icon}</span>
+        <span class="rl-text"><b>${escapeHtml(info.title)}</b>${insp ? `<small class="rl-insp">${escapeHtml(insp)}</small>` : ''}<small>${escapeHtml(info.tagline)}</small>${kurz ? `<small class="rl-kurz">⚡ ${escapeHtml(kurz)}</small>` : ''}<small class="rl-meta">${minText(b, kind)}${info.orientation === 'landscape' ? ' · quer halten' : info.orientation === 'portrait' ? ' · hochkant' : ''}</small></span>
+        <span class="rl-count"></span>
+      </button>`;
+    })
+    .join('');
+  const root = el(`
+    <div class="stat-slot"></div>
+    <div class="roulette">
+      <h2 class="rl-title">🎡 Spiele-Roulette</h2>
+      <p class="rl-sub">${teams ? `${escapeHtml(teams.label)} nach Feldfarbe – welches Team-Spiel?` : 'Welches Minispiel kommt dran?'}${tight ? '<br><span class="rl-tight">⏱ Zeit wird knapp – nur kurze Spiele</span>' : ''}</p>
+      <div class="rl-list">${opts}</div>
+      <p class="rl-wait center"></p>
+    </div>
+  `);
+  app.append(root);
+  const me = store.playerId ?? '';
+  const buttons = [...root.querySelectorAll<HTMLButtonElement>('.rl-opt')];
+  let mine: number | null = r.votes[me] ?? null;
+  for (const btn of buttons) {
+    tapButton(btn, () => {
+      const cur = store.state?.board?.roulette;
+      if (!cur || cur.seq !== seq || cur.pick !== null) return;
+      const i = Number(btn.dataset.i);
+      if (mine === i) return;
+      mine = i;
+      haptic('tap');
+      socket.emit('board:vote', { seq, idx: i });
+      paint();
+    });
+  }
+  const paint = () => {
+    const s = store.state?.board;
+    const cur = s?.roulette;
+    if (!s || !cur || cur.seq !== seq) return;
+    if (cur.votes[me] !== undefined && mine === null) mine = cur.votes[me];
+    const done = cur.pick !== null;
+    buttons.forEach((btn, i) => {
+      const n = Object.values(cur.votes).filter((v) => v === i).length;
+      btn.classList.toggle('mine', mine === i);
+      btn.disabled = done;
+      q(btn, '.rl-count').textContent = n ? `${n}` : '';
+      q(btn, '.rl-count').classList.toggle('hidden', !n);
+    });
+    const here = s.order.filter((id) => store.state?.players.find((p) => p.id === id && !p.removed));
+    const missing = here.filter((id) => !(id in cur.votes) && store.state?.players.find((p) => p.id === id && p.connected));
+    q(root, '.rl-wait').textContent = done
+      ? 'Das Rad dreht sich – schau auf den TV!'
+      : mine === null
+        ? 'Tipp dein Lieblingsspiel an – alle warten auf deine Stimme.'
+        : missing.length
+          ? `Warte auf ${missing.length > 3 ? `${missing.length} Spieler` : missing.map((id) => nameOf(id)).join(', ')} … (umentscheiden geht noch)`
+          : 'Alle haben gestimmt!';
+  };
+  paint();
+  return () => {
+    const s = store.state?.board;
+    if (!s) return;
+    q(root, '.stat-slot').innerHTML = stats(s);
+    paint();
+  };
 }
 
 /** Würfelfenster: alle gleichzeitig – vorher ggf. das Item einsetzen, nach dem Wurf Augenzahl + wer noch fehlt */
