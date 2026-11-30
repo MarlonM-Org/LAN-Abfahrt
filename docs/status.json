@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30T14:18+00:00",
+  "updated": "2026-11-30T15:19",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
@@ -9,16 +9,16 @@
     {
       "type": "in Arbeit · Claude",
       "kind": null,
-      "title": "Lasttest (lokal) + Netz-Robustheit",
-      "detail": "12 Bots, Paketgrößen und -raten, Server-CPU/Speicher, Reconnect-Szenarien automatisiert; Messung mit echten Handys bleibt für Marlon",
+      "title": "Party-Modus 3.0 Stufe 2: mehrere Bretter",
+      "detail": "Hafenstadt bei Nacht und Berghütte neben dem Gartenfest, eigener Wege-Graph, Brett-Wahl mit Vorschaubild",
       "branch": "claude/magical-faraday-f881v6",
       "since": "2026-11-30"
     },
     {
       "type": "in Arbeit · Claude",
       "kind": null,
-      "title": "Party-Modus 3.0 Stufe 2: mehrere Bretter",
-      "detail": "Hafenstadt bei Nacht und Berghütte neben dem Gartenfest, eigener Wege-Graph, Brett-Wahl mit Vorschaubild",
+      "title": "Bowling: Drall per Handgelenk",
+      "detail": "Handgelenk beim Schwung drehen = Links-/Rechtsdrall, Kugel biegt sichtbar ab (Pocket), Live-Anzeige am Handy, Drall-Spur am TV, test:bowling",
       "branch": "claude/magical-faraday-f881v6",
       "since": "2026-11-30"
     }
@@ -70,6 +70,11 @@
     }
   ],
   "done": [
+    {
+      "title": "Lasttest (lokal) + Netz-Robustheit: npm run lasttest (12 Bots, Paketgrößen/-raten, CPU/RAM, Event-Loop), lasttest:reconnect (WLAN-Loch, Bildschirm aus, App-Wechsel), Ergebnisse in docs/lasttest.md",
+      "pr": 132,
+      "date": "2026-11-30"
+    },
     {
       "title": "Neues Spiel: 🧨 Bombenentschärfer (à la Keep Talking) – Bombe am TV, Handbuch auf die Experten-Handys verteilt, 6 Modultypen",
       "pr": 132,
@@ -779,8 +784,8 @@
       "notes": "„Physik anpassen, Blöcke verschieben sich unten komisch“ (24.11.) → gemeinsame Stapelphysik mit Kofferpacken: abgestützte Türme verrutschen auch nach ▼ nicht mehr, Hochkant-Surfbrett steht, Überhänge kippen statt schräg einzuschlafen (#122) · vorher: Kanten-Raster, Landevorschau, seitlich unter Überhänge schieben, Lock-Delay"
     },
     "bowling": {
-      "status": "umgesetzt",
-      "notes": "Titel ohne „Strand“ (#122) · vorher: Handy zeigt nach jedem Wurf Kurve, Kraft vs. Ideal, Richtung + Tipp"
+      "status": "in Arbeit",
+      "notes": "„Spin fehlt – Handy mit Handgelenk drehen sollte Links- oder Rechtsdrall geben“ (30.11.) → wird gebaut · vorher: Titel ohne „Strand“ (#122) · vorher: Handy zeigt nach jedem Wurf Kurve, Kraft vs. Ideal, Richtung + Tipp"
     },
     "boule": {
       "status": "umgesetzt",
