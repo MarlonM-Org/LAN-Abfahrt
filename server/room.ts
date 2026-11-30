@@ -59,6 +59,7 @@ import { WrapGame } from './wrap';
 import { StarsGame } from './stars';
 import { Board, type PartySave, partyResumeInfo, resumeSave } from './board';
 import { type PartySettings, parsePartySettings } from './partyplan';
+import { type BoardId, type BoardPick, asBoardPick, isBoardId, resolveBoardPick } from '../shared/boards';
 import { FlunkyGame } from './flunky';
 import { GeistGame } from './geist';
 import { SumoGame } from './sumo';
@@ -435,7 +436,7 @@ export class Room {
         // Gespeicherten Brettstand (data/party.json) fortsetzen – Spieler werden über ID bzw. Namen wiedererkannt
         const from = req.resume === true ? resumeSave(ids.map((id) => ({ id, name: this.nameOf(id) }))) : undefined;
         if (from === null) return socket.emit('toast', 'Keine passende gespeicherte Party gefunden.');
-        this.startParty(ids, parsePartySettings(req), from ?? undefined);
+        this.startParty(ids, parsePartySettings(req, from?.board ?? this.pickBoard(req)), from ?? undefined);
       } else if (req.mode === 'turnier') {
         const err = this.startTurnier(req);
         if (err) socket.emit('toast', err);
@@ -717,6 +718,7 @@ export class Room {
   private startParty(ids: string[], settings: PartySettings, from?: PartySave) {
     this.session.endSeries();
     this.board?.dispose();
+    this.lastBoard = from?.board ?? settings.board;
     this.board = new Board(ids, settings, {
       onChange: () => this.changed(),
       // Brett-Teams (Feldfarbe) und Kurzform (`ctx.kurz`) gehen an Aufwärmrunde und echtes Spiel
@@ -908,11 +910,33 @@ export class Room {
   private smashPicks = new Map<string, SmashCharId>();
   /** Wackel-Prügelei: Bühnenwahl (VIP/Laptop in der Aufwärmrunde; gilt den Abend über, `mix` = alle im Wechsel) */
   private wackelChoice: WackelChoice = { stage: 'mix' };
+  /** Party: Brett-Wahl der Lobby (VIP/Laptop, gilt den Abend über; „Zufall“ = jedes Mal ein anderes) und das zuletzt gespielte */
+  private partyBoard: BoardPick = 'zufall';
+  private lastBoard: BoardId | null = null;
 
-  /** VIP-Aktion (Handy-VIP oder Laptop) ans laufende Minispiel – in der Aufwärmrunde ans Übungsspiel (z. B. Bühnenwahl) */
+  /**
+   * VIP-Aktion (Handy-VIP oder Laptop) ans laufende Minispiel – in der Aufwärmrunde ans Übungsspiel (z. B. Bühnenwahl).
+   * In der Lobby: `brett:<id>` = Brett für die nächste Party (Party-Einstellung am Handy, Zahlentasten am Laptop).
+   */
   private vipMini(action: string) {
     if (this.phase === 'mini') this.mini?.vipAction?.(action);
     else if (this.phase === 'intro') this.intro?.game?.vipAction?.(action);
+    else if (this.phase === 'lobby' && action.startsWith('brett:')) {
+      const pick = action.slice(6);
+      if (pick !== 'zufall' && !isBoardId(pick)) return;
+      this.partyBoard = asBoardPick(pick);
+      this.changed();
+    }
+  }
+
+  /**
+   * Brett der nächsten Party: `PARTY_BOARD=<id>` am Server erzwingt eins (zum Testen), sonst der Start-Wunsch (Bots
+   * `--board=`), sonst die Brett-Wahl der Lobby; „Zufall“ nimmt nicht dasselbe wie beim letzten Mal.
+   */
+  private pickBoard(req: Record<string, unknown>): BoardId {
+    const env = process.env.PARTY_BOARD;
+    const pick: BoardPick = env && (env === 'zufall' || isBoardId(env)) ? env : req.board === 'zufall' || isBoardId(req.board) ? req.board : this.partyBoard;
+    return resolveBoardPick(pick, this.lastBoard);
   }
 
   /**
@@ -2186,6 +2210,7 @@ export class Room {
       intro: this.introState(),
       showBoard: this.phase === 'lobby' && this.showBoard,
       partyResume: this.phase === 'lobby' ? partyResumeInfo() : null,
+      partyBoard: this.phase === 'lobby' ? this.partyBoard : undefined,
       emotes: this.emotes.state(),
       turnier: this.turnierState(),
     };

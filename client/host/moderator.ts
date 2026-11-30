@@ -6,6 +6,10 @@
  */
 import { type ModKey, modLine } from '../../shared/moderator';
 import { type SayOpts, say } from './speech';
+import { getState } from './store';
+
+/** Sprüche des laufenden Bretts (Fähre statt Gartenbahn …) */
+const boardNow = () => getState()?.board?.board;
 
 const last: Partial<Record<ModKey, number>> = {};
 let lastAt = 0;
@@ -21,11 +25,11 @@ export function talk(text: string, opts?: SayOpts) {
 
 /** Wichtiger Moderator-Spruch – kommt immer */
 export function announce(key: ModKey, n = '', m = '') {
-  talk(modLine(key, n, m, last));
+  talk(modLine(key, n, m, last, Math.random, boardNow()));
 }
 
 /** Plauder-Spruch: nur bei Ruhe und mit Wahrscheinlichkeit `p` */
 export function chatter(key: ModKey, n = '', m = '', p = 0.6) {
   if (performance.now() - lastAt < QUIET_MS || Math.random() > p) return;
-  talk(modLine(key, n, m, last));
+  talk(modLine(key, n, m, last, Math.random, boardNow()));
 }

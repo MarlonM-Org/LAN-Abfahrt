@@ -92,6 +92,8 @@ export interface BotOptions {
   pool?: string;
   /** Party: gespeicherten Brettstand fortsetzen (data/party.json) statt neu zu starten */
   resume?: boolean;
+  /** Party: Brett (garten, hafen, berg, zufall) – sonst gilt die Brett-Wahl der Lobby */
+  board?: string;
   /** Kart: Ansicht am Handy statt auf dem TV (`--kartview=phone` – zeigt die TV-Regie in der Draufsicht) */
   kartView?: 'phone' | 'tv';
   /** Turnier: Playlist-ID (sport, arena, kopf) oder eigene Liste „sumo,sprint,maexchen“ */
@@ -885,6 +887,7 @@ export class Bot {
                     rounds: this.opts.rounds ?? 3,
                     pool: this.opts.pool,
                     resume: this.opts.resume && !!this.state?.partyResume,
+                    ...(this.opts.board ? { board: this.opts.board } : {}),
                   },
         );
       });
@@ -963,7 +966,7 @@ export class Bot {
       }
     }
     // Entscheidungen am Brett: Cocktail immer kaufen, am Kiosk passend einkaufen, an der Gabelung zur Bar (wenn sie dort steht),
-    // Gartenbahn, wenn die Bar dann näher ist, Showdown meist gegen den Führenden
+    // Teleport (Gartenbahn/Fähre/Seilbahn), wenn die Bar dann näher ist, Showdown meist gegen den Führenden
     if (s.phase === 'board' && s.board?.sub === 'moving' && s.board.ask?.playerId === this.id) {
       const b = s.board;
       const ask = b.ask!;

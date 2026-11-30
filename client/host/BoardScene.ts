@@ -1,14 +1,11 @@
 import Phaser from 'phaser';
 import type { BoardAward, BoardDuel, BoardFx, BoardRoulette, BoardState, GameState, MiniKind, MiniTeams, Point, Team } from '../../shared/types';
-import {
-  BAHN_FIELDS, BOARD_SIZE, BOARD_TIMING, FIELD_POS, FIELD_TYPES, FINALE_COCKTAILS, FINALE_KINDS, FORK_FIELD, ITEM_INFO, KURZFORM, MERGE_FIELD, MINI_INFO,
-  SHORTCUT_FIELDS, boardMinutes, miniInspired, teamHandicapText,
-} from '../../shared/games';
+import { BOARD_TIMING, FINALE_COCKTAILS, FINALE_KINDS, ITEM_INFO, KURZFORM, MINI_INFO, boardMinutes, miniInspired, teamHandicapText } from '../../shared/games';
+import { type BoardDef, boardDef } from '../../shared/boards';
 import { TEAM_INFO, WORLD } from '../../shared/flunky';
 import { C } from '../art/palette';
 import * as O from '../art/objects';
-import { paintGrass, paintPath, paintWater } from '../art/ground';
-import { Pix } from '../art/pix';
+import { type BoardScenery, FIELD_GEM, boardScenery } from '../art/boards';
 import { bus, getState, playerById } from './store';
 import { type Figure, ensurePortrait, figure } from './textures';
 import { GOLD, GREEN_INK, INK, RED_INK, background, ensureTex, fitText, ink, panel, prop, tagName, txt } from './ui';
@@ -30,20 +27,13 @@ const minLabel = (b: BoardState, kind: MiniKind) => {
   const m = boardMinutes(kind, !!b.kurzform);
   return m < 1 ? '< 1 min' : `≈ ${Math.round(m * 2) / 2} min`.replace('.5', ',5');
 };
-const GEM: Record<string, [string, 'q' | 's' | 'd' | 'b' | 'z' | 'v' | 't' | undefined]> = {
-  start: [C.green, 's'],
-  blue: [C.blue, undefined],
-  red: [C.red, undefined],
-  event: [C.orange, 'q'],
-  shop: [C.purple, 'b'],
-  duel: [C.pink, 'd'],
-  blitz: [C.gold, 'z'],
-  showdown: ['#5b3c9e', 'v'],
-  bahn: ['#2f9e8f', 't'],
-};
 const ASK_ICON = { bar: '🍹', shop: '🛒', fork: '⇄', bahn: '🚂', showdown: '🤠' };
 
 const BULB_COLORS = [0xff5a5a, 0xffd25e, 0x6ad06a, 0x6ab0ff, 0xf07aa8];
+/** Wo Fähre/Gondel zuletzt angelegt haben (bleibt über den Neustart der Szene nach jedem Minispiel) */
+const parkedAt = new Map<string, Point>();
+/** Fahrzeuge, die im Wasser leicht schaukeln */
+const BOBBING = ['hafen_ferry', 'hafen_cutter', 'hafen_rowboat'];
 
 export class BoardScene extends Phaser.Scene {
   private tokens = new Map<string, Figure>();
@@ -117,8 +107,15 @@ export class BoardScene extends Phaser.Scene {
   private camTarget: { x: number; y: number } | null = null;
   /** Bis dahin bleibt die Kamera in der Übersicht (Windstoß/Tausch: alle sehen) */
   private camWideUntil = 0;
-  /** Gartenbahn-Zug (Lok fährt über den Garten) */
-  private train: Phaser.GameObjects.Text | null = null;
+  /** Teleport-Fahrzeug unterwegs (Lok über den Garten, Fähre, Gondel) – die Kamera folgt ihm */
+  private train: Phaser.GameObjects.Text | Phaser.GameObjects.Image | null = null;
+  /** Das Brett (Wege, Namen) und seine Kulisse (`client/art/boards.ts`) */
+  private def!: BoardDef;
+  private sc!: BoardScenery;
+  /** Requisiten nach Schlüssel (geparkte Fähre/Gondel) */
+  private props = new Map<string, Phaser.GameObjects.Image>();
+  /** Nebel-Symbol über Figuren, deren nächster Wurf nur 1–3 geht (Berghütte) */
+  private fogIcons = new Map<string, Phaser.GameObjects.Text>();
 
   constructor() {
     super('board');
@@ -157,53 +154,46 @@ export class BoardScene extends Phaser.Scene {
     this.camTarget = null;
     this.camWideUntil = 0;
     this.train = null;
+    this.props.clear();
+    this.fogIcons.clear();
     this.juice = new Juice(this, { depth: 2500 });
     const st = getState();
     this.lastRollSeq = st?.board?.lastRoll?.seq ?? 0;
     // Effekte von vor dem (Neu-)Start nicht noch einmal abspielen
     this.fxSeq = Math.max(-1, ...(st?.board?.fx ?? []).map((f) => f.seq));
 
-    background(this, 'board', WORLD.W, WORLD.H, (p) => {
-      paintGrass(p, 0, 0, WORLD.W, WORLD.H, 12);
-      // Rundweg (geschlossen) + Abkürzung durch den Garten (Gabelung → Einmündung)
-      paintPath(p, FIELD_POS.slice(0, BOARD_SIZE), 12, 14, true);
-      paintPath(p, [FIELD_POS[FORK_FIELD], ...SHORTCUT_FIELDS.map((i) => FIELD_POS[i]), FIELD_POS[MERGE_FIELD]], 10, 9);
-      // Kleiner Teich zwischen Abkürzung und unterer Reihe
-      p.ellipse(260, 236, 30, 9, C.stoneDark);
-      const water = new Pix(60, 18);
-      paintWater(water, 0, 0, 60, 18, 4);
-      const pond = new Pix(60, 18);
-      pond.ellipse(30, 9, 28, 7, '#000');
-      pond.overlayOn(() => pond.draw(water, 0, 0));
-      p.draw(pond, 230, 227);
-    });
+    // Brett und Kulisse (Gartenfest, Hafenstadt, Berghütte) – Boden, Requisiten und Feldsteine wie im Vorschaubild
+    this.def = boardDef(st?.board?.board);
+    this.sc = boardScenery(this.def.id);
+    const def = this.def;
+    const sc = this.sc;
+    background(this, `board_${def.id}`, WORLD.W, WORLD.H, (p) => p.draw(sc.backdrop(), 0, 0));
 
     // Felder
-    FIELD_POS.forEach((pt, i) => {
-      const [gem, sym] = GEM[FIELD_TYPES[i]];
-      prop(this, `field_${FIELD_TYPES[i]}`, () => O.fieldStone(gem, sym), pt.x, pt.y + 7).setDepth(pt.y - 20);
+    def.pos.forEach((pt, i) => {
+      const [gem, sym] = FIELD_GEM[def.types[i]];
+      prop(this, `field_${def.types[i]}`, () => O.fieldStone(gem, sym), pt.x, pt.y + 7).setDepth(pt.y - 20);
     });
 
-    // Deko innerhalb des Rundwegs
-    prop(this, 'cottage', O.cottage, 120, 186);
-    prop(this, 'bush3', () => O.bush(3), 70, 120);
-    prop(this, 'bush4', () => O.bush(4, true), 176, 118);
-    prop(this, 'flowerPink', () => O.flower(C.pink), 64, 186);
-    prop(this, 'flowerWhite', () => O.flower(C.white), 178, 190);
-    prop(this, 'rock', () => O.rock(), 466, 200);
-    // Wegweiser an der Abkürzung
-    ink(this, 254, 203, 'Abkürzung', { color: '#7a5a3a' }).setDepth(100);
-    // Gartenbahn: Haltestellen-Schild an beiden Stationen
-    for (const i of BAHN_FIELDS) {
-      const pt = FIELD_POS[i];
+    // Deko (Haus, Bäume, Kran, Leuchtturm, Hütte …) und Wegweiser an der Abkürzung
+    for (const pr of sc.props) {
+      const img = prop(this, pr.key, pr.make, pr.x, pr.y);
+      if (pr.depth !== undefined) img.setDepth(pr.depth);
+      const at = parkedAt.get(pr.key);
+      if (at) img.setPosition(at.x, at.y);
+      this.props.set(pr.key, img);
+    }
+    for (const l of sc.labels) ink(this, l.x, l.y, l.text, { color: l.color }).setDepth(100).setAngle(l.angle ?? 0);
+    // Teleport (Gartenbahn, Fähre, Seilbahn): Haltestellen-Schild an beiden Stationen
+    for (const i of def.teleport.fields) {
+      const pt = def.pos[i];
       const inner = pt.x < 240 ? 1 : -1;
       const sign = this.add.container(pt.x + inner * 20, pt.y - 6).setDepth(pt.y - 21);
       sign.add(this.add.rectangle(0, 4, 2, 14, 0x5e3518));
-      sign.add(this.add.rectangle(0, -6, 18, 11, 0x2f9e8f).setStrokeStyle(1, 0x2d1b12));
-      sign.add(txt(this, 0, -11, '🚂', { size: 8, shadow: false }).setScale(0.75));
+      sign.add(this.add.rectangle(0, -6, 18, 11, sc.stationColor).setStrokeStyle(1, 0x2d1b12));
+      sign.add(txt(this, 0, -11, def.teleport.icon, { size: 8, shadow: false }).setScale(0.75));
     }
-    prop(this, 'tree7', () => O.tree(7), 466, 46);
-    prop(this, 'tree1', () => O.tree(1), 14, 46);
+    this.ambience();
 
     this.bar = this.add.image(0, 0, ensureTex(this, 'cocktail', O.cocktail)).setOrigin(0.5, 1).setDepth(800);
     this.tweens.add({ targets: this.bar, scale: 1.15, duration: 500, yoyo: true, repeat: -1 });
@@ -249,10 +239,14 @@ export class BoardScene extends Phaser.Scene {
     this.tickBudget(b);
     this.directCamera(b);
     this.blitzShow.tick(b.sub === 'moving' ? (b.blitz ?? null) : null);
-    // Item-Symbole laufen mit den Figuren mit
+    // Item- und Nebel-Symbole laufen mit den Figuren mit
     for (const [id, icon] of this.itemIcons) {
       const t = this.tokens.get(id);
       if (t) icon.setPosition(t.x + 9, t.y - 30).setDepth(t.depth + 1);
+    }
+    for (const [id, icon] of this.fogIcons) {
+      const t = this.tokens.get(id);
+      if (t) icon.setPosition(t.x - 9, t.y - 30).setDepth(t.depth + 1);
     }
     if (b.sub !== 'roll') return;
     // Kein Zeitlimit – wie viele schon gewürfelt haben; fehlen nur noch wenige, stehen sie da (📵 = Handy weg, der VIP kann überspringen)
@@ -274,8 +268,9 @@ export class BoardScene extends Phaser.Scene {
     // Multiply-Overlay über der Welt (unter Tafel und HUD): Morgen warm, Mittag neutral, Abend orange, Nacht blau
     this.dayOverlay = this.add.rectangle(0, 0, WORLD.W, WORLD.H, 0xffffff, 1).setOrigin(0).setDepth(850).setBlendMode(Phaser.BlendModes.MULTIPLY);
 
+    const sc = this.sc;
     // Sonne oben rechts – sinkt im Lauf des Abends und wird orange
-    this.sun = this.add.container(438, 12).setDepth(860);
+    this.sun = this.add.container(sc.sunX, 12).setDepth(860);
     const halo = this.add.circle(0, 0, 11, 0xffe680, 0.35).setBlendMode(Phaser.BlendModes.ADD);
     const rays = this.add.graphics();
     rays.fillStyle(0xffd25e, 1);
@@ -295,44 +290,91 @@ export class BoardScene extends Phaser.Scene {
     const crater = this.add.circle(-2, 1, 1.5, 0xd8d2b0);
     this.moon.add([glow, moon, crater]);
 
-    // Nachts: Sterne, leuchtende Fenster und eine Lichterkette über dem Haus
+    // Nachts: Sterne, Lichterketten (Garten: über dem Haus, Hütte: über der Terrasse), leuchtende Fenster und Laternen
     this.nightLayer = this.add.container(0, 0).setDepth(860).setAlpha(0);
-    const starPts = [[8, 6], [22, 30], [50, 8], [436, 34], [472, 6], [428, 6], [56, 30], [470, 26]];
-    for (const [x, y] of starPts) {
+    for (const [x, y] of sc.stars) {
       const s = this.add.rectangle(x, y, 1, 1, 0xffffff);
       this.nightLayer.add(s);
       this.tweens.add({ targets: s, alpha: 0.3, duration: 600 + ((x * 7) % 900), yoyo: true, repeat: -1 });
     }
-    const x0 = 64, x1 = 176, y0 = 106, sag = 12;
-    const line = this.add.graphics();
-    line.lineStyle(1, 0x2d1b12, 0.8);
-    line.beginPath();
-    for (let x = x0; x <= x1; x += 4) {
-      const k = (x - x0) / (x1 - x0);
-      const y = y0 + Math.sin(k * Math.PI) * sag;
-      if (x === x0) line.moveTo(x, y);
-      else line.lineTo(x, y);
+    for (const { x0, x1, y0, sag } of sc.lights) {
+      const line = this.add.graphics();
+      line.lineStyle(1, 0x2d1b12, 0.8);
+      line.beginPath();
+      for (let x = x0; x <= x1; x += 4) {
+        const k = (x - x0) / (x1 - x0);
+        const y = y0 + Math.sin(k * Math.PI) * sag;
+        if (x === x0) line.moveTo(x, y);
+        else line.lineTo(x, y);
+      }
+      line.strokePath();
+      this.nightLayer.add(line);
+      let n = 0;
+      for (let x = x0 + 6; x < x1 - 2; x += 9, n++) {
+        const k = (x - x0) / (x1 - x0);
+        const y = y0 + Math.sin(k * Math.PI) * sag + 2;
+        const col = BULB_COLORS[n % BULB_COLORS.length];
+        const g = this.add.circle(x, y, 4, col, 0.35).setBlendMode(Phaser.BlendModes.ADD);
+        const bulb = this.add.rectangle(x, y, 2, 3, col);
+        this.nightLayer.add([g, bulb]);
+        this.tweens.add({ targets: g, alpha: 0.12, duration: 500 + (n % 3) * 220, yoyo: true, repeat: -1, delay: n * 90 });
+      }
     }
-    line.strokePath();
-    this.nightLayer.add(line);
-    let n = 0;
-    for (let x = x0 + 6; x < x1 - 2; x += 9, n++) {
-      const k = (x - x0) / (x1 - x0);
-      const y = y0 + Math.sin(k * Math.PI) * sag + 2;
-      const col = BULB_COLORS[n % BULB_COLORS.length];
-      const g = this.add.circle(x, y, 4, col, 0.35).setBlendMode(Phaser.BlendModes.ADD);
-      const bulb = this.add.rectangle(x, y, 2, 3, col);
-      this.nightLayer.add([g, bulb]);
-      this.tweens.add({ targets: g, alpha: 0.12, duration: 500 + (n % 3) * 220, yoyo: true, repeat: -1, delay: n * 90 });
+    sc.glows.forEach((gl, i) => {
+      const g = this.add.circle(gl.x, gl.y, gl.r, gl.color, 0.3).setBlendMode(Phaser.BlendModes.ADD);
+      const core = this.add.circle(gl.x, gl.y, Math.max(2, gl.r * 0.35), gl.color, 0.45).setBlendMode(Phaser.BlendModes.ADD);
+      this.nightLayer.add([g, core]);
+      this.tweens.add({ targets: g, alpha: 0.16, scale: 0.9, duration: 900 + (i % 4) * 260, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    });
+    // Leuchtturm: Lichtkegel dreht sich übers Meer
+    if (sc.beacon) {
+      const beam = this.add.graphics({ x: sc.beacon.x, y: sc.beacon.y }).setBlendMode(Phaser.BlendModes.ADD);
+      beam.fillStyle(0xfff1b8, 0.15);
+      beam.fillTriangle(0, 0, -120, -11, -120, 11);
+      beam.fillStyle(0xfff1b8, 0.1);
+      beam.fillTriangle(0, 0, 120, -11, 120, 11);
+      this.nightLayer.add(beam);
+      this.tweens.add({ targets: beam, angle: 360, duration: 9000, repeat: -1 });
     }
   }
 
+  /** Bewegte Kulisse: Rauch aus dem Kamin (Hütte), Fähre und Gondel schaukeln leicht */
+  private ambience() {
+    const sc = this.sc;
+    if (sc.smoke) {
+      const puff = () => {
+        const c = this.add.circle(sc.smoke!.x + Phaser.Math.Between(-1, 1), sc.smoke!.y, Phaser.Math.Between(2, 3), 0xe8ecf0, 0.75).setDepth(870);
+        this.tweens.add({ targets: c, y: c.y - 26, x: c.x + Phaser.Math.Between(4, 12), scale: 2.4, alpha: 0, duration: 2600, ease: 'Sine.out', onComplete: () => c.destroy() });
+      };
+      this.time.addEvent({ delay: 520, loop: true, callback: puff });
+    }
+    for (const key of BOBBING) this.bob(key);
+  }
+
+  /** Boot schaukelt (neu ansetzen, wenn es woanders angelegt hat) */
+  private bob(key: string) {
+    const img = this.props.get(key);
+    if (!img || !BOBBING.includes(key)) return;
+    this.tweens.killTweensOf(img);
+    this.tweens.add({ targets: img, y: img.y + 1, duration: 1300 + key.length * 90, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+  }
+
   private applyDaytime(t: number) {
+    if (this.sc.night) {
+      // Hafenstadt bei Nacht: Mond und Lichter immer an, zum Finale hin noch etwas dunkler
+      const k = Phaser.Math.Clamp((t - 0.5) / 0.5, 0, 1);
+      const c = Phaser.Display.Color.Interpolate.ColorWithColor(Phaser.Display.Color.ValueToColor(0xffffff), Phaser.Display.Color.ValueToColor(0xc4cbec), 100, k * 100);
+      this.dayOverlay.setFillStyle(Phaser.Display.Color.GetColor(c.r, c.g, c.b), 1);
+      this.sun.setAlpha(0);
+      this.moon.setAlpha(1);
+      this.nightLayer.setAlpha(1);
+      return;
+    }
     const c = dayColor(t);
     this.dayOverlay.setFillStyle(c.color, 1);
     // Sonne sinkt von oben (Mittag) Richtung Horizont und wird rot; nachts weg
     const sunUp = t < 0.35 ? 0.6 + t : 1 - (t - 0.35) * 1.4;
-    this.sun.setPosition(438, 30 - sunUp * 20);
+    this.sun.setPosition(this.sc.sunX, 30 - sunUp * 20);
     this.sun.setAlpha(Phaser.Math.Clamp((0.92 - t) / 0.08, 0, 1));
     const disc = this.sun.getData('disc') as Phaser.GameObjects.Arc;
     const sc = Phaser.Display.Color.Interpolate.ColorWithColor(
@@ -364,7 +406,7 @@ export class BoardScene extends Phaser.Scene {
   }
 
   private posFor(field: number, id: string, order: string[]): Point {
-    const p = FIELD_POS[field];
+    const p = this.def.pos[field] ?? this.def.pos[this.def.start];
     const o = this.tokenOffset(id, order);
     return { x: p.x + o.x, y: p.y + 4 + o.y };
   }
@@ -372,6 +414,8 @@ export class BoardScene extends Phaser.Scene {
   private render(s: GameState) {
     const b = s.board;
     if (!b) return;
+    // Neue Party auf einem anderen Brett, während die Szene noch lief → Kulisse neu aufbauen
+    if (b.board && b.board !== this.def.id) return void this.scene.restart();
 
     for (const id of b.order) {
       const p = playerById(id);
@@ -402,7 +446,7 @@ export class BoardScene extends Phaser.Scene {
       this.animateRoll(b);
     }
 
-    const bp = FIELD_POS[b.barField];
+    const bp = this.def.pos[b.barField] ?? this.def.pos[this.def.start];
     this.bar.setPosition(bp.x, bp.y - 4).setDepth(bp.y + 30);
 
     this.roundText.setText(`Runde ${Math.min(b.round, b.maxRounds)}/${b.maxRounds}${b.double && b.sub !== 'bonus' ? '  x2' : ''}`);
@@ -539,15 +583,57 @@ export class BoardScene extends Phaser.Scene {
         break;
       }
       case 'bahn':
-        sfx('whistle', { vol: 0.6 });
+        if (this.sc.ride === 'boat') sfx('horn', { vol: 0.45, pitch: 1.6 });
+        else if (this.sc.ride === 'rope') sfx('powerup', { vol: 0.45, pitch: 0.7 });
+        else sfx('whistle', { vol: 0.6 });
         announce('bahn', nm(f.ids[0]));
         break;
+      case 'horn': {
+        // Nebelhorn: alle anderen rutschen ein Feld zurück – kurz die Übersicht
+        this.camWideUntil = performance.now() + SHIFT_MS + 700;
+        sfx('horn', { vol: 0.8 });
+        this.juice.shake(1);
+        for (const id of f.ids) {
+          const t = tok(id);
+          if (t) this.juice.float(t.x, t.y - 44, '📯 −1', 'info');
+        }
+        announce('horn', nm(f.by));
+        break;
+      }
+      case 'gull': {
+        const t = tok(f.ids[0]);
+        if (t) this.gullSnatch(t);
+        chatter('gull', nm(f.ids[0]), '', 1);
+        break;
+      }
+      case 'rock': {
+        const t = tok(f.ids[0]);
+        if (t) {
+          sfx('crack', { x: t.x });
+          this.time.delayedCall(140, () => sfx('bonk', { x: t.x, pitch: 0.6 }));
+          this.juice.shake(2);
+          for (let k = 0; k < 4; k++) this.time.delayedCall(k * 70, () => this.juice.burst(t.x + Phaser.Math.Between(-10, 10), t.y - 30, 'sand', 5));
+          this.juice.float(t.x, t.y - 44, `🪨 −${f.n ?? 2}`, 'dmg');
+        }
+        announce('rock', nm(f.ids[0]));
+        break;
+      }
+      case 'fog': {
+        const t = tok(f.ids[0]);
+        if (t) {
+          for (let k = 0; k < 5; k++) this.time.delayedCall(k * 90, () => this.juice.burst(t.x + Phaser.Math.Between(-14, 14), t.y - 16, 'smoke', 4));
+          this.juice.float(t.x, t.y - 44, '🌫️ 1–3', 'info');
+        }
+        sfx('whoosh', { vol: 0.5, pitch: 0.6 });
+        chatter('fog', nm(f.ids[0]), '', 1);
+        break;
+      }
       case 'cheer':
         for (const id of f.ids) this.cheer(id);
         break;
       case 'sad':
         for (const id of f.ids) this.sad(id);
-        if (f.ids.length === 1 && b.sub === 'moving' && b.order[b.turnIdx] === f.ids[0] && FIELD_TYPES[b.pos[f.ids[0]]] === 'red') chatter('red', nm(f.ids[0]), '', 0.5);
+        if (f.ids.length === 1 && b.sub === 'moving' && b.order[b.turnIdx] === f.ids[0] && this.def.types[b.pos[f.ids[0]]] === 'red') chatter('red', nm(f.ids[0]), '', 0.5);
         break;
       case 'doppel': {
         const t = tok(f.ids[0]);
@@ -566,6 +652,21 @@ export class BoardScene extends Phaser.Scene {
         break;
       }
     }
+  }
+
+  /** Möwe stürzt sich auf die Figur und fliegt mit einer Münze davon */
+  private gullSnatch(t: Figure) {
+    const g = txt(this, t.x - 70, t.y - 70, '🐦', { size: 8, shadow: false }).setDepth(2300).setScale(1.2);
+    const coin = this.add.image(t.x, t.y - 20, ensureTex(this, 'coin', O.coinIcon)).setDepth(2299).setAlpha(0);
+    sfx('whoosh', { x: t.x, vol: 0.6 });
+    this.tweens.add({
+      targets: g, x: t.x, y: t.y - 24, duration: 420, ease: 'Quad.in',
+      onComplete: () => {
+        sfx('coin', { x: t.x, pitch: 0.8 });
+        coin.setAlpha(1);
+        this.tweens.add({ targets: [g, coin], x: t.x + 90, y: t.y - 90, duration: 700, ease: 'Quad.out', onComplete: () => (g.destroy(), coin.destroy()) });
+      },
+    });
   }
 
   /** Figur jubelt: Arme hoch, zwei Hüpfer, Funken */
@@ -672,6 +773,14 @@ export class BoardScene extends Phaser.Scene {
     }
     this.prevItems = { ...items };
     this.prevUsing = { ...(b.using ?? {}) };
+    // Nebel (Berghütte): Wolke über der Figur, bis sie gewürfelt hat
+    const fog = new Set(b.fog ?? []);
+    for (const [id, icon] of this.fogIcons) {
+      if (fog.has(id)) continue;
+      icon.destroy();
+      this.fogIcons.delete(id);
+    }
+    for (const id of fog) if (!this.fogIcons.has(id)) this.fogIcons.set(id, txt(this, 0, 0, '🌫️', { size: 8 }).setDepth(2000));
   }
 
   /** Sprechblase über dem Spieler, der gerade am Handy entscheidet (Bar, Laden, Gabelung) */
@@ -689,7 +798,7 @@ export class BoardScene extends Phaser.Scene {
     const bubble = this.add.container(x, y);
     bubble.add(panel(this, -30, -11, 60, 22));
     // Kein Countdown: der Spieler entscheidet in Ruhe
-    this.askText = ink(this, 0, -4, `${ASK_ICON[a.kind]} ?`, { color: RED_INK });
+    this.askText = ink(this, 0, -4, `${a.kind === 'bahn' ? this.def.teleport.icon : ASK_ICON[a.kind]} ?`, { color: RED_INK });
     bubble.add(this.askText);
     bubble.setScale(0.2);
     this.tweens.add({ targets: bubble, scale: 1, duration: 260, ease: 'Back.out' });
@@ -702,10 +811,10 @@ export class BoardScene extends Phaser.Scene {
         : a.kind === 'shop'
           ? `${name} am Kiosk.`
           : a.kind === 'bahn'
-            ? `${name}: Gartenbahn fahren?`
+            ? `${name}: ${this.def.teleport.name} fahren?`
             : a.kind === 'showdown'
               ? `${name}: Wen forderst du heraus?`
-              : `${name}: Abkürzung oder langer Weg?`,
+              : `${name}: ${this.def.fork.question}`,
     );
   }
 
@@ -894,7 +1003,8 @@ export class BoardScene extends Phaser.Scene {
     const cols = sorted.length > 6 ? 2 : 1;
     const perCol = Math.ceil(sorted.length / cols);
     const colW = cols === 2 ? 128 : 200;
-    const x = cols === 2 ? 168 : 214, y = 92, w = cols === 2 ? colW * 2 + 4 : 200;
+    const panelAt = this.def.panel;
+    const x = cols === 2 ? panelAt.x2 : panelAt.x1, y = panelAt.y, w = cols === 2 ? colW * 2 + 4 : 200;
     const coinX = cols === 2 ? 98 : 136, cocktailX = cols === 2 ? 116 : 172;
     const h = 26 + perCol * 14;
     this.scoreLayer.add(panel(this, x, y, w, h));
@@ -1355,8 +1465,12 @@ export class BoardScene extends Phaser.Scene {
     });
   }
 
-  /** Gartenbahn: Figur steigt ein (schrumpft), die Lok fährt im Bogen über den Garten, Figur steigt an der anderen Station aus */
+  /**
+   * Teleport: Figur steigt ein (schrumpft), das Fahrzeug fährt zur anderen Station, Figur steigt aus. Gartenbahn: die Lok
+   * fährt im Bogen über den Garten; Fähre: übers Becken von Anleger zu Anleger; Seilbahn: die Gondel am Seil entlang.
+   */
   private rideTrain(id: string, tok: Figure, to: number, b: BoardState) {
+    if (this.sc.ride !== 'arc') return this.rideVehicle(id, tok, to, b);
     const p = this.posFor(to, id, b.order);
     const from = { x: tok.x, y: tok.y };
     const dur = BAHN_MS - 150;
@@ -1382,6 +1496,58 @@ export class BoardScene extends Phaser.Scene {
       onComplete: () => {
         train.destroy();
         if (this.train === train) this.train = null;
+        tok.setPosition(p.x, p.y).setData('goal', `${p.x},${p.y}`);
+        this.tweens.add({ targets: tok, scale: 1, alpha: 1, duration: 220, ease: 'Back.Out' });
+        this.juice.burst(p.x, p.y, 'puff', 8);
+        sfx('bonk', { x: p.x, vol: 0.6 });
+        this.animating.delete(id);
+      },
+    });
+  }
+
+  /**
+   * Fähre/Gondel: das geparkte Fahrzeug (Requisite) kommt zur Station der Figur, nimmt sie mit und bleibt an der
+   * Zielstation stehen. Fähre gerade übers Wasser mit leichtem Schaukeln, Gondel am Seil mit kleinem Durchhang.
+   */
+  private rideVehicle(id: string, tok: Figure, to: number, b: BoardState) {
+    const sc = this.sc;
+    const fromField = b.pos[id];
+    const anchor = (f: number) => sc.anchors?.[f] ?? this.def.pos[f];
+    const A = anchor(fromField), Z = anchor(to);
+    const p = this.posFor(to, id, b.order);
+    const boat = sc.ride === 'boat';
+    const key = boat ? 'hafen_ferry' : 'berg_gondola';
+    const parked = this.props.get(key);
+    // Requisite: Ursprung unten Mitte – Fähre liegt 8 px unter dem Anleger, die Gondel hängt mit dem Laufwerk am Seil
+    const dy = boat ? 8 : 22;
+    if (parked) this.tweens.killTweensOf(parked);
+    parked?.setVisible(false);
+    this.train?.destroy();
+    const v = this.add.image(A.x, A.y + dy, ensureTex(this, key, sc.vehicle!)).setOrigin(0.5, 1).setDepth(2200);
+    v.setFlipX(boat ? Z.y < A.y : false);
+    this.train = v;
+    this.tweens.add({ targets: tok, scale: 0.2, alpha: 0, x: A.x, y: A.y, duration: 220 });
+    sfx(boat ? 'splash' : 'whoosh', { x: A.x, vol: 0.5 });
+    const dur = BAHN_MS - 150;
+    const o = { k: 0 };
+    this.tweens.add({
+      targets: o,
+      k: 1,
+      delay: 200,
+      duration: dur - 200,
+      ease: 'Sine.inOut',
+      onUpdate: () => {
+        const x = A.x + (Z.x - A.x) * o.k;
+        const y = A.y + (Z.y - A.y) * o.k + (boat ? Math.sin(o.k * Math.PI * 6) * 1.2 : Math.sin(o.k * Math.PI) * 3);
+        v.setPosition(x, y + dy);
+        if (boat && Math.random() < 0.35) this.juice.burst(x + Phaser.Math.Between(-12, 12), y + dy - 2, 'foam', 1);
+      },
+      onComplete: () => {
+        v.destroy();
+        if (this.train === v) this.train = null;
+        parked?.setPosition(Z.x, Z.y + dy).setVisible(true);
+        parkedAt.set(key, { x: Z.x, y: Z.y + dy });
+        this.bob(key);
         tok.setPosition(p.x, p.y).setData('goal', `${p.x},${p.y}`);
         this.tweens.add({ targets: tok, scale: 1, alpha: 1, duration: 220, ease: 'Back.Out' });
         this.juice.burst(p.x, p.y, 'puff', 8);

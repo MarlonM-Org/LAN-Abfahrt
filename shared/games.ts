@@ -1,4 +1,4 @@
-import type { BlitzKind, FieldType, ItemKind, KurvePower, MiniKind, MiniTeams, Point, Team, TttItemKind, TttRole, TttShopItem } from './types';
+import type { BlitzKind, ItemKind, KurvePower, MiniKind, MiniTeams, Team, TttItemKind, TttRole, TttShopItem } from './types';
 
 export interface MiniInfo {
   title: string;
@@ -369,9 +369,6 @@ export const DATE_KINDS: MiniKind[] = ['descent', 'rhythm', 'wrap', 'stars'];
 
 // ------------------------------------------------------------------ Spielbrett
 
-/** Felder auf dem Rundweg (0–23); dazu kommt die Abkürzung (24–27) – siehe `BOARD_FIELDS` */
-export const BOARD_SIZE = 24;
-
 /**
  * Zeiten auf dem Spielbrett. Alle würfeln gleichzeitig im Würfelfenster (wer nicht würfelt, für den würfelt
  * am Ende der Server), danach laufen die Züge nacheinander im Schnelldurchlauf.
@@ -443,10 +440,8 @@ export const PARTY_ROUND_OPTIONS = [3, 5, 8];
 
 /** Überhol-Bonus: pro Mitspieler, an dem man beim Laufen vorbeizieht, Münzen aus der Bank (höchstens `MAX` pro Zug) */
 export const OVERTAKE = { COINS: 1, MAX: 3 };
-/** Gartenbahn: die beiden Stationen (je eine halbe Runde voneinander entfernt) und der Fahrpreis */
-export const BAHN_FIELDS: [number, number] = [10, 22];
+/** Teleport-Feld (Gartenbahn, Fähre, Seilbahn – Stationen je Brett in `shared/boards.ts`): Fahrpreis */
 export const BAHN_PRICE = 3;
-export const bahnPartner = (i: number) => (i === BAHN_FIELDS[0] ? BAHN_FIELDS[1] : BAHN_FIELDS[0]);
 /** Showdown: Wer verliert und keinen Cocktail hat, zahlt so viele Münzen (soweit vorhanden) an den Sieger */
 export const SHOWDOWN_COINS = 8;
 /** Blitz-Spiel: Münzen für Platz 1/2/3 (ohne Eingabe bzw. mit Fehlstart: nichts) */
@@ -529,8 +524,9 @@ export function boardMinutes(kind: MiniKind, kurzform: boolean): number {
  * Der Planer skaliert sie mit dem gemessenen Tempo der Gruppe.
  */
 export const PARTY_PLAN = {
-  // mit Blitz-Spielen, Showdowns und der Zwischenstand-Zeremonie (Party 3.0, Stufe 3/4)
-  boardMin: (n: number) => 2 + 0.25 * n,
+  // mit Blitz-Spielen, Showdowns und der Zwischenstand-Zeremonie (Party 3.0, Stufe 3/4); `extra` = Zuschlag des Bretts
+  // (`BoardDef.planExtraMin`, z. B. wenn die Gabelung früh im Weg liegt)
+  boardMin: (n: number, extra = 0) => 2 + 0.25 * n + extra,
   AROUND_MIN: 2.5,
   FINALE_MIN: 9,
   // Bonus-Cocktails + Rangliste von hinten
@@ -590,85 +586,8 @@ export const ITEM_MIN_PRICE = Math.min(...ITEM_KINDS.map((k) => ITEM_INFO[k].pri
 /** Der Kiosk hat bei jedem Besuch ein wechselndes Sortiment: so viele bezahlbare Items (zufällig, nach Preis sortiert) */
 export const KIOSK_OFFER = 5;
 
-/**
- * Das Brett: Rundweg am Rand der 480 × 270-Welt (0–23, Start oben links, im Uhrzeigersinn) und eine Abkürzung
- * durch den Garten (24–27): An der Gabelung (Feld 12, unten rechts) führt der lange Weg über die untere Reihe
- * (Bar, Ereignis, Duell, Blitz, zwei rote Felder), die Abkürzung spart drei Felder, hat aber auch ein rotes Feld und keine Bar.
- * Dazu je zwei Blitz-Felder (7, 18), Showdown-Felder (9, 11 – im ersten Umlauf, damit sie auch in der Kurzparty vorkommen) und die Gartenbahn-Stationen (10 ↔ 22, `BAHN_FIELDS`).
- * `next` = mögliche nächste Felder; an der Gabelung [langer Weg, Abkürzung].
- */
-export interface BoardField {
-  x: number;
-  y: number;
-  type: FieldType;
-  next: number[];
-}
-export const FORK_FIELD = 12;
-/** Wo die Abkürzung wieder auf den Rundweg trifft */
-export const MERGE_FIELD = 20;
-export const BOARD_FIELDS: BoardField[] = (() => {
-  const pts: Point[] = [];
-  const left = 36, right = 444, top = 80, bottom = 252;
-  const stepX = (right - left) / 8;
-  const stepY = (bottom - top) / 4;
-  for (let i = 0; i <= 8; i++) pts.push({ x: left + i * stepX, y: top });
-  for (let i = 1; i <= 3; i++) pts.push({ x: right, y: top + i * stepY });
-  for (let i = 0; i <= 8; i++) pts.push({ x: right - i * stepX, y: bottom });
-  for (let i = 1; i <= 3; i++) pts.push({ x: left, y: bottom - i * stepY });
-  // Abkürzung durch den Garten
-  pts.push({ x: 392, y: 222 }, { x: 300, y: 220 }, { x: 208, y: 220 }, { x: 116, y: 222 });
-  const types: Record<number, FieldType> = {
-    0: 'start', 2: 'shop', 3: 'event', 4: 'red', 6: 'duel', 7: 'blitz', 9: 'showdown', 10: 'bahn', 11: 'showdown',
-    14: 'red', 15: 'event', 17: 'duel', 18: 'blitz', 19: 'red', 21: 'event', 22: 'bahn', 25: 'red',
-  };
-  return pts.map((p, i) => {
-    let next: number[];
-    if (i === FORK_FIELD) next = [i + 1, BOARD_SIZE];
-    else if (i < BOARD_SIZE) next = [(i + 1) % BOARD_SIZE];
-    else if (i === pts.length - 1) next = [MERGE_FIELD];
-    else next = [i + 1];
-    return { x: p.x, y: p.y, type: types[i] ?? 'blue', next };
-  });
-})();
-/** Feldpositionen (für den TV) */
-export const FIELD_POS: Point[] = BOARD_FIELDS.map((f) => ({ x: f.x, y: f.y }));
-export const FIELD_TYPES: FieldType[] = BOARD_FIELDS.map((f) => f.type);
-/** Die Felder der Abkürzung (ohne Gabelung und Einmündung) */
-export const SHORTCUT_FIELDS = BOARD_FIELDS.map((_, i) => i).filter((i) => i >= BOARD_SIZE);
-/** Die Felder des langen Wegs zwischen Gabelung und Einmündung */
-export const LONG_WAY_FIELDS = BOARD_FIELDS.map((_, i) => i).filter((i) => i > FORK_FIELD && i < MERGE_FIELD);
-/** Wo die Bar stehen darf: blaue Felder des Rundwegs (nie auf der Abkürzung) */
-export const BAR_FIELDS = BOARD_FIELDS.map((f, i) => (f.type === 'blue' && i < BOARD_SIZE ? i : -1)).filter((i) => i >= 0);
-
+/** Münzen auf blauen/roten Feldern (Felder, Wege und Spezialfelder je Brett: `shared/boards.ts`) */
 export const FIELD_COINS = { blue: 3, red: -3 };
-
-/** Vorgänger eines Felds (Windstoß pustet zurück): Rundweg rückwärts, Abkürzung zurück zur Gabelung */
-export function prevField(i: number): number {
-  if (i === BOARD_SIZE) return FORK_FIELD;
-  if (i > BOARD_SIZE) return i - 1;
-  return (i + BOARD_SIZE - 1) % BOARD_SIZE;
-}
-
-/** Kürzester Weg (Felder) von `from` nach `to` vorwärts über den Wege-Graphen (Gabelung: beide Wege) – -1 = unerreichbar */
-export function fieldSteps(from: number, to: number): number {
-  if (from === to) return 0;
-  const seen = new Set([from]);
-  let front = [from];
-  for (let d = 1; d <= BOARD_FIELDS.length; d++) {
-    const nextFront: number[] = [];
-    for (const f of front) {
-      for (const n of BOARD_FIELDS[f]?.next ?? []) {
-        if (n === to) return d;
-        if (!seen.has(n)) {
-          seen.add(n);
-          nextFront.push(n);
-        }
-      }
-    }
-    front = nextFront;
-  }
-  return -1;
-}
 
 /**
  * Team-Minispiele vom Brett (Mario-Party-Prinzip): Steht nach der Würfelrunde mindestens je ein Spieler auf Rot und

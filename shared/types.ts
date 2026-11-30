@@ -2108,7 +2108,10 @@ export interface DateRunState {
 
 // ------------------------------------------------------------------ Spielbrett
 
-/** Felder: dazu `blitz` (Blitz-Spiel für alle), `showdown` (1 gegen 1 um einen Cocktail), `bahn` (Gartenbahn: Teleport zur anderen Station) */
+/**
+ * Felder: dazu `blitz` (Blitz-Spiel für alle), `showdown` (1 gegen 1 um einen Cocktail), `bahn` (Teleport zur anderen
+ * Station – Gartenbahn, Fähre bzw. Seilbahn je nach Brett, siehe `shared/boards.ts`)
+ */
 export type FieldType = 'start' | 'blue' | 'red' | 'event' | 'shop' | 'duel' | 'blitz' | 'showdown' | 'bahn';
 /**
  * Items vom Kiosk (siehe ITEM_INFO): Doppelwürfel, Glückswürfel (1–3), Taxi zur Bar, Windstoß (alle anderen zurück),
@@ -2123,7 +2126,7 @@ export interface BoardRoll {
   path: number[];
   /**
    * roll = Würfel aufpoppen + loslaufen, cont = weiter nach einer Entscheidung (ohne Würfel), taxi = ein großer Hüpfer zur Bar,
-   * bahn = mit der Gartenbahn zur anderen Station
+   * bahn = mit Gartenbahn/Fähre/Seilbahn zur anderen Station
    */
   kind: 'roll' | 'cont' | 'taxi' | 'bahn';
 }
@@ -2140,7 +2143,7 @@ export interface BoardStats {
   bought: number;
 }
 
-/** Offene Entscheidung des laufenden Spielers am Handy (Bar, Kiosk, Abzweigung, Gartenbahn, Showdown-Gegner) */
+/** Offene Entscheidung des laufenden Spielers am Handy (Bar, Kiosk, Abzweigung, Teleport, Showdown-Gegner) */
 export interface BoardAsk {
   seq: number;
   playerId: string;
@@ -2215,11 +2218,13 @@ export interface BoardRanking {
 /**
  * Kurze Effekte fürs TV (Animationen, Jubeln/Trauern): laufende Nummer, der TV spielt jede einmal ab.
  * overtake = `by` zieht an `ids` vorbei (+Münzen), wind = Windstoß von `by` schiebt `ids` zurück, swap = Tauschring,
- * bahn = Gartenbahn-Fahrt, cheer/sad = Figuren jubeln/trauern, doppel = Doppelcocktail wirkt, shield = Schild hält
+ * bahn = Teleport-Fahrt, cheer/sad = Figuren jubeln/trauern, doppel = Doppelcocktail wirkt, shield = Schild hält.
+ * Ereignisse der Bretter: horn = Nebelhorn (`ids` 1 Feld zurück), gull = Möwe klaut, rock = Steinschlag (`n` Felder
+ * zurück), fog = Nebel (nächster Wurf nur 1–3)
  */
 export interface BoardFx {
   seq: number;
-  kind: 'overtake' | 'wind' | 'swap' | 'bahn' | 'cheer' | 'sad' | 'doppel' | 'shield';
+  kind: 'overtake' | 'wind' | 'swap' | 'bahn' | 'cheer' | 'sad' | 'doppel' | 'shield' | 'horn' | 'gull' | 'rock' | 'fog';
   ids: string[];
   by?: string;
   /** overtake: Münzen · wind: Felder zurück */
@@ -2290,6 +2295,8 @@ export interface BoardBudget {
 }
 
 export interface BoardState {
+  /** Welches Brett (Themenwelt, `shared/boards.ts`) */
+  board: import('./boards').BoardId;
   round: number;
   maxRounds: number;
   order: string[];
@@ -2318,6 +2325,8 @@ export interface BoardState {
   using: Record<string, ItemKind>;
   /** Tauschring: mit wem getauscht wird */
   swapWith?: Record<string, string>;
+  /** Nebel (Ereignis der Berghütte): der nächste Wurf dieser Spieler geht nur 1–3 */
+  fog?: string[];
   barField: number;
   lastRoll: BoardRoll | null;
   /** Offene Entscheidung am Handy (nur im Schnelldurchlauf) */
@@ -2568,6 +2577,8 @@ export interface GameLive {
   showBoard: boolean;
   /** Lobby: gespeicherte Party (data/party.json), die der VIP fortsetzen kann */
   partyResume?: PartyResumeInfo | null;
+  /** Lobby: Brett-Wahl für die nächste Party (VIP am Handy, Laptop per Zahlentaste) – bleibt den Abend über */
+  partyBoard?: import('./boards').BoardPick;
   /** Zuschauer-Emotes der letzten Sekunden (Ringpuffer, siehe shared/spectator.ts) */
   emotes?: import('./spectator').EmoteEntry[];
   /** Laufendes Turnier (Playlist mit Gesamtwertung) – null, wenn keins läuft */
@@ -2576,6 +2587,8 @@ export interface GameLive {
 
 /** Kurzinfo zur gespeicherten Party für den „Party fortsetzen?“-Knopf */
 export interface PartyResumeInfo {
+  /** Brett der gespeicherten Party (alte Stände ohne Brett = Gartenfest) */
+  board?: import('./boards').BoardId;
   round: number;
   maxRounds: number;
   names: string[];
@@ -2740,6 +2753,8 @@ export interface StartRequest {
   roulette?: boolean;
   /** Party-Modus: gespeicherten Brettstand (data/party.json) fortsetzen */
   resume?: boolean;
+  /** Party-Modus: Brett erzwingen (Bots `--board=`; sonst gilt die Brett-Wahl der Lobby, `GameLive.partyBoard`) */
+  board?: import('./boards').BoardPick;
   version?: string;
 }
 

@@ -5,6 +5,8 @@
  * - Minispiel-Pool: Alle / Action / Kopf & Bauch / Favoriten / Getestete, Spielerzahl, Länge, Auffüllen, Budget-Filter
  * - Spiele-Roulette: Stimmen, umentscheiden, Gleichstand per Los, VIP beendet, Offline blockiert nicht, Entfernte
  *   zählen nicht, kein Roulette im Finale bzw. wenn ausgeschaltet
+ * - Jedes Brett (Gartenfest, Hafenstadt, Berghütte): Kurzparty bleibt im Budget, Brett-Phase je Runde ähnlich lang wie
+ *   auf dem Gartenfest und nicht länger als die Schätzung `PARTY_PLAN.boardMin(n, BoardDef.planExtraMin)`
  * - Kurzformen: das Brett startet sie mit `kurz` (ohne „Lange Spiele“), und die Spiele werden wirklich kürzer
  *   (Wackelturm 90 s, Kofferpacken 60 s, Minigolf 3 Löcher, Sektkorken 1 Durchgang, Waschbär-Bande klein)
  */
@@ -14,6 +16,7 @@ import {
   ROULETTE_OFFERS, TEAM_KINDS, boardMinutes, fitsPlayers, partyPoolKinds,
 } from '../shared/games';
 import { Board, type BoardCtx, type BoardMiniRow, type PartySave } from '../server/board';
+import { BOARDS, BOARD_IDS } from '../shared/boards';
 import {
   type PartySettings, boardCandidates, defaultSettings, miniBudget, parsePartySettings, partyPace, rouletteOffers, tallyVotes,
 } from '../server/partyplan';
@@ -198,6 +201,8 @@ interface Sim {
   done: () => boolean;
   connected: Set<string>;
   gone: Set<string>;
+  /** Zeit in der Brett-Phase nach dem Würfeln (Züge, Entscheidungen, Blitz, Duell) und wie viele Runden */
+  moving: () => { ms: number; rounds: number };
 }
 
 /**
@@ -212,7 +217,10 @@ function startSim(n: number, settings: PartySettings, o: { pace?: number; manual
   const gone = new Set<string>();
   let finished = false;
   const planned = new Set<string>();
-  const sim = { starts: [] as Sim['starts'], done: () => finished, connected, gone } as Sim;
+  let movingSince = 0;
+  let movingMs = 0;
+  let movingRounds = 0;
+  const sim = { starts: [] as Sim['starts'], done: () => finished, connected, gone, moving: () => ({ ms: movingMs, rounds: movingRounds }) } as Sim;
   const once = (key: string, ms: number, fn: () => void) => {
     if (planned.has(key)) return;
     planned.add(key);
@@ -220,6 +228,12 @@ function startSim(n: number, settings: PartySettings, o: { pace?: number; manual
   };
   const drive = () => {
     const b = sim.board.state;
+    if (b.sub === 'moving' && !movingSince) movingSince = Date.now();
+    if (b.sub !== 'moving' && movingSince) {
+      movingMs += Date.now() - movingSince;
+      movingSince = 0;
+      movingRounds++;
+    }
     if (b.sub === 'roll') {
       // Brett-Phase ≈ Schätzwert: das Würfeln dauert fast die ganze Zeit (Züge laufen danach im Schnelldurchlauf)
       for (const id of b.order) once(`roll-${b.round}-${id}`, Math.max(1000, (PARTY_PLAN.boardMin(n) * pace - 0.6) * MIN * rnd(0.85, 1)), () => sim.board.roll(id));
@@ -302,6 +316,37 @@ const kurzparty = (o: Partial<PartySettings> = {}) => parsePartySettings({ kurzp
   ok(`Nach Plan bleibt jede Kurzparty im Budget (längste ${worst.toFixed(1)} von ${KURZPARTY.BUDGET_MIN} min)`, worst <= KURZPARTY.BUDGET_MIN);
   eq('Pro Party 3 Minispiele (2 + Finale bzw. 3)', starts, 7 * 6 * 3);
   ok('Kurzformen werden mit `kurz` gestartet, alle anderen ohne', kurzOk);
+
+  // Jedes Brett: gleiche Simulation – im Budget, Brett-Phase ähnlich lang wie auf dem Gartenfest, Schätzung passt
+  const per: Record<string, { total: number; moveMin: number; worst: number; fin: boolean }> = {};
+  for (const id of BOARD_IDS) {
+    let total = 0, move = 0, worstB = 0, k = 0, finB = true;
+    for (const n of [2, 4, 6, 8, 12]) {
+      for (let run = 0; run < 6; run++) {
+        const sim = startSim(n, kurzparty({ board: id } as Partial<PartySettings>));
+        const t0 = Date.now();
+        advance(3 * 60 * MIN, sim.done);
+        const t = (Date.now() - t0) / MIN;
+        finB &&= sim.done() && sim.board.state.board === id;
+        total += t;
+        worstB = Math.max(worstB, t);
+        const mv = sim.moving();
+        const perRound = mv.ms / MIN / Math.max(1, mv.rounds);
+        move += perRound;
+        k++;
+      }
+    }
+    per[id] = { total: total / k, moveMin: move / k, worst: worstB, fin: finB };
+  }
+  const g0 = per.garten;
+  for (const id of BOARD_IDS) {
+    const r = per[id];
+    const name = BOARDS[id].name;
+    ok(`${name}: alle Kurzpartys laufen durch und bleiben im Budget (Ø ${r.total.toFixed(1)}, längste ${r.worst.toFixed(1)} von ${KURZPARTY.BUDGET_MIN} min)`, r.fin && r.worst <= KURZPARTY.BUDGET_MIN);
+    ok(`${name}: Züge je Runde Ø ${r.moveMin.toFixed(2)} min (Gartenfest ${g0.moveMin.toFixed(2)}) – ähnlich lang`, r.moveMin <= g0.moveMin * 1.25 + 0.1 && Math.abs(r.total - g0.total) <= 2.5);
+    // Die Schätzung `PARTY_PLAN.boardMin` ist am Gartenfest geeicht – was ein Brett mehr braucht, gehört in `planExtraMin`
+    ok(`${name}: Mehr Zeit als auf dem Gartenfest steckt im Zuschlag der Schätzung (${BOARDS[id].planExtraMin} min)`, r.moveMin - g0.moveMin <= BOARDS[id].planExtraMin + 0.1);
+  }
 
   // Langsame Gruppe: ab „knapp“ nur noch kurze Spiele – und mit Planer kürzer als ohne
   let tightSeen = 0;

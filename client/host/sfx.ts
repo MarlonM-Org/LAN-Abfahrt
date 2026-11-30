@@ -16,7 +16,8 @@ export type SfxName =
   | 'win' | 'lose' | 'error' | 'whoosh' | 'throw' | 'catch' | 'select' | 'goal' | 'strike' | 'pop'
   | 'cheer' | 'countdown' | 'drumroll' | 'fanfare' | 'bonk' | 'shoot' | 'whistle' | 'crack'
   | 'taiko'
-  | 'zisch';
+  | 'zisch'
+  | 'horn';
 
 export const SFX_NAMES: SfxName[] = [
   'hit', 'hitHard', 'boom', 'splash', 'coin', 'jump', 'powerup', 'tick', 'go', 'ko',
@@ -24,6 +25,7 @@ export const SFX_NAMES: SfxName[] = [
   'cheer', 'countdown', 'drumroll', 'fanfare', 'bonk', 'shoot', 'whistle', 'crack',
   'taiko',
   'zisch',
+  'horn',
 ];
 
 export interface SfxOpts {
@@ -338,6 +340,13 @@ const RECIPES: Record<SfxName, (v: Voice) => number> = {
     o.start(t);
     o.stop(t + 0.62);
     return 0.62;
+  },
+  horn: (v) => {
+    // Nebelhorn (Hafenstadt): tiefer, schnarrender Doppelton
+    v.osc('sawtooth', 98, 92, 0, 1.1, 0.12, 'hold', [5, 1.5]);
+    v.osc('square', 147, 140, 0, 1.1, 0.05, 'hold');
+    v.noise(0, 1.1, 0.04, 'lowpass', 400, 300, 1, 0.08);
+    return 1.15;
   },
   crack: (v) => {
     v.noise(0, 0.07, 0.25, 'bandpass', 1800, 900, 3);

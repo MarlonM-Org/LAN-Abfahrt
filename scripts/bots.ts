@@ -8,6 +8,8 @@
  *   npm run bots -- 8 --party --rounds=5 → große Party mit 5 Runden (ohne Zeitbudget)
  *   npm run bots -- 4 --party --pool=action → Minispiel-Pool: alle | action | kopf | favoriten | getestet
  *   npm run bots -- 8 --party --resume   → gespeicherte Party (data/party.json) fortsetzen, z. B. nach Server-Neustart
+ *   npm run bots -- 4 --party --board=hafen → Brett: garten | hafen | berg | zufall (sonst die Brett-Wahl der Lobby;
+ *                                     am Server erzwingt `PARTY_BOARD=<id>` ein Brett für jede Party)
  *   npm run bots -- 4 --game=murder → Bot startet direkt ein Einzelspiel (z. B. flunky, sprint, descent, wrap, nhie, hilo, bomb, kingscup, kurve, arena, bowling, enten, ttt, verstecken, parcours, kart, fangen, geist, grill, boule, sumo, kopfball, kopfkorb, tourist, sprueche, werwolf, wolfrunde, pixel, bogen, darts, golf, autoball, wpistole, zauber, angeln, koffer, suess, spion, umzug, wackel, werwars …, maexchen, skisprung, teppich, kugel, uboot, drache, geheimcode, entschaerfer, blitz)
  *   npm run bots -- 4 --game=kart --nochmal=2 → danach zweimal „Nochmal“ (Leaderboard des Abends zählt weiter)
  *   npm run bots -- 6 --game=kart --kartview=phone → alle fahren „am Handy“, der TV zeigt die Draufsicht mit Regie-Kamera
@@ -29,6 +31,7 @@ const DATE = args.includes('--date');
 const ROUNDS = Number(args.find((a) => a.startsWith('--rounds='))?.slice(9) ?? 3);
 const RESUME = args.includes('--resume');
 const POOL = args.find((a) => a.startsWith('--pool='))?.slice(7);
+const BOARD = args.find((a) => a.startsWith('--board='))?.slice(8);
 const DRINK = args.includes('--drink');
 const KART_VIEW = args.includes('--kartview=phone') ? 'phone' : undefined;
 const TURNIER_ARG = args.find((a) => a === '--turnier' || a.startsWith('--turnier='));
@@ -51,6 +54,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
       nochmal: NOCHMAL,
       rounds: ROUNDS,
       pool: POOL,
+      board: BOARD,
       resume: RESUME,
       kartView: KART_VIEW,
       turnier: TURNIER,
