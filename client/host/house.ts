@@ -345,8 +345,6 @@ export class HouseFx {
     for (let k = 0; k < 3; k++) this.runners.push({ x: wi.x + Math.random() * wi.w, y: wi.y + Math.random() * wi.h, v: 6 + Math.random() * 8 });
     const now = scene.time.now;
     this.nextStrike = now + 5000 + Math.random() * 5000;
-    // Zum Ausprobieren in der Browser-Konsole: __storm.strike()
-    (window as unknown as { __storm?: HouseFx }).__storm = this;
     const tick = (_t: number, dms: number) => this.update(dms);
     scene.events.on(Phaser.Scenes.Events.UPDATE, tick);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
