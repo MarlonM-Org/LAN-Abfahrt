@@ -480,8 +480,8 @@ export const ROOMS = [
   { name: 'Wohnzimmer', task: 'Sofa aufräumen' },
   { name: 'Bad', task: 'Klo putzen' },
   { name: 'Schlafzimmer', task: 'Betten machen' },
-  { name: 'Pool', task: 'Laub fischen' },
-  { name: 'Garten', task: 'Grill sauber machen' },
+  { name: 'Wintergarten', task: 'Pflanzen gießen' },
+  { name: 'Garten', task: 'Rosen schneiden' },
 ];
 
 /**

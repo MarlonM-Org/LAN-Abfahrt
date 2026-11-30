@@ -20,7 +20,7 @@ import { type MiniCtx, type MiniGame, Timers, asRecord, groupByScore, shuffle } 
 const TICK_MS = 50;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** "Ich hab was gesehen ..." – Ortsangabe pro Raum */
-const WHERE = ['in der Küche', 'im Wohnzimmer', 'im Bad', 'im Schlafzimmer', 'am Pool', 'im Garten'];
+const WHERE = ['in der Küche', 'im Wohnzimmer', 'im Bad', 'im Schlafzimmer', 'im Wintergarten', 'im Garten'];
 
 interface P {
   id: string;
@@ -56,8 +56,8 @@ interface Item {
 }
 
 /**
- * Verräter im Ferienhaus – "Trouble in Terrorist Town" in kinderfreundlich:
- * Alle laufen per Joystick durchs Ferienhaus. Ein paar Verräter (geheim) wollen
+ * Verräter in der Villa – "Trouble in Terrorist Town" in kinderfreundlich:
+ * Alle laufen per Joystick durch die Villa (Herrenhaus bei Gewitternacht). Ein paar Verräter (geheim) wollen
  * alle mit Nudelholz, Korkenpistole und Kerzenleuchter ausknocken. Der Detektiv ist bekannt
  * und kann an Ausgeknockten Spuren finden. Mehrere Runden mit neuen Rollen, Punkte pro Runde.
  *
