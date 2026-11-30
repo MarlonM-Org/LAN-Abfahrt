@@ -15,13 +15,15 @@ export type SfxName =
   | 'hit' | 'hitHard' | 'boom' | 'splash' | 'coin' | 'jump' | 'powerup' | 'tick' | 'go' | 'ko'
   | 'win' | 'lose' | 'error' | 'whoosh' | 'throw' | 'catch' | 'select' | 'goal' | 'strike' | 'pop'
   | 'cheer' | 'countdown' | 'drumroll' | 'fanfare' | 'bonk' | 'shoot' | 'whistle' | 'crack'
-  | 'taiko';
+  | 'taiko'
+  | 'zisch';
 
 export const SFX_NAMES: SfxName[] = [
   'hit', 'hitHard', 'boom', 'splash', 'coin', 'jump', 'powerup', 'tick', 'go', 'ko',
   'win', 'lose', 'error', 'whoosh', 'throw', 'catch', 'select', 'goal', 'strike', 'pop',
   'cheer', 'countdown', 'drumroll', 'fanfare', 'bonk', 'shoot', 'whistle', 'crack',
   'taiko',
+  'zisch',
 ];
 
 export interface SfxOpts {
@@ -351,10 +353,18 @@ const RECIPES: Record<SfxName, (v: Voice) => number> = {
     v.noise(0, 0.018, 0.12, 'bandpass', 3200, null, 2);
     return 0.45;
   },
+  /** Zischen (Heiße Kartoffel): Dampf aus der glühenden Knolle – heller Rausch-Hauch mit Knistern */
+  zisch: (v) => {
+    v.noise(0, 0.42, 0.13, 'highpass', 3400, 7000, 0.7, 0.03);
+    v.noise(0.04, 0.05, 0.09, 'bandpass', 2600, null, 4);
+    v.noise(0.17, 0.04, 0.07, 'bandpass', 3300, null, 4);
+    v.noise(0.29, 0.04, 0.06, 'bandpass', 2900, null, 4);
+    return 0.43;
+  },
 };
 
 /** Mindestabstand (s) zwischen zwei gleichen Effekten – bei 12 Spielern sonst Matsch */
-const GAP: Partial<Record<SfxName, number>> = { select: 0.08, tick: 0.025, hit: 0.035, splash: 0.08, boom: 0.06, cheer: 0.6, drumroll: 1, fanfare: 0.8, countdown: 0.3, go: 0.5, crack: 0.05, taiko: 0.12 };
+const GAP: Partial<Record<SfxName, number>> = { select: 0.08, tick: 0.025, hit: 0.035, splash: 0.08, boom: 0.06, cheer: 0.6, drumroll: 1, fanfare: 0.8, countdown: 0.3, go: 0.5, crack: 0.05, taiko: 0.12, zisch: 0.18 };
 const MAX_VOICES = 28;
 const lastAt = new Map<SfxName, number>();
 let voices: number[] = [];

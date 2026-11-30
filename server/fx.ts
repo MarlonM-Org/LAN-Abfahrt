@@ -51,6 +51,8 @@ const TITLES: TitleDef[] = [
   { id: 'selfout', type: 'selfout', title: 'Selbst ist der Mann', icon: '🪂', mode: 'sum', min: 2, text: (n) => `${n}× selbst von der Bühne` },
   { id: 'wins', type: 'win', title: 'Seriensieger', icon: '🏆', mode: 'sum', min: 3, text: (n) => plural(n, 'Spiel gewonnen', 'Spiele gewonnen') },
   { id: 'laterne', type: 'last', title: 'Rote Laterne', icon: '🏮', mode: 'sum', min: 3, text: (n) => `${n}× Letzter` },
+  // Heiße Kartoffel: wer sich am öftesten die Finger verbrannt hat
+  { id: 'kartoffel', type: 'kartoffel', title: 'Verbrannte Finger', icon: '🥔', mode: 'sum', min: 3, text: (n) => `${n}× die Kartoffel gehalten` },
 ];
 const TITLE_MAX = 5;
 const PER_PLAYER_MAX = 2;
