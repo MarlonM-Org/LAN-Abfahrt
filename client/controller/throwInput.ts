@@ -29,6 +29,8 @@ export interface ThrowInputTexts {
   swipe?: (pts: SwipePoint[], padH: number) => ThrowResult;
   /** Skala von `swing` fürs Feedback (Standard: Bowling) */
   scale?: SwingScale;
+  /** Zusatz-Anzeige über dem Schwung-Knopf (nur mit Sensor), z. B. Bowling: Live-Anzeige des Dralls */
+  motionWidget?: HTMLElement;
 }
 
 /** Rückmeldungen für die Feedback-Karte (siehe motionFeedback.ts) */
@@ -37,6 +39,8 @@ export interface ThrowInputHooks {
   onStart?: () => void;
   /** Versuch zählte nicht als Wurf */
   onFail?: (reason: string, info: ThrowInfo) => void;
+  /** Sensor: neuer Messwert, solange der Knopf gehalten wird (alle Werte seit dem Drücken) – z. B. für eine Live-Anzeige */
+  onSample?: (samples: MotionSample[]) => void;
 }
 
 function initialMode(): Mode {
@@ -113,6 +117,7 @@ export function mountThrowInput(
     `);
     area.append(box);
     const btn = q<HTMLButtonElement>(box, '.bw-swing');
+    if (texts.motionWidget) btn.before(texts.motionWidget);
     const hint = q(box, '.bw-hint');
     let samples: MotionSample[] = [];
     let recording = false;
@@ -120,7 +125,10 @@ export function mountThrowInput(
     unsub = onMotion((m) => {
       if (!root.isConnected) return stopMotion();
       if (m.t > 0 && (m.ax || m.ay || m.az || m.rotAlpha || m.rotBeta || m.rotGamma)) gotSample = true;
-      if (recording) samples.push({ ...m });
+      if (recording) {
+        samples.push({ ...m });
+        hooks.onSample?.(samples);
+      }
     });
     // Kommen gar keine Sensordaten (z. B. Laptop), auf Wischen umschalten
     window.setTimeout(() => {
@@ -147,7 +155,7 @@ export function mountThrowInput(
       btn.innerHTML = btnText;
       const r = (texts.swing ?? swingToThrow)(samples);
       const info = motionInfo(samples, texts.scale ?? BOWL_SCALE);
-      if (r.ok) doThrow(r.t, info);
+      if (r.ok) doThrow(r.t, { ...info, ...r.info });
       else {
         hint.textContent = r.reason;
         hooks.onFail?.(r.reason, info);
@@ -203,7 +211,7 @@ export function mountThrowInput(
       ball.style.top = '';
       const r = (texts.swipe ?? swipeToThrow)(pts, pad.clientHeight);
       const info = swipeInfo(pts);
-      if (r.ok) doThrow(r.t, info);
+      if (r.ok) doThrow(r.t, { ...info, ...r.info });
       else {
         text.textContent = r.reason;
         // bloßes Antippen braucht keine Auswertung

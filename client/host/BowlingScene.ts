@@ -3,7 +3,7 @@ import type { BowlingRoll, BowlingState, GameState } from '../../shared/types';
 import { WORLD } from '../../shared/flunky';
 import { BOWL, PIN_POS, scoreFrames } from '../../shared/bowling';
 import { playerColor } from '../../shared/players';
-import { ALLEY, BALL_RETURN_MOUTH, BALL_RETURN_SLOTS, SEG_W, ballReturn, boardCabinet, bowlingBall, bowlingPin, cosmicCarpet, neonFrame, paintAlleyBackdrop, rackBall, retroPlate, scoreRowPix, segText } from '../art/bowling';
+import { ALLEY, BALL_RETURN_MOUTH, BALL_RETURN_SLOTS, type BallPalette, SEG_W, ballPalette, ballReturn, boardCabinet, bowlingBall, bowlingPin, cosmicCarpet, neonFrame, paintAlleyBackdrop, paintRollingBall, rackBall, retroPlate, scoreRowPix, segText, spinArrow } from '../art/bowling';
 import { crown } from '../art/objects';
 import { bus, getState, playerById } from './store';
 import { ensurePortrait } from './textures';
@@ -58,6 +58,19 @@ const hex = (c: string) => parseInt(c.slice(1), 16);
 type WallMap = { s: number; X: (x: number) => number; Y: (h: number) => number };
 
 const MARKS: Record<string, string> = { strike: 'STRIKE!', spare: 'SPARE!', gutter: 'Rinne …', miss: 'Daneben!' };
+
+/** Drall-Farben wie am Handy: ↺ links türkis, ↻ rechts orange */
+const SPIN_LEFT = 0x2fb5a5;
+const SPIN_RIGHT = 0xf08a3a;
+/** Kugel dreht sich sichtbar, aber langsamer als in echt (sonst flimmern die Löcher): Anteil der echten Rollrate */
+const ROLL_VIS = 0.22;
+/** Drall-Drehung um die Laufrichtung bei vollem Drall (rad/s) */
+const SPIN_VIS = 15;
+/** Kugel in der Hand: Fingerlöcher zeigen nach oben zur Kamera */
+const HELD: number[] = (() => {
+  const a = 0.75;
+  return [1, 0, 0, 0, Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a)];
+})();
 const STREAK = ['', '', 'DOPPEL-STRIKE!', 'TRUTHAHN!', 'VIERFACH!', 'FÜNFFACH!'];
 
 interface Playback {
@@ -111,7 +124,18 @@ export class BowlingScene extends Phaser.Scene {
   private hudKey = '';
   private boardKey = '';
   private ballColor = '';
-  private ballRot = 0;
+  /** Rollende Kugel: eigene Textur, jedes Bild neu gerendert (Fingerlöcher/Streifen drehen sich) */
+  private liveTex!: Phaser.Textures.CanvasTexture;
+  private liveImg!: ImageData;
+  private ballPal: BallPalette | null = null;
+  /** Drehung Kugel → Welt (3 × 3, zeilenweise) */
+  private ballR: number[] = [...HELD];
+  private ballDirty = true;
+  private prevBall: { x: number; y: number } | null = null;
+  /** Abspiel-Position für die Drall-Spur (Keyframe) */
+  private trailFrame = -1;
+  /** kurze Anzeige „↺ LINKSDRALL“ beim Wurf */
+  private spinTag!: Phaser.GameObjects.Container;
   private overShown = false;
 
   constructor() {
@@ -139,6 +163,11 @@ export class BowlingScene extends Phaser.Scene {
     this.hudKey = '';
     this.boardKey = '';
     this.ballColor = '';
+    this.ballPal = null;
+    this.ballR = [...HELD];
+    this.ballDirty = true;
+    this.prevBall = null;
+    this.trailFrame = -1;
     this.camZ = CAM_START;
     this.overShown = false;
 
@@ -149,7 +178,12 @@ export class BowlingScene extends Phaser.Scene {
     const pinKey = ensureTex(this, 'bowlpin', bowlingPin);
     for (let i = 0; i < 10; i++) this.pins.push(this.add.image(0, 0, pinKey).setOrigin(0.5, 1));
     this.ballShadow = this.add.ellipse(0, 0, 10, 3, 0x000000, 0.25);
-    this.ball = this.add.image(0, 0, ensureTex(this, 'bowlball_0', () => bowlingBall(playerColor(0).hex)));
+    // Textur bleibt über Szenen-Neustarts im Texture-Manager liegen
+    const liveKey = 'bowl_live_ball';
+    this.liveTex = this.textures.exists(liveKey) ? (this.textures.get(liveKey) as Phaser.Textures.CanvasTexture) : this.textures.createCanvas(liveKey, 16, 16)!;
+    this.liveImg = this.liveTex.context.createImageData(16, 16);
+    this.ballPal = ballPalette(playerColor(0).hex);
+    this.ball = this.add.image(0, 0, liveKey);
     this.sign = txt(this, 0, 0, 'BAHN 1', { color: GOLD }).setOrigin(0.5, 0.5);
 
     // Anzeigetafel + HUD
@@ -164,13 +198,15 @@ export class BowlingScene extends Phaser.Scene {
     this.banner = txt(this, CX, 168, '', { size: 24, color: GOLD }).setDepth(20010);
     this.bannerSub = txt(this, CX, 198, '', { size: 8, color: LIGHT }).setDepth(20010);
     this.intro = this.add.container(0, 0).setDepth(20005);
+    // zwischen Pins und Kugel (die Kamera hält die Kugel beim Rollen bei y ≈ 150)
+    this.spinTag = this.add.container(CX, 104).setDepth(20008).setVisible(false);
 
     // Halle: Schild an der Maskierung als Neon, Nachbarbahnen mit Pins, Kugelrückgabe
     this.sign.setColor(ALLEY.neonPinkCore).setShadow(0, 0, ALLEY.neonPink, 3, false, true).setResolution(4);
     this.banner.setShadow(2, 2, '#b0306a', 0, false, true);
     // Spiegelungen auf der frisch geölten Bahn (unter Pins und Kugel)
     for (let i = 0; i < 10; i++) this.pinRefl.push(this.add.image(0, 0, pinKey).setOrigin(0.5, 0).setFlipY(true).setAlpha(0.18));
-    this.ballRefl = this.add.image(0, 0, 'bowlball_0').setFlipY(true).setAlpha(0.14);
+    this.ballRefl = this.add.image(0, 0, liveKey).setFlipY(true).setAlpha(0.14);
     for (const lane of NEIGHBORS) {
       const img = PIN_POS.map(() => this.add.image(0, 0, pinKey).setOrigin(0.5, 1).setTint(0xe6ddd0));
       this.nPins.push({ lane, img, tilt: img.map(() => 0), dx: img.map(() => 0), downAt: 0, clearAt: 0, resetAt: 0 });
@@ -205,6 +241,8 @@ export class BowlingScene extends Phaser.Scene {
       this.setBallColor(st.last.playerId);
       this.hideBanner();
       this.sweepTarget = 0;
+      this.prevBall = null;
+      this.showSpin(st.last.spin ?? 0);
     }
     if (st.sub === 'aim' && st.aimSeq !== this.aimSeq) {
       this.aimSeq = st.aimSeq;
@@ -212,6 +250,10 @@ export class BowlingScene extends Phaser.Scene {
       this.hideBanner();
       this.sweepTarget = 0;
       this.setBallColor(st.turn);
+      this.ballR = [...HELD];
+      this.ballDirty = true;
+      this.prevBall = null;
+      this.trailFrame = -1;
     }
     if (st.sub === 'over' && !this.overShown) {
       this.overShown = true;
@@ -232,7 +274,35 @@ export class BowlingScene extends Phaser.Scene {
     const col = pcol(id).hex;
     if (col === this.ballColor) return;
     this.ballColor = col;
-    this.ball.setTexture(ensureTex(this, `bowlball_${col}`, () => bowlingBall(col)));
+    this.ballPal = ballPalette(col);
+    this.ballDirty = true;
+  }
+
+  /** Kurze Anzeige beim Wurf: Drehpfeil + „LINKSDRALL“/„RECHTSDRALL“, darunter die Stärke (1–3 Punkte) */
+  private showSpin(spin: number) {
+    const tag = this.spinTag;
+    this.tweens.killTweensOf(tag);
+    tag.removeAll(true).setVisible(false);
+    const a = Math.abs(spin);
+    if (a < 0.05) return;
+    const left = spin < 0;
+    const col = left ? SPIN_LEFT : SPIN_RIGHT;
+    const hexCol = `#${col.toString(16).padStart(6, '0')}`;
+    const label = txt(this, 0, 0, left ? 'LINKSDRALL' : 'RECHTSDRALL', { size: 16, color: hexCol }).setOrigin(0.5, 0.5).setShadow(2, 2, '#1a0e0a', 0, false, true);
+    const icon = this.add.image(0, 0, ensureTex(this, `bowl_spin_${hexCol}`, () => spinArrow(hexCol))).setScale(2).setFlipX(!left);
+    // Pfeil auf der Seite, in die die Kugel biegt
+    icon.setX(left ? -label.width / 2 - 14 : label.width / 2 + 14);
+    const pips = this.add.graphics();
+    const n = a < 0.35 ? 1 : a < 0.7 ? 2 : 3;
+    for (let k = 0; k < 3; k++) {
+      pips.fillStyle(0x1a0e0a).fillRect(-17 + k * 12, 11, 10, 6);
+      pips.fillStyle(k < n ? col : 0x3a2a24).fillRect(-16 + k * 12, 12, 8, 4);
+    }
+    tag.add([label, icon, pips]).setVisible(true).setAlpha(1).setScale(0.4);
+    this.tweens.add({ targets: tag, scale: 1, duration: 260, ease: 'Back.Out' });
+    this.tweens.add({ targets: tag, alpha: 0, delay: 1700, duration: 400, onComplete: () => tag.setVisible(false) });
+    // Drehpfeil dreht sich in Drallrichtung
+    this.tweens.add({ targets: icon, angle: left ? -360 : 360, duration: 1100, ease: 'Cubic.Out' });
   }
 
   // ---------------------------------------------------------------- Projektion
@@ -325,6 +395,8 @@ export class BowlingScene extends Phaser.Scene {
     } else if (st.sub === 'aim') {
       ballPos = { x: st.aimX * BOWL.START_X, y: 0 };
     }
+    this.trailFrame = tr ? frame : -1;
+    if (this.play && ballPos) this.spinBall(ballPos, this.play.roll.spin ?? 0, delta / 1000);
 
     // Kamera folgt der Kugel
     const target = ballPos && this.play ? Math.max(CAM_START, Math.min(CAM_END, ballPos.y - 260)) : this.play ? this.camZ : CAM_START;
@@ -337,6 +409,38 @@ export class BowlingScene extends Phaser.Scene {
     this.drawSweep(time, delta);
     this.drawReturn(time, st);
     this.drawRack(st, frame);
+  }
+
+  /**
+   * Kugel weiterdrehen: Vorwärtsrollen (um die Querachse) nach dem echten Tempo aus der Aufzeichnung, dazu der Drall
+   * um die Laufrichtung. Erst rutscht die Kugel mit viel Drall und wenig Rollen, dann geht der Drall ins Rollen über.
+   */
+  private spinBall(pos: { x: number; y: number }, spin: number, dt: number) {
+    const prev = this.prevBall;
+    this.prevBall = { ...pos };
+    if (!prev || dt <= 0 || dt > 0.2) return;
+    const v = Math.hypot(pos.x - prev.x, pos.y - prev.y) / dt;
+    if (v < 1) return;
+    const k = Math.max(0, Math.min(1, pos.y / BOWL.HOOK_FULL));
+    const roll = (v / BOWL.BALL_R) * ROLL_VIS * (0.35 + 0.65 * k);
+    const side = spin * SPIN_VIS * (1 - 0.55 * k) * Math.min(1, v / 300);
+    // Rollen nach vorn = Drehung um −x, Rechtsdrall = im Uhrzeigersinn von hinten gesehen = um +y
+    const wx = -roll * dt;
+    const wy = side * dt;
+    const ang = Math.hypot(wx, wy);
+    if (ang < 1e-6) return;
+    const ax = wx / ang;
+    const ay = wy / ang;
+    const c = Math.cos(ang);
+    const s = Math.sin(ang);
+    const t = 1 - c;
+    // Drehmatrix (Rodrigues, Achse in der x-y-Ebene) vor die bisherige Drehung setzen
+    const D = [t * ax * ax + c, t * ax * ay, s * ay, t * ax * ay, t * ay * ay + c, -s * ax, -s * ay, s * ax, c];
+    const R = this.ballR;
+    const out = new Array<number>(9);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) out[i * 3 + j] = D[i * 3] * R[j] + D[i * 3 + 1] * R[3 + j] + D[i * 3 + 2] * R[6 + j];
+    this.ballR = out;
+    this.ballDirty = true;
   }
 
   private sampleBall(arr: number[], f: number) {
@@ -391,6 +495,7 @@ export class BowlingScene extends Phaser.Scene {
       if (wide) this.line((a + b) / 2, 0, (a + b) / 2, far, 0xff8a3d, 1, 0.8);
     }
     for (const lx of LANES) if (this.inView(lx - CAP, lx + CAP)) this.drawLane(lx, lx === 0);
+    this.drawTrail();
 
     // Kickbacks: Blöcke zwischen den Pindecks – erst die äußeren, dann die inneren (Verdeckung)
     const blocks: [number, number][] = [];
@@ -399,6 +504,37 @@ export class BowlingScene extends Phaser.Scene {
     for (const [a, b] of blocks) if (this.inView(a, b)) this.drawKickback(a, b, far);
 
     this.drawMasking(time);
+  }
+
+  /**
+   * Drall-Spur: Weg der Kugel auf der geölten Bahn bis zur aktuellen Position (türkis = Linksdrall, orange =
+   * Rechtsdrall, hell = gerade) – vorn kräftig, nach hinten verblassend. Bleibt nach dem Wurf bis zum nächsten liegen.
+   */
+  private drawTrail() {
+    const tr = this.play?.roll.track;
+    if (!tr || this.trailFrame < 0) return;
+    const spin = this.play?.roll.spin ?? 0;
+    const col = Math.abs(spin) < 0.05 ? 0xfff3d6 : spin < 0 ? SPIN_LEFT : SPIN_RIGHT;
+    const n = tr.ball.length / 2;
+    const end = tr.gutterAt >= 0 ? Math.min(n - 1, this.trailFrame, tr.gutterAt) : Math.min(n - 1, this.trailFrame);
+    const near = this.camZ + 25;
+    let px = tr.ball[0];
+    let py = tr.ball[1];
+    for (let k = 1; k <= Math.ceil(end); k++) {
+      const cur = k <= end ? { x: tr.ball[k * 2], y: tr.ball[k * 2 + 1] } : this.sampleBall(tr.ball, end);
+      if (cur.y > BOWL.PIN_Y - 25) break;
+      if (cur.y > near) {
+        // Stück vor der Kamera abschneiden
+        const y0 = Math.max(py, near);
+        const x0 = py >= near ? px : px + ((cur.x - px) * (near - py)) / Math.max(1, cur.y - py);
+        const age = (end - k) * BOWL.TRACK_DT;
+        const alpha = 0.22 + 0.6 * Math.max(0, 1 - age / 1.2);
+        const w = 2.6;
+        this.g.fillStyle(col, alpha).fillPoints([this.proj(x0 - w, y0), this.proj(x0 + w, y0), this.proj(cur.x + w, cur.y), this.proj(cur.x - w, cur.y)], true);
+      }
+      px = cur.x;
+      py = cur.y;
+    }
   }
 
   /** Liegt der Streifen x1…x2 irgendwo im Bild? Am Bahnende ist er am schmalsten – liegt er dort draußen, dann ganz. */
@@ -825,12 +961,17 @@ export class BowlingScene extends Phaser.Scene {
     const p = this.proj(pos.x, pos.y, BOWL.BALL_R - sink);
     const f = this.proj(pos.x, pos.y);
     const scale = (2 * BOWL.BALL_R * p.s) / 16;
-    if (this.play) this.ballRot += 0.25;
-    this.ball.setPosition(p.x, p.y).setScale(scale).setRotation(this.ballRot).setDepth(10000 - p.d + 0.5);
+    if (this.ballDirty && this.ballPal) {
+      this.ballDirty = false;
+      paintRollingBall(this.liveImg, this.ballPal, this.ballR);
+      this.liveTex.context.putImageData(this.liveImg, 0, 0);
+      this.liveTex.refresh();
+    }
+    this.ball.setPosition(p.x, p.y).setScale(scale).setDepth(10000 - p.d + 0.5);
     this.ballShadow.setPosition(f.x, f.y).setSize(22 * f.s, 6 * f.s).setDepth(10000 - p.d);
     if (this.ballRefl.visible) {
       const r = this.proj(pos.x, pos.y, -BOWL.BALL_R * 0.6);
-      this.ballRefl.setTexture(this.ball.texture.key).setPosition(r.x, r.y).setScale(scale, scale * 0.6).setRotation(-this.ballRot).setDepth(10000 - p.d - 0.1);
+      this.ballRefl.setPosition(r.x, r.y).setScale(scale, scale * 0.6).setDepth(10000 - p.d - 0.1);
     }
   }
 

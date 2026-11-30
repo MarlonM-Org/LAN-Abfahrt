@@ -40,6 +40,10 @@ export interface ThrowInfo {
   yawDeg: number | null;
   /** Gesamtdauer (Halten bzw. Wischen) in ms */
   durMs: number;
+  /** Bowling-Sensor: Handgelenk-Drehung im Loslass-Fenster (°, + = im Uhrzeigersinn = Rechtsdrall) */
+  twistDeg?: number;
+  /** Bowling-Wischen: Krümmung der Geste (Abweichung/Länge, + = Bogen nach rechts) */
+  curve?: number;
 }
 
 const median = (vals: number[]) => {

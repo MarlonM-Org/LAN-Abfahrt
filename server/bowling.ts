@@ -1,6 +1,6 @@
 import type { BowlingMark, BowlingRoll, BowlingState, BowlingTrack, MiniSnapshot, SkipInfo } from '../shared/types';
 import { possessive } from '../shared/players';
-import { BOWL, PIN_POS, bowlingFrames, framePosition, pinsReset, scoreFrames } from '../shared/bowling';
+import { BOWL, PIN_POS, bowlSpeed, bowlingFrames, framePosition, hookAccel, pinsReset, scoreFrames } from '../shared/bowling';
 import { type MiniCtx, type MiniGame, Timers, asRecord, endsIn, groupByScore, phaseTimer } from './minigame';
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -16,7 +16,7 @@ export interface ThrowInput {
   speed: number;
   /** Richtung −1 (nach links) … 1 (nach rechts) */
   angle: number;
-  /** Effet −1 (Haken nach links) … 1 (Haken nach rechts) */
+  /** Drall −1 (Haken nach links) … 1 (Haken nach rechts) */
   spin: number;
 }
 
@@ -45,16 +45,17 @@ const WALL_X = BOWL.LANE_HALF + BOWL.GUTTER + 6;
  * inkl. Pin-Pin-Stößen, Seitenwänden am Pindeck und Rinne.
  */
 export function simulateThrow(input: ThrowInput, standing: boolean[]): { track: BowlingTrack; down: boolean[] } {
-  const speed = BOWL.SPEED_MIN + clamp(input.speed, 0, 1) * (BOWL.SPEED_MAX - BOWL.SPEED_MIN);
+  const speed = bowlSpeed(input.speed);
   const angle = clamp(input.angle, -1, 1) * BOWL.ANGLE_MAX;
-  const hook = clamp(input.spin, -1, 1) * BOWL.HOOK_MAX;
+  const spin = clamp(input.spin, -1, 1);
   const ball: Body = {
     x: clamp(input.start, -1, 1) * BOWL.START_X,
     y: 0,
     vx: Math.sin(angle) * speed,
     vy: Math.cos(angle) * speed,
     r: BOWL.BALL_R,
-    m: 7,
+    // Drall = Durchschlagskraft: die Kugel wird beim Einschlag weniger abgelenkt
+    m: 7 * (1 + BOWL.SPIN_DRIVE * Math.abs(spin)),
     down: false,
     gone: false,
   };
@@ -83,9 +84,8 @@ export function simulateThrow(input: ThrowInput, standing: boolean[]): { track: 
     // --- Kugel
     if (!ball.gone) {
       if (!gutter) {
-        // Haken: erst rutscht die Kugel, ab der Bahnmitte greift das Effet immer stärker
-        const t = clamp((ball.y - 600) / 900, 0, 1);
-        ball.vx += hook * t * SIM_DT;
+        // Drall: erst rutscht die Kugel, dann biegt sie immer stärker ab – auch noch zwischen den Pins (siehe hookAccel)
+        ball.vx += hookAccel(spin, speed, ball.y) * SIM_DT;
         if (Math.abs(ball.x) > BOWL.LANE_HALF && ball.y < BOWL.PIN_Y - 20) {
           gutter = true;
           gutterAt = k;
@@ -303,7 +303,7 @@ export class BowlingGame implements MiniGame {
     else if (knocked === 0) mark = 'miss';
     this.streak[id] = mark === 'strike' ? this.streak[id] + 1 : 0;
 
-    this.last = { seq: ++this.seq, playerId: id, track, knocked, mark, streak: this.streak[id] };
+    this.last = { seq: ++this.seq, playerId: id, track, knocked, mark, streak: this.streak[id], spin: Math.round(clamp(input.spin, -1, 1) * 100) / 100 };
     this.sub = 'roll';
     const playMs = track.frames * track.dt * 1000;
     this.deadline = Date.now() + playMs + BOWL.RESULT_MS;

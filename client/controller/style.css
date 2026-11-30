@@ -583,6 +583,14 @@ body:has(#app .fl-panel), body:has(#app .fl-msg) {
 .bw-ask { display: flex; flex-direction: column; gap: 12px; flex: 1; justify-content: center; }
 .bw-enable { background: #2fb5a5; padding: 20px 10px; box-shadow: inset 0 4px 0 #6fdccd, inset 0 -6px 0 #1f7f73, 0 3px 0 var(--outline); }
 .bw-hint { color: var(--ink); }
+/* Bowling: Live-Anzeige der Handgelenk-Drehung (Bogen-Pfeil + Mini-Bahn) */
+.tg { display: flex; align-items: center; justify-content: center; gap: 8px; background: rgba(255, 244, 214, 0.7); border: 2px solid var(--paper-dark); border-radius: 6px; padding: 2px 6px; }
+.tg svg { height: 62px; width: auto; flex: 0 0 auto; }
+.tg-label { color: var(--ink); min-width: 9em; text-align: center; }
+.tg-label b { display: block; font-size: 10px; line-height: 1.6; }
+.tg-label small { display: block; font-size: 8px; line-height: 1.5; opacity: 0.8; }
+.tg.live { border-color: #e46e98; }
+.mf:not(.hidden) + .bw-area .tg svg { height: 48px; }
 .big-btn.bw-swing { min-height: 46vh; font-size: 18px; background: #e46e98; box-shadow: inset 0 4px 0 #f59ab9, inset 0 -6px 0 #b0306a, 0 3px 0 var(--outline); }
 .big-btn.bw-swing small { font-size: 10px; }
 .big-btn.bw-swing.holding { background: #f2a33a; transform: translateY(2px); box-shadow: inset 0 4px 0 #ffd27a, inset 0 -6px 0 #c06a1f, 0 1px 0 var(--outline); }

@@ -4,7 +4,7 @@
  * Reine Funktionen ohne DOM.
  */
 import { BOULE } from '../../shared/boule';
-import type { BowlThrow } from './bowlingThrow';
+import { type BowlThrow, CURVE_DEAD, TWIST_DEAD_DEG } from './bowlingThrow';
 import { type Feedback, type FeedbackLine, type ThrowInfo, type Tone, lr, pct, spinText, timingLine, timingTip } from './motionFeedback';
 
 const deg = (v: number) => `${Math.round(Math.abs(v))}°`;
@@ -33,6 +33,27 @@ function strengthTip(info: ThrowInfo, low: boolean, high: boolean, verb: { more:
 /** Empfohlener Tempobereich (Kugel trifft kräftig, Effet hat noch Zeit zu greifen) */
 export const BOWL_GOOD = { lo: 0.55, hi: 0.88 };
 
+/** Bowling-Drall in Worten mit Stärke: „↺ Linksdrall · 45 %“ */
+export function drallText(spin: number): string {
+  const a = Math.abs(spin);
+  if (a < 0.05) return 'keiner';
+  const word = `${a < 0.35 ? 'leichter ' : a < 0.7 ? '' : 'starker '}${spin < 0 ? 'Linksdrall' : 'Rechtsdrall'}`;
+  return `${spin < 0 ? '↺ ' : ''}${word}${spin > 0 ? ' ↻' : ''} · ${pct(a)}`;
+}
+
+/** Zeile: was beim Drall gemessen wurde (Handgelenk-Winkel bzw. Bogen der Wischgeste) */
+function drallSource(info: ThrowInfo): FeedbackLine | null {
+  if (info.source === 'motion' && info.twistDeg !== undefined) {
+    const a = Math.abs(info.twistDeg);
+    return { k: 'Handgelenk', v: a < 3 ? 'nicht gedreht' : `${deg(a)} ${info.twistDeg < 0 ? '↺ gegen' : '↻ im'} Uhrzeigersinn${a <= TWIST_DEAD_DEG ? ' (zu wenig)' : ''}` };
+  }
+  if (info.source === 'swipe' && info.curve !== undefined) {
+    const a = Math.abs(info.curve);
+    return { k: 'Bogen', v: a < 0.02 ? 'gerade' : `${pct(a)} nach ${info.curve < 0 ? 'links' : 'rechts'}${a <= CURVE_DEAD ? ' (zu wenig)' : ''}` };
+  }
+  return null;
+}
+
 export function bowlingFeedback(t: BowlThrow, info: ThrowInfo): Feedback {
   const low = t.speed < BOWL_GOOD.lo;
   const high = t.speed > BOWL_GOOD.hi;
@@ -40,19 +61,26 @@ export function bowlingFeedback(t: BowlThrow, info: ThrowInfo): Feedback {
   const dir = Math.abs(t.angle) < 0.05 ? 'geradeaus' : `${Math.abs(t.angle) < 0.4 ? 'leicht ' : ''}nach ${t.angle < 0 ? 'links' : 'rechts'}`;
   push(lines, turnLine(info));
   lines.push({ k: 'Kugel', v: dir, tone: Math.abs(t.angle) >= 0.4 ? 'warn' : 'ok' });
-  lines.push({ k: 'Effet', v: spinText(t.spin) });
+  push(lines, drallSource(info));
+  lines.push({ k: 'Drall', v: drallText(t.spin) });
   push(lines, timingLine(info));
+  const noSpin = Math.abs(t.spin) < 0.05;
+  const almost = noSpin && info.twistDeg !== undefined && Math.abs(info.twistDeg) > TWIST_DEAD_DEG * 0.6;
   const tip =
     strengthTip(info, low, high, {
       more: 'Zu schwach – schwing den Arm kräftiger durch.',
-      less: 'Sehr hart – etwas lockerer, dann greift das Effet besser.',
+      less: 'Sehr hart – etwas lockerer, dann greift der Drall besser.',
     }) ??
     timingTip(info) ??
     (Math.abs(t.angle) >= 0.4
       ? `Kugel ging ${dir} – ${info.source === 'motion' ? 'Handy beim Schwingen gerader halten' : 'gerader wischen'} oder Startposition anpassen.`
-      : Math.abs(t.spin) < 0.05 && info.source === 'motion'
-        ? 'Guter Wurf! Für einen Haken das Handgelenk beim Loslassen drehen.'
-        : 'Guter Wurf – genau so wiederholen!');
+      : almost
+        ? 'Fast Drall – dreh das Handgelenk beim Loslassen noch etwas weiter.'
+        : noSpin && info.source === 'motion'
+          ? 'Guter Wurf! Für Drall das Handgelenk beim Loslassen drehen: ↺ biegt nach links, ↻ nach rechts.'
+          : noSpin
+            ? 'Guter Wurf! Für Drall im Bogen wischen.'
+            : 'Guter Wurf – mit Drall in die Lücke neben dem Kopfpin gibt’s die meisten Strikes!');
   return {
     title: info.source === 'motion' ? 'Dein Schwung' : 'Dein Wischer',
     info,
