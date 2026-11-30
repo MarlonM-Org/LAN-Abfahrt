@@ -228,6 +228,9 @@ export function defaultSongForScene(scene: string): string {
     // Flohmarkt-Auktion: lockerer Party-Groove auf dem Hinterhof (statt „Vollgas“ als Standard)
     case 'auktion':
       return 'poolparty';
+    // Blitz-Chaos: hektisch und schnell – „Turbo-Runde“ (statt „Vollgas“, das schon viele Szenen haben)
+    case 'blitz':
+      return 'rennen';
     case 'story': case 'stars': case 'rhythm':
       return 'romantic';
     // Stille Post: in Ruhe malen und raten

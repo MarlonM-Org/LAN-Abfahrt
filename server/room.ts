@@ -66,6 +66,7 @@ import { AutoballGame } from './autoball';
 import { KopfballGame } from './kopfball';
 import { UbootGame } from './uboot';
 import { AuktionGame } from './auktion';
+import { BlitzGame } from './blitz';
 import { type MiniCtx, type MiniGame, type MiniResult, PRACTICE_OUT_MS, asRecord, splitTeams } from './minigame';
 import { MurderGame } from './murder';
 import { QuestionStore } from './questions';
@@ -1131,6 +1132,8 @@ export class Room {
         return new UbootGame(ids, ctx);
       case 'auktion':
         return new AuktionGame(ids, ctx);
+      case 'blitz':
+        return new BlitzGame(ids, ctx);
     }
   }
 

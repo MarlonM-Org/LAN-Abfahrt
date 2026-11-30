@@ -67,6 +67,7 @@ import { malerBot } from './malerbot';
 import { kopfBot } from './kopfbot';
 import { ubootBot } from './ubootbot';
 import { auktionBot } from './auktionbot';
+import { blitzBot } from './blitzbot';
 import { type BotSkill, asBotSkill } from '../shared/players';
 
 export interface BotOptions {
@@ -1428,6 +1429,7 @@ export class Bot {
     if (m.kind === 'werwars') werwarsBot(this, m.state, !!me?.isVip);
     if (m.kind === 'maler') malerBot(this, m.state);
     if (m.kind === 'auktion') auktionBot(this, m.state);
+    if (m.kind === 'blitz') blitzBot(this, m.state, this.human.miss);
 
     if (m.kind === 'murder') {
       const ms = m.state;

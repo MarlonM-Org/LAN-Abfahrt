@@ -34,6 +34,7 @@
     "test:parcours": "tsx scripts/test-parcours.ts",
     "test:uboot": "tsx scripts/test-uboot.ts",
     "test:auktion": "tsx scripts/test-auktion.ts",
+    "test:blitz": "tsx scripts/test-blitz.ts",
     "check:texte": "tsx scripts/check-texte.ts"
   },
   "dependencies": {
