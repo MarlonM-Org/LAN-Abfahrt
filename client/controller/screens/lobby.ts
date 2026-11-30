@@ -22,11 +22,11 @@ let partyRoulette = true;
  * und Spiele-Roulette (gelten für jede Party), dann die große Party (5/8 Runden ohne Budget) mit „Lange Spiele“.
  * Favoriten kommen vom Gerät (☆ in der Arcade-Übersicht) und werden beim Start mitgeschickt.
  */
-function partySettings(menu: HTMLElement, gated: { btn: HTMLButtonElement; min: number; max?: number; hint?: string }[]) {
+function partySettings(menu: HTMLElement, gated: { btn: HTMLButtonElement; min: number; max?: number; hint?: string }[], resumable: boolean) {
   const box = el(`<div class="party-set"></div>`).firstElementChild as HTMLElement;
   const start = (extra: Record<string, unknown>) =>
     socket.emit('vip:start', { mode: 'party', pool: partyPool, favorites: loadFavorites(), roulette: partyRoulette, ...extra });
-  const kurz = el(`<button class="btn-primary kurzparty">🎉 Kurzparty · ca. ${KURZPARTY.BUDGET_MIN} min<small>${KURZPARTY.ROUNDS} Runden · kurze Spiele · Zeitbudget am TV</small></button>`).firstElementChild as HTMLButtonElement;
+  const kurz = el(`<button class="${resumable ? '' : 'btn-primary '}kurzparty">🎉 Kurzparty · ca. ${KURZPARTY.BUDGET_MIN} min<small>${KURZPARTY.ROUNDS} Runden · kurze Spiele · Zeitbudget am TV</small></button>`).firstElementChild as HTMLButtonElement;
   kurz.addEventListener('click', () => start({ kurzparty: true }));
   gated.push({ btn: kurz, min: 2 });
   box.append(kurz);
@@ -59,7 +59,7 @@ function partySettings(menu: HTMLElement, gated: { btn: HTMLButtonElement; min: 
   box.append(chips, hint);
 
   // Spiele-Roulette
-  const rlLabel = () => `🎡 Spiele-Roulette: ${partyRoulette ? 'AN – alle stimmen ab' : 'AUS – Zufall'}`;
+  const rlLabel = () => `🎡 Spiele-Roulette: ${partyRoulette ? 'AN' : 'AUS (Zufall)'}`;
   const rl = el(`<button class="small vote-toggle"></button>`).firstElementChild as HTMLButtonElement;
   const rlPaint = () => {
     rl.textContent = rlLabel();
@@ -326,7 +326,7 @@ export function buildLobby(vip: boolean, onEdit: () => void) {
     gated.push({ btn: b, min: 2 });
     singles(DRINK_KINDS);
   } else if (vip) {
-    menu.append(el(`<h2>Party</h2><p>Spielbrett + nach jeder Runde ein Minispiel (vorher stimmt ihr ab), Finale: Mord oder Verräter</p>`));
+    menu.append(el(`<h2>Party</h2><p>Spielbrett + nach jeder Runde ein Minispiel, Finale: Mord oder Verräter</p>`));
     // Gespeicherter Brettstand (data/party.json, z. B. nach einem Server-Neustart) → fortsetzen
     const saved = store.state?.partyResume;
     if (saved) {
@@ -336,7 +336,8 @@ export function buildLobby(vip: boolean, onEdit: () => void) {
       menu.append(b, el(`<p>Mit ${escapeHtml(names)}</p>`));
       gated.push({ btn: b, min: 2 });
     }
-    partySettings(menu, gated);
+    // Gibt es eine gespeicherte Party, ist „fortsetzen“ die Hauptaktion (Styleguide: eine pro Screen)
+    partySettings(menu, gated, !!saved);
     singles(PARTY_KINDS);
   } else {
     const label = mode === 'date' ? 'Story ♥' : mode === 'drink' ? 'Trinkspiel' : mode === 'turnier' ? 'Turnier' : 'Party';

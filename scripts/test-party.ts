@@ -151,6 +151,12 @@ const set = (o: Partial<PartySettings> = {}): PartySettings => ({ ...defaultSett
   ok('Budget 3 min: nur Spiele bis 3 min, eingeschränkt', b3.tight && b3.kinds.length >= 3 && b3.kinds.every((k) => boardMinutes(k, true) <= 3));
   const b0 = boardCandidates({ n: 4, settings: set(), reviewed: [], last: null, maxMin: 0.2 });
   ok('Budget fast weg: die kürzesten (Sektkorken, Kofferpacken, kurze)', b0.tight && b0.kinds.includes('sekt') && b0.kinds.every((k) => boardMinutes(k, true) <= LENGTH_MIN.kurz));
+  const favT = boardCandidates({ n: 4, settings: set({ pool: 'favoriten', favorites: ['turm', 'koffer', 'golf', 'sekt'] }), reviewed: [], last: 'sekt', maxMin: 2 });
+  ok('Knapp + kleiner Pool: Minigolf (3,5 min) fliegt raus, aufgefüllt mit kurzen aus „Alle“', favT.tight && favT.kinds.length >= 3 && !favT.kinds.includes('golf') && favT.kinds.includes('turm') && favT.kinds.includes('koffer') && favT.kinds.every((k) => boardMinutes(k, true) <= 2));
+  const favX = boardCandidates({ n: 4, settings: set({ pool: 'favoriten', favorites: ['turm', 'koffer', 'golf', 'sekt'] }), reviewed: [], last: null, maxMin: -5 });
+  eq('Gar keine Zeit mehr: die kurzen Favoriten zuerst', [...favX.kinds].sort(), ['koffer', 'sekt', 'turm']);
+  const kopfT = boardCandidates({ n: 6, settings: set({ pool: 'kopf' }), reviewed: [], last: null, maxMin: 2 });
+  ok('Knapp + Kopf & Bauch: Zeit geht vor Pool (nur Spiele bis 2 min)', kopfT.tight && kopfT.kinds.length >= 3 && kopfT.kinds.every((k) => boardMinutes(k, true) <= 2));
   const tf = boardCandidates({ n: 4, settings: set(), reviewed: [], last: null, maxMin: 30 });
   eq('Viel Zeit: nicht eingeschränkt', tf.tight, false);
 }
@@ -520,6 +526,8 @@ function miniCtx(kurz: boolean, mode: MiniCtx['mode'] = 'party'): { ctx: MiniCtx
     sk.dispose();
     resetClock();
   }
+  // Feste Themenkarte (die „Flut“ halbiert die Zeit bis zum Hochwasser)
+  process.env.IGEL_THEME = 'mond';
   for (const n of [4, 8]) {
     const pl = Array.from({ length: n }, (_, i) => `i${i}`);
     for (const kurz of [true, false]) {

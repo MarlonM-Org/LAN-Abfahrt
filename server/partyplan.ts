@@ -105,29 +105,32 @@ export interface PoolInput {
 
 /**
  * Kandidaten fürs nächste Minispiel: Pool → passt zur Spielerzahl → Länge (ohne „Lange Spiele“ höchstens mittel,
- * Kurzformen zählen mit ihrer Kurzform-Länge) → nicht das letzte Spiel. Zu wenig im Pool (z. B. 2 Favoriten)? Dann wird
- * aus „Alle“ aufgefüllt, damit das Roulette drei Vorschläge hat. Das Zeitbudget lässt nur, was noch reinpasst –
- * passt nichts mehr, bleiben die kürzesten. `tight` = das Budget hat etwas aussortiert.
+ * Kurzformen zählen mit ihrer Kurzform-Länge) → nicht das letzte Spiel → Zeitbudget (nur, was noch reinpasst).
+ * Bleiben weniger als drei (z. B. 2 Favoriten, oder das Budget ist knapp), wird aus „Alle“ aufgefüllt – mit Spielen, die
+ * ebenfalls ins Budget passen: Die Zeit geht vor den Pool. Passt gar nichts mehr, bleiben die kürzesten (≤ 2 min).
+ * `tight` = das Budget hat etwas aussortiert.
  */
 export function boardCandidates(o: PoolInput): { kinds: MiniKind[]; tight: boolean } {
   const kurzform = !o.settings.longGames;
-  const usable = (k: MiniKind) => fitsPlayers(k, o.n) && (o.settings.longGames || boardMinutes(k, kurzform) <= LENGTH_MIN.mittel) && k !== o.last;
-  const base = partyPoolKinds(o.settings.pool, { kurzform, reviewed: o.reviewed, favorites: o.settings.favorites }).filter(usable);
-  let kinds = base;
-  if (kinds.length < ROULETTE_OFFERS && o.settings.pool !== 'alle') {
-    const more = shuffle(partyPoolKinds('alle', { kurzform }).filter((k) => usable(k) && !kinds.includes(k)));
-    kinds = [...kinds, ...more.slice(0, ROULETTE_OFFERS - kinds.length)];
-  }
-  if (!kinds.length) return { kinds, tight: false };
-  if (!Number.isFinite(o.maxMin)) return { kinds, tight: false };
   const mins = (k: MiniKind) => boardMinutes(k, kurzform);
-  const fit = kinds.filter((k) => mins(k) <= o.maxMin);
-  const tight = fit.length < kinds.length;
-  if (fit.length >= Math.min(ROULETTE_OFFERS, kinds.length)) return { kinds: fit, tight };
-  // Passt (fast) nichts mehr: die kürzesten nehmen (bei gleicher Länge zufällig)
-  const shortest = shuffle(kinds).sort((a, b) => mins(a) - mins(b));
-  const cut = mins(shortest[Math.min(ROULETTE_OFFERS, shortest.length) - 1]);
-  return { kinds: shortest.filter((k) => mins(k) <= Math.max(cut, LENGTH_MIN.kurz)), tight: true };
+  const usable = (k: MiniKind) => fitsPlayers(k, o.n) && (o.settings.longGames || mins(k) <= LENGTH_MIN.mittel) && k !== o.last;
+  const inBudget = (k: MiniKind) => mins(k) <= o.maxMin;
+  const base = partyPoolKinds(o.settings.pool, { kurzform, reviewed: o.reviewed, favorites: o.settings.favorites }).filter(usable);
+  const alle = partyPoolKinds('alle', { kurzform }).filter(usable);
+  /** Erst der Pool, fehlt etwas bis drei, zufällig aus `more` dazu */
+  const fill = (first: MiniKind[], more: MiniKind[]) =>
+    first.length >= ROULETTE_OFFERS ? first : [...first, ...shuffle(more.filter((k) => !first.includes(k))).slice(0, ROULETTE_OFFERS - first.length)];
+  const want = Math.min(ROULETTE_OFFERS, base.length || alle.length);
+  if (!Number.isFinite(o.maxMin)) return { kinds: fill(base, alle), tight: false };
+  const tight = base.some((k) => !inBudget(k)) || (base.length < ROULETTE_OFFERS && alle.some((k) => !inBudget(k)));
+  const kinds = fill(base.filter(inBudget), alle.filter(inBudget));
+  if (kinds.length >= want) return { kinds, tight };
+  // Passt (fast) nichts mehr: kurze Spiele (≤ 2 min) – Pool zuerst; reicht auch das nicht, die kürzesten überhaupt
+  const short = (k: MiniKind) => mins(k) <= LENGTH_MIN.kurz;
+  const quick = fill(base.filter(short), alle.filter(short));
+  if (quick.length >= want) return { kinds: quick, tight: true };
+  const shortest = shuffle([...new Set([...base, ...alle])]).sort((a, b) => mins(a) - mins(b));
+  return { kinds: shortest.slice(0, ROULETTE_OFFERS), tight: shortest.length > 0 };
 }
 
 /** Team-Spiele unter den Kandidaten (gleich große Teams: alle Team-Spiele, ungleiche: nur die mit Handicap) */

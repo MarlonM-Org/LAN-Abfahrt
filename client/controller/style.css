@@ -2361,7 +2361,7 @@ button.fork-btn small { font-size: 7px; opacity: 0.9; }
 .roulette { flex: 1; display: flex; flex-direction: column; gap: 10px; }
 .roulette .rl-title { text-align: center; margin: 4px 0 0; }
 .roulette .rl-sub { text-align: center; line-height: 1.6; margin: 0; }
-.rl-tight, .kurz-line.tight { color: #e86a5c; }
+.rl-tight { color: var(--danger-ink, #8a2419); }
 .rl-list { display: flex; flex-direction: column; gap: 10px; }
 button.rl-opt { position: relative; display: grid; grid-template-columns: 44px 1fr; gap: 4px 10px; align-items: center; text-align: left; padding: 12px 10px; line-height: 1.45; }
 button.rl-opt .rl-icon { font-size: 30px; line-height: 1; text-align: center; }

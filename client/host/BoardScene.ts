@@ -11,7 +11,7 @@ import { paintGrass, paintPath, paintWater } from '../art/ground';
 import { Pix } from '../art/pix';
 import { bus, getState, playerById } from './store';
 import { ensurePortrait, figure } from './textures';
-import { GOLD, GREEN_INK, INK, RED_INK, background, ensureTex, fitText, ink, panel, prop, txt } from './ui';
+import { GOLD, GREEN_INK, INK, RED_INK, background, ensureTex, fitText, ink, panel, prop, tagName, txt } from './ui';
 import { Juice } from './juice';
 import { sfx } from './sfx';
 import { say, spokenName } from './speech';
@@ -85,6 +85,8 @@ export class BoardScene extends Phaser.Scene {
   private budgetFill!: Phaser.GameObjects.Rectangle;
   private budgetBase = { used: -1, at: 0 };
   private budgetKey = '';
+  /** Würfel-Status oben rechts: zuletzt gesetzter Text */
+  private timerKey = '';
   // Spiele-Roulette: drei Karten, Stimmen als Porträts, Rad bis zum Sieger
   private rouletteLayer!: Phaser.GameObjects.Container;
   private rouletteKey = '';
@@ -119,6 +121,7 @@ export class BoardScene extends Phaser.Scene {
     this.dayTween = null;
     this.budgetBase = { used: -1, at: 0 };
     this.budgetKey = '';
+    this.timerKey = '';
     this.rouletteKey = '';
     this.rouletteVotesKey = '';
     this.rouletteCards = [];
@@ -206,9 +209,14 @@ export class BoardScene extends Phaser.Scene {
     // Kein Zeitlimit – wie viele schon gewürfelt haben; fehlen nur noch wenige, stehen sie da (📵 = Handy weg, der VIP kann überspringen)
     const here = b.order.filter((id) => !playerById(id)?.removed);
     const missing = here.filter((id) => !(id in b.rolls));
-    const short = (id: string) => `${playerById(id)?.connected === false ? '📵' : ''}${(playerById(id)?.name ?? '?').slice(0, 8)}`;
+    const short = (id: string) => `${playerById(id)?.connected === false ? '📵' : ''}${tagName(playerById(id)?.name ?? '?').slice(0, 8)}`;
     const names = missing.length && missing.length <= 2 ? ` · ⏳${missing.map(short).join(', ')}` : '';
-    this.timerText.setText(`Würfeln ${here.length - missing.length}/${here.length}${names}`);
+    const text = `Würfeln ${here.length - missing.length}/${here.length}${names}`;
+    // Nur bei Änderung neu setzen – und höchstens so breit wie neben „Runde 2/3 x2“ Platz ist
+    if (text !== this.timerKey) {
+      this.timerKey = text;
+      fitText(this.timerText.setText(text), Math.max(90, 336 - this.roundText.width - 14));
+    }
   }
 
   // ---------------------------------------------------------------- Tageszeit (Overlay, Sonne/Mond, Lichterkette)
@@ -342,7 +350,10 @@ export class BoardScene extends Phaser.Scene {
     this.bar.setPosition(bp.x, bp.y - 4).setDepth(bp.y + 30);
 
     this.roundText.setText(`Runde ${Math.min(b.round, b.maxRounds)}/${b.maxRounds}${b.double && b.sub !== 'bonus' ? '  x2' : ''}`);
-    if (b.sub !== 'roll') this.timerText.setText('');
+    if (b.sub !== 'roll') {
+      this.timerText.setText('');
+      this.timerKey = '';
+    }
     this.msgText.setText(b.message);
 
     const curId = b.order[b.turnIdx];
