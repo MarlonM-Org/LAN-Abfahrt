@@ -5,7 +5,7 @@ import { lightSwitch, roomRect } from '../../shared/house';
 import { WORLD } from '../../shared/flunky';
 import { bananaPeel, candlestick, corkPistol, detectiveHat, dizzy, medkit, silhouette } from '../art/ttt';
 import type { Pix } from '../art/pix';
-import { addHouse } from './house';
+import { FIREPLACE, addHouse, type HouseFx } from './house';
 import { bus, getState, playerById } from './store';
 import { figure, playAvatar } from './textures';
 import { BLUE_INK, Countdown, GOLD, GREEN_INK, INK, NameTags, RED_INK, ensureTex, ink, nameTag, panel, tagName, txt } from './ui';
@@ -67,6 +67,7 @@ export class TttScene extends Phaser.Scene {
   private lastTrap = 0;
   private lastFeed = 0;
   private dark!: Darkness;
+  private house!: HouseFx;
   private switchG!: Phaser.GameObjects.Graphics;
   private darkLabels: Phaser.GameObjects.Text[] = [];
   /** Helligkeit pro Raum (0 = dunkel, 1 = Licht), weich überblendet */
@@ -101,9 +102,8 @@ export class TttScene extends Phaser.Scene {
     this.roomLit = t?.lights ? [...t.lights] : ROOMS.map(() => true);
     this.lightLvl = this.roomLit.map((l) => (l ? 1 : 0));
 
-    addHouse(this, { ySort: true, labelDepth: 5 });
-    // Abendstimmung
-    this.add.rectangle(0, 0, WORLD.W, WORLD.H, 0x1a1840, 0.16).setOrigin(0).setDepth(900);
+    // Herrenhaus bei Gewitternacht: Abendstimmung mit Lichtkreisen, Regen, ab und zu ein Blitz
+    this.house = addHouse(this, { ySort: true, labelDepth: 5, juice: this.juice, fxDepth: 900, night: { color: 0x1a1840, alpha: 0.3 } });
     // Stromausfall: dunkle Räume liegen unter einer Decke, beleuchtete werden herausradiert
     this.dark = new Darkness(this, 950);
     this.switchG = this.add.graphics().setDepth(965);
@@ -270,12 +270,21 @@ export class TttScene extends Phaser.Scene {
     this.roomLit.forEach((on, i) => {
       this.lightLvl[i] += ((on ? 1 : 0) - this.lightLvl[i]) * k;
       const lvl = this.lightLvl[i];
-      if (lvl > 0.01) {
-        const r = roomRect(i);
-        eraser.fillStyle(0xffffff, Math.min(1, lvl)).fillRect(r.x, r.y, r.w, r.h);
-      }
+      this.house.setRoomLight(i, lvl);
+      const r = roomRect(i);
+      if (lvl > 0.01) eraser.fillStyle(0xffffff, Math.min(1, lvl)).fillRect(r.x, r.y, r.w, r.h);
+      // Blitz: dunkle Räume flackern kurz auf (zeigt nur Möbel – wer im Dunkeln ist, bleibt ein Umriss)
+      const fl = this.house.flash * (1 - lvl);
+      if (fl > 0.01) eraser.fillStyle(0xffffff, 0.55 * fl).fillRect(r.x, r.y, r.w, r.h);
       this.darkLabels[i]?.setAlpha(0.6 * (1 - lvl));
     });
+    // Das Kaminfeuer braucht keinen Strom: auch im dunklen Wohnzimmer glimmt es
+    const fireDark = 1 - (this.lightLvl[FIREPLACE.room] ?? 1);
+    if (fireDark > 0.01) {
+      const flick = 0.85 + Math.sin(this.time.now / 70) * 0.08 + Math.sin(this.time.now / 23) * 0.05;
+      eraser.fillStyle(0xffffff, 0.3 * fireDark * flick).fillEllipse(FIREPLACE.x, FIREPLACE.y + 6, 60, 40);
+      eraser.fillStyle(0xffffff, 0.35 * fireDark * flick).fillEllipse(FIREPLACE.x, FIREPLACE.y + 2, 34, 24);
+    }
     this.dark.end();
     // Blinkender Punkt am Schalter dunkler Räume
     this.switchG.setAlpha(0.85 + Math.sin(this.time.now / 180) * 0.15);

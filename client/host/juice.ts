@@ -155,8 +155,11 @@ export class Juice {
     this.scene.cameras.main.shake(ms, k, level >= 2);
   }
 
-  flash(color = 0xffffff, ms = 180) {
-    this.scene.cameras.main.flash(ms, (color >> 16) & 255, (color >> 8) & 255, color & 255, true);
+  /** Bildschirm kurz einfärben; `alpha` < 1 = gedämpft (z. B. Wetterleuchten statt Treffer-Blitz) */
+  flash(color = 0xffffff, ms = 180, alpha = 1) {
+    const cam = this.scene.cameras.main;
+    cam.flashEffect.alpha = alpha;
+    cam.flash(ms, (color >> 16) & 255, (color >> 8) & 255, color & 255, true);
   }
 
   /** Kurzer Zoom-Stoß 1 → 1 + amount → 1 */

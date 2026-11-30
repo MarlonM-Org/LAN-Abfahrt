@@ -1,6 +1,6 @@
 /**
  * Versteckspiel mit Möbeln – gemeinsame Geometrie und Regeln (Server, TV, Handy, Bots).
- * Das Ferienhaus passt komplett auf einen Bildschirm (480 × 270).
+ * Das Landhaus mit Garten passt komplett auf einen Bildschirm (480 × 270).
  */
 
 export const VS = {
@@ -77,6 +77,7 @@ export const WALLS: Rect[] = [
   { x: 301, y: 22, w: 6, h: 123 },
 ];
 
+/** Gartenteich (Hindernis) – heißt noch POOL, Fläche unverändert */
 export const POOL: Rect = { x: 338, y: 152, w: 100, h: 58 };
 
 export const BLOCKERS: Rect[] = [...WALLS, POOL];
@@ -165,7 +166,7 @@ export const PROP_SPOTS: [PropType, number, number, number, boolean][] = [
   ['plant', 290, 206, 0, true],
   ['bench', 248, 240, 2, true],
   ['football', 222, 214, 0, false],
-  // Garten (Pool 338–438 / 152–210, Baum oben links, Grill)
+  // Garten (Teich 338–438 / 152–210, Hochbeet oben links)
   ['gnome', 316, 56, 0, false],
   ['gnome', 404, 120, 1, true],
   ['bench', 352, 140, 0, false],

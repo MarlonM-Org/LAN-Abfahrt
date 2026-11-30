@@ -4,7 +4,7 @@ import { WORLD } from '../../shared/flunky';
 import { POOL, PROPS, SEEKER_CORNER, WALLS, ZONES, pickTarget, propRect } from '../../shared/verstecken';
 import { C } from '../art/palette';
 import * as O from '../art/objects';
-import { paintGrass, paintTiles, paintWater, paintWoodFloor } from '../art/ground';
+import { L, countrySofa, farmBed, farmCounter, farmTable, paintFlagstones, paintFlowerBed, paintGravel, paintMeadow, paintPlanks, paintPond, paintTerracotta, ragRug, raisedBed } from '../art/landhaus';
 import { Pix } from '../art/pix';
 import { hideProp, hidePropKey } from '../art/hideprops';
 import { bus, getState, playerById } from './store';
@@ -14,63 +14,85 @@ import { sfx } from './sfx';
 
 // ------------------------------------------------------------------ Haus malen
 
+/**
+ * Landhaus mit Garten (später Nachmittag, warme Brauntöne): Dielen, Terrakotta-Küche, Blümchentapete,
+ * Natursteinterrasse, Bauerngarten mit Kiesweg und Beeten, Teich auf der Fläche von `POOL` (Hindernis bleibt gleich).
+ */
 function paintHouse(p: Pix) {
-  p.rect(0, 0, WORLD.W, WORLD.H, C.woodDarker);
+  p.rect(0, 0, WORLD.W, WORLD.H, L.beamLo);
   const [wohn, kueche, schlaf, terr, garten] = ZONES;
-  p.clip(wohn.x, wohn.y, wohn.w, wohn.h, () => paintWoodFloor(p, wohn.x, wohn.y, wohn.w, wohn.h, 81));
-  p.clip(kueche.x, kueche.y, kueche.w, kueche.h, () => paintTiles(p, kueche.x, kueche.y, kueche.w + 8, kueche.h + 8, '#ece6d3', '#cfc6ad', 9));
-  p.clip(schlaf.x, schlaf.y, schlaf.w, schlaf.h, () => paintWoodFloor(p, schlaf.x, schlaf.y, schlaf.w, schlaf.h, 82, '#a96a3a'));
-  // Terrasse: helle Holzdielen
-  p.clip(terr.x, terr.y, terr.w, terr.h, () => {
-    for (let x = terr.x; x < terr.x + terr.w; x += 6) {
-      p.rect(x, terr.y, 6, terr.h, (x / 6) % 2 ? '#d9a466' : '#cf9a5c');
-      p.vline(x + 5, terr.y, terr.h, '#a87440');
-    }
-  });
-  paintGrass(p, garten.x, garten.y, garten.w, garten.h, 83);
-  // Pool mit Rand
-  p.rect(POOL.x - 5, POOL.y - 5, POOL.w + 10, POOL.h + 10, C.stoneLight);
-  for (let x = POOL.x - 5; x < POOL.x + POOL.w + 5; x += 7) p.vline(x, POOL.y - 5, 5, '#b9b5ab').vline(x, POOL.y + POOL.h, 5, '#b9b5ab');
-  paintWater(p, POOL.x, POOL.y, POOL.w, POOL.h, 84);
-  p.hline(POOL.x, POOL.y, POOL.w, C.waterDeep).hline(POOL.x, POOL.y + 1, POOL.w, C.waterDark);
-  p.rect(POOL.x + POOL.w - 14, POOL.y - 6, 2, 9, '#d8d2c4').rect(POOL.x + POOL.w - 8, POOL.y - 6, 2, 9, '#d8d2c4');
-  // Teppich (flach, Deko)
-  p.draw(O.rug(56, 30), 70, 92);
+  paintPlanks(p, wohn.x, wohn.y, wohn.w, wohn.h, 81);
+  paintTerracotta(p, kueche.x, kueche.y, kueche.w, kueche.h, 82);
+  paintPlanks(p, schlaf.x, schlaf.y, schlaf.w, schlaf.h, 83, 0.94);
+  paintFlagstones(p, terr.x, terr.y, terr.w, terr.h, 84);
+  paintMeadow(p, garten.x, garten.y, garten.w, garten.h, 85);
+  // Garten: Kieswege von der Terrasse am Teich vorbei und hoch zum Hochbeet, Blumenbeete
+  paintGravel(p, [{ x: 300, y: 238 }, { x: 352, y: 236 }, { x: 420, y: 230 }, { x: 476, y: 226 }], 12, 86);
+  paintGravel(p, [{ x: 322, y: 236 }, { x: 320, y: 150 }, { x: 330, y: 96 }, { x: 352, y: 80 }], 10, 87);
+  paintFlowerBed(p, 324, 31, 88, 8, 88);
+  paintFlowerBed(p, 466, 110, 9, 52, 89);
+  paintFlowerBed(p, 340, 216, 46, 7, 90);
+  paintPond(p, POOL.x, POOL.y, POOL.w, POOL.h, 91);
+  // Flickenteppich (flach, Deko)
+  p.draw(ragRug(56, 30), 70, 92);
+  p.draw(ragRug(30, 16), 214, 110);
   // Wände
   for (const w of WALLS) {
     if (w.h === 12) {
-      // Rückwand mit Tapete
-      p.rect(w.x, w.y, w.w, w.h, '#d9c7a0');
-      for (let x = w.x; x < w.x + w.w; x += 6) p.vline(x, w.y, w.h, '#cbb78e');
-      p.hline(w.x, w.y + w.h - 2, w.w, C.woodDark).hline(w.x, w.y + w.h - 1, w.w, C.woodDarker);
+      // Rückwand: Blümchentapete über Holzvertäfelung
+      p.rect(w.x, w.y, w.w, w.h, L.paper);
+      for (let x = w.x + 1; x < w.x + w.w; x += 6) {
+        p.px(x, w.y + 1, L.paperDot).px(x + 3, w.y + 4, L.paperDot).px(x + 1, w.y + 2, L.paperLeaf).px(x + 4, w.y + 5, L.paperLeaf);
+      }
+      p.rect(w.x, w.y + 7, w.w, 3, L.wainscot);
+      for (let x = w.x; x < w.x + w.w; x += 8) p.vline(x, w.y + 7, 3, L.beamLo);
+      p.hline(w.x, w.y + 7, w.w, L.beamHi);
+      p.hline(w.x, w.y + w.h - 2, w.w, L.beam).hline(w.x, w.y + w.h - 1, w.w, L.beamLo);
     } else if (w.h === 8) {
       // Hecke im Garten
       p.rect(w.x, w.y, w.w, w.h + 2, C.leafDark);
       for (let x = w.x; x < w.x + w.w; x += 5) p.disc(x + 2, w.y + 3, 3, C.leaf).px(x + 1, w.y + 1, C.leafLight);
       p.hline(w.x, w.y + w.h + 1, w.w, C.leafDarker);
     } else {
-      p.rect(w.x, w.y, w.w, w.h, C.woodDark);
-      p.rect(w.x, w.y, w.w, 2, C.woodLight);
+      // Fachwerk-Balken
+      p.rect(w.x, w.y, w.w, w.h, L.beam);
+      p.rect(w.x, w.y, w.w, 2, L.beamHi);
       if (w.w > w.h) p.hline(w.x, w.y + w.h - 1, w.w, C.outline);
       else p.vline(w.x + w.w - 1, w.y, w.h, C.outline);
+      for (let k = (w.w > w.h ? w.x : w.y) + 7; k < (w.w > w.h ? w.x + w.w : w.y + w.h) - 3; k += 14) {
+        if (w.w > w.h) p.px(k, w.y + 3, L.beamLo);
+        else p.px(w.x + 2, k, L.beamLo);
+      }
     }
   }
-  // Fenster in der Rückwand
+  // Türschwellen
+  p.rect(72, 140, 36, 4, L.beamHi).hline(72, 143, 36, L.beamLo);
+  p.rect(174, 70, 4, 34, L.beamHi).vline(177, 70, 34, L.beamLo);
+  p.rect(174, 186, 4, 34, L.beamHi).vline(177, 186, 34, L.beamLo);
+  // Sprossenfenster mit karierten Vorhängen und Blumenkasten
   for (const wx of [100, 270]) {
-    p.rect(wx, 23, 22, 9, C.woodDarker).rect(wx + 1, 24, 20, 7, '#9fd8f5').rect(wx + 1, 24, 20, 3, '#c8ecfb').vline(wx + 11, 24, 7, C.woodDarker);
+    p.rect(wx, 23, 22, 9, L.beamLo).rect(wx + 1, 24, 20, 7, '#a8d8ee').rect(wx + 1, 24, 20, 2, '#d2eef8');
+    p.vline(wx + 11, 24, 7, L.beamLo).hline(wx + 1, 27, 20, L.beamLo);
+    for (const cx of [wx - 3, wx + 22]) {
+      p.rect(cx, 23, 3, 9, '#e8d6b0');
+      for (let y = 23; y < 32; y += 2) p.px(cx + ((y - 23) / 2) % 2, y, '#c9463a').px(cx + 2 - (((y - 23) / 2) % 2), y + 1, '#c9463a');
+    }
+    p.rect(wx - 1, 32, 24, 2, '#8a5a34');
+    for (let x = wx; x < wx + 22; x += 3) p.px(x, 31, x % 2 ? '#e0603f' : '#f2c33a').px(x + 1, 31, '#5f8a2c');
   }
-  // Glastür zur Terrasse andeuten
-  p.rect(222, 140, 36, 2, '#9fd8f5');
+  // Glastür zur Terrasse
+  p.rect(222, 139, 36, 2, '#a8d8ee').hline(222, 141, 36, '#d2eef8');
+  p.vline(240, 139, 3, L.beamLo);
 }
 
 /** Feste Deko (kein Versteck): [Sprite, x (Mitte), y (unten)] */
 const DECOR: [string, () => Pix, number, number][] = [
-  ['sofa', () => O.sofa(), 60, 72],
-  ['counter', O.counter, 70, 162],
-  ['table', O.table, 70, 214],
-  ['bed', () => O.bed(), 212, 68],
-  ['bed2', () => O.bed(C.red), 236, 68],
-  ['grill', O.grill, 352, 72],
+  ['sofa', countrySofa, 60, 72],
+  ['counter', farmCounter, 70, 162],
+  ['table', farmTable, 70, 214],
+  ['bed', () => farmBed('#4f7aa8'), 212, 68],
+  ['bed2', () => farmBed('#b8503e'), 236, 68],
+  ['hochbeet', raisedBed, 352, 72],
   ['bush1', () => O.bush(5), 330, 252],
   ['bush2', () => O.bush(6, true), 432, 100],
 ];
@@ -122,7 +144,7 @@ export class VersteckScene extends Phaser.Scene {
 
     background(this, 'vs_house', WORLD.W, WORLD.H, paintHouse);
     for (const [key, make, x, y] of DECOR) {
-      this.add.image(x, y, ensureTex(this, `vsd_${key}`, make)).setOrigin(0.5, 1).setDepth(y);
+      this.add.image(x, y, ensureTex(this, `vsl_${key}`, make)).setOrigin(0.5, 1).setDepth(y);
     }
     ZONES.forEach((z, i) => {
       const label = txt(this, z.x + 4, i === 0 || i === 2 ? z.y + 3 : i === 4 ? z.y + 12 : z.y + 6, z.name.toUpperCase(), {

@@ -1,7 +1,7 @@
 import { C } from './palette';
 import { Pix } from './pix';
 
-/** Requisiten für "Verräter im Ferienhaus" – alles schön harmlos (Krimi-Dinner statt Poolparty) */
+/** Requisiten für "Verräter in der Villa" – alles schön harmlos (Krimi-Dinner im Herrenhaus) */
 
 /** Korkenpistole (zeigt nach rechts, Korken vorn im Lauf) */
 export function corkPistol(): Pix {
