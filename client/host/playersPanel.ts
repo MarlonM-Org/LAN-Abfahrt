@@ -1,6 +1,7 @@
 /**
  * TV/Laptop: Panel „Spieler“ (Knopf „Spieler (P)“ in der Laptop-Steuerung oben links oder Taste P).
- * Eigener Knopf oben links nur noch als Warnung in der Lobby, wenn jemand offline ist (und die Steuerung gerade zu ist).
+ * Eigener Knopf oben links nur noch als Warnung in der Lobby, wenn jemand offline ist – und nur ohne Laptop-Steuerung
+ * (TV über die LAN-IP); am Laptop zeigt der Knopf „☰ Steuerung“ die Warnung (`hostControls.ts`, `body.hc-on`).
  * Zeigt alle Spieler mit Online/Offline-Status und erlaubt, einzelne oder alle zu entfernen.
  * Eigenständiges DOM (über dem Phaser-Canvas) – der Server nimmt die Befehle nur von
  * Loopback-Verbindungen an (TV-Ansicht direkt am Laptop über http://localhost:…/tv.html).
@@ -22,7 +23,7 @@ export const playersLabel = () => api?.label() ?? { text: 'Spieler (P)', warn: f
 
 const CSS = `
 #pl-toggle { position: fixed; left: 2vh; top: 2vh; z-index: 20; padding: 0.8vh 1.2vh; font: 1.2vh 'Press Start 2P', monospace; color: #a8342a; background: #f7e4b5; border: 0.4vh solid #8d5629; box-shadow: 0 0 0 0.25vh #2d1b12; cursor: pointer; }
-#pl-toggle.away, body:has(#host-ctl.show) #pl-toggle { display: none; }
+#pl-toggle.away, body.hc-on #pl-toggle { display: none; }
 #pl-panel { position: fixed; left: 2vh; top: 2vh; z-index: 21; width: min(62vh, 90vw); max-height: 86vh; overflow: auto; padding: 2vh; font: 1.4vh 'Press Start 2P', monospace; line-height: 1.6; color: #3d2414; background: #f7e4b5; border: 0.5vh solid #8d5629; box-shadow: 0 0 0 0.3vh #2d1b12, 0 1vh 0 rgba(0,0,0,0.3); }
 #pl-panel[hidden] { display: none; }
 #pl-panel h3 { margin: 0 0 1.4vh; font-size: 1.8vh; color: #a8342a; display: flex; justify-content: space-between; align-items: center; }

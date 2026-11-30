@@ -336,16 +336,17 @@ Der Ton läuft nur am Laptop/TV. Drei Quellen (`server/liederton.ts`), alles wei
 
 ## Steuerung am Laptop & Handy kurz weg
 
-**Laptop-Steuerung:** Läuft die TV-Ansicht direkt auf dem Laptop (<http://localhost:3000/tv.html>), erscheint beim Start, bei Mausbewegung und bei Tastendruck **oben links** ein Overlay mit allen Knöpfen und Tasten (verschwindet nach ein paar Sekunden wieder; solange das Spieler-Panel offen ist, bleibt es zu):
+**Laptop-Steuerung:** Läuft die TV-Ansicht direkt auf dem Laptop (<http://localhost:3000/tv.html>), öffnet die **Leertaste** (oder der Knopf **„☰ Steuerung“** oben links – in der Lobby immer da, im Spiel nach einer Mausbewegung) **oben links** ein Overlay mit allen Knöpfen und Tasten; es bleibt offen bis Leertaste, `Esc` oder X. Beim Start und nach Tastenbefehlen erscheint es kurz als Rückmeldung. Ist jemand offline, steht das am Knopf in Rot („☰ Steuerung · 1 offline“). Solange das Spieler-Panel offen ist, bleibt die Steuerung zu:
 
 | Knopf | Taste | Wirkung |
 | --- | --- | --- |
+| Steuerung auf/zu | `Leertaste` | Overlay öffnen bzw. schließen (bleibt offen) |
 | Spiel abbrechen | `Esc` 2× | laufendes Spiel beenden → zurück in die Lobby |
-| Weiter | `Enter` / `Leertaste` | wie „Weiter“ des VIP (Ergebnis, Date-Night-Karte, Stille-Post-Vorführung, Diskussion im Mörderspiel) – läuft gerade eine Wiederholung oder das Best of, wird nur die übersprungen |
+| Weiter | `Enter` | wie „Weiter“ des VIP (Ergebnis, Date-Night-Karte, Stille-Post-Vorführung, Diskussion im Mörderspiel) – läuft gerade eine Wiederholung oder das Best of, wird nur die übersprungen |
 | Best of | `H` | Highlights des Abends: die 5 besten Wiederholungen (Lobby/Ergebnis), `Enter` = nächster Clip, `Esc` = Ende |
 | Bots entfernen | – | alle Bots rauswerfen (nur in der Lobby) |
 | Spiel wählen | `A` | Arcade-Auswahl mit allen Spielen (Icons, Spielerzahl, Stimmen), sortierbar: Getestet zuerst · A–Z · Kategorien, ☆ bzw. `F` = Favorit (steht oben). Klick oder Pfeiltasten + `Enter` startet, `Esc`/`A` schließt; „Zufall“ und „Meiste Stimmen“. Ausgegraut = passt nicht zur Spielerzahl (nur in der Lobby) |
-| Spieler (P) | `P` | Spielerliste mit online/offline, einzelne Spieler oder „Alle entfernen“ (auch während eines Spiels); darunter aufklappbar „Gespeicherte Profile“ mit „Profil löschen“. Ist jemand offline, steht der Knopf rot mit Anzahl da – in der Lobby dann auch ohne Overlay oben links |
+| Spieler (P) | `P` | Spielerliste mit online/offline, einzelne Spieler oder „Alle entfernen“ (auch während eines Spiels); darunter aufklappbar „Gespeicherte Profile“ mit „Profil löschen“. Ist jemand offline, steht der Knopf rot mit Anzahl da |
 | – | `M` | Musik-Menü am TV |
 | Farbsicht (F) | `F` | Farbsicht-Modus für alle weiterschalten: Normal → Deuteranopie → Protanopie → Tritanopie → Hoher Kontrast (siehe unten) |
 
@@ -365,7 +366,7 @@ Zum Testen lassen sich die Zeiten verkürzen: `VIP_GRACE_MS=15000 AUTO_CONTINUE_
 
 ## Highlights & Wiederholungen
 
-Der TV puffert in den Echtzeit-Spielen ohnehin die letzten ~8 s an Server-Ständen (`SnapBuffer`, `client/host/interp.ts`). Daraus spielt `client/host/replay.ts` an **natürlichen Pausen** den entscheidenden Moment nochmal ab – in Zeitlupe mit Tempo-Rampe (zügig hinein, ganz langsam am Moment), Kamera-Zoom auf die Stelle, Kinobalken mit „◀◀ WIEDERHOLUNG“, Titel und Zeile (Overlay-Szene `ReplayScene`) und einer Sprecher-Ansage. Die Szene zeichnet währenddessen einfach aus denselben alten Ständen (inkl. Effekten und Tönen), der Server läuft normal weiter – die Wiederholung passt in die Pause bis zur nächsten Runde; endet das Spiel, wartet nur der TV-Wechsel zum Ergebnis kurz (höchstens 6,5 s, Handys sind schon weiter). Am Laptop überspringt `Enter`/`Leertaste`. Nie in der Aufwärmrunde.
+Der TV puffert in den Echtzeit-Spielen ohnehin die letzten ~8 s an Server-Ständen (`SnapBuffer`, `client/host/interp.ts`). Daraus spielt `client/host/replay.ts` an **natürlichen Pausen** den entscheidenden Moment nochmal ab – in Zeitlupe mit Tempo-Rampe (zügig hinein, ganz langsam am Moment), Kamera-Zoom auf die Stelle, Kinobalken mit „◀◀ WIEDERHOLUNG“, Titel und Zeile (Overlay-Szene `ReplayScene`) und einer Sprecher-Ansage. Die Szene zeichnet währenddessen einfach aus denselben alten Ständen (inkl. Effekten und Tönen), der Server läuft normal weiter – die Wiederholung passt in die Pause bis zur nächsten Runde; endet das Spiel, wartet nur der TV-Wechsel zum Ergebnis kurz (höchstens 6,5 s, Handys sind schon weiter). Am Laptop überspringt `Enter`. Nie in der Aufwärmrunde.
 
 | Spiel | Moment | Wann |
 | --- | --- | --- |
