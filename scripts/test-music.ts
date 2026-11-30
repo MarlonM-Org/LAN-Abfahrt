@@ -30,7 +30,7 @@ const midiHz = (m: number) => 440 * 2 ** ((m - 69) / 12);
 interface Note { step: number; midi: number; len: number }
 
 /** Eine Melodie als Audiosignal: Sinus/Sägezahn mit Vibrato, Ansatz-Hüllkurve, kurzer Lücke zwischen Noten, Rauschen */
-function synthVoice(notes: Note[], bpm: number, sr: number, wave: 'sine' | 'saw', opts: { vibratoCents?: number; noise?: number; gapMs?: number; detuneCents?: number } = {}) {
+function synthVoice(notes: Note[], bpm: number, sr: number, wave: 'sine' | 'saw', opts: { vibratoCents?: number; noise?: number; gapMs?: number; detuneCents?: number; seed?: number } = {}) {
   const stepDur = 60 / bpm / 4;
   const total = Math.max(...notes.map((n) => n.step + n.len)) * stepDur + 0.3;
   const buf = new Float32Array(Math.ceil(total * sr));
@@ -48,7 +48,10 @@ function synthVoice(notes: Note[], bpm: number, sr: number, wave: 'sine' | 'saw'
       buf[i] += 0.3 * env * s;
     }
   }
-  if (noise) for (let i = 0; i < buf.length; i++) buf[i] += noise * (Math.random() * 2 - 1);
+  // Festes Rauschen (Mulberry32 mit Startwert): mit Math.random() lag der Fall „ohne Lücken“ ab und zu eine Note daneben
+  let seed = opts.seed ?? 0x5eed;
+  const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+  if (noise) for (let i = 0; i < buf.length; i++) buf[i] += noise * (rnd() * 2 - 1);
   return buf;
 }
 
