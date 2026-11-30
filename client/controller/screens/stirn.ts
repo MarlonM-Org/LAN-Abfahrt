@@ -7,7 +7,7 @@ import {
 import { type Screen, app, el, escapeHtml, message, nameOf, q, send, socket, store, tapButton, toast } from '../core';
 import { enableMotion, motionSupport } from '../motion';
 import { haptic } from '../haptic';
-import { pluck, unlockAudio } from '../audio';
+import { audio, pluck, unlockAudio } from '../audio';
 
 /**
  * Stirnraten am Handy:
@@ -124,7 +124,7 @@ function buildSetupVip() {
       <div class="st-cats">${STIRN_CATS.map((c) => `<button class="secondary st-cat" data-c="${c.id}">${c.icon} ${escapeHtml(c.name)}</button>`).join('')}</div>
       <div class="st-rounds"><span>Runden je Team</span><button class="secondary small st-minus">−</button><b class="st-rn"></b><button class="secondary small st-plus">+</button></div>
       <p class="st-hint"></p>
-      <button class="st-go">LOS GEHT’S!</button>
+      <button class="btn-primary st-go">LOS GEHT’S!</button>
     </div>
   `);
   app.append(root);
@@ -231,7 +231,7 @@ function buildReady() {
           <button class="secondary st-m" data-m="tilt" ${tiltPossible() ? '' : 'disabled'}>📱 Kippen<small>${tiltNote}</small></button>
           <button class="secondary st-m" data-m="tap">👆 Tippen<small>rechte Hand ${sy('✓')} · linke ${sy('↷')}</small></button>
         </div>
-        <button class="st-go">LOS!</button>
+        <button class="btn-primary st-go">LOS!</button>
       </div>
     </div>
   `);
@@ -317,8 +317,8 @@ function buildFace() {
     sentAt = performance.now();
     send(ok ? 'hit' : 'pass', { turn, w: p.wordNo });
     haptic(ok ? 'win' : 'tap');
-    const ac = unlockAudio();
-    if (ac) {
+    // Ton nur, wenn LOS den Audio-Kontext schon entsperrt hat (kein neuer Kontext ohne Tipp)
+    if (audio()) {
       if (ok) {
         pluck(784);
         setTimeout(() => pluck(1175), 90);
@@ -380,14 +380,14 @@ function buildFace() {
         subEl.textContent = 'An die Stirn – Display nach außen!';
         timeEl.innerHTML = '';
         if (sec !== lastSec && sec >= 1 && sec <= 3) {
-          if (unlockAudio()) pluck(523);
+          if (audio()) pluck(523);
           haptic('tick');
         }
       }
       lastSec = sec;
     } else {
       timeEl.innerHTML = `${sy('⏱')} ${sec}`;
-      if (sec !== lastSec && sec <= 5 && sec >= 1 && unlockAudio()) pluck(sec === 1 ? 988 : 659);
+      if (sec !== lastSec && sec <= 5 && sec >= 1 && audio()) pluck(sec === 1 ? 988 : 659);
       lastSec = sec;
       const word = p && p.turn === turn ? p.word : null;
       const waiting = feedbackUntil > now || (!!p && sentFor === p.wordNo && now - sentAt < SENT_WAIT_MS);
@@ -573,7 +573,7 @@ function ensureStyle() {
 .st-rounds { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 10px; }
 .st-rounds b { font-size: 18px; min-width: 28px; text-align: center; color: var(--red); }
 .st-hint { font-size: 9px; }
-.st-go { background: var(--green); font-size: 16px; padding: 16px 12px; box-shadow: inset 0 4px 0 #7fd47f, inset 0 -6px 0 #2f7d32, 0 3px 0 var(--outline); }
+.st-go { font-size: 16px; padding: 16px 12px; }
 /* Rater: bereit machen (quer) */
 .st-ready { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; align-items: center; }
 .st-r-left { display: flex; flex-direction: column; gap: 8px; }
@@ -623,7 +623,7 @@ function ensureStyle() {
 @keyframes st-pop { from { transform: scale(0.9); } to { transform: scale(1); } }
 .st-rule { font-size: 9px; color: var(--red); }
 .st-btns { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; }
-.st-ok { background: var(--green); font-size: 14px; padding: 20px 8px; box-shadow: inset 0 4px 0 #7fd47f, inset 0 -6px 0 #2f7d32, 0 3px 0 var(--outline); }
+.st-ok { background: #6cc86c; color: var(--btn-ink); text-shadow: none; font-size: 14px; padding: 20px 8px; box-shadow: inset 0 4px 0 #9be39b, inset 0 -6px 0 #2f7d32, 0 3px 0 var(--outline); }
 .st-skip { font-size: 12px; padding: 20px 8px; }
 .st-btns button:disabled { opacity: 0.45; }
 .st-tally { font-size: 9px; }
