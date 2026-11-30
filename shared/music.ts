@@ -230,6 +230,9 @@ export function defaultSongForScene(scene: string): string {
     // Flohmarkt-Auktion: lockerer Party-Groove auf dem Hinterhof (statt „Vollgas“ als Standard)
     case 'auktion':
       return 'poolparty';
+    // Blitz-Chaos: hektisch und schnell – „Turbo-Runde“ (statt „Vollgas“, das schon viele Szenen haben)
+    case 'blitz':
+      return 'rennen';
     case 'story': case 'stars': case 'rhythm':
       return 'romantic';
     // Stille Post: in Ruhe malen und raten
@@ -248,7 +251,8 @@ export function defaultSongForScene(scene: string): string {
     // Trinkspiele (DRINK_KINDS) samt Mäxchen und Sprüche-Duell
     case 'wwe': case 'nhie': case 'hilo': case 'bomb': case 'kingscup': case 'maexchen': case 'sprueche':
       return 'bar';
-    case 'geist': case 'fangen': case 'werwolf': case 'wolfrunde':
+    // Bombenentschärfer: Kellerlabor unter der Neonröhre – Spannung statt Party
+    case 'geist': case 'fangen': case 'werwolf': case 'wolfrunde': case 'entschaerfer':
       return 'spooky';
     // U-Boot-Jagd: Schleichfahrt im Dunkeln – leise Spannung statt Arena-Krach
     case 'murder': case 'ttt': case 'tourist': case 'verstecken': case 'suess': case 'spion': case 'uboot':
