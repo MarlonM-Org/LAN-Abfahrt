@@ -1465,6 +1465,63 @@ body:has(#app .k3) .pl-fab { right: auto; left: calc(50% + 50px); top: calc(var(
 .pl-sheet button { min-height: var(--tap); }
 /* „Schließen“ bleibt unten sichtbar, auch wenn die Liste scrollt */
 .pl-sheet [data-act=close] { position: sticky; bottom: 0; margin: 4px -12px 0; box-shadow: 0 -6px 0 var(--paper-light), inset 0 3px 0 #f3dcaa, inset 0 -3px 0 #cfae6f; }
+
+/* ---------------------------------------------------------------- Spieler-Profil (controller/profile.ts): Blatt über der Lobby */
+.pl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pl-head .label-left { margin: 0; }
+.pl-head button.pl-me { padding: 6px 10px; font-size: 9px; }
+.pl-row.pl-tap { cursor: pointer; }
+.pl-row.pl-tap:active { background: var(--paper-dark); }
+.pl-go { font-size: 14px; line-height: 1; opacity: 0.75; }
+.pf-sheet { position: fixed; inset: 0; z-index: 36; background: rgba(45, 27, 18, 0.6); display: flex; align-items: center; justify-content: center; padding: max(12px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom)); }
+.pf-panel { width: 100%; max-width: 440px; max-height: 100%; overflow: auto; padding-bottom: 0; gap: 10px; user-select: none; }
+.pf-body { display: flex; flex-direction: column; gap: 10px; }
+.pf-sheet button { min-height: var(--tap); }
+.pf-sheet [data-act=close] { position: sticky; bottom: 0; margin: 4px -12px 0; box-shadow: 0 -6px 0 var(--paper-light), inset 0 3px 0 #f3dcaa, inset 0 -3px 0 #cfae6f; }
+.pf-head { display: flex; align-items: center; gap: 10px; }
+.pf-av canvas { margin: 0; }
+.pf-who { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.pf-who h2 { text-align: left; color: var(--red); overflow: hidden; text-overflow: ellipsis; }
+.pf-since { text-align: left; font-size: 8px; line-height: 1.6; }
+.pf-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.pf-tile { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 6px 4px; background: var(--paper); border: 2px solid var(--wood-dark); box-shadow: inset 0 0 0 2px var(--paper-dark); }
+.pf-tile .pf-ic { font-size: 14px; line-height: 1.1; }
+.pf-tile b { font-weight: normal; font-size: 15px; line-height: 1.3; color: var(--ink); }
+.pf-lbl { font-size: 7px; color: var(--ink-soft); text-transform: uppercase; }
+.pf-tile small { max-width: 100%; font-size: 7px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-bar { width: 100%; height: 8px; background: var(--paper-dark); border: 2px solid var(--outline); }
+.pf-bar > i { position: relative; display: block; height: 100%; background: var(--gold); }
+.pf-bar.two > i { background: var(--wood-light); }
+.pf-bar.two > i > b { position: absolute; left: 0; top: 0; bottom: 0; background: var(--red); }
+.pf-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pf-card { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; text-align: center; background: var(--paper); border: 2px solid var(--wood-dark); box-shadow: inset 0 0 0 2px var(--paper-dark); }
+.pf-card .pf-big { font-size: 22px; line-height: 1.2; }
+.pf-card b { font-weight: normal; font-size: 9px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
+.pf-card small { font-size: 7px; color: var(--ink-soft); }
+.pf-card.empty { justify-content: center; opacity: 0.75; }
+.pf-top { display: flex; flex-direction: column; gap: 6px; }
+.pf-row { display: grid; grid-template-columns: 18px 1fr auto; gap: 6px; align-items: center; }
+.pf-rank { font-size: 8px; color: var(--ink-soft); }
+.pf-gl { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pf-gn { font-size: 8px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-num { font-size: 8px; line-height: 1.5; text-align: right; color: var(--ink); }
+.pf-num em { font-style: normal; font-size: 7px; color: var(--ink-soft); }
+.pf-multi { display: flex; flex-direction: column; gap: 2px; }
+.pf-multi p { text-align: left; font-size: 8px; color: var(--ink); }
+.pf-badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 6px; padding-top: 4px; }
+.pf-badge { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 3px; text-align: center; font-size: 7px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; background: #fbe9a8; border: 2px solid #b9770e; box-shadow: inset 0 0 0 2px #fff3c4; }
+.pf-badge .pf-big { font-size: 18px; line-height: 1.2; }
+.pf-badge b { position: absolute; top: -8px; right: -4px; padding: 1px 3px; font-weight: normal; font-size: 7px; color: var(--btn-light); background: var(--red); border: 2px solid var(--outline); }
+.pf-recs { display: flex; flex-direction: column; gap: 6px; }
+.pf-rec { display: grid; grid-template-columns: 1fr auto; gap: 0 6px; font-size: 8px; color: var(--ink); }
+.pf-rec b { font-weight: normal; color: var(--red); }
+.pf-rec small { grid-column: 1 / -1; font-size: 7px; color: var(--ink-soft); }
+.pf-none { font-size: 8px; line-height: 1.7; text-align: left; }
+.pf-panel .label-left { margin: 4px 0 -4px; }
+.pf-legend { display: flex; align-items: center; gap: 5px; margin-top: -6px; font-size: 7px; text-align: left; }
+.pf-legend i { display: inline-block; width: 10px; height: 8px; border: 2px solid var(--outline); }
+.pf-legend i.pl { background: var(--wood-light); }
+.pf-legend i.wn { margin-left: 6px; background: var(--red); }
 /* Außerhalb des Spiels: „n offline“ links oben, so groß wie „✕ Abbrechen“ (rechts oben) – das VIP-Menü „⋯“ sitzt dazwischen */
 :where(html:not(.in-game)) .pl-fab {
   right: auto; left: calc(8px + env(safe-area-inset-left, 0px)); min-height: 44px; padding: 0 12px; font-size: 9px;

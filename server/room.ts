@@ -76,6 +76,8 @@ import { TeppichGame } from './teppich';
 import { KugelGame } from './kugel';
 import { type BalanceKind, isBalanceKind, parseSample } from '../shared/balance';
 import { Records } from './records';
+import { Profiles } from './profiles';
+import type { ProfileResponse, ProfileWelcome } from '../shared/profile';
 import { TttGame } from './ttt';
 import { WweGame } from './wwe';
 import { FliegerGame } from './flieger';
@@ -232,6 +234,15 @@ export class Room {
   private records = new Records();
   /** Leaderboard des Abends (nur im Speicher) */
   private session = new SessionBoard();
+  /** Spieler-Profile über alle Abende (data/profiles.json) – zählt dasselbe wie das Leaderboard, dazu Party/Turnier und Titel */
+  private profiles = new Profiles();
+  /** Abschnitt des Protokolls für die Titel im Profil: Serverstart + wie oft das Leaderboard des Abends zurückgesetzt wurde */
+  private readonly titleBoot = Date.now().toString(36);
+  private titleResets = 0;
+  /** Zuletzt in die Profile übernommener Stand der Titel (Abschnitt + Titel + Träger) */
+  private titleKey = '';
+  /** Wer seit dem Serverstart schon „Willkommen zurück“ am TV bekommen hat (Name, klein) */
+  private welcomed = new Set<string>();
   /** Lobby: Leaderboard des Abends groß auf dem TV zeigen (VIP-Handy oder Laptop-Taste L) */
   private showBoard = false;
   /** Laufendes/letztes Spiel ist ein Einzelspiel aus der Lobby (Arcade, Laptop-Auswahl, Einzelspiel-Liste) → Punkte + „Nochmal“ */
@@ -369,6 +380,7 @@ export class Room {
         const color = freePlayerColor([...this.players.values()].map((o) => o.color));
         p = { id, name, look: sanitizeLook(msg.look), color, connected: false, isVip: false, socketId: null, joinedAt: now, connectedSince: now, disconnectedAt: 0 };
         this.players.set(p.id, p);
+        if (msg.bot !== true) this.welcomeBack(name);
       }
       p.name = name;
       p.look = sanitizeLook(msg.look);
@@ -631,6 +643,7 @@ export class Room {
     });
 
     this.handleKicks(socket, () => playerId);
+    this.handleProfiles(socket, () => playerId, local);
   }
 
   // ---------------------------------------------------------------- Ablauf
@@ -650,6 +663,7 @@ export class Room {
       // Nach den Bonus-Cocktails: Endstand
       onFinish: () => {
         this.results = this.finalResults();
+        this.profileFinal('party', this.results);
         this.phase = 'results';
         this.changed();
       },
@@ -736,6 +750,8 @@ export class Room {
   private resetSession() {
     this.session.reset();
     this.fx.clear();
+    // Titel des alten Abschnitts bleiben im Profil stehen, ab jetzt sammelt ein neuer
+    this.titleResets += 1;
     this.streaks.clear();
     if (this.results) delete this.results.points;
     this.changed();
@@ -1176,6 +1192,7 @@ export class Room {
     this.results = { title: MINI_INFO[kind].title, subtitle: r.subtitle, rows, final: false, ...hearts };
     if (this.singleActive && !this.board && !this.dateRun && !this.drinkRun) this.scoreSingle(kind, r);
     this.logMiniEnd(kind, r, snap);
+    this.syncProfileTitles();
     this.phase = 'results';
     this.changed();
   }
@@ -1201,6 +1218,14 @@ export class Room {
     for (const [id, pts] of Object.entries(points)) this.leaderboard.add(this.nameOf(id), kind, pts, winners.has(id));
     this.leaderboard.save();
     this.session.score(kind, points, winners, this.present());
+    // Profile: dieselben Punkte und Sieger, nur Menschen
+    this.profiles.recordGame(
+      kind,
+      Object.entries(points).flatMap(([id, pts]) => {
+        const p = this.players.get(id);
+        return p && !p.isBot ? [{ name: p.name, look: p.look, points: pts, won: winners.has(id), coop }] : [];
+      }),
+    );
     if (this.results) {
       this.results.points = points;
       // Reihenfolge und Plätze nach Arcade-Punkten (wichtig bei Trinkspielen)
@@ -1703,6 +1728,7 @@ export class Room {
       return this.startMini(t.kinds[i]);
     }
     this.results = this.turnierFinal();
+    this.profileFinal('turnier', this.results);
     this.phase = 'results';
     this.changed();
   }
@@ -1762,6 +1788,82 @@ export class Room {
       this.turnierBoard.score(kind, this.results.points, winners, this.present());
       this.turnier.played += 1;
     }
+  }
+
+  // ================================================================ Spieler-Profile (server/profiles.ts)
+  // Zählt dasselbe wie das Leaderboard (scoreSingle), dazu Party-/Turnier-Endstände und die Titel des Abends.
+  // Bots nie, Aufwärmrunden nie (die laufen nicht über finishMini). Lesen: Handys (nur Spieler im Raum),
+  // Löschen: nur der Laptop (`isLaptop()` – über den Tunnel nie).
+
+  private handleProfiles(socket: Socket, myId: () => string | null, local: boolean) {
+    const reply = (ack: unknown, r: ProfileResponse) => typeof ack === 'function' && (ack as (r: ProfileResponse) => void)(r);
+    // Profil ansehen: das eigene bzw. eines Spielers, der gerade im Raum ist (Spielerliste). Der Laptop darf
+    // zusätzlich jedes gespeicherte Profil per Name öffnen.
+    socket.on('profile:get', (raw: unknown, ack?: unknown) => {
+      const req = asRecord(raw);
+      const id = typeof req.id === 'string' && req.id ? req.id : myId();
+      const p = id ? this.players.get(id) : undefined;
+      let name = p && !p.removed ? p.name : null;
+      if (!name && local && typeof req.name === 'string') name = req.name.trim().slice(0, 24) || null;
+      if (!name) return reply(ack, { ok: false, error: 'Spieler nicht gefunden.' });
+      if (p?.isBot) return reply(ack, { ok: true, name, bot: true, profile: null });
+      reply(ack, { ok: true, name, profile: this.profiles.view(name, (n) => this.records.forName(n)), ...(local ? { canReset: true } : {}) });
+    });
+    // Laptop: alle gespeicherten Profile (Panel „Spieler“ → Profile)
+    socket.on('host:profiles', (ack?: unknown) => {
+      if (typeof ack !== 'function') return;
+      ack(local ? { ok: true, list: this.profiles.list() } : { ok: false, error: 'Nur direkt am Laptop (localhost) erlaubt.' });
+    });
+    // Laptop: ein Profil zurücksetzen (= löschen; beim nächsten gewerteten Spiel fängt es neu an). VIP darf das nicht.
+    socket.on('host:profileReset', (name: unknown, ack?: unknown) => {
+      const done = (r: { ok: boolean; error?: string }) => typeof ack === 'function' && (ack as (r: { ok: boolean; error?: string }) => void)(r);
+      if (!local) return done({ ok: false, error: 'Nur direkt am Laptop (localhost) erlaubt.' });
+      const n = String(name ?? '').trim();
+      if (!n || !this.profiles.reset(n)) return done({ ok: false, error: 'Profil nicht gefunden.' });
+      done({ ok: true });
+    });
+  }
+
+  /** Neuer Beitritt eines bekannten Spielers → einmal pro Serverstart dezent am TV begrüßen */
+  private welcomeBack(name: string) {
+    const key = name.trim().toLocaleLowerCase('de');
+    if (this.welcomed.has(key)) return;
+    const w = this.profiles.welcome(name);
+    if (!w) return;
+    this.welcomed.add(key);
+    this.io.to('hosts').emit('profile:welcome', w satisfies ProfileWelcome);
+  }
+
+  /** Party-Champion bzw. Siegerehrung des Turniers ins Profil (Platz 1 = Sieg, nur Menschen) */
+  private profileFinal(type: 'party' | 'turnier', res: ResultsState) {
+    this.profiles.recordFinal(
+      type,
+      res.rows.flatMap((r) => {
+        const p = this.players.get(r.playerId);
+        return p && !p.isBot && !p.removed ? [{ name: p.name, look: p.look, won: r.place === 1 }] : [];
+      }),
+    );
+  }
+
+  /**
+   * Titel des Abends (gleicher Stand wie `meta.evening`) in die Profile der Menschen im Raum übernehmen – nach jedem
+   * Minispiel und bei jedem Flush, falls sich etwas geändert hat (z. B. Münzen auf dem Brett → „Pechvogel“).
+   */
+  private syncProfileTitles() {
+    const stats = this.fx.stats([...this.players.keys()]);
+    const epoch = `${this.titleBoot}-${this.titleResets}`;
+    const humans = [...this.players.values()].filter((p) => !p.isBot && !p.removed);
+    const key = `${epoch}|${humans.map((p) => `${p.id}:${p.name}`).join(',')}|${stats.titles.map((t) => `${t.id}:${t.playerId}:${t.text}`).join(',')}`;
+    if (key === this.titleKey) return;
+    this.titleKey = key;
+    this.profiles.syncTitles(
+      epoch,
+      humans.map((p) => ({
+        name: p.name,
+        look: p.look,
+        titles: stats.titles.filter((t) => t.playerId === p.id).map((t) => ({ id: t.id, icon: t.icon, title: t.title, text: t.text })),
+      })),
+    );
   }
 
   /** Brett: Münzen gewonnen/verloren (ohne Cocktail-Käufe) aus dem Unterschied zum letzten Flush */
@@ -1965,6 +2067,7 @@ export class Room {
     const now = Date.now();
     this.lastFlush = now;
     this.trackBoardCoins();
+    this.syncProfileTitles();
     // meta nur bei Änderung – „offline seit …“ zählt minutengenau (die Clients rechnen dazwischen selbst weiter)
     const meta = this.meta(now);
     const key = JSON.stringify(meta, (k, v) => (k === 'offlineMs' ? Math.floor(v / 60_000) : v));

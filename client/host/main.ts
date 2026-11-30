@@ -38,6 +38,7 @@ import { StillepostScene } from './StillepostScene';
 import { FangenScene } from './FangenScene';
 import { GeistScene } from './GeistScene';
 import { initPlayersPanel } from './playersPanel';
+import { initWelcome } from './welcome';
 import { GrillScene } from './GrillScene';
 import { SumoScene } from './SumoScene';
 import { KOPF_SCENES } from './KopfballScene';
@@ -121,6 +122,7 @@ async function start() {
   const socket = io({ transports: ['websocket', 'polling'], tryAllTransports: true });
   startTimeSync(socket);
   initPlayersPanel(socket); // Panel „Spieler“ (Taste P)
+  initWelcome(socket); // „Willkommen zurück“ für Spieler mit Profil (server/profiles.ts)
   connectMusic(socket);
   setHostSocket(socket);
   setupMusicMenu();

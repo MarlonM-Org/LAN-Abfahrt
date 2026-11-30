@@ -6,6 +6,7 @@
 import type { KickResponse, PlayerPublic } from '../../shared/types';
 import { offlineLabel } from '../../shared/players';
 import { avatarCanvas, el, escapeHtml, me, q, socket, store, toast } from './core';
+import { openProfile } from './profile';
 
 /** Wann die letzte Spielerliste (`meta`) ankam – damit „offline seit X min“ ohne neue Liste weiterzählt */
 let stateAt = performance.now();
@@ -28,12 +29,24 @@ function kickOthers() {
   socket.emit('vip:kickOthers', (r: KickResponse) => toast(r.ok ? `${r.removed ?? 0} Spieler entfernt.` : (r.error ?? 'Hat nicht geklappt.')));
 }
 
-/** Eine Zeile pro Spieler; `kickable` entscheidet, wer einen „✕ entfernen“-Knopf bekommt. */
-function fillList(list: HTMLElement, players: PlayerPublic[], kickable: (p: PlayerPublic) => boolean) {
+/**
+ * Eine Zeile pro Spieler; `kickable` entscheidet, wer einen „✕ entfernen“-Knopf bekommt.
+ * `profiles`: Tipp auf einen Menschen öffnet sein Profil (nur lesen, controller/profile.ts).
+ */
+function fillList(list: HTMLElement, players: PlayerPublic[], kickable: (p: PlayerPublic) => boolean, profiles = false) {
   list.innerHTML = '';
   for (const p of players) {
-    const row = el(`<div class="pl-row${p.connected ? '' : ' offline'}"><div class="pl-av"></div><div class="pl-info"><span class="pl-name"></span><span class="pl-state"></span></div></div>`)
-      .firstElementChild as HTMLElement;
+    const tap = profiles && !p.bot;
+    const row = el(
+      `<div class="pl-row${p.connected ? '' : ' offline'}${tap ? ' pl-tap' : ''}"><div class="pl-av"></div><div class="pl-info"><span class="pl-name"></span><span class="pl-state"></span></div>${tap ? '<span class="pl-go" aria-hidden="true">📇</span>' : ''}</div>`,
+    ).firstElementChild as HTMLElement;
+    if (tap) {
+      row.setAttribute('role', 'button');
+      row.setAttribute('aria-label', `Profil von ${p.name}`);
+      row.addEventListener('click', (e) => {
+        if (!(e.target as Element).closest('button')) openProfile(p.id === store.playerId ? undefined : p.id);
+      });
+    }
     q(row, '.pl-av').append(avatarCanvas(2, p.look));
     q(row, '.pl-name').innerHTML = `${escapeHtml(p.name)}${p.isVip ? ' <b class="pl-tag">VIP</b>' : ''}${p.id === store.playerId ? ' <b class="pl-tag">du</b>' : ''}`;
     q(row, '.pl-state').textContent = statusText(p);
@@ -56,7 +69,7 @@ const listKey = (players: PlayerPublic[], vip: boolean) =>
 export function lobbyPlayerList() {
   const root = el(`
     <div class="panel pl-panel">
-      <p class="label-left">Spieler</p>
+      <div class="pl-head"><p class="label-left">Spieler</p><button class="secondary small pl-me">📇 Mein Profil</button></div>
       <div class="pl-list"></div>
       <button class="btn-danger small pl-all hidden">Alle anderen entfernen</button>
     </div>
@@ -64,6 +77,7 @@ export function lobbyPlayerList() {
   const list = q(root, '.pl-list');
   const all = q<HTMLButtonElement>(root, '.pl-all');
   all.addEventListener('click', kickOthers);
+  q(root, '.pl-me').addEventListener('click', () => openProfile());
   let key = '';
   const update = () => {
     const vip = !!me()?.isVip;
@@ -71,7 +85,7 @@ export function lobbyPlayerList() {
     const k = listKey(players, vip);
     if (k === key) return;
     key = k;
-    fillList(list, players, (p) => vip && p.id !== store.playerId);
+    fillList(list, players, (p) => vip && p.id !== store.playerId, true);
     all.classList.toggle('hidden', !vip || players.length < 2);
   };
   update();
