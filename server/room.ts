@@ -67,6 +67,8 @@ import { DartsGame } from './darts';
 import { AutoballGame } from './autoball';
 import { KopfballGame } from './kopfball';
 import { UbootGame } from './uboot';
+import { AuktionGame } from './auktion';
+import { DracheGame } from './drache';
 import { type MiniCtx, type MiniGame, type MiniResult, PRACTICE_OUT_MS, asRecord, splitTeams } from './minigame';
 import { MurderGame } from './murder';
 import { QuestionStore } from './questions';
@@ -1138,6 +1140,10 @@ export class Room {
         return new MalerGame(ids, ctx);
       case 'uboot':
         return new UbootGame(ids, ctx);
+      case 'auktion':
+        return new AuktionGame(ids, ctx);
+      case 'drache':
+        return new DracheGame(ids, ctx);
     }
   }
 

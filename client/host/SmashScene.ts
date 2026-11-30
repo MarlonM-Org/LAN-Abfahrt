@@ -10,12 +10,13 @@ import { avatarSprite, ensureAvatarSheet, ensureFigurePortrait, ensureFigureShee
 import { type MoveScene, charMoveSound, drawBeam, drawCharMove, drawGadget } from './smashMoves';
 import { pcol } from './playerColor';
 import { addSymbol } from './farbsicht';
-import { ensureTex, txt } from './ui';
+import { ensureTex, tagName, txt } from './ui';
 import { Juice } from './juice';
 import { SnapBuffer, lerp, lerpJump } from './interp';
 import { sfx } from './sfx';
 import { say, spokenName } from './speech';
 import { type StagePlat, buildSmashStage } from './smashStages';
+import { Replay } from './replay';
 
 type C = Phaser.GameObjects.Container;
 
@@ -96,6 +97,13 @@ export class SmashScene extends Phaser.Scene {
   private juice!: Juice;
   /** Für die Spezialmove-Grafik der Figuren (smashMoves.ts) */
   private moveScene!: MoveScene;
+  /** Wiederholung des entscheidenden K.O. (replay.ts) */
+  private replay!: Replay;
+  /** Letzter K.O.: wann (Serverzeit des Standes), wen, wer zuletzt getroffen hat (dessen `kos` stieg im selben Stand) */
+  private lastKo: { ts: number; id: string; by: string | null } | null = null;
+  private prevKos = new Map<string, number>();
+  /** Effekte, die die Wiederholung schon nachgespielt hat */
+  private rpFx = -1;
 
   constructor() {
     super('smash');
@@ -124,6 +132,9 @@ export class SmashScene extends Phaser.Scene {
     this.fxL.add(this.beamG);
     this.juice = new Juice(this, { layer: this.fxL, hud: this.hud, manualZoom: true, clock: this.buf });
     this.moveScene = { scene: this, juice: this.juice, fxL: this.fxL };
+    this.lastKo = null;
+    this.prevKos.clear();
+    this.rpFx = -1;
 
     const main = this.cameras.main;
     main.setBounds(0, 0, WORLD.W, WORLD.H).setZoom(1).centerOn(240, 135);
@@ -137,11 +148,73 @@ export class SmashScene extends Phaser.Scene {
     this.flash = this.add.rectangle(0, 0, WORLD.W, WORLD.H, 0xffffff, 0).setOrigin(0, 0);
     this.hud.add([this.flash, this.timer, this.banner, this.subline]);
 
+    // Nach Kamera und Juice: die Regie stellt die Kamera als Letzte
+    this.replay = new Replay(this, {
+      kind: 'smash',
+      juice: this.juice,
+      onStart: () => this.onReplay(true),
+      onEnd: () => this.onReplay(false),
+      onTick: (t0, t1) => this.replayFx(t0, t1),
+    });
+
     const fn = (s: GameState) => this.onState(s);
     bus.on('state', fn);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => bus.off('state', fn));
     const s = getState();
     if (s) this.onState(s);
+  }
+
+  // ---------------------------------------------------------------- Wiederholung
+
+  /** Spielende durch K.O.: der letzte Rauswurf in Zeitlupe, Kamera folgt dem Fliegenden */
+  private playFinalKo(ko: { ts: number; id: string; by: string | null }) {
+    const victim = tagName(playerById(ko.id)?.name ?? '?');
+    const killer = ko.by ? tagName(playerById(ko.by)?.name ?? '?') : null;
+    const fig = (id: string | null) => (id ? this.figs.get(id) : undefined);
+    this.replay.play(this.buf, {
+      at: ko.ts,
+      before: 1700,
+      after: 350,
+      budget: 3300,
+      zoom: 1.9,
+      focus: (t) => {
+        const v = fig(ko.id);
+        const k = fig(ko.by);
+        if (!v) return null;
+        // Erst der Schlag (beide im Bild), dann mit dem Fliegenden mit
+        if (k?.visible && t < ko.ts - 450) return { x: (v.x + k.x) / 2, y: (v.y + k.y) / 2 - 16 };
+        return { x: v.x, y: v.y - 16 };
+      },
+      title: 'K.O.!',
+      sub: killer ? `${killer} haut ${victim} von der Bühne!` : `${victim} fliegt von der Bühne!`,
+      say: killer ? `Nochmal in Zeitlupe: ${spokenName(killer)} haut ${spokenName(victim)} raus!` : `Nochmal in Zeitlupe: ${spokenName(victim)} fliegt raus!`,
+      score: 80,
+    });
+  }
+
+  /** Wiederholung beginnt/endet: Banner, Randmarker und Live-Objekte aus- bzw. wieder auf den neuesten Stand */
+  private onReplay(on: boolean) {
+    this.banner.setVisible(!on);
+    this.subline.setVisible(!on);
+    this.timer.setVisible(!on);
+    for (const m of this.markers.values()) m.setVisible(false);
+    if (on) {
+      // Effekte ab dem Anfang der Wiederholung noch einmal (alles davor gilt als gesehen)
+      const prior = this.buf.between(0, this.buf.time);
+      const first = prior[prior.length - 1];
+      this.rpFx = first ? first.fx.reduce((m, f) => Math.max(m, f.seq), 0) : this.fxSeen;
+    } else if (this.latest) this.syncObjects(this.latest);
+  }
+
+  /** Effekte der Stände, die die Wiederholungs-Uhr gerade durchlaufen hat (Treffer-Sterne, K.O.-Strahl, Töne) */
+  private replayFx(t0: number, t1: number) {
+    for (const st of this.buf.between(t0, t1)) {
+      for (const fx of st.fx) {
+        if (fx.seq <= this.rpFx) continue;
+        this.rpFx = fx.seq;
+        this.playFx(fx, st);
+      }
+    }
   }
 
   // ---------------------------------------------------------------- Aufbau
@@ -240,32 +313,20 @@ export class SmashScene extends Phaser.Scene {
     ids.forEach((id, i) => this.ensureFig(id, i));
     this.buildCards(st);
 
-    // Items
-    const itemIds = new Set(st.items.map((i) => i.id));
-    for (const [id, img] of this.items) if (!itemIds.has(id)) (img.destroy(), this.items.delete(id));
-    for (const it of st.items) {
-      if (this.items.has(it.id)) continue;
-      const img = this.add.image(it.x, it.y, this.itemTex(it.type)).setOrigin(0.5, 1);
-      this.actL.add(img);
-      this.items.set(it.id, img);
-    }
-    // Geschosse
-    const projIds = new Set(st.projectiles.map((p) => p.id));
-    for (const [id, img] of this.projs) if (!projIds.has(id)) (img.destroy(), this.projs.delete(id), this.trailAt.delete(id));
-    for (const p of st.projectiles) {
-      if (this.projs.has(p.id)) continue;
-      const img = this.add.image(p.x, p.y, this.projTex(p)).setFlipX(p.vx < 0);
-      if (p.type === 'stern') img.setScale(0.55 + (p.p ?? 0) * 0.9);
-      this.actL.add(img);
-      this.projs.set(p.id, img);
-      this.launchFx(p);
-    }
+    if (!this.replay.active) this.syncObjects(st);
 
     // Effekte
     const maxSeq = st.fx.reduce((m, f) => Math.max(m, f.seq), 0);
     if (this.fxSeen < 0) this.fxSeen = maxSeq;
     // Effekte erst, wenn die Wiedergabe-Uhr den Stand erreicht – dann stehen die Figuren genau am Treffpunkt
     for (const fx of st.fx) if (fx.seq > this.fxSeen) this.buf.after(st.ts, () => this.playFx(fx, st));
+    // K.O. merken (für die Wiederholung): wer zuletzt getroffen hat, dessen K.O.-Zähler steigt im selben Stand
+    for (const fx of st.fx) {
+      if (fx.seq <= this.fxSeen || fx.type !== 'ko' || !fx.id) continue;
+      const by = Object.keys(st.fighters).find((id) => id !== fx.id && st.fighters[id].kos > (this.prevKos.get(id) ?? 0)) ?? null;
+      this.lastKo = { ts: st.ts, id: fx.id, by };
+    }
+    for (const [id, f] of Object.entries(st.fighters)) this.prevKos.set(id, f.kos);
     this.fxSeen = Math.max(this.fxSeen, maxSeq);
 
     // Banner
@@ -279,6 +340,9 @@ export class SmashScene extends Phaser.Scene {
         this.juice.flash(0xffffff, 250);
         const w = st.winner;
         this.time.delayedCall(1300, () => this.banner.setText(w ? `${playerById(w)?.name ?? '?'}\ngewinnt!` : 'Zeit um!').setAlpha(1).setScale(1));
+        // Entschieden durch einen K.O.: kurz „SPIEL!“, dann der letzte Rauswurf nochmal
+        const ko = this.lastKo;
+        if (ko && st.ts - ko.ts < 1500) this.time.delayedCall(650, () => this.playFinalKo(ko));
       }
     }
     if (st.sub === 'countdown') {
@@ -319,6 +383,28 @@ export class SmashScene extends Phaser.Scene {
         c.stocks.fillStyle(0xfff4d6, 1).fillRect(22 + k * 8, pipY, 6, 6);
         c.stocks.fillStyle(fig?.color ?? 0xffffff, 1).fillRect(23 + k * 8, pipY + 1, 4, 4);
       }
+    }
+  }
+
+  /** Items und Geschosse eines Standes anlegen/entfernen (live: neuester Stand; Wiederholung: der gezeigte) */
+  private syncObjects(st: SmashState) {
+    const itemIds = new Set(st.items.map((i) => i.id));
+    for (const [id, img] of this.items) if (!itemIds.has(id)) (img.destroy(), this.items.delete(id));
+    for (const it of st.items) {
+      if (this.items.has(it.id)) continue;
+      const img = this.add.image(it.x, it.y, this.itemTex(it.type)).setOrigin(0.5, 1);
+      this.actL.add(img);
+      this.items.set(it.id, img);
+    }
+    const projIds = new Set(st.projectiles.map((p) => p.id));
+    for (const [id, img] of this.projs) if (!projIds.has(id)) (img.destroy(), this.projs.delete(id), this.trailAt.delete(id));
+    for (const p of st.projectiles) {
+      if (this.projs.has(p.id)) continue;
+      const img = this.add.image(p.x, p.y, this.projTex(p)).setFlipX(p.vx < 0);
+      if (p.type === 'stern') img.setScale(0.55 + (p.p ?? 0) * 0.9);
+      this.actL.add(img);
+      this.projs.set(p.id, img);
+      this.launchFx(p);
     }
   }
 
@@ -633,6 +719,8 @@ export class SmashScene extends Phaser.Scene {
         }
         const name = fx.id ? (playerById(fx.id)?.name ?? '') : '';
         const f = fx.id ? st.fighters[fx.id] : undefined;
+        // In der Wiederholung steht der Titel schon im Overlay
+        if (this.replay.active) break;
         this.pop('K.O.!', f && f.state === 'out' ? `${name} ist raus!` : name, 900);
         if (f && f.state === 'out') say(`${spokenName(name)} ist raus!`);
         break;
@@ -667,6 +755,8 @@ export class SmashScene extends Phaser.Scene {
     const s = this.buf.sample();
     if (!s) return;
     const { a, b, f } = s;
+    // Wiederholung: Items/Geschosse aus dem gezeigten Stand
+    if (this.replay.active) this.syncObjects(b);
     // Kampfzeit (bewegliche Plattformen) läuft mit der Wiedergabe-Uhr – steht also auch im Hit-Stop
     const t = lerp(a.t, b.t, f);
     for (const pl of this.plats) {
@@ -743,7 +833,7 @@ export class SmashScene extends Phaser.Scene {
     }
     this.drawBeams(b, time);
     this.updateCamera(b);
-    this.updateMarkers(b);
+    if (!this.replay.active) this.updateMarkers(b);
   }
 
   private updateFig(id: string, f: SmashFighter, x: number, y: number, time: number, delta: number) {

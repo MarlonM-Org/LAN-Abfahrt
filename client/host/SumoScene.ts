@@ -11,12 +11,14 @@ import { SPECTATOR } from '../../shared/spectator';
 import { bus, getState, playerById } from './store';
 import { pcol } from './playerColor';
 import { ensurePortrait, figure, type Figure } from './textures';
-import { Countdown, backPlate, background, ensureTex, ink, panel, txt } from './ui';
+import { Countdown, backPlate, background, ensureTex, ink, panel, tagName, txt } from './ui';
 import { Juice } from './juice';
 import { SnapBuffer, lerpJump } from './interp';
 import { sfx } from './sfx';
 import { CameraRig } from './camera';
 import { sway } from './ambient';
+import { Replay } from './replay';
+import { spokenName } from './speech';
 
 const T = SUMO.TILE;
 const hexNum = (h: string) => parseInt(h.slice(1), 16);
@@ -101,6 +103,13 @@ export class SumoScene extends Phaser.Scene {
   private rig!: CameraRig;
   /** Finale: die beiden letzten Spieler, auf die die Kamera zoomt */
   private duel: string[] = [];
+  /** Wiederholung des letzten Rauswurfs (replay.ts) */
+  private replay!: Replay;
+  /** Letzter Platsch: Serverzeit des Standes, wer, wer geschubst hat (dessen `pushes` stieg im selben Stand) */
+  private lastFall: { ts: number; id: string; by: string | null } | null = null;
+  private prevPushes = new Map<string, number>();
+  /** Lebt laut gezeigtem Stand der Wiederholung? (Platsch nachspielen) */
+  private rpAlive = new Map<string, boolean>();
 
   constructor() {
     super('sumo');
@@ -157,6 +166,11 @@ export class SumoScene extends Phaser.Scene {
       // Dunkle Plakette, damit die Texte über den Figuren lesbar bleiben
       backPlate(this, [this.banner, this.sub], 2000);
     });
+    // Nach der Kamera-Regie anlegen: die Wiederholung stellt die Kamera als Letzte
+    this.lastFall = null;
+    this.prevPushes.clear();
+    this.rpAlive.clear();
+    this.replay = new Replay(this, { kind: 'sumo', juice: this.juice, onStart: () => this.onReplay(true), onEnd: () => this.onReplay(false) });
     const fn = (s: GameState) => this.onState(s);
     bus.on('state', fn);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => bus.off('state', fn));
@@ -174,7 +188,9 @@ export class SumoScene extends Phaser.Scene {
     for (const [id, p] of Object.entries(s.b.players)) {
       const a = this.figs.get(id);
       if (!a) continue;
-      if (!a.alive) {
+      // Wiederholung: wer laut gezeigtem Stand noch auf dem Steg ist, steht wieder da – und platscht nochmal
+      if (this.replay.active && !this.replayFig(id, a, p.alive)) continue;
+      if (!this.replay.active && !a.alive) {
         // im Schwimmring dümpeln
         a.swim.setY(a.y + Math.sin(now / 320 + a.x) * 1.2);
         continue;
@@ -334,6 +350,10 @@ export class SumoScene extends Phaser.Scene {
         a.alive = false;
         a.x = p.x;
         a.y = p.y;
+        // Für die Wiederholung: wer zuletzt gerempelt hat, dessen Zähler steigt im selben Stand
+        const by = Object.keys(st.players).find((o) => o !== id && st.players[o].pushes > (this.prevPushes.get(o) ?? 0)) ?? null;
+        this.lastFall = { ts: st.t, id, by };
+        if (this.replay.active) continue;
         this.platsch(a, id);
         if (this.duel.includes(id)) {
           // Letzter Rauswurf im Finale: Zeitlupe, Zoom-Stoß, kurz auf dem Platscher bleiben, dann Übersicht
@@ -345,6 +365,7 @@ export class SumoScene extends Phaser.Scene {
         }
       }
     }
+    for (const [id, p] of Object.entries(st.players)) this.prevPushes.set(id, p.pushes);
     this.direct(st);
 
     if (st.sudden && !this.suddenShown) {
@@ -355,6 +376,73 @@ export class SumoScene extends Phaser.Scene {
       this.cameras.main.shake(300, 0.004);
     }
     this.drawHud(st);
+  }
+
+  // ---------------------------------------------------------------- Wiederholung
+
+  /** Rundenende: der letzte Rauswurf in Zeitlupe (Kamera auf Rempler und Opfer, dann auf den Platscher) */
+  private playLastFall(st: SumoState) {
+    const fall = this.lastFall;
+    if (!fall || st.t - fall.ts > 6000) return;
+    const victim = tagName(playerById(fall.id)?.name ?? '?');
+    const pusher = fall.by ? tagName(playerById(fall.by)?.name ?? '?') : null;
+    const winner = st.roundWinner ? tagName(playerById(st.roundWinner)?.name ?? '?') : null;
+    const last = st.sub === 'over' || Object.values(st.players).some((p) => p.wins >= st.winRounds);
+    const fig = (id: string | null) => (id ? this.figs.get(id) : undefined);
+    this.replay.play(this.buf, {
+      at: fall.ts,
+      before: 1800,
+      after: 650,
+      budget: last ? 3400 : 2800,
+      zoom: 2.2,
+      focus: (t) => {
+        const v = fig(fall.id);
+        const k = fig(fall.by);
+        if (!v) return null;
+        if (k && t < fall.ts - 300) return { x: (v.x + k.x) / 2, y: (v.y + k.y) / 2 - 8 };
+        return { x: v.x, y: v.y - 8 };
+      },
+      title: 'PLATSCH!',
+      color: '#a8e0c0',
+      sub: pusher ? `${pusher} schubst ${victim} vom Steg${winner ? ` – ${winner} gewinnt!` : ''}` : `${victim} fällt allein ins Wasser${winner ? ` – ${winner} gewinnt!` : ''}`,
+      say: pusher ? `Der letzte Rauswurf: ${spokenName(pusher)} schubst ${spokenName(victim)} ins Wasser!` : `${spokenName(victim)} fällt ganz allein ins Wasser!`,
+      score: last ? 60 : 48,
+    });
+  }
+
+  /** Eine Figur in der Wiederholung: false = sie ist laut gezeigtem Stand schon im Wasser (nicht weiter bewegen) */
+  private replayFig(id: string, a: Fig, alive: boolean): boolean {
+    const was = this.rpAlive.get(id);
+    this.rpAlive.set(id, alive);
+    if (was === undefined) {
+      // Erstes Bild der Wiederholung: hart auf den damaligen Stand
+      this.tweens.killTweensOf([a.f, a.swim]);
+      a.f.setVisible(alive).setAlpha(1).setAngle(0).setScale(1);
+      a.ring.setVisible(alive);
+      a.swim.setVisible(!alive);
+    } else if (was && !alive) this.platsch(a, id);
+    return alive;
+  }
+
+  private onReplay(on: boolean) {
+    // Banner-Plakette folgt den Texten von selbst (backPlate)
+    for (const o of [this.hud, this.banner, this.sub]) o.setVisible(!on);
+    this.rpAlive.clear();
+    if (on) return;
+    // Zurück auf live: Figuren wie im neuesten Stand
+    const st = this.latest;
+    if (!st) return;
+    for (const [id, p] of Object.entries(st.players)) {
+      const a = this.figs.get(id);
+      if (!a) continue;
+      this.tweens.killTweensOf([a.f, a.swim]);
+      a.alive = p.alive;
+      a.x = p.x;
+      a.y = p.y;
+      a.f.setVisible(p.alive).setAlpha(1).setAngle(0).setScale(1).setPosition(p.x, p.y + 3);
+      a.ring.setVisible(p.alive).setPosition(p.x, p.y + 2);
+      a.swim.setVisible(!p.alive).setAlpha(1).setScale(1).setPosition(p.x, p.y);
+    }
   }
 
   /** Kamera-Regie: sind nur noch zwei auf dem Steg, fährt die Kamera auf die beiden (Zoom nach Abstand) */
@@ -373,6 +461,9 @@ export class SumoScene extends Phaser.Scene {
   }
 
   private onPhase(st: SumoState) {
+    // Neue Runde: eine noch laufende Wiederholung sofort beenden; Rundenende: kurz das Banner, dann der letzte Platscher
+    if (st.sub === 'countdown') this.replay.stop();
+    if (st.sub === 'roundOver') this.time.delayedCall(600, () => this.latest?.sub === 'roundOver' && this.playLastFall(this.latest));
     this.tweens.killTweensOf([this.banner, this.sub]);
     this.banner.setAlpha(1);
     this.sub.setAlpha(1);

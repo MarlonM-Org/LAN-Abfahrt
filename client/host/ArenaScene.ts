@@ -8,11 +8,12 @@ import { bus, getState, playerById } from './store';
 import { type Figure, ensurePortrait, figure } from './textures';
 import { pcol } from './playerColor';
 import { addSymbol } from './farbsicht';
-import { Countdown, background, ensureTex, ink, panel, prop, txt } from './ui';
+import { Countdown, background, ensureTex, ink, panel, prop, tagName, txt } from './ui';
 import { Juice } from './juice';
 import { SnapBuffer, lerpJump } from './interp';
 import { sfx } from './sfx';
 import { say, spokenName } from './speech';
+import { Replay } from './replay';
 
 const T = ARENA.TILE;
 /**
@@ -71,6 +72,15 @@ export class ArenaScene extends Phaser.Scene {
   /** HUD-Kamera ohne Zoom; alles andere sieht nur die Hauptkamera (außer während des HUD-Aufbaus) */
   private hudCam!: Phaser.Cameras.Scene2D.Camera;
   private hudBuilding = false;
+  /** Grundeinstellung der Hauptkamera für das aktuelle Feld (nach einer Wiederholung zurück dorthin) */
+  private view = { zoom: 1, x: WORLD.W / 2, y: WORLD.H / 2 };
+  /** Wiederholung des letzten K.O. der Runde (replay.ts) */
+  private replay!: Replay;
+  /** Letztes K.O.: Serverzeit des Standes, wer, wer gesprengt hat (dessen `kills` stieg im selben Stand) */
+  private lastKo: { ts: number; id: string; by: string | null; press: boolean } | null = null;
+  private prevKills = new Map<string, number>();
+  /** Stand, den die Wiederholung zuletzt aufgebaut hat */
+  private rpShown: ArenaState | null = null;
 
   constructor() {
     super('arena');
@@ -118,6 +128,22 @@ export class ArenaScene extends Phaser.Scene {
     this.sub = txt(this, WORLD.W / 2, 136, '', { size: 8 }).setDepth(2001);
     this.hudBuilding = false;
     this.cameras.main.ignore([this.hud, this.banner, this.sub]);
+    this.lastKo = null;
+    this.prevKills.clear();
+    this.rpShown = null;
+    this.replay = new Replay(this, {
+      kind: 'arena',
+      juice: this.juice,
+      onStart: () => {
+        for (const o of [this.hud, this.banner, this.sub]) o.setVisible(false);
+      },
+      onEnd: () => {
+        for (const o of [this.hud, this.banner, this.sub]) o.setVisible(true);
+        this.rpShown = null;
+        this.cameras.main.setZoom(this.view.zoom).centerOn(this.view.x, this.view.y);
+        if (this.latest) this.syncWorld(this.latest, 'jump');
+      },
+    });
     const fn = (s: GameState) => this.onState(s);
     bus.on('state', fn);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -140,7 +166,8 @@ export class ArenaScene extends Phaser.Scene {
     this.oy = Math.round(VIEW.cy - ah / 2);
     const zoom = Phaser.Math.Clamp(Math.min(VIEW.w / aw, VIEW.h / ah), 1, MAX_ZOOM);
     // Welt-Punkt VIEW.cy soll auch auf dem Bildschirm bei VIEW.cy liegen (die Kamera zoomt um die Bildschirmmitte)
-    this.cameras.main.setZoom(zoom).centerOn(VIEW.cx, VIEW.cy - (VIEW.cy - WORLD.H / 2) / zoom);
+    this.view = { zoom, x: VIEW.cx, y: VIEW.cy - (VIEW.cy - WORLD.H / 2) / zoom };
+    this.cameras.main.setZoom(zoom).centerOn(this.view.x, this.view.y);
     const { ox, oy } = this;
     const bg = background(this, `werk_${cols}x${rows}`, WORLD.W, WORLD.H, (p) => paintWerk(p, ox, oy, cols, rows, T));
     this.board.push(bg);
@@ -170,6 +197,11 @@ export class ArenaScene extends Phaser.Scene {
     const s = this.buf.sample();
     if (!st || !s) return;
     const now = this.time.now;
+    // Wiederholung: Kisten, Bomben, Flammen und Figuren so, wie sie damals waren (Effekte inklusive)
+    if (this.replay.active && s.b !== this.rpShown) {
+      this.syncWorld(s.b, this.rpShown ? 'replay' : 'jump');
+      this.rpShown = s.b;
+    }
     for (const [id, p] of Object.entries(s.b.players)) {
       const a = this.figs.get(id);
       if (!a || !a.alive) continue;
@@ -182,7 +214,7 @@ export class ArenaScene extends Phaser.Scene {
       a.f.setPosition(this.px(a.x), this.py(a.y) + 7).setDepth(this.py(a.y) + 7).setAlpha(p.away ? 0.4 : 1); // away = Verbindung weg (eingefroren)
       a.ring.setPosition(this.px(a.x), this.py(a.y) + 6);
     }
-    for (const b of st.bombs) {
+    for (const b of (this.replay.active ? s.b : st).bombs) {
       const img = this.bombs.get(b.id);
       if (!img) continue;
       const fast = (img.getData('born') as number) + b.fuse - now < 800;
@@ -260,6 +292,34 @@ export class ArenaScene extends Phaser.Scene {
       this.onPhase(st);
     }
 
+    // K.O. merken (für die Wiederholung): wer gesprengt hat, dessen Zähler steigt im selben Stand
+    for (const [id, p] of Object.entries(st.players)) {
+      const f = this.figs.get(id);
+      if (this.replay.active || !f?.alive || p.alive) continue;
+      const by = Object.keys(st.players).find((o) => o !== id && st.players[o].kills > (this.prevKills.get(o) ?? 0)) ?? null;
+      const cell = st.grid[this.idx(Math.round(p.x), Math.round(p.y))];
+      this.lastKo = { ts: st.t, id, by, press: !by && cell === '~' };
+    }
+    for (const [id, p] of Object.entries(st.players)) this.prevKills.set(id, p.kills);
+    // Während einer Wiederholung baut update() die Welt aus dem gezeigten Stand
+    if (!this.replay.active) this.syncWorld(st, 'live');
+
+    if (st.floodActive && !this.floodShown) {
+      this.floodShown = true;
+      this.flash('ALARM!', 'Die Wände rücken zu – ab in die Mitte!');
+      sfx('whistle', { vol: 0.8, pitch: 0.7 });
+      sfx('boom', { vol: 0.9, pitch: 0.5, delay: 0.25 });
+      say('Alarm! Die Wände rücken zu!');
+      this.juice.shake(2);
+    }
+    this.drawHud(st);
+  }
+
+  /**
+   * Kisten, Pressblöcke, Bomben, Flammen, Power-ups und Figuren an einen Stand angleichen. `live` = neuester Stand
+   * mit allen Effekten · `replay` = Wiederholung (Effekte ja, Ansagen nein) · `jump` = hart umschalten, ganz ohne Effekte
+   */
+  private syncWorld(st: ArenaState, mode: 'live' | 'replay' | 'jump') {
     // Kisten/Fässer/Kartons & Pressblöcke (Endspurt)
     for (let i = 0; i < st.grid.length; i++) {
       const c = st.grid[i];
@@ -277,6 +337,10 @@ export class ArenaScene extends Phaser.Scene {
         this.boxes.set(i, img);
       } else if (c !== 'b' && box) {
         this.boxes.delete(i);
+        if (mode === 'jump') {
+          box.destroy();
+          continue;
+        }
         this.tweens.add({ targets: box, scaleX: 1.35, scaleY: 0.25, alpha: 0, duration: 240, onComplete: () => box.destroy() });
         const bx = this.px(x);
         const by = this.py(y);
@@ -292,7 +356,7 @@ export class ArenaScene extends Phaser.Scene {
       if (c === '~' && !this.flooded.has(i)) {
         const img = this.add.image(this.px(x), this.py(y), ensureTex(this, `apress${(x + y) % 3}`, () => pressBlock((x + y) % 3))).setDepth(this.py(y) + 10);
         this.flooded.set(i, img);
-        if (st.floodActive) {
+        if (st.floodActive && mode !== 'jump') {
           // Pressblock kracht von oben herunter
           img.setY(this.py(y) - 34).setAlpha(0.5);
           this.tweens.add({
@@ -331,7 +395,7 @@ export class ArenaScene extends Phaser.Scene {
       const spark = this.add.image(img.x + 4, img.y - 7, ensureTex(this, 'afspark0', () => fuseSpark(0))).setDepth(this.py(b.y) + 1.5).setBlendMode(Phaser.BlendModes.ADD);
       this.sparks.set(b.id, spark);
       // Bombe legen: kurzes „Plopp“ (nur frisch gelegte, nicht beim Aufbau)
-      if (b.fuse > ARENA.FUSE_MS - 400) {
+      if (b.fuse > ARENA.FUSE_MS - 400 && mode !== 'jump') {
         sfx('pop', { x: this.px(b.x), pitch: 0.6 });
         img.setScale(0.4);
         this.tweens.add({ targets: img, scale: 1, duration: 160, ease: 'Back.Out' });
@@ -342,7 +406,8 @@ export class ArenaScene extends Phaser.Scene {
     const fl = new Set(st.flames.map((f) => `${this.idx(f.x, f.y)}-${f.k}`));
     for (const [k, img] of this.flames) {
       if (!fl.has(k)) {
-        this.tweens.add({ targets: img, alpha: 0, duration: 120, onComplete: () => img.destroy() });
+        if (mode === 'jump') img.destroy();
+        else this.tweens.add({ targets: img, alpha: 0, duration: 120, onComplete: () => img.destroy() });
         this.flames.delete(k);
       }
     }
@@ -351,8 +416,8 @@ export class ArenaScene extends Phaser.Scene {
     for (const f of st.flames) {
       const k = `${this.idx(f.x, f.y)}-${f.k}`;
       if (this.flames.has(k)) continue;
-      boom = true;
-      if (f.k === 'c') {
+      boom = mode !== 'jump';
+      if (f.k === 'c' && mode !== 'jump') {
         boomX = this.px(f.x);
         this.juice.burst(this.px(f.x), this.py(f.y), 'fire', 14);
         this.juice.burst(this.px(f.x), this.py(f.y) - 4, 'smoke', 4);
@@ -361,7 +426,7 @@ export class ArenaScene extends Phaser.Scene {
         // Ruß bleibt kurz auf dem Boden
         const sc = this.add.image(this.px(f.x), this.py(f.y), ensureTex(this, `ascorch${(f.x + f.y) % 3}`, () => scorch((f.x + f.y) % 3))).setDepth(this.py(f.y) - 9.5);
         this.tweens.add({ targets: sc, alpha: 0, delay: 1200, duration: 1400, onComplete: () => sc.destroy() });
-      } else if ((f.x + f.y) % 2 === 0) this.juice.burst(this.px(f.x), this.py(f.y), 'fire', 3);
+      } else if ((f.x + f.y) % 2 === 0 && mode !== 'jump') this.juice.burst(this.px(f.x), this.py(f.y), 'fire', 3);
       const img = this.add.image(this.px(f.x), this.py(f.y), ensureTex(this, `afire_${f.k}`, () => fireBlast(f.k))).setDepth(1500).setAlpha(0.95);
       img.setScale(0.6);
       this.tweens.add({ targets: img, scale: 1, duration: 90 });
@@ -378,7 +443,7 @@ export class ArenaScene extends Phaser.Scene {
         const cx = Number(ci) % this.cols;
         const cy = Math.floor(Number(ci) / this.cols);
         const taker = Object.values(st.players).find((p) => p.alive && Math.round(p.x) === cx && Math.round(p.y) === cy);
-        if (taker) {
+        if (taker && mode === 'live') {
           sfx('powerup', { x: this.px(cx) });
           this.juice.burst(this.px(cx), this.py(cy), 'spark', 8);
           const label = k.endsWith('bomb') ? '+1 BOMBE' : k.endsWith('range') ? '+1 FEUER' : 'TURBO!';
@@ -403,8 +468,13 @@ export class ArenaScene extends Phaser.Scene {
       if (!a) continue;
       if (a.alive && !p.alive) {
         a.alive = false;
-        this.knockOut(a, id);
-      } else if (!a.alive && p.alive && st.sub === 'play') {
+        if (mode !== 'jump') this.knockOut(a, id);
+        else {
+          this.tweens.killTweensOf(a.f);
+          a.f.setVisible(false);
+          a.ring.setVisible(false);
+        }
+      } else if (!a.alive && p.alive && (st.sub === 'play' || mode !== 'live')) {
         a.alive = true;
         a.x = p.x;
         a.y = p.y;
@@ -413,23 +483,44 @@ export class ArenaScene extends Phaser.Scene {
         a.f.setVisible(true).setAlpha(1).setAngle(0).setPosition(this.px(p.x), this.py(p.y) + 7);
         a.f.play('idle');
         a.ring.setVisible(true).setPosition(this.px(p.x), this.py(p.y) + 6);
-        this.juice.burst(this.px(p.x), this.py(p.y), 'spark', 10);
-        sfx('pop', { x: this.px(p.x), pitch: 1.3 });
+        if (mode === 'live') {
+          this.juice.burst(this.px(p.x), this.py(p.y), 'spark', 10);
+          sfx('pop', { x: this.px(p.x), pitch: 1.3 });
+        }
       }
     }
+  }
 
-    if (st.floodActive && !this.floodShown) {
-      this.floodShown = true;
-      this.flash('ALARM!', 'Die Wände rücken zu – ab in die Mitte!');
-      sfx('whistle', { vol: 0.8, pitch: 0.7 });
-      sfx('boom', { vol: 0.9, pitch: 0.5, delay: 0.25 });
-      say('Alarm! Die Wände rücken zu!');
-      this.juice.shake(2);
-    }
-    this.drawHud(st);
+  // ---------------------------------------------------------------- Wiederholung
+
+  /** Rundenende: das letzte K.O. in Zeitlupe, Kamera auf die Figur */
+  private playLastKo(st: ArenaState) {
+    const ko = this.lastKo;
+    if (!ko || st.t - ko.ts > 6000) return;
+    const victim = tagName(playerById(ko.id)?.name ?? '?');
+    const by = ko.by ? tagName(playerById(ko.by)?.name ?? '?') : null;
+    const winner = st.roundWinner ? tagName(playerById(st.roundWinner)?.name ?? '?') : null;
+    const last = st.sub === 'over' || Object.values(st.players).some((p) => p.wins >= st.winRounds);
+    const fig = this.figs.get(ko.id);
+    this.replay.play(this.buf, {
+      at: ko.ts,
+      before: 1900,
+      after: 700,
+      budget: last ? 3400 : 2700,
+      zoom: this.view.zoom * 1.8,
+      focus: () => (fig ? { x: this.px(fig.x), y: this.py(fig.y) - 4 } : null),
+      title: by ? 'WEGGESPRENGT!' : ko.press ? 'ZERQUETSCHT!' : 'EIGENE BOMBE!',
+      color: '#ff9a4a',
+      sub: (by ? `${by} sprengt ${victim} weg` : ko.press ? `Die Presse erwischt ${victim}` : `${victim} sprengt sich selbst weg`) + (winner ? ` – ${winner} gewinnt!` : ''),
+      say: by ? `Der letzte Knall: ${spokenName(by)} sprengt ${spokenName(victim)} weg!` : ko.press ? `Die Presse erwischt ${spokenName(victim)}!` : `Autsch! ${spokenName(victim)} sprengt sich selbst weg!`,
+      score: (last ? 58 : 46) + (by ? 0 : 6),
+    });
   }
 
   private onPhase(st: ArenaState) {
+    // Neue Runde: eine noch laufende Wiederholung sofort beenden; Rundenende: kurz das Banner, dann das letzte K.O.
+    if (st.sub === 'countdown') this.replay.stop();
+    if (st.sub === 'roundOver') this.time.delayedCall(600, () => this.latest?.sub === 'roundOver' && this.playLastKo(this.latest));
     this.tweens.killTweensOf([this.banner, this.sub]);
     this.banner.setAlpha(1);
     this.sub.setAlpha(1);

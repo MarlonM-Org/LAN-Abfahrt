@@ -74,12 +74,16 @@ import { KugelScene } from './KugelScene';
 import { BandScene } from './BandScene';
 import { MalerScene } from './MalerScene';
 import { UbootScene } from './UbootScene';
+import { AuktionScene } from './AuktionScene';
+import { DracheScene } from './DracheScene';
+import { ReplayScene } from './ReplayScene';
+import { holdSceneSwitch, onHoldReleased, playBestOf, stopReplays } from './replay';
 import { installBalanceBoard } from './balanceBoard';
 import { hdFactor, installHd } from './hd';
 import { remapSnapshotColors } from '../../shared/farbsicht';
 import { initFarbsichtTv, syncTvColorMode } from './farbsicht';
 
-const SCENE_KEYS = ['lobby', 'board', 'intro', 'results', 'flunky', 'wwe', 'sprint', 'murder', 'story', 'descent', 'rhythm', 'wrap', 'stars', 'nhie', 'hilo', 'bomb', 'kingscup', 'sup', 'tidy', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'ttt', 'verstecken', 'parcours', 'kart', 'turm', 'igel', 'smash', 'stillepost', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'kopfball', 'kopfkorb', 'tourist', 'sprueche', 'werwolf', 'wolfrunde', 'pixel', 'bogen', 'darts', 'golf', 'autoball', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'werwars', 'maexchen', 'schaetz', 'lexikon', 'lieder', 'funk', 'skisprung', 'teppich', 'kugel', 'maler', 'band', 'uboot'];
+const SCENE_KEYS = ['lobby', 'board', 'intro', 'results', 'flunky', 'wwe', 'sprint', 'murder', 'story', 'descent', 'rhythm', 'wrap', 'stars', 'nhie', 'hilo', 'bomb', 'kingscup', 'sup', 'tidy', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'ttt', 'verstecken', 'parcours', 'kart', 'turm', 'igel', 'smash', 'stillepost', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'kopfball', 'kopfkorb', 'tourist', 'sprueche', 'werwolf', 'wolfrunde', 'pixel', 'bogen', 'darts', 'golf', 'autoball', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'werwars', 'maexchen', 'schaetz', 'lexikon', 'lieder', 'funk', 'skisprung', 'teppich', 'kugel', 'maler', 'band', 'uboot', 'auktion', 'drache'];
 
 /** Welche Phaser-Szene gehört zu welchem Zustand? */
 function sceneKey(s: GameState): string {
@@ -107,7 +111,7 @@ async function start() {
     pixelArt: true,
     backgroundColor: '#2d1b12',
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    scene: [LobbyScene, BoardScene, IntroScene, ResultsScene, FlunkyScene, WweScene, SprintScene, MurderScene, ...DATE_SCENES, ...DRINK_SCENES, KingsCupScene, ...CONTROLLER_SCENES, FliegerScene, KurveScene, ArenaScene, BowlingScene, SektScene, EntenScene, TttScene, VersteckScene, ParcoursScene, ...KART_SCENES, TurmScene, IgelScene, SmashScene, StillepostScene, FangenScene, GeistScene, GrillScene, BouleScene, SumoScene, ...KOPF_SCENES, TouristScene, SpruecheScene, WerwolfScene, WolfrundeScene, PixelScene, BogenScene, DartsScene, GolfScene, AutoballScene, WpistoleScene, ZauberScene, AngelnScene, KofferScene, SuessScene, SpionScene, UmzugScene, WackelScene, WerwarsScene, MaexScene, SchaetzScene, LexikonScene, LiederScene, FunkScene, SkisprungScene, TeppichScene, KugelScene, MalerScene, BandScene, UbootScene, WarmupScene, PickFlashScene],
+    scene: [LobbyScene, BoardScene, IntroScene, ResultsScene, FlunkyScene, WweScene, SprintScene, MurderScene, ...DATE_SCENES, ...DRINK_SCENES, KingsCupScene, ...CONTROLLER_SCENES, FliegerScene, KurveScene, ArenaScene, BowlingScene, SektScene, EntenScene, TttScene, VersteckScene, ParcoursScene, ...KART_SCENES, TurmScene, IgelScene, SmashScene, StillepostScene, FangenScene, GeistScene, GrillScene, BouleScene, SumoScene, ...KOPF_SCENES, TouristScene, SpruecheScene, WerwolfScene, WolfrundeScene, PixelScene, BogenScene, DartsScene, GolfScene, AutoballScene, WpistoleScene, ZauberScene, AngelnScene, KofferScene, SuessScene, SpionScene, UmzugScene, WackelScene, WerwarsScene, MaexScene, SchaetzScene, LexikonScene, LiederScene, FunkScene, SkisprungScene, TeppichScene, KugelScene, MalerScene, BandScene, UbootScene, AuktionScene, DracheScene, WarmupScene, PickFlashScene, ReplayScene],
   });
 
   let currentKey = '';
@@ -173,10 +177,68 @@ async function start() {
     remapSnapshotColors(l.mini);
     show(mergeLive(l));
   });
+
+  // Highlights & Replays (replay.ts): Endet ein Spiel, während am TV noch die Wiederholung läuft, wartet der Wechsel
+  // zum Ergebnis kurz (Handys und Server sind schon weiter). Vor der Siegerehrung einer Party/eines Turniers läuft
+  // das Best of der Party. Höchstwartezeit, falls etwas hängt; jeder andere Wechsel (Abbruch, Nochmal …) sofort.
+  let holdUntil = 0;
+  let holdWaiting = false;
+  /** Seit wann läuft die Party/das Turnier (Best of nur aus diesen Clips) */
+  let partySince = 0;
+  let bestOfFor = '';
+  let lastShown: GameState | null = null;
+  const ceremony = (s: GameState) => {
+    const r = s.results;
+    if (s.phase !== 'results' || !r?.final || !(s.partyActive || s.turnier) || r.sips || r.hearts !== undefined) return;
+    const rk = JSON.stringify([r.title, r.subtitle]);
+    if (rk === bestOfFor) return;
+    bestOfFor = rk;
+    stopReplays();
+    if (!playBestOf({ since: partySince, title: s.turnier ? 'BEST OF DES TURNIERS' : 'BEST OF DER PARTY', min: 2 })) return;
+    holdUntil = performance.now() + 90_000;
+    // Turnier: das Ergebnis des letzten Spiels läuft schon – die Siegerehrung startet erst nach dem Best of neu
+    if (currentKey === 'results') {
+      game.scene.stop('results');
+      currentKey = '';
+    }
+  };
+  const holdFor = (key: string): boolean => {
+    if (key !== 'results' || !holdSceneSwitch()) return false;
+    if (!holdUntil) holdUntil = performance.now() + 6500;
+    if (performance.now() > holdUntil) {
+      stopReplays();
+      return false;
+    }
+    if (!holdWaiting) {
+      holdWaiting = true;
+      const again = () => {
+        if (!holdWaiting) return;
+        holdWaiting = false;
+        holdUntil = 0;
+        if (lastShown) show(lastShown);
+      };
+      onHoldReleased(again);
+      window.setTimeout(again, Math.max(0, holdUntil - performance.now()) + 50);
+    }
+    return true;
+  };
+
   function show(s: GameState | null) {
     if (!s) return;
-    const key = sceneKey(s);
-    const inst = s.mini && key === s.mini.kind ? (s.miniSeq ?? 0) : -1;
+    lastShown = s;
+    let key = sceneKey(s);
+    if ((s.partyActive || s.turnier) && !partySince) partySince = Date.now();
+    else if (!s.partyActive && !s.turnier) partySince = 0;
+    ceremony(s);
+    // Wiederholung bzw. Best of zu Ende schauen: alte Szene bleibt noch kurz stehen
+    if (key !== currentKey) {
+      if (holdFor(key)) key = currentKey;
+      else {
+        holdUntil = 0;
+        if (key !== 'results') stopReplays();
+      }
+    }
+    const inst = s.mini && key === s.mini.kind ? (s.miniSeq ?? 0) : key === currentKey ? currentInst : -1;
     setState(s);
     // Arcade: Spiel aus der Lobby gestartet → die gewählte Kachel kurz groß über Regelkarte/Aufwärmrunde (wartet auf nichts)
     const pick = currentKey === 'lobby' && key !== 'lobby' && s.mode === 'arcade' ? (s.intro?.kind ?? s.mini?.kind) : undefined;

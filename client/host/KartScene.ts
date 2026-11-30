@@ -11,10 +11,13 @@ import { bus, getState, playerById } from './store';
 import { ensurePortrait } from './textures';
 import { pcol } from './playerColor';
 import { addSymbol } from './farbsicht';
-import { Countdown, GOLD, background, ensureTex, panel, txt } from './ui';
+import { Countdown, GOLD, background, ensureTex, panel, tagName, txt } from './ui';
 import { Juice } from './juice';
 import { sfx } from './sfx';
 import { CameraRig } from './camera';
+import { SnapBuffer, lerp, lerpAngle } from './interp';
+import { Replay } from './replay';
+import { spokenName } from './speech';
 
 interface KartView {
   root: Phaser.GameObjects.Container;
@@ -98,6 +101,14 @@ export class KartScene extends Phaser.Scene {
   private smoke: { x: number; y: number }[] = [];
   private nextSmoke = 0;
   private dust = 0xdfb878;
+  /**
+   * Zieleinlauf-Wiederholung (replay.ts): alle Stände der letzten Sekunden im Puffer; beim Sieger wird ein Stück
+   * davon als eigene Aufnahme festgehalten (das Rennen läuft danach oft noch lange) und bei „ZIEL!“ von oben gezeigt.
+   */
+  private rec = new SnapBuffer<KartState>();
+  private replay!: Replay;
+  private finishCut: { t: number; who: string; second: string | null; secondT: number; until: number } | null = null;
+  private finishClip: { frames: { t: number; s: KartState }[]; t: number; who: string; second: string | null; secondT: number } | null = null;
 
   constructor() {
     super('kart');
@@ -130,6 +141,9 @@ export class KartScene extends Phaser.Scene {
     this.smoke = [];
     this.nextSmoke = 0;
     this.dust = 0xdfb878;
+    this.rec = new SnapBuffer();
+    this.finishCut = null;
+    this.finishClip = null;
     this.topdown = this.add.container(0, 0);
     this.juice = new Juice(this, { layer: this.topdown });
     // Regie-Kamera für die Draufsicht; Splitscreen-Ansichten, Rangliste und Banner liegen auf der festen HUD-Kamera
@@ -143,11 +157,98 @@ export class KartScene extends Phaser.Scene {
       this.ticker = txt(this, WORLD.W / 2, WORLD.H - 14, '', { size: 8 }).setDepth(1002);
       this.clock = txt(this, WORLD.W - 4, 24, '', { size: 8, color: GOLD, origin: [1, 0] }).setDepth(1002);
     });
+    // Nach der Regie-Kamera: die Wiederholung stellt die Kamera als Letzte
+    this.replay = new Replay(this, {
+      kind: 'kart',
+      juice: this.juice,
+      onStart: () => this.applyView(true, true),
+      onEnd: () => this.applyView(this.view === 'phone', false),
+    });
     const fn = (s: GameState) => this.onState(s);
     bus.on('state', fn);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => bus.off('state', fn));
     const s = getState();
     if (s) this.onState(s);
+  }
+
+  // ---------------------------------------------------------------- Zieleinlauf-Wiederholung
+
+  /** Zieleinlauf merken: Sieger (und ob Platz 2 knapp dahinter war) – die Aufnahme wird geschnitten, wenn genug danach im Puffer ist */
+  private noteFinish(who: string, place: number, t: number) {
+    if (place === 1) this.finishCut = { t, who, second: null, secondT: 0, until: t + 1500 };
+    else if (place === 2 && this.finishCut && t - this.finishCut.t < 1500) {
+      // Fotofinish: Platz 2 nur Sekundenbruchteile dahinter
+      this.finishCut.second = who;
+      this.finishCut.secondT = t;
+      this.finishCut.until = t + 900;
+    }
+  }
+
+  private cutFinish(st: KartState) {
+    const c = this.finishCut;
+    if (!c || st.t < c.until) return;
+    this.finishCut = null;
+    const frames = this.rec.slice(c.t - 2800, c.until);
+    if (frames.length > 10) this.finishClip = { frames, t: c.t, who: c.who, second: c.second, secondT: c.secondT };
+  }
+
+  /** „ZIEL!“: der Zieleinlauf des Siegers von oben in Zeitlupe (auch im Splitscreen – das Rennen ist ja vorbei) */
+  private playFinish(st: KartState) {
+    const clip = this.finishClip;
+    if (!clip) return;
+    this.finishClip = null;
+    const buf = new SnapBuffer<KartState>();
+    buf.keep = 60_000;
+    for (const f of clip.frames) buf.push(f.t, f.s);
+    const name = tagName(playerById(clip.who)?.name ?? '?');
+    const second = clip.second ? tagName(playerById(clip.second)?.name ?? '?') : null;
+    // Auf der Ziellinie überholt? Kurz vorher lag der Sieger noch nicht vorn
+    const early = clip.frames.find((f) => f.t >= clip.t - 2500)?.s.karts[clip.who];
+    const overtook = !!early && early.place > 1;
+    const gap = second ? ((clip.secondT - clip.t) / 1000).toFixed(2).replace('.', ',') : '';
+    const finish = getTrack(st.track).samples[0];
+    const at = (id: string | null, t: number) => {
+      if (!id) return null;
+      const smp = buf.at(t);
+      const a = smp.a.karts[id];
+      const b = smp.b.karts[id];
+      return a && b ? { x: lerp(a.x, b.x, Math.min(1, smp.f)), y: lerp(a.y, b.y, Math.min(1, smp.f)) } : null;
+    };
+    this.replay.play(buf, {
+      at: clip.t,
+      before: 2200,
+      after: second ? clip.secondT - clip.t + 500 : 700,
+      budget: 3600,
+      zoom: 2.3,
+      focus: (t) => {
+        const w = at(clip.who, t);
+        const o = at(clip.second, t);
+        // Fotofinish: beide im Bild; sonst der Sieger – zum Schluss die Ziellinie
+        if (w && o) return { x: (w.x + o.x) / 2, y: (w.y + o.y) / 2 };
+        if (w && t > clip.t) return { x: (w.x + finish.x) / 2, y: (w.y + finish.y) / 2 };
+        return w;
+      },
+      title: second ? 'FOTOFINISH!' : overtook ? 'AUF DER LINIE!' : 'ZIELEINLAUF!',
+      sub: second ? `${name} vor ${second} – ${gap} s Vorsprung!` : overtook ? `${name} überholt kurz vor dem Ziel – und gewinnt!` : `${name} gewinnt das Rennen!`,
+      say: second ? `Fotofinish! ${spokenName(name)} ist ${gap} Sekunden vor ${spokenName(second)}!` : overtook ? `Was für ein Finish! ${spokenName(name)} überholt auf der Linie!` : `Der Zieleinlauf: ${spokenName(name)} gewinnt!`,
+      score: second ? 92 : overtook ? 85 : 56,
+    });
+  }
+
+  /** Karts in der Wiederholung: Lage aus der Aufnahme (statt aus der Live-Interpolation) */
+  private replayPoses(): Map<string, { x: number; y: number; angle: number }> | null {
+    const buf = this.replay.buffer as SnapBuffer<KartState> | null;
+    if (!buf) return null;
+    const smp = buf.sample();
+    if (!smp) return null;
+    const out = new Map<string, { x: number; y: number; angle: number }>();
+    const f = Math.min(1, smp.f);
+    for (const [id, b] of Object.entries(smp.b.karts)) {
+      const a = smp.a.karts[id] ?? b;
+      out.set(id, { x: lerp(a.x, b.x, f), y: lerp(a.y, b.y, f), angle: lerpAngle(a.angle, b.angle, f) });
+      this.karts.get(id)?.tag.setVisible(b.finished).setText(`${b.place}.`);
+    }
+    return out;
   }
 
   private build(st: KartState) {
@@ -300,7 +401,10 @@ export class KartScene extends Phaser.Scene {
     const st = s.mini.state;
     const now = this.time.now;
     if (st.sub === 'countdown') this.countdownBanner(st);
-    if (st.view === 'split') {
+    if (this.replay.active) {
+      const poses = this.replayPoses();
+      if (poses) this.updateTopdown(st, now, dms, poses);
+    } else if (st.view === 'split') {
       this.renderPanes(st, performance.now(), dms);
     } else {
       this.updateTopdown(st, now, dms);
@@ -311,9 +415,9 @@ export class KartScene extends Phaser.Scene {
     }
   }
 
-  private updateTopdown(st: KartState, now: number, dms: number) {
+  private updateTopdown(st: KartState, now: number, dms: number, replayPoses?: Map<string, { x: number; y: number; angle: number }>) {
     // Draufsicht: dieselbe Interpolation wie der Splitscreen (KartWorld: ~100 ms hinter dem Server, bildratenunabhängig)
-    const poses = new Map(this.world?.poses().map((p) => [p.id, p]) ?? []);
+    const poses: Map<string, { x: number; y: number; angle: number }> = replayPoses ?? new Map(this.world?.poses().map((p) => [p.id, p]) ?? []);
     for (const [id, car] of Object.entries(st.karts)) {
       const v = this.kartView(id);
       if (!v) continue;
@@ -327,7 +431,7 @@ export class KartScene extends Phaser.Scene {
       v.body.setRotation(v.a + v.spinA + driftTilt);
       v.head.setY(-3 + (car.offroad && !car.finished ? Math.sin(now / 40) * 0.8 : 0));
       v.root.setPosition(v.x, v.y).setDepth(10 + v.y).setAlpha(car.ghost ? 0.4 : car.finished ? 0.65 : 1); // ghost = Verbindung weg
-      if (now - v.lastPuff > 70 && st.sub === 'race') {
+      if (now - v.lastPuff > 70 && (st.sub === 'race' || replayPoses)) {
         v.lastPuff = now;
         const bx = v.x - Math.cos(v.a) * 8;
         const by = v.y - Math.sin(v.a) * 8;
@@ -431,6 +535,7 @@ export class KartScene extends Phaser.Scene {
           this.eventShot(ev.who, top);
           break;
         case 'finish':
+          if (car) this.noteFinish(ev.who, car.place, st.t);
           if (car?.place === 1) {
             sfx('fanfare');
             if (top) this.juice.burst(car.x, car.y, 'confetti', 40);
@@ -476,7 +581,14 @@ export class KartScene extends Phaser.Scene {
   private setView(view: KartState['view']) {
     if (view === this.view) return;
     this.view = view;
-    const top = view === 'phone';
+    this.applyView(view === 'phone' || this.replay.active, this.replay.active);
+  }
+
+  /** Draufsicht oder Splitscreen zeigen; `replay` = Wiederholung von oben (HUD, Banner und Ansichten weg) */
+  private applyView(top: boolean, replay: boolean) {
+    for (const o of [this.hud, this.banner, this.bannerBg, this.sub, this.ticker, this.clock]) o.setVisible(!replay && (o !== this.bannerBg || this.banner.text !== ''));
+    const latest = this.latest?.mini?.kind === 'kart' ? this.latest.mini.state : null;
+    if (latest) latest.boxes.forEach((b, i) => this.boxes[i]?.setVisible(b.on && top));
     this.topdown.setVisible(top);
     this.bg?.setVisible(top);
     for (const o of this.ambient) o.setVisible(top);
@@ -494,9 +606,12 @@ export class KartScene extends Phaser.Scene {
       this.lastSnapT = st.t;
       this.world?.onSnapshot(st);
     }
+    this.rec.push(st.t, st);
+    this.cutFinish(st);
     this.layoutPanes(st);
     this.setView(st.view);
-    const top = st.view === 'phone';
+    // Während der Zieleinlauf-Wiederholung zeigt der TV immer die Draufsicht
+    const top = st.view === 'phone' || this.replay.active;
     this.direct(st);
 
     // Boxen, Hindernisse, Krähen (Draufsicht)
@@ -575,9 +690,14 @@ export class KartScene extends Phaser.Scene {
     } else {
       this.banner.setText('ZIEL!').setFontSize(24);
       this.sub.setText(st.finishOrder[0] ? `${playerById(st.finishOrder[0])?.name ?? '?'} gewinnt!` : '');
+      // Rennen vorbei: kurz „ZIEL!“, dann der Zieleinlauf des Siegers nochmal (Aufnahme sofort schneiden)
+      if (this.lastSub === 'race') {
+        if (this.finishCut) this.cutFinish({ ...st, t: Infinity });
+        this.time.delayedCall(700, () => this.latest?.mini?.kind === 'kart' && this.playFinish(this.latest.mini.state));
+      }
     }
     this.lastSub = st.sub;
-    this.bannerBg.setVisible(this.banner.text !== '');
+    this.bannerBg.setVisible(this.banner.text !== '' && !this.replay.active);
     this.clock.setText(st.closing && st.sub === 'race' ? `NOCH ${secs}s` : '');
 
     // Rangliste oben
