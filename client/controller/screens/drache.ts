@@ -83,7 +83,7 @@ function buildAsk() {
     <div class="dr dr-askbox">
       <h2>🐉 Drachenboot</h2>
       <p>Dein Handy ist das Paddel: fest in die Hand nehmen und im Takt der Trommel kräftig <b>nach hinten durchziehen</b> – alle im Boot gleichzeitig!</p>
-      <button class="bw-enable dr-motion">Mit Bewegungssensor<br/>paddeln</button>
+      <button class="btn-primary dr-motion">Mit Bewegungssensor<br/>paddeln</button>
       <button class="secondary dr-touch">Lieber tippen (ohne Sensor)</button>
     </div>
   `);
@@ -334,7 +334,7 @@ function buildPlay(m: Mode, team: Team) {
     const theirs = st.boats[team === 'A' ? 'B' : 'A'];
     const gap = mine.x - theirs.x;
     posEl.textContent = st.sub !== 'race' ? '' : Math.abs(gap) < 1 ? 'GLEICHAUF' : gap > 0 ? `VORN +${Math.round(gap)} m` : `HINTEN −${Math.round(-gap)} m`;
-    posEl.style.color = gap > 0 ? '#2f7d32' : gap < -1 ? '#a8342a' : '';
+    posEl.style.color = gap > 0 ? '#256b28' : gap < -1 ? '#a8342a' : '';
     const el2 = st.sub === 'race' ? Math.max(0, performance.now() - toLocalPerf(st.t0)) : 0;
     timeEl.textContent = st.practice ? 'Übung' : st.sub === 'race' ? drClock(el2) : '';
     barEl.style.width = `${mine.sync}%`;
@@ -396,15 +396,16 @@ function ensureStyle() {
 .dr { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; user-select: none; -webkit-user-select: none; }
 .dr .center { margin: auto 0; display: flex; flex-direction: column; gap: 12px; }
 .dr-askbox { justify-content: center; gap: 14px; }
+.dr-askbox .dr-motion { padding: 20px 10px; }
 .dr-askbox p { line-height: 1.8; }
 .dr-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 8px; color: var(--ink-soft); }
 .dr-team { padding: 4px 6px; border: 2px solid var(--wood-darker); color: var(--ink); font-size: 8px; white-space: nowrap; }
 .dr-pos { font-size: 9px; color: var(--ink); text-align: center; flex: 1; }
 .dr-time { font-size: 8px; min-width: 40px; text-align: right; }
 .dr-cmd { min-height: 22px; text-align: center; font-size: 10px; padding: 4px; border-radius: 3px; color: var(--ink-soft); }
-.dr-cmd.soon { color: #b05a10; animation: dr-blink 0.5s steps(2) infinite; }
+.dr-cmd.soon { color: #8a4208; animation: dr-blink 0.5s steps(2) infinite; }
 .dr-cmd.spurt { background: #f0973a; color: #2d1b12; }
-.dr-cmd.end { background: #e0503f; color: #fff6dc; }
+.dr-cmd.end { background: #a8342a; color: #fff6dc; }
 .dr-cmd.ruhe { background: #7fd4ff; color: #12304a; }
 @keyframes dr-blink { 50% { opacity: 0.35; } }
 .dr-drum { position: relative; flex: 1 1 0; min-height: 140px; background: #2a2244; border: 3px solid var(--wood-darker); border-radius: 4px; overflow: hidden; }
@@ -421,7 +422,7 @@ function ensureStyle() {
 .dr-meter { height: 8px; background: var(--paper-dark); }
 .dr-meter i { display: block; height: 100%; width: 0; background: #2fb5a5; }
 .dr-pad { flex: 0 0 auto; min-height: 30vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; touch-action: none;
-  background: #c8402f; color: #fff6dc; box-shadow: inset 0 4px 0 #e8705a, inset 0 -6px 0 #7a1e1a, 0 3px 0 var(--outline); }
+  background: #b8322a; color: #fff6dc; box-shadow: inset 0 4px 0 #d8584a, inset 0 -6px 0 #7a1e1a, 0 3px 0 var(--outline); }
 .dr-pad b { font-size: 20px; }
 .dr-pad small { font-size: 9px; color: #ffe0c8; }
 .dr-pad.hit { animation: dr-hit 0.18s ease-out; }
