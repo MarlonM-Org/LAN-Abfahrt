@@ -1,8 +1,9 @@
 import type { BoardAsk, BoardBlitz, BoardDuel, BoardState, DuelPick, MiniKind } from '../../../shared/types';
 import {
   BAHN_PRICE, BLITZ_FELD, BLITZ_COINS, BLITZ_SPIELE, DUEL_PENALTY, FINALE_COCKTAILS, FINALE_KINDS, ITEM_INFO, KURZFORM, MINI_INFO, ORIENT_TEXT, SHOWDOWN_COINS,
-  blitzValue, boardMinutes, fieldSteps, miniInspired,
+  blitzValue, boardMinutes, miniInspired,
 } from '../../../shared/games';
+import { boardDef, fieldSteps, forkInfo } from '../../../shared/boards';
 import { type Screen, app, avatarCanvas, el, escapeHtml, nameOf, playerButtons, q, socket, store, tapButton } from '../core';
 import { haptic } from '../haptic';
 
@@ -59,7 +60,7 @@ const minText = (b: BoardState, kind: MiniKind) => {
 
 /** „🍹 Bar: 4 Felder“ – wie weit es bis zur Bar ist */
 function barLine(b: BoardState): string {
-  const d = fieldSteps(b.pos[store.playerId ?? ''] ?? 0, b.barField);
+  const d = fieldSteps(boardDef(b.board), b.pos[store.playerId ?? ''] ?? 0, b.barField);
   return d < 0 ? '' : d === 0 ? '🍹 Du stehst an der Bar' : `🍹 Bar: ${d} ${d === 1 ? 'Feld' : 'Felder'} vor dir`;
 }
 
@@ -170,7 +171,8 @@ function buildRoll(b: BoardState) {
     if (!s || s.sub !== 'roll') return;
     const end = s.double ? ' · Endspurt: doppelte Münzen!' : '';
     sub.textContent = `Runde ${s.round}/${s.maxRounds}${end}`;
-    q(root, '.roll-bar').textContent = barLine(s);
+    const fog = s.fog?.includes(store.playerId ?? '') && s.rolls[store.playerId ?? ''] === undefined;
+    q(root, '.roll-bar').textContent = fog ? `🌫️ Nebel: nur 1–3 · ${barLine(s)}` : barLine(s);
   };
   paint();
   const me = store.playerId ?? '';
@@ -234,8 +236,9 @@ function buildRoll(b: BoardState) {
       rolled = true;
       btn.textContent = '🚕';
       btn.disabled = true;
-    } else if (using === 'dice2' && !mine) btn.textContent = '2× WÜRFELN!';
+    } else if (using === 'dice2' && !mine) btn.textContent = s.fog?.includes(me) ? '🌫️ 2× 1–3 WÜRFELN!' : '2× WÜRFELN!';
     else if (using === 'gluck' && !mine) btn.textContent = '🍀 1–3 WÜRFELN!';
+    else if (s.fog?.includes(me) && !mine) btn.textContent = '🌫️ 1–3 WÜRFELN!';
     btn.classList.toggle('hidden', picking);
     if (mine && !shown) {
       shown = true;
@@ -254,7 +257,7 @@ function buildRoll(b: BoardState) {
   return update;
 }
 
-/** Entscheidung am Handy: Cocktail kaufen, Kiosk, Abzweigung, Gartenbahn, Showdown-Gegner – ohne Zeitlimit (nur VIP/Laptop überspringen) */
+/** Entscheidung am Handy: Cocktail kaufen, Kiosk, Abzweigung, Teleport (Gartenbahn/Fähre/Seilbahn), Showdown-Gegner – ohne Zeitlimit (nur VIP/Laptop überspringen) */
 function buildAsk(ask: BoardAsk) {
   const b = store.state!.board!;
   const me = store.playerId ?? '';
@@ -277,11 +280,12 @@ function buildAsk(ask: BoardAsk) {
       <button class="secondary" data-choice="none">Nichts kaufen</button>
       <p class="ask-wait center"></p>`;
   } else if (ask.kind === 'bahn') {
-    const here = fieldSteps(b.pos[me] ?? 0, b.barField);
-    const there = fieldSteps(ask.to ?? 0, b.barField);
+    const def = boardDef(b.board);
+    const here = fieldSteps(def, b.pos[me] ?? 0, b.barField);
+    const there = fieldSteps(def, ask.to ?? 0, b.barField);
     html = `
-      <h2 class="ask-title">🚂 Gartenbahn</h2>
-      <p>Für ${ask.price ?? BAHN_PRICE} Münzen zur anderen Station – eine halbe Runde weiter.</p>
+      <h2 class="ask-title">${def.teleport.icon} ${escapeHtml(def.teleport.name)}</h2>
+      <p>Für ${ask.price ?? BAHN_PRICE} Münzen ${escapeHtml(def.teleport.desc)}.</p>
       <p class="ask-hint">🍹 Bar von hier: ${here} Felder · von dort: ${there} Felder</p>
       <button class="big-btn roll" data-choice="yes">EINSTEIGEN!</button>
       <button class="secondary" data-choice="no">Hierbleiben</button>
@@ -293,11 +297,13 @@ function buildAsk(ask: BoardAsk) {
       <div class="sd-pick"></div>
       <p class="ask-wait center"></p>`;
   } else {
+    const fork = boardDef(b.board).fork;
+    const info = forkInfo(boardDef(b.board));
     html = `
       <h2 class="ask-title">⇄ Gabelung!</h2>
       <p>Welchen Weg nimmst du?</p>
-      <button class="fork-btn" data-choice="short"><b>🏃 Abkürzung</b><small>3 Felder kürzer · ein rotes Feld · keine Bar</small></button>
-      <button class="fork-btn long" data-choice="long"><b>🍹 Langer Weg</b><small>${ask.barOnLong ? 'Die Bar steht hier!' : 'Bar (wenn sie dort steht)'} · Ereignis · Duell · Blitz · zwei rote Felder</small></button>
+      <button class="fork-btn" data-choice="short"><b>${fork.shortLabel.icon} ${escapeHtml(fork.shortLabel.title)}</b><small>${escapeHtml(info.short)}</small></button>
+      <button class="fork-btn long" data-choice="long"><b>${fork.longLabel.icon} ${escapeHtml(fork.longLabel.title)}</b><small>${ask.barOnLong ? 'Die Bar steht hier!' : 'Bar (wenn sie dort steht)'}${info.long ? ` · ${escapeHtml(info.long)}` : ''}</small></button>
       <p class="ask-wait center"></p>`;
   }
   const root = el(`<div class="stat-slot"></div><div class="ask">${html}</div>`);
@@ -372,8 +378,8 @@ function buildWatch() {
           ? `${nameOf(b.ask.playerId)} überlegt ...`
           : b.sub === 'moving' && roll && roll.playerId === cur
             ? cur === store.playerId
-              ? roll.kind === 'taxi' ? 'Dein Taxi fährt zur Bar!' : roll.kind === 'bahn' ? 'Du fährst Gartenbahn!' : `Du läufst ${roll.value}!`
-              : roll.kind === 'taxi' ? `${nameOf(cur)} nimmt das Taxi zur Bar ...` : roll.kind === 'bahn' ? `${nameOf(cur)} fährt Gartenbahn ...` : `${nameOf(cur)} läuft ${roll.value} ...`
+              ? roll.kind === 'taxi' ? 'Dein Taxi fährt zur Bar!' : roll.kind === 'bahn' ? `Du fährst mit der ${boardDef(b.board).teleport.name}!` : `Du läufst ${roll.value}!`
+              : roll.kind === 'taxi' ? `${nameOf(cur)} nimmt das Taxi zur Bar ...` : roll.kind === 'bahn' ? `${nameOf(cur)} fährt mit der ${boardDef(b.board).teleport.name} ...` : `${nameOf(cur)} läuft ${roll.value} ...`
             : `Runde ${Math.min(b.round, b.maxRounds)}/${b.maxRounds}`;
     q(root, '.msg').textContent = b.message;
     q(root, '.duel-line').textContent = d

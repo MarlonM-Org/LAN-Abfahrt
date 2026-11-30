@@ -1,16 +1,17 @@
 import type { BoardAsk, BoardState, ItemKind } from '../shared/types';
-import { BAHN_PRICE, BLITZ_FELD, ITEM_INFO, bahnPartner, cocktailPrice, fieldSteps } from '../shared/games';
+import { BAHN_PRICE, BLITZ_FELD, ITEM_INFO, cocktailPrice } from '../shared/games';
+import { bahnPartner, boardDef, fieldSteps } from '../shared/boards';
 
 /**
- * Bot-Entscheidungen auf dem Spielbrett „Gartenfest“ (reine Funktionen – `server/botclient.ts` schickt sie ab,
+ * Bot-Entscheidungen auf dem Spielbrett – auf jedem Brett (`BoardState.board`; reine Funktionen – `server/botclient.ts` schickt sie ab,
  * `scripts/test-brett.ts` prüft sie): Kiosk-Einkauf, Item-Einsatz, Gartenbahn, Showdown-Gegner, Gabelung
- * und das Verhalten in den Blitz-Spielen.
+ * und das Verhalten in den Blitz-Spielen. Wege misst der Bot auf dem Wege-Graphen des laufenden Bretts.
  */
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 /** Felder bis zur Bar (−1 = unerreichbar) */
-export const barDist = (b: BoardState, id: string) => fieldSteps(b.pos[id], b.barField);
+export const barDist = (b: BoardState, id: string) => fieldSteps(boardDef(b.board), b.pos[id], b.barField);
 
 /** Nächster Cocktail-Preis für diesen Spieler */
 const nextPrice = (b: BoardState, id: string) => cocktailPrice(b.stats[id]?.bought ?? 0);
@@ -70,12 +71,13 @@ export function botUseItem(b: BoardState, id: string): { use: boolean; target?: 
   return { use: Math.random() < 0.85 };
 }
 
-/** Gartenbahn: fahren, wenn die Bar von der anderen Station aus näher ist (und Geld für den Cocktail bleibt) – oder aus Spaß */
+/** Teleport (Gartenbahn, Fähre, Seilbahn): fahren, wenn die Bar von der anderen Station aus näher ist – oder aus Spaß */
 export function botBahn(b: BoardState, ask: BoardAsk): boolean {
   const id = ask.playerId;
   if ((b.coins[id] ?? 0) < (ask.price ?? BAHN_PRICE)) return false;
-  const here = fieldSteps(b.pos[id], b.barField);
-  const there = fieldSteps(ask.to ?? bahnPartner(b.pos[id]), b.barField);
+  const def = boardDef(b.board);
+  const here = fieldSteps(def, b.pos[id], b.barField);
+  const there = fieldSteps(def, ask.to ?? bahnPartner(def, b.pos[id]), b.barField);
   if (there >= 0 && (here < 0 || there < here)) return true;
   return Math.random() < 0.15;
 }

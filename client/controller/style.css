@@ -2732,3 +2732,9 @@ body:has(#app .ent) {
 .ent-mazes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; justify-items: center; }
 .ent-mz { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 8px; color: #4a3b28; }
 .ent-mz canvas { width: 100%; max-width: 150px; height: auto; image-rendering: pixelated; border: 2px solid #0d0f11; }
+/* Brett-Wahl der Party (Lobby, hochkant): Karten zweispaltig und größer, Überschrift darüber */
+.stage-cards.grid2 { flex-direction: column; gap: 4px; }
+.stage-cards.grid2 .sc-head { max-width: none; flex-direction: row; align-items: baseline; justify-content: space-between; }
+.stage-cards.grid2 .sc-row { grid-template-columns: 1fr 1fr; gap: 6px; }
+.stage-cards.grid2 .sc-card { padding: 3px 3px 4px; gap: 3px; font-size: 8px; min-height: var(--tap, 48px); }
+.stage-cards.grid2 .sc-card.long span { font-size: 7px; letter-spacing: 0; }

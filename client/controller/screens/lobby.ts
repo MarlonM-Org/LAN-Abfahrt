@@ -13,6 +13,9 @@ import { sessionPanel } from './leaderboard';
 import { onboardingButton } from '../onboarding';
 import { farbsichtPanel, symbolHtml } from '../farbsicht';
 import { lobbyTabs, walkAvailable } from './lobbyWalk';
+import { BOARD_PICKS, boardDef } from '../../../shared/boards';
+import { boardPreview } from '../../art/boards';
+import { type StageCardItem, stageCards } from '../stageCards';
 
 /** VIP-Schalter im Party-Modus: auch lange Minispiele (> 4 min) aufs Brett – bleibt bis zum Neuladen */
 let partyLongGames = false;
@@ -20,15 +23,28 @@ let partyLongGames = false;
 let partyPool: PartyPool = 'alle';
 let partyRoulette = true;
 
+/** Karten der Brett-Wahl: Vorschaubild aus derselben Zeichnung wie am TV (einmal pro Handy gezeichnet) */
+let boardCards: StageCardItem[] | null = null;
+function boardCardItems(): StageCardItem[] {
+  boardCards ??= BOARD_PICKS.map((b) => ({ id: b.id, name: b.short, icon: b.icon, img: boardPreview(b.id, 192, 108).toDataURL() }));
+  return boardCards;
+}
+
 /**
- * Party-Einstellung des VIP: Kurzparty (Standard, 3 Runden mit Zeitbudget) als großer Knopf, darunter Minispiel-Pool
+ * Party-Einstellung des VIP: oben die Brett-Wahl (Vorschaubilder, „Zufall“ – gilt den Abend über, der Laptop wählt
+ * per Zahlentaste mit), dann Kurzparty (Standard, 3 Runden mit Zeitbudget) als großer Knopf, darunter Minispiel-Pool
  * und Spiele-Roulette (gelten für jede Party), dann die große Party (5/8 Runden ohne Budget) mit „Lange Spiele“.
  * Favoriten kommen vom Gerät (☆ in der Arcade-Übersicht) und werden beim Start mitgeschickt.
+ * Liefert die Update-Funktion (gewähltes Brett vom Server).
  */
 function partySettings(menu: HTMLElement, gated: { btn: HTMLButtonElement; min: number; max?: number; hint?: string }[], resumable: boolean) {
   const box = el(`<div class="party-set"></div>`).firstElementChild as HTMLElement;
   const start = (extra: Record<string, unknown>) =>
     socket.emit('vip:start', { mode: 'party', pool: partyPool, favorites: loadFavorites(), roulette: partyRoulette, ...extra });
+  // Brett-Wahl: Gartenfest, Hafenstadt, Berghütte, Zufall
+  const cards = stageCards(boardCardItems(), (id) => socket.emit('vip:mini', `brett:${id}`), { title: 'BRETT', grid: true });
+  const boardHint = el(`<p class="pool-hint"></p>`).firstElementChild as HTMLElement;
+  box.append(cards.el, boardHint);
   const kurz = el(`<button class="${resumable ? '' : 'btn-primary '}kurzparty">🎉 Kurzparty · ca. ${KURZPARTY.BUDGET_MIN} min<small>${KURZPARTY.ROUNDS} Runden · kurze Spiele · Zeitbudget am TV</small></button>`).firstElementChild as HTMLButtonElement;
   kurz.addEventListener('click', () => start({ kurzparty: true }));
   gated.push({ btn: kurz, min: 2 });
@@ -97,6 +113,11 @@ function partySettings(menu: HTMLElement, gated: { btn: HTMLButtonElement; min: 
   box.append(longTog, el(`<p class="pool-hint">Ohne „Lange Spiele“ laufen Wackelturm, Waschbär-Bande, Kofferpacken, Minigolf und Sektkorken auf dem Brett als Kurzform.</p>`));
   paint();
   menu.append(box);
+  return () => {
+    const pick = store.state?.partyBoard ?? 'zufall';
+    cards.update(pick, true, true);
+    boardHint.textContent = BOARD_PICKS.find((b) => b.id === pick)?.desc ?? '';
+  };
 }
 
 /**
@@ -240,6 +261,8 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
   let arcadeUpdate: ((n: number) => void) | null = null;
   /** Ewige Tabelle (Arcade): folgt Spielerliste und Punkten */
   let lbUpdate: (() => void) | null = null;
+  /** Party: gewähltes Brett (vom Server) in der Brett-Wahl markieren */
+  let partyUpdate: (() => void) | null = null;
   if (mode === 'date') q(root, '.q-panel').classList.add('hidden');
 
   if (vip) {
@@ -337,17 +360,27 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
     const saved = store.state?.partyResume;
     if (saved) {
       const names = saved.names.slice(0, 4).join(', ') + (saved.names.length > 4 ? ' …' : '');
-      const b = el(`<button class="drink-btn">Party fortsetzen? Runde ${saved.round}/${saved.maxRounds}</button>`).firstElementChild as HTMLButtonElement;
+      const bd = boardDef(saved.board);
+      const b = el(`<button class="drink-btn">Party fortsetzen? ${bd.icon} ${escapeHtml(bd.name)} · Runde ${saved.round}/${saved.maxRounds}</button>`).firstElementChild as HTMLButtonElement;
       b.addEventListener('click', () => socket.emit('vip:start', { mode: 'party', resume: true }));
       menu.append(b, el(`<p>Mit ${escapeHtml(names)}</p>`));
       gated.push({ btn: b, min: 2 });
     }
     // Gibt es eine gespeicherte Party, ist „fortsetzen“ die Hauptaktion (Styleguide: eine pro Screen)
-    partySettings(menu, gated, !!saved);
+    partyUpdate = partySettings(menu, gated, !!saved);
     singles(PARTY_KINDS);
   } else {
     const label = mode === 'date' ? 'Story ♥' : mode === 'drink' ? 'Trinkspiel' : mode === 'turnier' ? 'Turnier' : 'Party';
     menu.append(el(`<div class="center"><h2>${label}</h2><p>${mode === 'turnier' ? 'Warte, bis der VIP eine Playlist startet ...' : 'Warte, bis der VIP ein Spiel startet ...'}</p></div>`));
+    if (mode === 'party') {
+      // Alle sehen, auf welchem Brett es losgeht (wählt der VIP)
+      const line = el(`<p class="pool-hint center"></p>`).firstElementChild as HTMLElement;
+      menu.append(line);
+      partyUpdate = () => {
+        const b = BOARD_PICKS.find((x) => x.id === (store.state?.partyBoard ?? 'zufall'));
+        line.textContent = b ? `Brett: ${b.icon} ${b.name}` : '';
+      };
+    }
   }
 
   // Leaderboard des Abends (alle Modi): Tabelle auf Wunsch, VIP: auf dem TV zeigen + zurücksetzen
@@ -444,7 +477,7 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
   let seenAt = 0;
   return () => {
     const st = store.state;
-    const live = st ? `${st.mode}|${st.showBoard}|${!!st.lobby?.walk}|${JSON.stringify(st.arcadeVote ?? null)}|${JSON.stringify(st.partyResume ?? null)}` : '';
+    const live = st ? `${st.mode}|${st.showBoard}|${!!st.lobby?.walk}|${JSON.stringify(st.arcadeVote ?? null)}|${JSON.stringify(st.partyResume ?? null)}|${st.partyBoard ?? ''}` : '';
     const now = performance.now();
     if (st && st.players === seenPlayers && live === seenLive && now - seenAt < 1000) return;
     seenPlayers = st?.players ?? null;
@@ -464,6 +497,7 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
         ? `${st?.customNhieCount ?? 0} eigene Aussagen · ${st?.customQuestionCount ?? 0} eigene Fragen`
         : `${st?.customPostCount ?? 0} eigene Startsätze · ${st?.customQuipCount ?? 0} eigene Sprüche-Fragen · ${st?.customWerwarsCount ?? 0} eigene Wer-war’s-Fragen`;
     arcadeUpdate?.(n);
+    partyUpdate?.();
     lbUpdate?.();
     ses.update();
     if (tvBtn) tvBtn.textContent = st?.showBoard ? 'TV: Lobby zeigen' : 'Auf dem TV zeigen';

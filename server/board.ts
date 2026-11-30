@@ -6,15 +6,17 @@ import type {
   PartyResumeInfo, SkipInfo,
 } from '../shared/types';
 import {
-  BAHN_PRICE, BAR_FIELDS, BLITZ_FELD, BLITZ_COINS, BLITZ_SPIELE, BLITZ_SPIEL_KINDS, BLITZ_SPENT_COINS, BOARD_FIELDS, BOARD_TEAM_CHANCE, BOARD_TIMING, DOUBLE_ROUNDS,
-  DUEL_PENALTY, DUEL_POT, FIELD_COINS, FINALE_COCKTAILS, FINALE_KINDS, FIELD_TYPES, ITEM_INFO, ITEM_KINDS, ITEM_MIN_PRICE, KIOSK_OFFER, KLAU_COINS,
-  KURZFORM, LONG_WAY_FIELDS, MINI_INFO, OVERTAKE, PARTY_PLAN, PARTY_POOLS, SHOWDOWN_COINS, asPartyPool, bahnPartner, boardMinutes, cocktailPrice,
-  fieldSteps, fitsPlayers, miniLabel, prevField, teamLabel,
+  BAHN_PRICE, BLITZ_FELD, BLITZ_COINS, BLITZ_SPIELE, BLITZ_SPIEL_KINDS, BLITZ_SPENT_COINS, BOARD_TEAM_CHANCE, BOARD_TIMING, DOUBLE_ROUNDS,
+  DUEL_PENALTY, DUEL_POT, FIELD_COINS, FINALE_COCKTAILS, FINALE_KINDS, ITEM_INFO, ITEM_KINDS, ITEM_MIN_PRICE, KIOSK_OFFER, KLAU_COINS,
+  KURZFORM, MINI_INFO, OVERTAKE, PARTY_PLAN, PARTY_POOLS, SHOWDOWN_COINS, asPartyPool, boardMinutes, cocktailPrice,
+  fitsPlayers, miniLabel, teamLabel,
 } from '../shared/games';
+import { type BoardDef, type BoardId, bahnPartner, boardDef, fieldSteps, isBoardId, prevField } from '../shared/boards';
 import { TEAM_INFO } from '../shared/flunky';
 import { Timers, shuffle } from './minigame';
 import { type PartySettings, boardCandidates, miniBudget, rouletteOffers, tallyVotes, teamCandidates } from './partyplan';
 import { blitzPlaces } from './brettblitz';
+import { BOARD_EVENTS } from './brettEvents';
 
 const {
   STEP_MS, MOVE_LEAD_MS, TAXI_MS, PAUSE_MS, EVENT_PAUSE_MS, INTRO_MS, BONUS_DRUM_MS, BONUS_SHOW_MS, DUEL_REVEAL_MS, DUEL_DONE_MS,
@@ -44,43 +46,6 @@ export interface BoardCtx {
   persist?: boolean;
 }
 
-interface PartyEvent {
-  text: (name: string) => string;
-  apply: (board: Board, id: string) => void;
-  /** Pech-Ereignis: das Schutzschild (Item `schild`) hält es ab */
-  bad?: boolean;
-}
-
-const EVENTS: PartyEvent[] = [
-  { text: (n) => `Tombola-Gewinn! ${n} bekommt 5 Münzen.`, apply: (b, id) => b.addCoins(id, 5) },
-  { text: (n) => `${n} wird von einer Wespe gestochen und kauft teure Salbe: −4`, apply: (b, id) => b.addCoins(id, -4), bad: true },
-  { text: (n) => `Der Nachbar beschwert sich über ${n}: −3`, apply: (b, id) => b.addCoins(id, -3), bad: true },
-  { text: (n) => `${n} bringt das Pfand weg: +4`, apply: (b, id) => b.addCoins(id, 4) },
-  {
-    text: (n) => `${n} schmeißt eine Runde – alle anderen bekommen 1 Münze von ${n}!`,
-    apply: (b, id) => {
-      for (const o of b.active) if (o !== id && b.state.coins[id] > 0) (b.addCoins(id, -1), b.addCoins(o, 1));
-    },
-    bad: true,
-  },
-  {
-    text: (n) => `Spülmaschinen-Dienst! ${n} kassiert von allen 1 Münze.`,
-    apply: (b, id) => {
-      for (const o of b.active) if (o !== id && b.state.coins[o] > 0) (b.addCoins(o, -1), b.addCoins(id, 1));
-    },
-  },
-  {
-    text: (n) => `Stühlerücken! ${n} tauscht den Platz mit jemand anderem.`,
-    apply: (b, id) => {
-      const others = b.active.filter((o) => o !== id);
-      if (!others.length) return;
-      const o = others[Math.floor(Math.random() * others.length)];
-      [b.state.pos[id], b.state.pos[o]] = [b.state.pos[o], b.state.pos[id]];
-      b.fx('swap', [o], id);
-    },
-  },
-];
-
 // ------------------------------------------------------------------ Brettstand speichern (data/party.json)
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
@@ -90,6 +55,8 @@ const FILE = path.resolve(dir, '../data/party.json');
 export interface PartySave {
   /** 1 = ohne Items (ältere Stände laden weiterhin), 2 = mit Items */
   v: 1 | 2;
+  /** Brett (Themenwelt) – ältere Stände ohne Brett = Gartenfest */
+  board?: BoardId;
   savedAt: number;
   maxRounds: number;
   longGames: boolean;
@@ -121,42 +88,52 @@ const freshStats = (): BoardStats => ({ miniCoins: 0, red: 0, steps: 0, bought: 
 const isItem = (v: unknown): v is ItemKind => typeof v === 'string' && (ITEM_KINDS as string[]).includes(v);
 const kinds = (v: unknown): MiniKind[] => (Array.isArray(v) ? v.filter((k): k is MiniKind => typeof k === 'string' && k in MINI_INFO) : []);
 
+/**
+ * Gespeicherten Stand prüfen und auffüllen – ältere Stände laden weiterhin (ohne Items, ohne Brett = Gartenfest);
+ * Felder, die es auf dem Brett nicht gibt, werden zum Start, eine ungültige Bar zum ersten Bar-Platz. null = unbrauchbar.
+ */
+export function parseSave(raw: Partial<PartySave> | null | undefined): PartySave | null {
+  if (!raw || (raw.v !== 1 && raw.v !== 2) || !Array.isArray(raw.players)) return null;
+  const players = raw.players.filter((p) => typeof p?.id === 'string' && typeof p?.name === 'string');
+  if (!players.length) return null;
+  const board = isBoardId(raw.board) ? raw.board : 'garten';
+  const bd = boardDef(board);
+  const rec = <T,>(r: Record<string, T> | undefined, def: () => T) => Object.fromEntries(players.map((p) => [p.id, r?.[p.id] ?? def()]));
+  const pos = rec(raw.pos, () => bd.start);
+  for (const id of Object.keys(pos)) if (!bd.fields[num(pos[id])]) pos[id] = bd.start;
+  const stats = rec(raw.stats, freshStats);
+  for (const id of Object.keys(stats)) stats[id] = { ...freshStats(), ...stats[id] };
+  const items = rec(raw.items, () => null as ItemKind | null);
+  for (const id of Object.keys(items)) if (!isItem(items[id])) items[id] = null;
+  const bar = Math.abs(Math.floor(num(raw.barField, 5)));
+  return {
+    v: 2,
+    board,
+    savedAt: num(raw.savedAt),
+    maxRounds: Math.max(1, num(raw.maxRounds, 5)),
+    longGames: raw.longGames === true,
+    round: Math.max(1, num(raw.round, 1)),
+    players,
+    pos,
+    coins: rec(raw.coins, () => 10),
+    cocktails: rec(raw.cocktails, () => 0),
+    stats,
+    items,
+    barField: bd.barFields.includes(bar) ? bar : bd.barFields[0],
+    lastMini: typeof raw.lastMini === 'string' && raw.lastMini in MINI_INFO ? (raw.lastMini as MiniKind) : null,
+    budgetMin: typeof raw.budgetMin === 'number' && raw.budgetMin > 0 ? raw.budgetMin : null,
+    pool: asPartyPool(raw.pool),
+    favorites: kinds(raw.favorites),
+    roulette: raw.roulette !== false,
+    usedMs: Math.max(0, num(raw.usedMs)),
+    planMin: Math.max(0, num(raw.planMin)),
+    played: kinds(raw.played),
+  };
+}
+
 function readSave(): PartySave | null {
   try {
-    const raw = JSON.parse(fs.readFileSync(FILE, 'utf8')) as Partial<PartySave>;
-    if ((raw?.v !== 1 && raw?.v !== 2) || !Array.isArray(raw.players)) return null;
-    const players = raw.players.filter((p) => typeof p?.id === 'string' && typeof p?.name === 'string');
-    if (!players.length) return null;
-    const rec = <T,>(r: Record<string, T> | undefined, def: () => T) => Object.fromEntries(players.map((p) => [p.id, r?.[p.id] ?? def()]));
-    const pos = rec(raw.pos, () => 0);
-    for (const id of Object.keys(pos)) if (!BOARD_FIELDS[num(pos[id])]) pos[id] = 0;
-    const stats = rec(raw.stats, freshStats);
-    for (const id of Object.keys(stats)) stats[id] = { ...freshStats(), ...stats[id] };
-    const items = rec(raw.items, () => null as ItemKind | null);
-    for (const id of Object.keys(items)) if (!isItem(items[id])) items[id] = null;
-    const bar = Math.abs(Math.floor(num(raw.barField, 5)));
-    return {
-      v: 2,
-      savedAt: num(raw.savedAt),
-      maxRounds: Math.max(1, num(raw.maxRounds, 5)),
-      longGames: raw.longGames === true,
-      round: Math.max(1, num(raw.round, 1)),
-      players,
-      pos,
-      coins: rec(raw.coins, () => 10),
-      cocktails: rec(raw.cocktails, () => 0),
-      stats,
-      items,
-      barField: BAR_FIELDS.includes(bar) ? bar : BAR_FIELDS[0],
-      lastMini: typeof raw.lastMini === 'string' && raw.lastMini in MINI_INFO ? (raw.lastMini as MiniKind) : null,
-      budgetMin: typeof raw.budgetMin === 'number' && raw.budgetMin > 0 ? raw.budgetMin : null,
-      pool: asPartyPool(raw.pool),
-      favorites: kinds(raw.favorites),
-      roulette: raw.roulette !== false,
-      usedMs: Math.max(0, num(raw.usedMs)),
-      planMin: Math.max(0, num(raw.planMin)),
-      played: kinds(raw.played),
-    };
+    return parseSave(JSON.parse(fs.readFileSync(FILE, 'utf8')) as Partial<PartySave>);
   } catch {
     return null; // keine (lesbare) Party gespeichert
   }
@@ -179,7 +156,7 @@ function writeSave(data: PartySave | null, enabled = true) {
 /** Gespeicherte Party (für „Party fortsetzen?“ in der Lobby) */
 export function partyResumeInfo(): PartyResumeInfo | null {
   if (!saved) return null;
-  return { round: saved.round, maxRounds: saved.maxRounds, names: saved.players.map((p) => p.name), savedAt: saved.savedAt };
+  return { board: saved.board ?? 'garten', round: saved.round, maxRounds: saved.maxRounds, names: saved.players.map((p) => p.name), savedAt: saved.savedAt };
 }
 
 /** Gespeicherte Party auf die Spieler im Raum abbilden: gleiche ID, sonst gleicher Name. Wer fehlt, fällt raus. */
@@ -248,7 +225,8 @@ function placesOf(ids: string[], cocktails: Record<string, number>, coins: Recor
 }
 
 /**
- * Das Spielbrett „Gartenfest“ im Mario-Party-Stil: Pro Runde würfeln alle gleichzeitig, danach laufen die Züge
+ * Das Spielbrett im Mario-Party-Stil – auf einer der Themenwelten aus `shared/boards.ts` (Gartenfest, Hafenstadt,
+ * Berghütte; Wege, Gabelung, Teleport und Ereignisse je Brett): Pro Runde würfeln alle gleichzeitig, danach laufen die Züge
  * nacheinander im Schnelldurchlauf, dann folgt ein Minispiel und die Zwischenstand-Zeremonie. Unterwegs gibt es
  * Entscheidungen am Handy: Cocktail an der Bar kaufen (Preisstaffel 10/15/20), Item am Kiosk (wechselndes Sortiment aus
  * 8 Items), Abkürzung oder langer Weg an der Gabelung, Gartenbahn zur anderen Station, Showdown-Gegner wählen, und das
@@ -275,8 +253,10 @@ export class Board {
   private duelSeq = 0;
   /** Geheime Duell-Wahl (geht nur per `private` an den jeweiligen Spieler) */
   private duelPicks: Record<string, DuelPick> = {};
-  /** Einstellungen der Party (Runden, Lange Spiele, Zeitbudget, Pool, Roulette) */
+  /** Einstellungen der Party (Brett, Runden, Lange Spiele, Zeitbudget, Pool, Roulette) */
   private settings: PartySettings;
+  /** Das Brett (Wege-Graph, Gabelung, Teleport, Namen) */
+  readonly def: BoardDef;
   /** Zeitbudget: Start der Uhr (nach einem Neustart zurückgerechnet) und Ende (nach dem Finale steht sie) */
   private clockStart = Date.now();
   private clockEnd = 0;
@@ -311,6 +291,7 @@ export class Board {
   ) {
     this.settings = from
       ? {
+          board: from.board ?? 'garten',
           rounds: from.maxRounds,
           longGames: from.longGames,
           budgetMin: from.budgetMin ?? null,
@@ -319,11 +300,14 @@ export class Board {
           roulette: from.roulette !== false,
         }
       : { ...settings, favorites: [...settings.favorites] };
+    this.def = boardDef(this.settings.board);
+    const def = this.def;
     const maxRounds = this.settings.rounds;
     const order = from ? from.players.map((p) => p.id) : shuffle(ids);
     const each = <T,>(make: (id: string) => T) => Object.fromEntries(order.map((id) => [id, make(id)]));
     const budgetMin = this.settings.budgetMin;
     this.state = {
+      board: def.id,
       round: from?.round ?? 1,
       maxRounds: from?.maxRounds ?? maxRounds,
       roulette: null,
@@ -333,13 +317,14 @@ export class Board {
       order,
       turnIdx: 0,
       sub: 'roll',
-      pos: from ? { ...from.pos } : each(() => 0),
+      pos: from ? { ...from.pos } : each(() => def.start),
       coins: from ? { ...from.coins } : each(() => 10),
       cocktails: from ? { ...from.cocktails } : each(() => 0),
       items: each((id) => from?.items?.[id] ?? null),
       using: {},
       swapWith: {},
-      barField: from?.barField ?? 0,
+      fog: [],
+      barField: from?.barField ?? def.barFields[0],
       lastRoll: null,
       ask: null,
       duel: null,
@@ -364,7 +349,7 @@ export class Board {
       this.played = [...(from.played ?? [])];
     } else {
       // Erste Bar in Reichweite der ersten Würfe
-      this.state.barField = [5, 8][Math.floor(Math.random() * 2)];
+      this.state.barField = def.firstBar[Math.floor(Math.random() * def.firstBar.length)];
     }
     this.beginRound();
   }
@@ -387,6 +372,35 @@ export class Board {
     const list = this.state.fx ?? (this.state.fx = []);
     list.push({ seq: ++this.fxSeq, kind, ids, ...(by ? { by } : {}), ...(n !== undefined ? { n } : {}) });
     if (list.length > 8) list.splice(0, list.length - 8);
+  }
+
+  /**
+   * Ereignis: Spieler `ids` Felder zurück (Nebelhorn, Steinschlag) – beim Nebelhorn hält sich fest, wer ein Schild hat
+   * (das Schild bleibt). Der TV zeigt `kind` (`horn`/`rock`) und lässt die Figuren rutschen.
+   */
+  pushBack(ids: string[], n: number, kind: 'horn' | 'rock', by?: string) {
+    const s = this.state;
+    const moved: string[] = [];
+    const held: string[] = [];
+    for (const o of ids) {
+      if (kind === 'horn' && s.items[o] === 'schild') {
+        held.push(o);
+        continue;
+      }
+      let p = s.pos[o];
+      for (let k = 0; k < n; k++) p = prevField(this.def, p);
+      s.pos[o] = p;
+      moved.push(o);
+    }
+    this.fx(kind, moved, by, n);
+    if (held.length) this.fx('shield', held);
+  }
+
+  /** Ereignis Nebel: der nächste Wurf von `id` geht nur 1–3 */
+  addFog(id: string) {
+    const s = this.state;
+    if (!(s.fog ??= []).includes(id)) s.fog = [...s.fog, id];
+    this.fx('fog', [id]);
   }
 
   /** Geheime Infos (Duell-Wahl) für den Event `private` */
@@ -639,11 +653,16 @@ export class Board {
     return !!this.ctx.isGone?.(id);
   }
 
+  /** Augenzahl (Glückswürfel 1–3, Doppelwürfel 2×) – im Nebel (Berghütte) zählt jeder Würfel nur 1–3, danach ist er weg */
   private rollValue(id: string) {
-    const d6 = () => 1 + Math.floor(Math.random() * 6);
-    const use = this.state.using[id];
-    if (use === 'gluck') return 1 + Math.floor(Math.random() * 3);
-    return use === 'dice2' ? d6() + d6() : d6();
+    const s = this.state;
+    const fog = !!s.fog?.includes(id);
+    if (fog) s.fog = s.fog!.filter((o) => o !== id);
+    const d3 = () => 1 + Math.floor(Math.random() * 3);
+    const die = () => (fog ? d3() : 1 + Math.floor(Math.random() * 6));
+    const use = s.using[id];
+    if (use === 'gluck') return d3();
+    return use === 'dice2' ? die() + die() : die();
   }
 
   private beginRound() {
@@ -690,7 +709,7 @@ export class Board {
     const median = !coins.length ? 10 : coins.length % 2 ? coins[mid] : Math.round((coins[mid - 1] + coins[mid]) / 2);
     for (const id of late) {
       s.order.push(id);
-      s.pos[id] = 0;
+      s.pos[id] = this.def.start;
       s.coins[id] = median;
       s.cocktails[id] = 0;
       s.items[id] = null;
@@ -779,7 +798,7 @@ export class Board {
         continue;
       }
       let p = s.pos[o];
-      for (let k = 0; k < n; k++) p = prevField(p);
+      for (let k = 0; k < n; k++) p = prevField(this.def, p);
       s.pos[o] = p;
       blown.push(o);
     }
@@ -827,7 +846,7 @@ export class Board {
       else m.brokeAtBar = true;
     }
     while (m.left > 0) {
-      const nexts = BOARD_FIELDS[cur].next;
+      const nexts = this.def.fields[cur].next;
       let nxt = nexts[0];
       if (nexts.length > 1) {
         if (!m.choice) {
@@ -846,7 +865,7 @@ export class Board {
           break;
         }
         m.brokeAtBar = true;
-      } else if (BOARD_FIELDS[nxt].type === 'shop' && !s.items[m.id] && s.coins[m.id] >= ITEM_MIN_PRICE) {
+      } else if (this.def.types[nxt] === 'shop' && !s.items[m.id] && s.coins[m.id] >= ITEM_MIN_PRICE) {
         stop = 'shop';
         break;
       }
@@ -883,14 +902,14 @@ export class Board {
       this.say(`${name} stöbert am Kiosk …`);
     } else if (kind === 'bahn') {
       a.price = BAHN_PRICE;
-      a.to = bahnPartner(s.pos[m.id]);
-      this.say(`${name} an der Gartenbahn: für ${BAHN_PRICE} Münzen zur anderen Station?`);
+      a.to = bahnPartner(this.def, s.pos[m.id]);
+      this.say(`${name} an der ${this.def.teleport.name}: für ${BAHN_PRICE} Münzen zur anderen Station?`);
     } else if (kind === 'showdown') {
       a.options = this.active.filter((o) => o !== m.id);
       this.say(`Showdown! ${name} wählt einen Gegner – es geht um einen Cocktail.`);
     } else {
-      a.barOnLong = LONG_WAY_FIELDS.includes(s.barField);
-      this.say(`${name} an der Gabelung: Abkürzung oder langer Weg?`);
+      a.barOnLong = this.def.fork.long.includes(s.barField);
+      this.say(`${name} an der Gabelung: ${this.def.fork.question}`);
     }
     s.ask = a;
     this.ctx.onChange();
@@ -906,8 +925,8 @@ export class Board {
     if (a.kind === 'shop') return null;
     if (a.kind === 'bahn') {
       // Fahren, wenn die Bar von der anderen Station aus näher ist
-      const here = fieldSteps(s.pos[a.playerId], s.barField);
-      const there = fieldSteps(a.to ?? s.pos[a.playerId], s.barField);
+      const here = fieldSteps(this.def, s.pos[a.playerId], s.barField);
+      const there = fieldSteps(this.def, a.to ?? s.pos[a.playerId], s.barField);
       return there >= 0 && (here < 0 || there < here);
     }
     if (a.kind === 'showdown') return this.leaderOf(a.options ?? []);
@@ -931,7 +950,7 @@ export class Board {
     this.timers.clear();
     s.ask = null;
     const name = this.ctx.nameOf(m.id);
-    if (a.kind === 'bahn') return this.resolveBahn(choice === true, a.to ?? bahnPartner(s.pos[m.id]));
+    if (a.kind === 'bahn') return this.resolveBahn(choice === true, a.to ?? bahnPartner(this.def, s.pos[m.id]));
     if (a.kind === 'showdown') {
       const opp = typeof choice === 'string' && this.active.includes(choice) && choice !== m.id ? choice : this.leaderOf(this.active.filter((o) => o !== m.id));
       if (!opp) {
@@ -963,14 +982,14 @@ export class Board {
       }
     } else {
       m.choice = choice === 'short' ? 'short' : 'long';
-      this.say(m.choice === 'short' ? `${name} nimmt die Abkürzung!` : `${name} nimmt den langen Weg.`);
+      this.say(`${name} ${m.choice === 'short' ? this.def.fork.shortSay : this.def.fork.longSay}`);
       pause = 350;
     }
     this.ctx.onChange();
     this.timers.later(pause, () => this.segment());
   }
 
-  /** Gartenbahn: zahlen und zur anderen Station fahren (dort passiert nichts weiter) – oder stehen bleiben */
+  /** Teleport (Gartenbahn, Fähre, Seilbahn): zahlen und zur anderen Station fahren (dort passiert nichts weiter) – oder stehen bleiben */
   private resolveBahn(ride: boolean, to: number) {
     const s = this.state;
     const m = this.move!;
@@ -983,7 +1002,7 @@ export class Board {
     this.addCoins(m.id, -BAHN_PRICE);
     this.fx('bahn', [m.id], m.id);
     s.lastRoll = { seq: (s.lastRoll?.seq ?? 0) + 1, playerId: m.id, value: 0, path: [to], kind: 'bahn' };
-    this.say(`🚂 ${name} fährt mit der Gartenbahn!`);
+    this.say(`${this.def.teleport.icon} ${name} fährt mit der ${this.def.teleport.name}!`);
     this.ctx.onChange();
     this.timers.later(BAHN_MS, () => {
       s.pos[m.id] = to;
@@ -1018,7 +1037,7 @@ export class Board {
     if (passed.length) msgs.push(`Überholt: ${passed.map((o) => this.ctx.nameOf(o)).join(', ')} (+${passed.length * OVERTAKE.COINS})`);
 
     if (m.path.length) s.pos[id] = m.path[m.path.length - 1];
-    const field = BOARD_FIELDS[s.pos[id]];
+    const field = this.def.fields[s.pos[id]];
     const mult = s.double ? 2 : 1;
     const shield = s.items[id] === 'schild';
     const flush = () => {
@@ -1042,7 +1061,8 @@ export class Board {
       }
     } else if (field.type === 'event') {
       slow = true;
-      const ev = EVENTS[Math.floor(Math.random() * EVENTS.length)];
+      const events = BOARD_EVENTS[this.def.id];
+      const ev = events[Math.floor(Math.random() * events.length)];
       if (ev.bad && shield) {
         s.items[id] = null;
         this.fx('shield', [id]);
@@ -1081,11 +1101,11 @@ export class Board {
       msgs.push(`${name} findet niemanden für den Showdown.`);
     } else if (field.type === 'bahn') {
       if (s.coins[id] >= BAHN_PRICE) {
-        msgs.push(`${name} steht an der Gartenbahn.`);
+        msgs.push(`${name} steht an der ${this.def.teleport.name}.`);
         flush();
         return this.timers.later(PAUSE_MS, () => this.ask('bahn'));
       }
-      msgs.push(`${name} hat keine ${BAHN_PRICE} Münzen für die Gartenbahn.`);
+      msgs.push(`${name} hat keine ${BAHN_PRICE} Münzen für die ${this.def.teleport.name}.`);
     }
     this.say(msgs.join(' '));
     this.ctx.onChange();
@@ -1327,7 +1347,7 @@ export class Board {
     s.duel = null;
     s.blitz = null;
     const n = this.ctx.connectedCount();
-    this.planMin += PARTY_PLAN.boardMin(n);
+    this.planMin += PARTY_PLAN.boardMin(n, this.def.planExtraMin);
     const pick = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
     // Finale: eines der Versteckte-Rollen-Spiele (Mord oder Verräter)
     const finales = FINALE_KINDS.filter((k) => fitsPlayers(k, n));
@@ -1341,6 +1361,7 @@ export class Board {
       maxRounds: s.maxRounds,
       n,
       finale: finales.length > 0,
+      boardExtra: this.def.planExtraMin,
     });
     const input = { n, settings: this.settings, reviewed: this.ctx.reviewed?.() ?? [], last: this.lastMini, maxMin };
     let { kinds, tight } = boardCandidates(input);
@@ -1441,7 +1462,7 @@ export class Board {
     const B: string[] = [];
     const undecided: string[] = [];
     for (const id of ids) {
-      const t = FIELD_TYPES[s.pos[id]];
+      const t = this.def.types[s.pos[id]];
       if (t === 'red') A.push(id);
       else if (t === 'blue' || t === 'start') B.push(id);
       else undecided.push(id); // neutrale Felder: kleinere Seite
@@ -1594,7 +1615,7 @@ export class Board {
     const set = this.settings;
     const pool = set.pool !== 'alle' ? ` Minispiele: ${PARTY_POOLS.find((p) => p.id === set.pool)?.label ?? set.pool}.` : '';
     const plan = set.budgetMin ? ` Kurzparty: ${set.rounds} Runden in ca. ${set.budgetMin} Minuten.` : ` ${set.rounds} Runden.`;
-    return `Willkommen zum Gartenfest!${plan}${pool} Alle starten mit 10 Münzen.`;
+    return `${this.def.welcome}${plan}${pool} Alle starten mit 10 Münzen.`;
   }
 
   /** Verbrauchte Zeit der Party (ms) – steht nach dem Finale */
@@ -1608,6 +1629,7 @@ export class Board {
     const s = this.state;
     writeSave({
       v: 2,
+      board: this.def.id,
       savedAt: Date.now(),
       maxRounds: s.maxRounds,
       longGames: this.settings.longGames,
@@ -1633,10 +1655,11 @@ export class Board {
   /** Bar wandert nach einem Kauf auf ein anderes blaues Feld des Rundwegs – der lange Weg ist doppelt so wahrscheinlich */
   private moveBar() {
     const taken = new Set(Object.values(this.state.pos));
-    const free = BAR_FIELDS.filter((i) => i !== this.state.barField && !taken.has(i));
-    const pool = free.length ? free : BAR_FIELDS.filter((i) => i !== this.state.barField);
-    const weighted = pool.flatMap((i) => (LONG_WAY_FIELDS.includes(i) ? [i, i] : [i]));
-    this.state.barField = weighted[Math.floor(Math.random() * weighted.length)] ?? BAR_FIELDS[0];
+    const bars = this.def.barFields;
+    const free = bars.filter((i) => i !== this.state.barField && !taken.has(i));
+    const pool = free.length ? free : bars.filter((i) => i !== this.state.barField);
+    const weighted = pool.flatMap((i) => (this.def.fork.long.includes(i) ? [i, i] : [i]));
+    this.state.barField = weighted[Math.floor(Math.random() * weighted.length)] ?? bars[0];
   }
 
   private say(msg: string) {

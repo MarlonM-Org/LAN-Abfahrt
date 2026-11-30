@@ -3,6 +3,7 @@ import {
   KURZPARTY, LENGTH_MIN, MINI_INFO, PARTY_PLAN, PARTY_ROUND_OPTIONS, ROULETTE_OFFERS, type PartyPool, TEAM_KINDS, UNEVEN_TEAM_KINDS, asPartyPool, boardMinutes,
   fitsPlayers, partyPoolKinds,
 } from '../shared/games';
+import { type BoardId, isBoardId } from '../shared/boards';
 import { shuffle } from './minigame';
 
 /**
@@ -14,6 +15,8 @@ const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 /** Einstellungen einer Party (VIP in der Lobby) */
 export interface PartySettings {
+  /** Brett (Themenwelt, `shared/boards.ts`) – „Zufall“ ist hier schon aufgelöst */
+  board: BoardId;
   rounds: number;
   /** „Lange Spiele“: auch Spiele über 4 min, alles in voller Länge (keine Kurzformen) */
   longGames: boolean;
@@ -26,7 +29,8 @@ export interface PartySettings {
   roulette: boolean;
 }
 
-export const defaultSettings = (rounds: number, longGames = false): PartySettings => ({
+export const defaultSettings = (rounds: number, longGames = false, board: BoardId = 'garten'): PartySettings => ({
+  board,
   rounds,
   longGames,
   budgetMin: null,
@@ -38,12 +42,14 @@ export const defaultSettings = (rounds: number, longGames = false): PartySetting
 /**
  * Start-Wunsch des VIP (`vip:start` mit `mode: 'party'`) → Einstellungen. Kurzparty = 3 Runden mit Zeitbudget, ohne
  * „Lange Spiele“; sonst 3/5/8 Runden ohne Budget (Standard 5). Favoriten nur bekannte Spiele, Roulette standardmäßig an.
+ * Das Brett wählt der Raum (Brett-Wahl der Lobby, „Zufall“, `PARTY_BOARD`) und gibt es mit – sonst `req.board` bzw. Gartenfest.
  */
-export function parsePartySettings(req: Record<string, unknown>): PartySettings {
+export function parsePartySettings(req: Record<string, unknown>, board?: BoardId): PartySettings {
   const kurz = req.kurzparty === true;
   const rounds = kurz ? KURZPARTY.ROUNDS : PARTY_ROUND_OPTIONS.includes(Number(req.rounds)) ? Number(req.rounds) : 5;
   const favorites = Array.isArray(req.favorites) ? [...new Set(req.favorites.filter((k): k is MiniKind => typeof k === 'string' && k in MINI_INFO))].slice(0, 100) : [];
   return {
+    board: board ?? (isBoardId(req.board) ? req.board : 'garten'),
     rounds,
     longGames: !kurz && req.longGames === true,
     // Zum Testen kürzer (z. B. „knapp“ sehen): KURZPARTY_MIN=8 npm run dev
@@ -76,6 +82,8 @@ export interface BudgetInput {
   n: number;
   /** Wird die letzte Runde ein Finale (Mord/Verräter)? */
   finale: boolean;
+  /** Zuschlag des Bretts auf die Brett-Phase jeder Runde (`BoardDef.planExtraMin`) */
+  boardExtra?: number;
 }
 
 /**
@@ -88,7 +96,7 @@ export function miniBudget(o: BudgetInput): number {
   const pace = partyPace(o.usedMin, o.plannedMin);
   let rest = PARTY_PLAN.BONUS_MIN;
   for (let r = o.round + 1; r <= o.maxRounds; r++) {
-    rest += PARTY_PLAN.boardMin(o.n) + PARTY_PLAN.AROUND_MIN + (r === o.maxRounds && o.finale ? PARTY_PLAN.FINALE_MIN : LENGTH_MIN.kurz);
+    rest += PARTY_PLAN.boardMin(o.n, o.boardExtra) + PARTY_PLAN.AROUND_MIN + (r === o.maxRounds && o.finale ? PARTY_PLAN.FINALE_MIN : LENGTH_MIN.kurz);
   }
   return (o.budgetMin - o.usedMin) / pace - PARTY_PLAN.AROUND_MIN - rest;
 }

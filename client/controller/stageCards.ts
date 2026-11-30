@@ -10,14 +10,15 @@ export interface StageCardItem {
 }
 
 /**
- * Bühnenwahl mit Vorschaubildern (Aufwärmrunde): eine Reihe Karten, die gewählte leuchtet. Wer wählen darf (VIP),
- * tippt – `onPick` schickt die Wahl an den Server; alle anderen sehen dieselbe Reihe nur als Anzeige.
+ * Bühnenwahl mit Vorschaubildern (Aufwärmrunde, Brett-Wahl der Party): eine Reihe Karten, die gewählte leuchtet. Wer
+ * wählen darf (VIP), tippt – `onPick` schickt die Wahl an den Server; alle anderen sehen dieselbe Reihe nur als Anzeige.
  * Einmal bauen, danach nur noch `update()` (der Screen wird bei neuen Werten nicht neu gebaut).
+ * `o.title` = Überschrift (Standard „BÜHNE“), `o.grid` = Karten zweispaltig und größer (Lobby, hochkant).
  */
-export function stageCards(items: StageCardItem[], onPick: (id: string) => void) {
+export function stageCards(items: StageCardItem[], onPick: (id: string) => void, o: { title?: string; grid?: boolean } = {}) {
   const root = el(`
-    <div class="stage-cards" hidden style="--n: ${items.length}">
-      <span class="sc-head"><b>BÜHNE</b><small></small></span>
+    <div class="stage-cards${o.grid ? ' grid2' : ''}" hidden style="--n: ${items.length}">
+      <span class="sc-head"><b>${escapeHtml(o.title ?? 'BÜHNE')}</b><small></small></span>
       <div class="sc-row"></div>
     </div>
   `).firstElementChild as HTMLElement;

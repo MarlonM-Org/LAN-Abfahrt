@@ -15,6 +15,7 @@ import { SelectionPanel } from './selectionPanel';
 import { SnapBuffer, lerpJump } from './interp';
 import { type SfxName, type SfxOpts, sfx } from './sfx';
 import { addOnboardingBadge, onboardingLabel } from './onboardingBadge';
+import { BoardPickCard, boardPickOf } from './stagePicker';
 
 /** Bis 8 Spieler: 2 Reihen à 4; ab 9 Spielern: 2 Reihen à 6 im Zickzack (Platz für 12) */
 const SLOTS = 8;
@@ -121,6 +122,8 @@ export class LobbyScene extends Phaser.Scene {
   private spotLabelText!: Phaser.GameObjects.Text;
   private layout: Layout = 'klassisch';
   private panel: SelectionPanel | null = null;
+  /** Party-Modus: Brett-Wahl (Karte oben links, Laptop 1–4 / ← →) */
+  private boardCard: BoardPickCard | null = null;
   private juice!: Juice;
   /** Arcade-Auswahl: laufende Figuren + Puffer der Server-Stände */
   private walkers = new Map<string, Walker>();
@@ -143,6 +146,7 @@ export class LobbyScene extends Phaser.Scene {
     this.spot = -1;
     this.spotSeq = -1;
     this.panel = null;
+    this.boardCard = null;
     this.walkers = new Map();
     this.walkBuf = new SnapBuffer<LobbyWalkState>();
     this.restPlayers = null;
@@ -195,6 +199,7 @@ export class LobbyScene extends Phaser.Scene {
     this.qrLayer = this.add.container(0, 0).setDepth(241);
 
     this.playerLayer = this.add.container(0, 0).setDepth(300);
+    if (this.layout === 'klassisch') this.boardCard = new BoardPickCard(this, 18, 14);
 
     this.urlPanel = this.add.image(150, 232, ensureTex(this, 'neon_panel_316_36', () => neonPanel(316, 36))).setOrigin(0, 0).setDepth(500);
     // Höheres Laufband für Adressen auf zwei Zeilen (TV bei Freunden über den Online-Tunnel)
@@ -271,6 +276,7 @@ export class LobbyScene extends Phaser.Scene {
     // Modus gewechselt bzw. Leaderboard ein/aus → Halle in der anderen Aufteilung neu aufbauen
     if (layoutOf(s) !== this.layout) return void this.scene.restart();
     if (s.lobby) this.syncHall(s.lobby);
+    this.boardCard?.render(boardPickOf(s));
     if (this.layout === 'auswahl' && s.lobby?.walk) this.walkBuf.push(s.lobby.walk.t, s.lobby.walk);
     // Beim Laufen kommt der Zustand bis zu 20×/s – der Rest (Tafel, Schilder) nur, wenn sich außer den Positionen
     // etwas geändert hat: Spielerliste/Leaderboards (neues meta-Objekt), Modus, Leaderboard-Ansicht, Stimmen

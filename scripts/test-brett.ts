@@ -1,5 +1,10 @@
 /**
- * Tests ohne Browser für die Brett-Mechaniken des „Gartenfests“ (Party 3.0, Stufe 3 + 4): `npm run test:brett`
+ * Tests ohne Browser für die Spielbretter (Party 3.0, Stufe 2–4): `npm run test:brett`
+ * - Bretter als Themenwelten (`shared/boards.ts`): jedes Brett gültig (alle Felder erreichbar, keine Sackgasse ohne
+ *   Rückweg, Gabelung trifft sich wieder, Teleport-Paar, Spezialfelder, Bar-Plätze, nichts unter Kopfzeile/Tafel),
+ *   ähnlich lang wie das Gartenfest; Gartenfest unverändert (Felder, Wege, Texte, Ereignisse); eigene Ereignisse
+ *   (Nebelhorn, Möwe, Steinschlag, Nebel), Fähre/Seilbahn, Gabelungen, Zufall ohne Wiederholung, alte Speicherstände,
+ *   Brett-Wahl im echten Raum (VIP, Laptop, nicht über den Tunnel, `PARTY_BOARD`)
  * - Brett: Blitz-, Showdown- und Gartenbahn-Felder, Wege-Helfer (`fieldSteps`, `prevField`), Bar nur auf blauen Feldern
  * - Kiosk: 8 Items, wechselndes Sortiment (nur Bezahlbares, nach Preis), Wirkung jedes Items (Glückswürfel 1–3,
  *   Doppelwürfel, Windstoß inkl. Schild, Tauschring mit Ziel, Doppelcocktail an Bar/Papagei/Showdown, Taxi)
@@ -9,18 +14,40 @@
  * - Showdown 1 gegen 1: Gegner per Handy (kein Zeitlimit, VIP wählt den Führenden), wartet auf beide, Cocktail bzw.
  *   Münzen, Unentschieden, Gegner entfernt
  * - Zwischenstand-Zeremonie nach jeder Runde, Rangliste von hinten (ab Platz 5 zusammen, dann 4 … 1), VIP überspringt
- * - Moderator-Sprüche, Bot-Entscheidungen, komplette Partien mit 2–12 Spielern auf virtueller Uhr
+ * - Moderator-Sprüche, Bot-Entscheidungen, komplette Partien mit 2–12 Spielern auf jedem Brett (virtuelle Uhr)
  */
-import type { BlitzKind, BoardState, ItemKind } from '../shared/types';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import type { AddressInfo } from 'node:net';
+import { Server } from 'socket.io';
+import { type Socket, io } from 'socket.io-client';
+import type { BlitzKind, BoardState, GameLive, ItemKind } from '../shared/types';
+import { Room } from '../server/room';
 import {
-  BAHN_FIELDS, BAHN_PRICE, BAR_FIELDS, BLITZ_FELD, BLITZ_COINS, BLITZ_SPIELE, BLITZ_SPIEL_KINDS, BLITZ_SPENT_COINS, BOARD_FIELDS, BOARD_SIZE, BOARD_TIMING, FIELD_TYPES,
-  FORK_FIELD, ITEM_INFO, ITEM_KINDS, ITEM_MIN_PRICE, KIOSK_OFFER, OVERTAKE, SHOWDOWN_COINS, bahnPartner, blitzValue, fieldSteps, prevField,
+  BAHN_PRICE, BLITZ_FELD, BLITZ_COINS, BLITZ_SPIELE, BLITZ_SPIEL_KINDS, BLITZ_SPENT_COINS, BOARD_TIMING, ITEM_INFO, ITEM_KINDS, ITEM_MIN_PRICE, KIOSK_OFFER,
+  OVERTAKE, SHOWDOWN_COINS, blitzValue,
 } from '../shared/games';
-import { MOD_LINES, type ModKey, modLine } from '../shared/moderator';
-import { Board, type BoardCtx } from '../server/board';
+import { BOARDS, BOARD_IDS, type BoardId, boardProblems, forkInfo, resolveBoardPick } from '../shared/boards';
+import * as W from '../shared/boards';
+import { MOD_BOARD, MOD_LINES, type ModKey, modLine } from '../shared/moderator';
+import { Board, type BoardCtx, type PartySave, parseSave } from '../server/board';
+import { BOARD_EVENTS } from '../server/brettEvents';
 import { defaultSettings, parsePartySettings } from '../server/partyplan';
 import { blitzPlaces } from '../server/brettblitz';
 import { botBahn, botBlitzPlan, botShopPick, botShowdownPick, botUseItem } from '../server/brettbot';
+
+// Die Mechanik-Tests unten laufen auf dem Gartenfest (Feldnummern wie seit Stufe 3/4)
+const G = BOARDS.garten;
+const BOARD_FIELDS = G.fields;
+const FIELD_TYPES = G.types;
+const BAR_FIELDS = G.barFields;
+const BAHN_FIELDS = G.teleport.fields;
+const BOARD_SIZE = G.loop.length;
+const FORK_FIELD = G.fork.at;
+const fieldSteps = (a: number, b: number) => W.fieldSteps(G, a, b);
+const prevField = (i: number) => W.prevField(G, i);
+const bahnPartner = (i: number) => W.bahnPartner(G, i);
 
 let fails = 0;
 const ok = (name: string, cond: boolean, info = '') => {
@@ -30,6 +57,9 @@ const ok = (name: string, cond: boolean, info = '') => {
 const eq = (name: string, got: unknown, want: unknown) => ok(name, JSON.stringify(got) === JSON.stringify(want), `${JSON.stringify(got)} statt ${JSON.stringify(want)}`);
 
 // ---------------------------------------------------------------- Virtuelle Uhr (setTimeout/setInterval/Date.now)
+
+// Echte Zeitgeber für den Test im echten Raum ganz am Ende
+const REAL = { setTimeout: globalThis.setTimeout, setInterval: globalThis.setInterval, clearTimeout: globalThis.clearTimeout, clearInterval: globalThis.clearInterval, now: Date.now };
 
 type Job = { at: number; fn: () => void; id: number; every?: number };
 let vnow = 1_700_000_000_000;
@@ -78,7 +108,7 @@ interface Rig {
 }
 
 /** Brett mit festen Spielern p0 … p(n−1) in dieser Reihenfolge, ohne Speichern; nichts passiert von selbst */
-function rig(n = 4, rounds = 3): Rig {
+function rig(n = 4, rounds = 3, boardId: BoardId = 'garten'): Rig {
   jobs = [];
   const ids = Array.from({ length: n }, (_, i) => `p${i}`);
   const connected = new Set(ids);
@@ -98,7 +128,7 @@ function rig(n = 4, rounds = 3): Rig {
     },
     persist: false,
   };
-  const board = new Board(ids, defaultSettings(rounds), ctx);
+  const board = new Board(ids, defaultSettings(rounds, false, boardId), ctx);
   board.state.order = [...ids];
   return { board, s: board.state, ids, connected, gone, starts, done: () => finished };
 }
@@ -136,6 +166,180 @@ function untilDone(r: Rig, id: string, max = 30_000) {
     if (![5, 8].includes(r.s.barField)) ok('Erste Bar auf Feld 5 oder 8', false, String(r.s.barField));
   }
   ok('Erste Bar in Reichweite (Feld 5 oder 8)', true);
+}
+
+// ---------------------------------------------------------------- Bretter als Themenwelten (Stufe 2)
+{
+  console.log('\nBretter: Wege-Graph, Spezialfelder, Teleport');
+  const count = (b: W.BoardDef, t: string) => b.types.filter((x) => x === t).length;
+  for (const id of BOARD_IDS) {
+    const b = BOARDS[id];
+    const probs = boardProblems(b);
+    ok(`${b.name}: gültig (alles erreichbar, keine Sackgasse, Gabelung trifft sich wieder, Teleport, Spezialfelder, Bar-Plätze, frei von Kopfzeile und Tafel)`, !probs.length, probs.join('; '));
+    eq(`${b.name}: 1 Start, 1 Kiosk, 2 Duelle, 2 Blitz, 2 Showdown, 2 Stationen, 3 Ereignisse`, ['start', 'shop', 'duel', 'blitz', 'showdown', 'bahn', 'event'].map((t) => count(b, t)), [1, 1, 2, 2, 2, 2, 3]);
+    ok(`${b.name}: rote Felder 4–6, davon eins auf der Abkürzung`, count(b, 'red') >= 4 && count(b, 'red') <= 6 && b.fork.short.some((i) => b.types[i] === 'red'));
+    const [t0, t1] = b.teleport.fields;
+    ok(`${b.name}: ${b.teleport.name} ${t0} ↔ ${t1} sind Partner, hin und zurück je etwa eine halbe Runde`, W.bahnPartner(b, t0) === t1 && W.bahnPartner(b, t1) === t0 && Math.abs(W.fieldSteps(b, t0, t1) - W.fieldSteps(b, t1, t0)) <= 4);
+    ok(`${b.name}: Rundweg ${b.loop.length} Felder, über die Abkürzung ${b.loop.length - b.fork.long.length + b.fork.short.length} (Gartenfest 24/21, ±2)`, Math.abs(b.loop.length - 24) <= 2 && Math.abs(b.loop.length - b.fork.long.length + b.fork.short.length - 21) <= 2);
+    const first = b.loop.slice(0, 13).map((i) => b.types[i]);
+    ok(`${b.name}: im ersten Umlauf (Kurzparty) Kiosk, Ereignis, Duell, Blitz, Showdown und Station`, ['shop', 'event', 'duel', 'blitz', 'showdown', 'bahn'].every((t) => first.includes(t as never)));
+    ok(`${b.name}: erste Bar auf blauem Feld in Reichweite (≤ 8 Felder vom Start)`, b.firstBar.every((i) => b.types[i] === 'blue' && W.fieldSteps(b, b.start, i) <= 8));
+    ok(`${b.name}: Rückwärts vom Start auf den Rundweg, von der Abkürzung zur Gabelung`, W.prevField(b, b.start) === b.loop[b.loop.length - 1] && W.prevField(b, b.fork.short[0]) === b.fork.at);
+    ok(`${b.name}: eigene Ereignisse (≥ 6, Text-Diät ≤ 44 Zeichen mit langem Namen)`, BOARD_EVENTS[id].length >= 6 && (id === 'garten' || BOARD_EVENTS[id].every((e) => [...e.text('Maximilian')].length <= 44)), BOARD_EVENTS[id].map((e) => e.text('Maximilian')).filter((t) => [...t].length > 44).join(' | '));
+    ok(`${b.name}: Name, Begrüßung, Gabelung und Teleport benannt`, !!b.name && b.welcome.includes('Willkommen') && !!b.fork.question && !!b.teleport.name && !!b.teleport.icon);
+  }
+
+  // Gartenfest wie seit Stufe 3/4 (Regressionstest gegen den alten Stand)
+  const GARTEN_FIELDS = [[36, 80, 'start', [1]], [87, 80, 'blue', [2]], [138, 80, 'shop', [3]], [189, 80, 'event', [4]], [240, 80, 'red', [5]], [291, 80, 'blue', [6]], [342, 80, 'duel', [7]], [393, 80, 'blitz', [8]], [444, 80, 'blue', [9]], [444, 123, 'showdown', [10]], [444, 166, 'bahn', [11]], [444, 209, 'showdown', [12]], [444, 252, 'blue', [13, 24]], [393, 252, 'blue', [14]], [342, 252, 'red', [15]], [291, 252, 'event', [16]], [240, 252, 'blue', [17]], [189, 252, 'duel', [18]], [138, 252, 'blitz', [19]], [87, 252, 'red', [20]], [36, 252, 'blue', [21]], [36, 209, 'event', [22]], [36, 166, 'bahn', [23]], [36, 123, 'blue', [0]], [392, 222, 'blue', [25]], [300, 220, 'red', [26]], [208, 220, 'blue', [27]], [116, 222, 'blue', [20]]];
+  eq('Gartenfest: alle 28 Felder (Lage, Typ, Wege) unverändert', G.fields.map((f) => [f.x, f.y, f.type, f.next]), GARTEN_FIELDS);
+  eq('… Bar-Plätze und Rückwärts-Wege unverändert', [G.barFields, G.prev], [[1, 5, 8, 12, 13, 16, 20, 23], [23, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 12, 24, 25, 26]]);
+  let sum = 0;
+  for (let a = 0; a < G.fields.length; a++) for (let b = 0; b < G.fields.length; b++) sum = (sum * 31 + W.fieldSteps(G, a, b) + 7) % 1000000007;
+  eq('… alle Weglängen unverändert (Prüfsumme über alle Paare)', sum, 548193334);
+  eq('… Gabelung 12 → 20, Gartenbahn 10 ↔ 22, erste Bar 5/8, Start 0', [G.fork.at, G.fork.merge, G.teleport.fields, G.firstBar, G.start], [12, 20, [10, 22], [5, 8], 0]);
+  eq('… Knöpfe an der Gabelung wie bisher', [G.fork.shortLabel.title, G.fork.longLabel.title, forkInfo(G)], ['Abkürzung', 'Langer Weg', { short: '3 Felder kürzer · ein rotes Feld · keine Bar', long: 'Ereignis · Duell · Blitz · zwei rote Felder' }]);
+  eq('… Ereignisse wie bisher', BOARD_EVENTS.garten.map((e) => [e.text('X'), !!e.bad]), [
+    ['Tombola-Gewinn! X bekommt 5 Münzen.', false], ['X wird von einer Wespe gestochen und kauft teure Salbe: −4', true], ['Der Nachbar beschwert sich über X: −3', true],
+    ['X bringt das Pfand weg: +4', false], ['X schmeißt eine Runde – alle anderen bekommen 1 Münze von X!', true], ['Spülmaschinen-Dienst! X kassiert von allen 1 Münze.', false],
+    ['Stühlerücken! X tauscht den Platz mit jemand anderem.', false],
+  ]);
+  eq('… Sprüche ohne Brett-Ersatz (Gartenbahn, Gartenfest)', [MOD_LINES.bahn[0]('A', ''), MOD_LINES.champion[0]('A', ''), Object.keys(MOD_BOARD.garten).length], ['A nimmt die Gartenbahn!', 'A gewinnt das Gartenfest!', 0]);
+  const gr = rig(3);
+  ok('… Begrüßung wie bisher', gr.s.message.startsWith('Willkommen zum Gartenfest!') && gr.s.board === 'garten');
+  ok('Hafen/Berg: eigene Sprüche für Fähre/Seilbahn und Sieger', modLine('bahn', 'A', '', {}, () => 0, 'hafen') === 'A nimmt die Fähre!' && modLine('champion', 'A', '', {}, () => 0, 'berg') === 'A gewinnt den Hüttenabend!');
+
+  // Zufall: nie dasselbe Brett wie zuletzt; feste Wahl bleibt
+  let repeat = 0;
+  const seen = new Set<string>();
+  let lastB: BoardId | null = null;
+  for (let i = 0; i < 200; i++) {
+    const b = resolveBoardPick('zufall', lastB);
+    if (b === lastB) repeat++;
+    seen.add(b);
+    lastB = b;
+  }
+  ok(`„Zufall“: nie zweimal dasselbe Brett hintereinander, alle kommen vor (${[...seen].join(', ')})`, !repeat && seen.size === BOARD_IDS.length);
+  eq('Feste Wahl bleibt (auch wiederholt)', [resolveBoardPick('berg', 'berg'), resolveBoardPick('hafen', null)], ['berg', 'hafen']);
+  eq('Party-Einstellung: Brett aus dem Raum, sonst Wunsch, sonst Gartenfest', [parsePartySettings({ kurzparty: true }, 'hafen').board, parsePartySettings({ board: 'berg' }).board, parsePartySettings({ board: 'quatsch' }).board], ['hafen', 'berg', 'garten']);
+
+  // Gespeicherte Party: Brett merken, alte Stände = Gartenfest
+  const base = { v: 2, savedAt: 1, maxRounds: 3, longGames: false, round: 2, players: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], coins: { a: 5, b: 6 }, cocktails: { a: 0, b: 1 }, stats: {}, items: {}, lastMini: null };
+  const old = parseSave({ ...base, pos: { a: 27, b: 3 }, barField: 20 } as Partial<PartySave>);
+  eq('Alter Speicherstand ohne Brett → Gartenfest, Felder und Bar bleiben', [old?.board, old?.pos, old?.barField], ['garten', { a: 27, b: 3 }, 20]);
+  const hafen = parseSave({ ...base, board: 'hafen', pos: { a: 26, b: 40 }, barField: 3 } as Partial<PartySave>);
+  eq('Hafenstadt-Stand: Brett gemerkt, unbekanntes Feld → Start, Bar nicht auf Bar-Platz → erster', [hafen?.board, hafen?.pos, hafen?.barField], ['hafen', { a: 26, b: 0 }, BOARDS.hafen.barFields[0]]);
+  eq('Unbekanntes Brett im Stand → Gartenfest', parseSave({ ...base, board: 'mond', pos: { a: 1, b: 1 }, barField: 5 } as unknown as Partial<PartySave>)?.board, 'garten');
+  const ctx0: BoardCtx = { onChange: () => undefined, startMini: () => undefined, isConnected: () => true, nameOf: (id) => id, connectedCount: () => 2, onFinish: () => undefined, persist: false };
+  const resumed = new Board(['a', 'b'], defaultSettings(3), ctx0, hafen!);
+  ok('Fortsetzen: Brett aus dem Stand (nicht aus der Einstellung)', resumed.state.board === 'hafen' && resumed.def.id === 'hafen' && resumed.state.round === 2);
+  resumed.dispose();
+  jobs = [];
+
+  console.log('\nBretter: Ereignisse, Fähre/Seilbahn, Gabelungen');
+  const H = BOARDS.hafen;
+  const B = BOARDS.berg;
+  const evt = (board: BoardId, start: string) => BOARD_EVENTS[board].find((e) => e.text('X').startsWith(start))!;
+  // Nebelhorn: alle anderen 1 Feld zurück, wer ein Schild hat, hält sich fest (Schild bleibt)
+  const h = rig(4, 3, 'hafen');
+  Object.assign(h.s.pos, { p0: 3, p1: 0, p2: 25, p3: 9 });
+  h.s.items.p3 = 'schild';
+  evt('hafen', 'Nebelhorn').apply(h.board, 'p0');
+  eq('Nebelhorn: alle anderen 1 Feld zurück (Start → Einmündung, Kistengasse → Gabelung), Schild hält und bleibt', [h.s.pos.p0, h.s.pos.p1, h.s.pos.p2, h.s.pos.p3, h.s.items.p3], [3, 24, 19, 9, 'schild']);
+  ok('… TV-Effekt horn (und Schild)', !!h.s.fx?.some((f) => f.kind === 'horn' && f.ids.length === 2 && f.by === 'p0') && !!h.s.fx?.some((f) => f.kind === 'shield'));
+  h.s.coins.p1 = 2;
+  evt('hafen', 'Eine Möwe').apply(h.board, 'p1');
+  ok('Möwe klaut 3 Münzen (nie unter 0), TV-Effekt gull', h.s.coins.p1 === 0 && !!h.s.fx?.some((f) => f.kind === 'gull'));
+  ok('Möwe/Zoll/Fischbrötchen sind Pech (Schild hält), Schnäppchen/Flaschenpost nicht', ['Eine Möwe', 'Zollkontrolle', 'Fischbrötchen'].every((t) => evt('hafen', t).bad) && !evt('hafen', 'Fischmarkt').bad && !evt('hafen', 'Flaschenpost').bad);
+  // Steinschlag und Nebel (Berghütte)
+  const m = rig(3, 3, 'berg');
+  m.s.pos.p0 = 9;
+  evt('berg', 'Steinschlag').apply(m.board, 'p0');
+  eq('Steinschlag: 2 Felder zurück (Serpentinen → Gabelung → davor)', m.s.pos.p0, 7);
+  m.s.pos.p1 = 24;
+  evt('berg', 'Steinschlag').apply(m.board, 'p1');
+  eq('… vom Klettersteig zurück zur Gabelung und davor', m.s.pos.p1, 7);
+  ok('… TV-Effekt rock mit 2 Feldern', !!m.s.fx?.some((f) => f.kind === 'rock' && f.n === 2));
+  let fogMax = 0;
+  let fogLeft = false;
+  for (let i = 0; i < 60; i++) {
+    const r = rig(2, 3, 'berg');
+    evt('berg', 'Nebel').apply(r.board, 'p0');
+    r.board.roll('p0');
+    fogMax = Math.max(fogMax, r.s.rolls.p0);
+    if (r.s.fog?.includes('p0')) fogLeft = true;
+    r.board.dispose();
+  }
+  ok(`Nebel: nächster Wurf nur 1–3 (höchstens ${fogMax}), danach ist der Nebel weg`, fogMax <= 3 && !fogLeft);
+  let dice2Max = 0;
+  for (let i = 0; i < 60; i++) {
+    const r = rig(2, 3, 'berg');
+    r.s.items.p0 = 'dice2';
+    evt('berg', 'Nebel').apply(r.board, 'p0');
+    r.board.useItem('p0');
+    r.board.roll('p0');
+    dice2Max = Math.max(dice2Max, r.s.rolls.p0);
+    r.board.dispose();
+  }
+  ok(`… mit Doppelwürfel zwei Würfel à 1–3 (höchstens ${dice2Max})`, dice2Max <= 6 && dice2Max > 3);
+  let normalMax = 0;
+  for (let i = 0; i < 40; i++) {
+    const r = rig(2, 3, 'berg');
+    r.board.roll('p0');
+    normalMax = Math.max(normalMax, r.s.rolls.p0);
+    r.board.dispose();
+  }
+  ok('… ohne Nebel wieder 1–6', normalMax > 3);
+  ok('Steinschlag/Nebel/Wanderkarte sind Pech (Schild hält), Murmeltier/Hüttenwirt nicht', ['Steinschlag', 'Nebel', 'X verliert'].every((t) => evt('berg', t).bad) && !evt('berg', 'Murmeltier').bad && !evt('berg', 'Hüttenwirt').bad);
+  // Schild hält ein Pech-Ereignis auf dem Ereignisfeld ab (Zufall festgelegt: Nebel)
+  {
+    const r = rig(2, 3, 'berg');
+    const fogIdx = BOARD_EVENTS.berg.findIndex((e) => e.text('X').startsWith('Nebel'));
+    const real = Math.random;
+    r.s.items.p0 = 'schild';
+    go(r, { p0: 3, p1: 1 }, { pos: { p0: 0, p1: 0 }, bar: 23 });
+    Math.random = () => (fogIdx + 0.5) / BOARD_EVENTS.berg.length;
+    advance(1600);
+    Math.random = real;
+    ok('Schild hält den Nebel ab (Ereignisfeld 3)', r.s.pos.p0 === 3 && !r.s.fog?.includes('p0') && r.s.items.p0 === null);
+    r.board.dispose();
+  }
+  // Fähre und Seilbahn
+  for (const [id, from, to] of [['hafen', 4, 16], ['hafen', 16, 4], ['berg', 4, 16], ['berg', 16, 4]] as [BoardId, number, number][]) {
+    const b = BOARDS[id];
+    const r = rig(2, 3, id);
+    const start = b.loop[(b.loop.indexOf(from) - 2 + b.loop.length) % b.loop.length];
+    go(r, { p0: 2, p1: 1 }, { pos: { p0: start, p1: b.start }, coins: { p0: 10 }, items: { p0: 'schild' }, bar: b.barFields[0] });
+    advance(3000, () => !!r.s.ask);
+    const a = r.s.ask;
+    ok(`${b.teleport.name} ${from} → ${to}: Frage mit Ziel und Preis`, a?.kind === 'bahn' && a.to === to && a.price === BAHN_PRICE && r.s.message.includes(b.teleport.name));
+    const before = r.s.coins.p0;
+    r.board.answer('p0', a!.seq, true);
+    advance(T.BAHN_MS + 50);
+    ok(`… gefahren (Münzen −${BAHN_PRICE}, TV-Fahrt)`, r.s.pos.p0 === to && r.s.coins.p0 === before - BAHN_PRICE && r.s.lastRoll?.kind === 'bahn');
+    r.board.dispose();
+  }
+  // Gabelungen: Abkürzung und langer Weg
+  for (const [id, from, roll, short, long] of [['hafen', 17, 4, 26, 21], ['berg', 6, 4, 25, 10]] as [BoardId, number, number, number, number][]) {
+    const b = BOARDS[id];
+    for (const choice of ['short', 'long'] as const) {
+      const r = rig(2, 3, id);
+      go(r, { p0: roll, p1: 1 }, { pos: { p0: from, p1: b.start }, coins: { p0: 2 }, items: { p0: 'schild' }, bar: b.barFields.find((i) => i !== b.fork.at && !b.fork.long.includes(i))! });
+      advance(3000, () => !!r.s.ask);
+      const a = r.s.ask;
+      ok(`${b.name}: Gabelung fragt (${b.fork.question})`, a?.kind === 'fork' && r.s.message.includes(b.fork.question));
+      r.board.answer('p0', a!.seq, choice);
+      untilDone(r, 'p0');
+      eq(`… ${choice === 'short' ? b.fork.shortLabel.title : b.fork.longLabel.title}: landet auf Feld ${choice === 'short' ? short : long}`, r.s.pos.p0, choice === 'short' ? short : long);
+      r.board.dispose();
+    }
+  }
+  const bb = rig(2, 3, 'berg');
+  Object.assign(bb.s.pos, { p0: 4 });
+  bb.s.barField = 19;
+  bb.s.coins.p0 = 20;
+  ok('Bot fährt Seilbahn, wenn die Bar oben näher ist', botBahn(bb.s, { seq: 1, playerId: 'p0', kind: 'bahn', price: BAHN_PRICE, to: 16 }));
+  bb.board.dispose();
+  jobs = [];
 }
 
 // ---------------------------------------------------------------- Kiosk
@@ -696,12 +900,16 @@ function toShowdown(n = 3): Rig {
 }
 
 // ---------------------------------------------------------------- Komplette Partien
-{
-  console.log('\nKomplette Partien (alle Mechaniken, virtuelle Uhr, Spieler handeln wie Bots)');
+const allItems = new Set<string>();
+for (const boardId of BOARD_IDS) {
+  const bName = BOARDS[boardId].name;
+  console.log(`\nKomplette Partien auf „${bName}“ (alle Mechaniken, virtuelle Uhr, Spieler handeln wie Bots)`);
   const rnd = (a: number, b: number) => a + Math.random() * (b - a);
-  const tally = { blitz: 0, showdown: 0, bahn: 0, overtake: 0, wind: 0, swap: 0, doppel: 0, standings: 0, ranking: 0, items: new Set<string>() };
+  const tally = { blitz: 0, showdown: 0, bahn: 0, overtake: 0, wind: 0, swap: 0, doppel: 0, horn: 0, gull: 0, rock: 0, fog: 0, standings: 0, ranking: 0, items: new Set<string>(), short: new Set<string>() };
   let finishedAll = true;
   let offlineOk = true;
+  let onBoard = true;
+  const def = BOARDS[boardId];
   for (const n of [2, 3, 4, 6, 8, 12]) {
     for (let run = 0; run < 4; run++) {
       jobs = [];
@@ -717,7 +925,7 @@ function toShowdown(n = 3): Rig {
         setTimeout(fn, ms);
       };
       const seenFx = new Set<number>();
-      const board: Board = new Board(ids, parsePartySettings({ kurzparty: true }), {
+      const board: Board = new Board(ids, parsePartySettings({ kurzparty: true }, boardId), {
         onChange: () => void setTimeout(drive, 1),
         startMini: (_kind) => {
           setTimeout(() => board.afterMini(board.state.order.map((id, i) => ({ playerId: id, place: i + 1, coins: Math.max(1, 10 - i * 2) }))), 3 * MIN);
@@ -739,6 +947,7 @@ function toShowdown(n = 3): Rig {
           if (f.kind in tally) (tally as unknown as Record<string, number>)[f.kind] += 1;
         }
         for (const id of ids) if (s.items[id]) tally.items.add(s.items[id]!);
+        for (const id of ids) if (def.fork.short.includes(s.pos[id])) tally.short.add(`${n}-${run}-${s.round}-${id}`);
         if (s.sub === 'roll') {
           for (const id of s.order) {
             if (id === flaky && !connected.has(id)) continue;
@@ -753,7 +962,7 @@ function toShowdown(n = 3): Rig {
         if (s.sub === 'moving' && s.ask) {
           const a = s.ask;
           const pick = () =>
-            a.kind === 'bar' ? true : a.kind === 'shop' ? botShopPick(board.state, a.playerId, a.offer ?? []) : a.kind === 'bahn' ? botBahn(board.state, a) : a.kind === 'showdown' ? botShowdownPick(board.state, a) : 'long';
+            a.kind === 'bar' ? true : a.kind === 'shop' ? botShopPick(board.state, a.playerId, a.offer ?? []) : a.kind === 'bahn' ? botBahn(board.state, a) : a.kind === 'showdown' ? botShowdownPick(board.state, a) : a.barOnLong || Math.random() < 0.5 ? 'long' : 'short';
           if (a.playerId === flaky && !connected.has(flaky)) once(`vip-ask-${a.seq}`, 15_000, () => board.state.ask?.seq === a.seq && board.skip());
           else once(`ask-${a.seq}`, rnd(500, 2000), () => board.answer(a.playerId, a.seq, pick()));
         }
@@ -791,6 +1000,7 @@ function toShowdown(n = 3): Rig {
         if (s.sub === 'ranking') tally.ranking += planned.has('rk') ? 0 : 1, planned.add('rk');
       }
       board.state.order = [...ids];
+      if (board.state.board !== boardId) onBoard = false;
       drive();
       // Handy des Wackelkandidaten geht immer wieder kurz weg
       if (flaky) {
@@ -812,13 +1022,112 @@ function toShowdown(n = 3): Rig {
       board.dispose();
     }
   }
-  ok('Alle Partien (2–12 Spieler) laufen bis zum Endstand', finishedAll);
+  ok('Alle Partien (2–12 Spieler) laufen bis zum Endstand – auf diesem Brett', finishedAll && onBoard);
   ok('… auch mit einem Handy, das immer wieder weg ist', offlineOk);
-  console.log(`      in 24 Partien: ${tally.blitz} Blitz-Spiele, ${tally.showdown} Showdowns, ${tally.bahn} Bahnfahrten, ${tally.overtake}× überholt, ${tally.wind} Windstöße, ${tally.swap} Platztausche, ${tally.doppel} Doppelcocktails, ${tally.standings} Zwischenstände`);
+  console.log(`      in 24 Partien: ${tally.blitz} Blitz-Spiele, ${tally.showdown} Showdowns, ${tally.bahn}× ${def.teleport.name}, ${tally.overtake}× überholt, ${tally.wind} Windstöße, ${tally.swap} Platztausche, ${tally.doppel} Doppelcocktails, ${tally.short.size}× ${def.fork.shortLabel.title}, Ereignisse: ${tally.horn} Nebelhorn, ${tally.gull} Möwe, ${tally.rock} Steinschlag, ${tally.fog} Nebel`);
   ok('Blitz-Spiele und Showdowns kommen vor', tally.blitz > 5 && tally.showdown > 5);
-  ok('Gartenbahn, Überholen und Windstoß kommen vor', tally.bahn > 0 && tally.overtake > 10 && tally.wind > 0);
-  ok(`Bots kaufen verschiedene Items (${[...tally.items].join(', ')})`, tally.items.size >= 6);
+  // Die Gabelung der Hafenstadt liegt spät (Feld 19) – in der Kurzparty selten erreicht, geprüft wird sie oben gezielt
+  ok(`${def.teleport.name}, Überholen, Windstoß${boardId === 'hafen' ? '' : ` und ${def.fork.shortLabel.title}`} kommen vor`, tally.bahn > 0 && tally.overtake > 10 && tally.wind > 0 && (boardId === 'hafen' || tally.short.size > 0));
+  if (boardId === 'hafen') ok('Hafen-Ereignisse kommen vor (Nebelhorn oder Möwe)', tally.horn + tally.gull > 0);
+  if (boardId === 'berg') ok('Berg-Ereignisse kommen vor (Steinschlag oder Nebel)', tally.rock + tally.fog > 0);
+  if (boardId === 'garten') ok('Gartenfest ohne Ereignisse der anderen Bretter', tally.horn + tally.gull + tally.rock + tally.fog === 0);
+  // Zufall: pro Brett mal 5, mal 8 Sorten – geprüft wird pro Brett locker, über alle Bretter streng
+  ok(`Bots kaufen verschiedene Items (${[...tally.items].join(', ')})`, tally.items.size >= 4);
+  for (const it of tally.items) allItems.add(it);
   eq('Zwischenstand nach Runde 1 und 2, Rangliste einmal je Partie', [tally.standings, tally.ranking], [48, 24]);
+}
+ok(`Über alle Bretter kaufen Bots fast jedes Item (${allItems.size}/8)`, allItems.size >= 7);
+
+// ---------------------------------------------------------------- Brett-Wahl im echten Raum (Socket.IO, echte Zeit)
+{
+  const g2 = globalThis as unknown as Record<string, unknown>;
+  Object.assign(g2, { setTimeout: REAL.setTimeout, setInterval: REAL.setInterval, clearTimeout: REAL.clearTimeout, clearInterval: REAL.clearInterval });
+  Date.now = REAL.now;
+  jobs = [];
+  console.log('\nBrett-Wahl im echten Raum (VIP, Laptop, Tunnel, PARTY_BOARD)');
+  // Der Raum speichert den Brettstand – vorhandene data/party.json danach wiederherstellen
+  const file = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../data/party.json');
+  const backup = fs.existsSync(file) ? fs.readFileSync(file) : null;
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const httpServer = http.createServer();
+  const ioServer = new Server(httpServer);
+  await new Promise<void>((r) => httpServer.listen(0, '127.0.0.1', () => r()));
+  const url = `http://127.0.0.1:${(httpServer.address() as AddressInfo).port}`;
+  const room = new Room(ioServer, `${url}/`, url);
+  ioServer.on('connection', (s) => room.handle(s));
+  const connect = (headers?: Record<string, string>) => io(url, { transports: ['websocket'], forceNew: true, ...(headers ? { extraHeaders: headers } : {}) });
+  async function join(name: string): Promise<{ s: Socket; live: () => GameLive | null }> {
+    const s = connect();
+    let live: GameLive | null = null;
+    s.on('state', (l: GameLive) => (live = l));
+    await new Promise<string>((done) => s.on('connect', () => s.emit('player:join', { name }, (r: { playerId: string }) => done(r.playerId))));
+    return { s, live: () => live };
+  }
+  const anna = await join('Anna');
+  const ben = await join('Ben');
+  const tv = connect();
+  const tunnel = connect({ 'x-forwarded-for': '203.0.113.7' });
+  await sleep(150);
+  tv.emit('host:hello');
+  tunnel.emit('host:hello');
+  await sleep(150);
+  const pick = () => ben.live()?.partyBoard;
+  const abort = async () => {
+    await new Promise((done) => tv.emit('host:cmd', 'abort', done));
+    await sleep(150);
+  };
+  const start = async (extra: Record<string, unknown> = {}) => {
+    anna.s.emit('vip:start', { mode: 'party', kurzparty: true, ...extra });
+    await sleep(250);
+    return ben.live()?.board?.board;
+  };
+  eq('Lobby: Standard-Wahl „Zufall“', pick(), 'zufall');
+  ben.s.emit('vip:mini', 'brett:hafen');
+  await sleep(150);
+  eq('Mitspieler (kein VIP) darf nicht wählen', pick(), 'zufall');
+  tunnel.emit('host:vip', 'brett:hafen');
+  await sleep(150);
+  eq('TV über den Online-Tunnel darf nicht wählen', pick(), 'zufall');
+  anna.s.emit('vip:mini', 'brett:hafen');
+  await sleep(150);
+  eq('VIP wählt die Hafenstadt (alle sehen die Wahl)', [pick(), anna.live()?.partyBoard], ['hafen', 'hafen']);
+  anna.s.emit('vip:mini', 'brett:mond');
+  await sleep(150);
+  eq('Unbekanntes Brett wird ignoriert', pick(), 'hafen');
+  tv.emit('host:vip', 'brett:berg');
+  await sleep(150);
+  eq('Laptop wählt die Berghütte (Zahlentaste)', pick(), 'berg');
+  eq('Party startet auf der Berghütte', await start(), 'berg');
+  ok('… Wahl steht nur in der Lobby im Zustand', ben.live()?.phase === 'board' && ben.live()?.partyBoard === undefined);
+  tv.emit('host:vip', 'brett:garten');
+  await sleep(150);
+  await abort();
+  eq('Während der Party ändert niemand die Wahl – sie gilt den Abend über', pick(), 'berg');
+  const saved = ben.live()?.partyResume;
+  eq('Gespeicherte Party merkt sich das Brett', saved?.board, 'berg');
+  anna.s.emit('vip:mini', 'brett:zufall');
+  await sleep(150);
+  const z = await start();
+  ok(`„Zufall“: nicht wieder die Berghütte (${z})`, !!z && z !== 'berg');
+  await abort();
+  eq('Bots: Brett im Start-Wunsch (--board=hafen)', await start({ board: 'hafen' }), 'hafen');
+  await abort();
+  process.env.PARTY_BOARD = 'garten';
+  anna.s.emit('vip:mini', 'brett:hafen');
+  await sleep(150);
+  eq('PARTY_BOARD=garten erzwingt das Gartenfest (Test-Schalter am Server)', await start({ board: 'berg' }), 'garten');
+  delete process.env.PARTY_BOARD;
+  await abort();
+  anna.s.emit('vip:start', { mode: 'party', resume: true });
+  await sleep(250);
+  eq('Fortsetzen: Brett aus dem Speicherstand (nicht die aktuelle Wahl)', ben.live()?.board?.board, 'garten');
+  await abort();
+  for (const s of [anna.s, ben.s, tv, tunnel]) s.disconnect();
+  ioServer.close();
+  httpServer.close();
+  await sleep(100);
+  if (backup) fs.writeFileSync(file, backup);
+  else fs.rmSync(file, { force: true });
 }
 
 console.log(fails ? `\n${fails} FEHLER` : '\nAlles ok');
