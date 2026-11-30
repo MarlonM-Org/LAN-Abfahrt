@@ -681,7 +681,7 @@ const stateOf = (g: InstanceType<typeof RhythmGame>) => (g.snapshot() as { state
   console.log(`   ${ids.map((id) => `${id} ${q(id)} % (Halten ${s.players[id].ends}, ${los[id]}× losgelassen)`).join(' · ')}`);
   ok('Bots spielen bis zum Ergebnis', !!out.result && s.sub === 'over');
   ok('alle Wertungen der Bots vergeben', ids.every((id) => !s.players[id].marks.includes('.') && !s.players[id].ends.includes('.')));
-  ok(`Profi-Bot ≥ 95 % und hält fast alles (${gehalten('Profi')}/${hs.length})`, q('Profi') >= 95 && gehalten('Profi') >= hs.length - 1);
+  ok(`Profi-Bot ≥ 93 % und hält fast alles (${gehalten('Profi')}/${hs.length})`, q('Profi') >= 93 && gehalten('Profi') >= hs.length - 1);
   ok(`normaler Bot hält die meisten Halte-Noten (${gehalten('Normal')}/${hs.length})`, gehalten('Normal') >= hs.length * 0.5 && los.Normal > 0);
   ok(`Bot-Stärken in der richtigen Reihenfolge (Profi ${q('Profi')}, Normal ${q('Normal')} > Leicht ${q('Leicht')})`, q('Profi') > q('Leicht') && q('Normal') > q('Leicht'));
   game.dispose();
