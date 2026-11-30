@@ -8,10 +8,13 @@
  * Aufruf: `npm run test:netz`
  */
 import { IgelGame } from '../server/igel';
+import { SmashGame } from '../server/smash';
+import { WackelGame } from '../server/wackel';
 import { FX_WINDOW_MS, FxWindow } from '../server/fxwindow';
 import type { MiniCtx, MiniResult } from '../server/minigame';
 import { deltaMemo, restoreLive } from '../shared/netdelta';
-import type { IgelPrivate, IgelReplay, IgelState, MiniSnapshot } from '../shared/types';
+import type { IgelPrivate, IgelReplay, IgelState, MiniSnapshot, SmashFx, SmashState } from '../shared/types';
+import type { WackelState } from '../shared/wackel';
 
 let failed = 0;
 const check = (ok: boolean, msg: string) => {
@@ -236,6 +239,81 @@ console.log('Waschbär-Bande – Munition und Waffen nur fürs eigene Handy:');
   check(big.fx.length <= 40 && big.fx.every((f) => f.seq >= big.fx[0].seq), `Effekte: ${big.fx.length} (nur die der letzten Sekunde)`);
   console.log(`  Stand mit 12 Spielern nach 120 Explosionen: ${(bytes(big) / 1024).toFixed(1)} KB (ops ${bytes(big.ops)} B, fx ${bytes(big.fx)} B, hogs ${bytes(big.hogs)} B)`);
   check(bytes(big) < 6000, 'Stand < 6 KB');
+}
+
+// ================================================================== Ticket 4: Effekte in Smash und Wackel
+
+console.log('Smash – Effekte nur der letzten Sekunde, Wiederholung spielt trotzdem alle ab:');
+{
+  const ctx = fakeCtx();
+  const ids8 = ids.slice(0, 8);
+  const game = new SmashGame(ids8, ctx);
+  const g = game as any;
+  g.timers.clear();
+  const snap = () => wire((game.snapshot() as { kind: 'smash'; state: SmashState }).state);
+  // 20 s Kampf mit Effekt-Salven, der TV puffert jeden Stand (30 Hz) wie der SnapBuffer
+  const buf: SmashState[] = [];
+  const made: { seq: number; at: number }[] = [];
+  let maxLen = 0;
+  for (let t = 0; t < 600; t++) {
+    now += 33;
+    if (t % 9 === 0 || (t > 300 && t < 320)) {
+      game.pushFx('hit', 100, 100, 0.5, ids8[t % 8]);
+      made.push({ seq: g.fxSeq, at: now });
+    }
+    const st = snap();
+    maxLen = Math.max(maxLen, st.fx.length);
+    buf.push(st);
+  }
+  check(buf.every((st) => st.fx.every((f) => made.find((m) => m.seq === f.seq)!.at >= st.ts - FX_WINDOW_MS) || st.fx.length === 1), 'jeder Stand: nur Effekte der letzten Sekunde (oder der jüngste)');
+  const lens = buf.map((st) => st.fx.length).sort((x, y) => x - y);
+  check(maxLen <= 16 && lens[lens.length >> 1] <= 4 && bytes(buf[200].fx) < 600, `typisch ${lens[lens.length >> 1]} Effekte statt immer 16 (${bytes(buf[200].fx)} B statt ≈ 1,5 KB), in der Salve höchstens ${maxLen}`);
+  // Live: der TV spielt jeden Effekt genau einmal (neue an seq)
+  let seen = -1;
+  const played: number[] = [];
+  for (const st of buf) {
+    const max = st.fx.reduce((m, f) => Math.max(m, f.seq), 0);
+    if (seen < 0) seen = max;
+    for (const f of st.fx) if (f.seq > seen) played.push(f.seq);
+    seen = Math.max(seen, max);
+  }
+  const expectLive = made.filter((m) => m.at > buf[0].ts).map((m) => m.seq);
+  check(JSON.stringify(played) === JSON.stringify(expectLive), `live: alle ${played.length} Effekte genau einmal`);
+  // Wiederholung wie SmashScene.onReplay/replayFx: ab dem Stand vor fromT gilt alles als gesehen, dann Stände bis toT
+  for (const [from, to] of [
+    [buf[310].ts, buf[340].ts],
+    [buf[100].ts, buf[160].ts],
+    [buf[400].ts + 5, buf[480].ts],
+  ]) {
+    const prior = buf.filter((st) => st.ts <= from);
+    let rp = prior[prior.length - 1].fx.reduce((m: number, f: SmashFx) => Math.max(m, f.seq), 0);
+    const again: number[] = [];
+    for (const st of buf.filter((x) => x.ts > from && x.ts <= to)) {
+      for (const f of st.fx) {
+        if (f.seq <= rp) continue;
+        rp = f.seq;
+        again.push(f.seq);
+      }
+    }
+    const want = made.filter((m) => m.at > from && m.at <= to).map((m) => m.seq);
+    check(JSON.stringify(again) === JSON.stringify(want), `Wiederholung ${Math.round((to - from) / 100) / 10} s: genau die ${want.length} Effekte in diesem Zeitraum, keiner von davor`);
+  }
+}
+
+console.log('Wackel – Effekte nur der letzten Sekunde:');
+{
+  const ctx = fakeCtx();
+  const game = new WackelGame(ids.slice(0, 8), ctx, { stage: 'steg' });
+  const g = game as any;
+  for (let i = 0; i < 14; i++) g.pushFx('hit', 100, 100, ids[i % 8]);
+  const a = (game.snapshot() as { kind: 'wackel'; state: WackelState }).state;
+  now += 1500;
+  const b = (game.snapshot() as { kind: 'wackel'; state: WackelState }).state;
+  check(a.fx.length === 14 && b.fx.length === 1 && b.fx[0].seq === a.fx[13].seq, 'frisch alle 14, nach 1,5 s nur noch der jüngste');
+  g.pushFx('platsch', 50, 200, ids[2]);
+  const c = (game.snapshot() as { kind: 'wackel'; state: WackelState }).state;
+  check(c.fx.length === 1 && c.fx[0].type === 'platsch', 'neuer Effekt kommt sofort');
+  game.dispose();
 }
 
 if (failed) {

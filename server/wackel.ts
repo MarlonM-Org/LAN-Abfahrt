@@ -18,6 +18,7 @@ import {
   wackelTilt,
 } from '../shared/wackel';
 import { type MiniCtx, type MiniGame, PRACTICE_RESPAWN_MS, Timers, asRecord, groupByScore, shuffle } from './minigame';
+import { FxWindow } from './fxwindow';
 
 const { Bodies, Body, Composite, Constraint, Engine } = Matter;
 
@@ -155,6 +156,8 @@ export class WackelGame implements MiniGame {
   private deaths: string[] = [];
   private fx: WackelFx[] = [];
   private fxSeq = 0;
+  /** Im Stand nur die Effekte der letzten Sekunde (Lasttest-Ticket 4, server/fxwindow.ts) */
+  private fxWin = new FxWindow();
   /** Physik-Zeit (ms) seit Rundenstart – für Schaukeln und Haken */
   private simT = 0;
   private timers = new Timers();
@@ -970,6 +973,7 @@ export class WackelGame implements MiniGame {
   private pushFx(type: WackelFx['type'], x: number, y: number, id?: string) {
     this.fx.push({ seq: ++this.fxSeq, type, x: Math.round(x), y: Math.round(y), ...(id ? { id } : {}) });
     if (this.fx.length > 14) this.fx.shift();
+    this.fxWin.stamp(this.fxSeq);
   }
 
   // ---------------------------------------------------------------- Eingaben
@@ -1114,7 +1118,7 @@ export class WackelGame implements MiniGame {
         choose: !!this.ctx.practice && !forcedWackelStage(),
         players,
         roundWinner: this.roundWinner,
-        fx: this.fx,
+        fx: this.fxWin.recent(this.fx, now),
       },
     };
   }

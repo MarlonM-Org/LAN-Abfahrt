@@ -34,6 +34,7 @@ import {
 } from '../shared/smash';
 import { type SmashMoveId, isSmashChar } from '../shared/smashChars';
 import { type MiniCtx, type MiniGame, Timers, asRecord, groupByScore, shuffle } from './minigame';
+import { FxWindow } from './fxwindow';
 import { FIGUREN, LAND_CANCEL, boxAt } from './smashFiguren';
 import { BetBook } from './spectator';
 
@@ -245,6 +246,8 @@ export class SmashGame implements MiniGame {
   private projectiles: Projectile[] = [];
   private fx: SmashFx[] = [];
   private fxSeq = 0;
+  /** Im Stand nur die Effekte der letzten Sekunde (Lasttest-Ticket 4, server/fxwindow.ts) */
+  private fxWin = new FxWindow();
   private nextId = 1;
   private sub: SmashState['sub'] = 'countdown';
   private deadline = Date.now() + SMASH.COUNTDOWN_MS;
@@ -1344,6 +1347,7 @@ export class SmashGame implements MiniGame {
   pushFx(type: SmashFx['type'], x: number, y: number, p: number, id?: string) {
     this.fx.push({ seq: ++this.fxSeq, type, x: r1(x), y: r1(y), p: Math.round(p * 100) / 100, ...(id ? { id } : {}) });
     if (this.fx.length > 16) this.fx.shift();
+    this.fxWin.stamp(this.fxSeq);
   }
 
   // ---------------------------------------------------------------- Ende
@@ -1476,7 +1480,7 @@ export class SmashGame implements MiniGame {
           ...(armAt !== undefined ? { armed: ground !== undefined && now >= armAt } : {}),
         })),
         items: this.items.map(({ id, type, x, y }) => ({ id, type, x: r1(x), y: r1(y) })),
-        fx: this.fx,
+        fx: this.fxWin.recent(this.fx, now),
         winner: this.winner,
         spectator: this.bets.info(this.aliveIds(), 1, this.sub === 'fight', this.sub === 'over' ? this.winner : undefined),
       },
