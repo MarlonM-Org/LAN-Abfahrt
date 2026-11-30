@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30T19:20:31.132Z",
+  "updated": "2026-11-30T19:42:05.642Z",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
@@ -17,8 +17,8 @@
     {
       "type": "in Arbeit · Claude",
       "kind": null,
-      "title": "Musik-Werkstatt: eigene Songs ins Spiel übernehmen",
-      "detail": "Marlons Frage (30.11.): Befehl npm run musik:paket übernimmt Songs, Überschreibungen und Szenen-Zuordnung aus data/music ins Repo (shared/musicPaket.ts) – danach eingebaut für alle, lokale Fassung gewinnt weiter, keine Dubletten",
+      "title": "Musik-Werkstatt: eigene Songs ins Spiel übernehmen + Musik pro Kategorie",
+      "detail": "Marlons Frage (30.11.): Befehl npm run musik:paket übernimmt Songs, Überschreibungen und Szenen-Zuordnung aus data/music ins Repo (shared/musicPaket.ts) – danach eingebaut für alle, lokale Fassung gewinnt weiter, keine Dubletten · Marlons Wunsch (30.11.): eine Musik pro Kategorie einstellbar (alle Action-Spiele, alle Zielen & Werfen …), Reihenfolge Spiel → Kategorie → Standard",
       "branch": "claude/magical-faraday-f881v6",
       "since": "2026-11-30"
     }
