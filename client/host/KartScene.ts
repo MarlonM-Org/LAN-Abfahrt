@@ -10,6 +10,7 @@ import { KartWorld } from '../kart3d/world';
 import { bus, getState, playerById } from './store';
 import { ensurePortrait } from './textures';
 import { pcol } from './playerColor';
+import { addSymbol } from './farbsicht';
 import { Countdown, GOLD, background, ensureTex, panel, tagName, txt } from './ui';
 import { Juice } from './juice';
 import { sfx } from './sfx';
@@ -280,6 +281,7 @@ export class KartScene extends Phaser.Scene {
     const shadow = this.add.ellipse(1, 3, 15, 8, 0x000000, 0.25);
     const tag = txt(this, 0, -17, '', { size: 8, color: GOLD }).setVisible(false);
     const root = this.add.container(car.x, car.y, [shadow, body, head, tag]);
+    addSymbol(root, this, id, 8, -8, 6);
     this.topdown.add(root);
     const v: KartView = { root, body, head, tag, x: car.x, y: car.y, a: car.angle, spinA: 0, lastPuff: 0 };
     this.karts.set(id, v);
@@ -328,6 +330,7 @@ export class KartScene extends Phaser.Scene {
       const lap = txt(this, c.x + 4, c.y + 14, '', { size: 8, color: '#ffd25e', origin: [0, 0] }).setDepth(502);
       const item = this.add.image(c.x + c.w - 4, c.y + c.h - 4, ensureTex(this, 'kitem_none', () => itemIcon(null))).setOrigin(1, 1).setDepth(502).setVisible(false);
       this.paneLayer.add([name, place, lap, item]);
+      addSymbol(this.paneLayer, this, id, c.x + 10 + name.width, c.y + 7);
       const car = st.karts[id];
       this.panes.push({ id, x: c.x, y: c.y, w, h, renderer: new Mode7Renderer(st.track, w, h), tex, img, camA: car.angle, name, place, lap, item, itemKey: '' });
     });
@@ -714,6 +717,7 @@ export class KartScene extends Phaser.Scene {
         this.hud.add(txt(this, x + 7, 6, String(i + 1), { size: 8, color: i === 0 ? GOLD : car.finished ? '#b9e39a' : '#fff4d6', origin: [1, 0] }));
         if (pl) this.hud.add(this.add.rectangle(x + 8, 2, 16, 15, pcol(id).num).setOrigin(0, 0));
         if (pl) this.hud.add(this.add.image(x + 9, 3, ensurePortrait(this, pl.look)).setOrigin(0, 0).setScale(0.9));
+        if (pl) addSymbol(this.hud, this, id, x + 22, 15);
       });
     });
   }

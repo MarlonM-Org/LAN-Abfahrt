@@ -675,7 +675,7 @@ export class SektScene extends Phaser.Scene {
     const n = st.order.length;
     this.intro.add(panel(this, 66, 36, 348, 96));
     this.intro.add(ink(this, 240, 45, 'SEKTKORKEN', { size: 16, color: RED_INK }));
-    this.intro.add(ink(this, 240, 67, `Daumen auf den Korken und schütteln!\nLoslassen = PLOPP – mehr Druck = weiter.\nZu lange im Roten = PENG, 0 Meter.\n${SEKT.ROUNDS} Durchgänge – der beste Wurf zählt.`));
+    this.intro.add(ink(this, 240, 67, `Daumen auf den Korken und schütteln!\nLoslassen = PLOPP – mehr Druck = weiter.\nZu lange im Roten = PENG, 0 Meter.\n${st.rounds > 1 ? `${st.rounds} Durchgänge – der beste Wurf zählt.` : 'Blitz-Runde: ein Wurf entscheidet!'}`));
     this.intro.add(ink(this, 240, 119, `${n} Flaschen an der Bar`, { color: RED_INK }).setScale(0.75));
   }
 

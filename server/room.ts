@@ -23,7 +23,9 @@ import type {
 } from '../shared/types';
 import { sanitizeLook } from '../shared/avatar';
 import { type BotSkill, asBotSkill, freePlayerColor } from '../shared/players';
-import { DEFAULT_NHIE, DEFAULT_QUESTIONS, DRINK_KINDS, MINI_INFO, PARTY_ROUND_OPTIONS, groupPlaces, isWarmupKind, placeCoins, teamLabel } from '../shared/games';
+import { COLOR_MODES, COLOR_MODE_INFO, type ColorMode, asColorMode } from '../shared/farbsicht';
+import { ladeFarbsicht, speichereFarbsicht } from './farbsicht';
+import { DEFAULT_NHIE, DEFAULT_QUESTIONS, DRINK_KINDS, MINI_INFO, groupPlaces, isWarmupKind, placeCoins, teamLabel } from '../shared/games';
 import { BombGame, NhieGame } from './drinkgames';
 import { BusfahrerGame } from './busfahrer';
 import { KingsCupGame } from './kingscup';
@@ -56,6 +58,7 @@ import { BandGame } from './band';
 import { WrapGame } from './wrap';
 import { StarsGame } from './stars';
 import { Board, type PartySave, partyResumeInfo, resumeSave } from './board';
+import { type PartySettings, parsePartySettings } from './partyplan';
 import { FlunkyGame } from './flunky';
 import { GeistGame } from './geist';
 import { SumoGame } from './sumo';
@@ -95,7 +98,7 @@ import { WpistoleGame } from './wpistole';
 import { AngelnGame } from './angeln';
 import { SektGame } from './sekt';
 import { KofferGame } from './koffer';
-import { WackelGame } from './wackel';
+import { type WackelChoice, WackelGame } from './wackel';
 import { SuessGame } from './suess';
 import { UmzugGame } from './umzug';
 import { FunkGame } from './funk';
@@ -175,7 +178,7 @@ function practiceOut(snap: MiniSnapshot, humans: string[]): boolean {
   });
 }
 
-export type HostCommand = 'abort' | 'continue' | 'removeBots' | 'again' | 'menu' | 'resetSession' | 'board' | 'skip';
+export type HostCommand = 'abort' | 'continue' | 'removeBots' | 'again' | 'menu' | 'resetSession' | 'board' | 'skip' | 'colorMode';
 
 interface Player extends PlayerPublic {
   socketId: string | null;
@@ -193,7 +196,7 @@ interface Player extends PlayerPublic {
  * Start-Optionen eines Minispiels: Kart-Strecke („Nochmal“ fährt die nächste), feste Teams vom Spielbrett,
  * Teams der Aufwärmrunde (gelten auch fürs echte Spiel)
  */
-type MiniOpts = { track?: number; teams?: MiniTeams | null; warmTeams?: MiniTeams | null };
+type MiniOpts = { track?: number; teams?: MiniTeams | null; warmTeams?: MiniTeams | null; kurz?: boolean };
 
 /** Ein einziger Raum pro Server – das reicht für den Abend mit der Freundesgruppe. */
 export class Room {
@@ -228,6 +231,8 @@ export class Room {
   private bots: Bot[] = [];
   /** Stärke der Lobby-Bots (VIP schaltet um) */
   private botSkill: BotSkill = 'normal';
+  /** Farbsicht-Modus des TVs (VIP/Laptop) – nur Anzeige, gespeichert in data/farbsicht.json */
+  private colorMode: ColorMode = ladeFarbsicht();
   /** Ewige Tabelle (data/arcade.json) */
   private leaderboard = new Leaderboard();
   /** Bestleistungen der Board-Spiele (Weite, Zeiten) über alle Abende */
@@ -421,8 +426,7 @@ export class Room {
         // Gespeicherten Brettstand (data/party.json) fortsetzen – Spieler werden über ID bzw. Namen wiedererkannt
         const from = req.resume === true ? resumeSave(ids.map((id) => ({ id, name: this.nameOf(id) }))) : undefined;
         if (from === null) return socket.emit('toast', 'Keine passende gespeicherte Party gefunden.');
-        const rounds = PARTY_ROUND_OPTIONS.includes(Number(req.rounds)) ? Number(req.rounds) : 5;
-        this.startParty(ids, rounds, req.longGames === true, from ?? undefined);
+        this.startParty(ids, parsePartySettings(req), from ?? undefined);
       } else if (req.mode === 'turnier') {
         const err = this.startTurnier(req);
         if (err) socket.emit('toast', err);
@@ -495,6 +499,12 @@ export class Room {
       this.changed();
     });
 
+    // Farbsicht-Modus des TVs (gilt für alle, Handys folgen, wenn sie nichts Eigenes gewählt haben) – jederzeit
+    socket.on('vip:colorMode', (v: unknown) => {
+      if (!isVip()) return;
+      this.setColorMode(asColorMode(v));
+    });
+
     // Ewige Tabelle (alle Abende) löschen
     socket.on('vip:resetLeaderboard', () => {
       if (!isVip() || this.phase !== 'lobby') return;
@@ -539,7 +549,12 @@ export class Room {
     });
 
     socket.on('vip:mini', (action: string) => {
-      if (isVip() && this.phase === 'mini') this.mini?.vipAction?.(String(action));
+      if (isVip()) this.vipMini(String(action));
+    });
+
+    // Laptop: dieselben VIP-Aktionen fürs laufende Spiel bzw. die Aufwärmrunde (z. B. Wackel-Bühnenwahl per Zahlentaste)
+    socket.on('host:vip', (action: unknown) => {
+      if (local) this.vipMini(String(action ?? ''));
     });
 
     // VIP-Menü am Handy: Zug/Phase überspringen (gleiche Logik wie Taste S am Laptop)
@@ -570,6 +585,10 @@ export class Room {
     });
     socket.on('board:duel', (msg: { seq: number; pick?: unknown }) => {
       if (playerId && this.phase === 'board') this.board?.duelPick(playerId, Number(asRecord(msg).seq), asRecord(msg).pick);
+    });
+    // Spiele-Roulette: Stimme für einen der Vorschläge
+    socket.on('board:vote', (msg: { seq: number; idx?: unknown }) => {
+      if (playerId && this.phase === 'board') this.board?.vote(playerId, Number(asRecord(msg).seq), asRecord(msg).idx);
     });
 
     // Eingaben ans laufende Minispiel – in der Aufwärmrunde (Phase `intro`) ans Übungsspiel, dort ohne Wetten
@@ -648,12 +667,13 @@ export class Room {
 
   // ---------------------------------------------------------------- Ablauf
 
-  private startParty(ids: string[], rounds: number, longGames = false, from?: PartySave) {
+  private startParty(ids: string[], settings: PartySettings, from?: PartySave) {
     this.session.endSeries();
     this.board?.dispose();
-    this.board = new Board(ids, rounds, {
+    this.board = new Board(ids, settings, {
       onChange: () => this.changed(),
-      startMini: (kind, teams) => this.startMini(kind, teams ? { teams } : undefined),
+      // Brett-Teams (Feldfarbe) und Kurzform (`ctx.kurz`) gehen an Aufwärmrunde und echtes Spiel
+      startMini: (kind, teams, kurz) => this.startMini(kind, teams || kurz ? { ...(teams ? { teams } : {}), ...(kurz ? { kurz } : {}) } : undefined),
       isConnected: (id) => this.inPlay(id),
       nameOf: (id) => this.nameOf(id),
       connectedCount: () => this.gameIds().length,
@@ -667,7 +687,9 @@ export class Room {
         this.phase = 'results';
         this.changed();
       },
-    }, longGames, from);
+      // Pool „Getestete“: Spiele mit Feedback (docs/status.json)
+      reviewed: () => reviewedKinds(),
+    }, from);
     this.results = null;
     this.phase = 'board';
     this.changed();
@@ -804,6 +826,14 @@ export class Room {
   private introSeen = new Set<MiniKind>();
   /** Smash-Arena: gewählte Figur pro Spieler (Aufwärmrunde → echtes Spiel → „Nochmal“, gilt den ganzen Abend) */
   private smashPicks = new Map<string, SmashCharId>();
+  /** Wackel-Prügelei: Bühnenwahl (VIP/Laptop in der Aufwärmrunde; gilt den Abend über, `mix` = alle im Wechsel) */
+  private wackelChoice: WackelChoice = { stage: 'mix' };
+
+  /** VIP-Aktion (Handy-VIP oder Laptop) ans laufende Minispiel – in der Aufwärmrunde ans Übungsspiel (z. B. Bühnenwahl) */
+  private vipMini(action: string) {
+    if (this.phase === 'mini') this.mini?.vipAction?.(action);
+    else if (this.phase === 'intro') this.intro?.game?.vipAction?.(action);
+  }
 
   /**
    * Minispiel starten – vorher die Regelkarte (Ziel, Steuerung, „Bereit!“) bzw. bei Echtzeit-Spielen
@@ -987,6 +1017,7 @@ export class Room {
       board: !!this.board,
       teams: opts?.teams ?? null,
       warmTeams: opts?.warmTeams ?? null,
+      ...(opts?.kurz ? { kurz: true } : {}),
       ...(practice ? { practice: true } : {}),
       log: practice ? () => undefined : (type, data) => this.fx.push(type, data, kind),
       record: (k: BalanceKind, id, value, detail) => {
@@ -1081,7 +1112,7 @@ export class Room {
       case 'spion':
         return new SpionGame(ids, ctx);
       case 'wackel':
-        return new WackelGame(ids, ctx);
+        return new WackelGame(ids, ctx, this.wackelChoice);
       case 'skisprung':
         return new SkisprungGame(ids, ctx);
       case 'teppich':
@@ -1369,6 +1400,11 @@ export class Room {
       this.showBoard = !this.showBoard;
       this.changed();
       return { ok: true, msg: this.showBoard ? 'Leaderboard des Abends' : 'Lobby' };
+    }
+    if (cmd === 'colorMode') {
+      const next = COLOR_MODES[(COLOR_MODES.indexOf(this.colorMode) + 1) % COLOR_MODES.length];
+      this.setColorMode(next);
+      return { ok: true, msg: `Farbsicht: ${COLOR_MODE_INFO[next].label}` };
     }
     if (cmd === 'removeBots') {
       if (this.phase !== 'lobby') return { ok: false, msg: 'Bots nur in der Lobby entfernen (erst abbrechen).' };
@@ -1981,6 +2017,13 @@ export class Room {
     return [...this.players.values()].map(({ id, name, look, connected, removed, isBot }) => ({ id, name, look, connected, removed, isBot }));
   }
 
+  private setColorMode(mode: ColorMode) {
+    if (mode === this.colorMode) return;
+    this.colorMode = mode;
+    speichereFarbsicht(mode);
+    this.changed();
+  }
+
   /** Selten wechselnde Daten – gehen als `meta` nur bei Änderung raus. */
   private meta(now = Date.now()): GameMeta {
     return {
@@ -2002,6 +2045,7 @@ export class Room {
       customNhieCount: this.nhie.all.length,
       botCount: this.bots.length,
       botSkill: this.botSkill,
+      colorMode: this.colorMode,
       leaderboard: this.leaderboard.list,
       customQuestionCount: this.questions.all.length,
       customPostCount: this.posts.all.length,
@@ -2038,7 +2082,7 @@ export class Room {
       date: this.dateRun?.state ?? null,
       drinkActive: !!this.drinkRun,
       arcadeActive: this.arcadeActive,
-      board: this.board?.state ?? null,
+      board: this.board?.view() ?? null,
       mini: this.liveGame()?.snapshot() ?? null,
       miniSeq: this.miniSeq,
       results: this.results,

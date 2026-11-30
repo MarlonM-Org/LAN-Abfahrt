@@ -6,7 +6,8 @@
  */
 import type { Socket } from 'socket.io-client';
 import type { GameState, KickResponse, PlayerPublic } from '../../shared/types';
-import { offlineLabel } from '../../shared/players';
+import { offlineLabel, playerColor } from '../../shared/players';
+import { activeColorMode, symbolSvg, symbolsOn } from '../../shared/farbsicht';
 import { bus, getState, metaReceivedAt } from './store';
 import { isMusicMenuOpen } from './musicMenu';
 import { say as speak } from './speech';
@@ -111,7 +112,7 @@ export function initPlayersPanel(socket: Socket) {
     const lobby = (getState()?.phase ?? 'lobby') === 'lobby';
     toggle.classList.toggle('away', !lobby && panel.hidden && performance.now() - lastMouse > PEEK_MS);
     if (panel.hidden) return;
-    const k = `${local}|${players.map((p) => `${p.id}${p.name}${p.connected}${p.isVip}${p.bot}${p.connected ? '' : status(p)}`).join('|')}`;
+    const k = `${local}|${activeColorMode()}|${players.map((p) => `${p.id}${p.name}${p.connected}${p.isVip}${p.bot}${p.connected ? '' : status(p)}`).join('|')}`;
     if (k === key) return;
     key = k;
     list.innerHTML = '';
@@ -121,6 +122,8 @@ export function initPlayersPanel(socket: Socket) {
       row.className = `row${p.connected ? '' : ' off'}`;
       row.innerHTML = `<span class="dot"></span><div class="who"><div class="name"></div><div class="st"></div></div>`;
       (row.querySelector('.name') as HTMLElement).textContent = p.name;
+      // Farbsicht-Modus: Spieler-Symbol in der Spielerfarbe vor dem Namen
+      if (symbolsOn()) row.querySelector('.name')!.insertAdjacentHTML('afterbegin', `${symbolSvg(p.color, { size: 12, fill: playerColor(p.color).hex })} `);
       if (p.isVip || p.bot) {
         const tag = document.createElement('span');
         tag.className = 'tag';

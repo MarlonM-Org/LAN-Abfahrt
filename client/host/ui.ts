@@ -5,6 +5,8 @@ import { sfx } from './sfx';
 import { say } from './speech';
 import { Pix } from '../art/pix';
 import { panelPix, tagPix } from '../art/objects';
+import { symbolsOn } from '../../shared/farbsicht';
+import { checkImage, colorIndexByName, colorIndexOf, markImage, symbolImage } from './farbsicht';
 
 export const INK = '#3d2414';
 export const LIGHT = '#fff4d6';
@@ -86,17 +88,27 @@ export function fitText<T extends Phaser.GameObjects.Text>(t: T, maxW: number, m
  */
 export function nameTag(scene: Phaser.Scene, x: number, y: number, name: string, color = INK, maxW?: number) {
   const nm = tagName(name);
-  const natural = Math.max(20, nm.length * 8 + 6);
+  // Farbsicht-Modus: Spieler-Symbol links im Schild, rechts ✓ bei „fertig“ (grüne Schrift) bzw. ◀ bei
+  // hervorgehobenen Namen (rote Schrift: am Zug, Busfahrer, Funker …) – Farbe nie allein
+  const sym = symbolsOn() ? colorIndexByName(name) : -1;
+  const done = symbolsOn() && color === GREEN_INK;
+  const hot = symbolsOn() && color === RED_INK;
+  const left = sym >= 0 ? 8 : 0;
+  const right = done || hot ? 8 : 0;
+  const natural = Math.max(20, nm.length * 8 + 6 + left + right);
   const w = maxW ? Math.max(20, Math.min(natural, Math.floor(maxW))) : natural;
   const key = ensureTex(scene, `tag_${w}`, () => tagPix(w));
   const c = scene.add.container(x, y);
   c.add(scene.add.image(0, 0, key).setOrigin(0.5, 0));
-  const t = ink(scene, 0, 2, nm, { color });
+  const t = ink(scene, (left - right) / 2, 2, nm, { color });
   if (w < natural) {
-    fitText(t, w - 4);
+    fitText(t, w - 4 - left - right);
     t.setY(2 + (8 - t.displayHeight) / 2 + 0.5);
   }
   c.add(t);
+  if (sym >= 0) c.add(symbolImage(scene, sym, -w / 2 + 5.5, 5.5, 7));
+  if (done) c.add(checkImage(scene, w / 2 - 5.5, 5.5, 7));
+  if (hot) c.add(markImage(scene, w / 2 - 5.5, 5.5, 7));
   return c;
 }
 
@@ -177,7 +189,7 @@ export interface NameTagSpec {
  * Figuren füttern (fehlende ids verschwinden).
  */
 export class NameTags {
-  private tags = new Map<string, { t: Phaser.GameObjects.Text; dot: Phaser.GameObjects.Rectangle; name: string; color: string; last: { dy: number; short: boolean } }>();
+  private tags = new Map<string, { t: Phaser.GameObjects.Text; dot: Phaser.GameObjects.Rectangle; sym: Phaser.GameObjects.Image | null; name: string; color: string; last: { dy: number; short: boolean } }>();
 
   constructor(
     private scene: Phaser.Scene,
@@ -196,9 +208,12 @@ export class NameTags {
       if (!o) {
         const t = txt(this.scene, 0, 0, nm, { color: s.color });
         const dot = this.scene.add.rectangle(0, 0, 5, 5, s.dot ?? parseInt(s.color.slice(1), 16)).setStrokeStyle(1, 0x2d1b12).setOrigin(0.5, 0);
-        if (this.layer) this.layer.add([dot, t]);
-        else (t.setDepth(this.depth + 1), dot.setDepth(this.depth));
-        o = { t, dot, name: nm, color: s.color, last: { dy: 0, short: false } };
+        // Farbsicht-Modus: Spieler-Symbol vor dem Namen (ersetzt in der Kurzform den Farbpunkt)
+        const ci = symbolsOn() ? colorIndexOf(s.id) : -1;
+        const sym = ci >= 0 ? symbolImage(this.scene, ci, 0, 0, 7) : null;
+        if (this.layer) this.layer.add(sym ? [dot, sym, t] : [dot, t]);
+        else (t.setDepth(this.depth + 1), dot.setDepth(this.depth), sym?.setDepth(this.depth + 1));
+        o = { t, dot, sym, name: nm, color: s.color, last: { dy: 0, short: false } };
         this.tags.set(s.id, o);
       }
       if (o.color !== s.color) {
@@ -207,7 +222,7 @@ export class NameTags {
         o.dot.setFillStyle(s.dot ?? parseInt(s.color.slice(1), 16));
       }
       o.name = nm;
-      boxes.push({ x: s.x, y: s.y, w: nm.length * 8 * k, ws: 16 * k, prev: o.last });
+      boxes.push({ x: s.x, y: s.y, w: (nm.length * 8 + (o.sym ? 9 : 0)) * k, ws: 16 * k, prev: o.last });
     }
     const res = layoutNameTags(boxes);
     specs.forEach((s, i) => {
@@ -220,23 +235,29 @@ export class NameTags {
       o.t.setScale(k).setAlpha(s.alpha ?? 1);
       if (r.short) {
         o.t.setPosition(s.x + 4 * k, s.y + r.dy);
-        o.dot.setVisible(true).setScale(k).setAlpha(s.alpha ?? 1).setPosition(s.x - 4 * k, s.y + r.dy + 1.5 * k);
+        o.dot.setVisible(!o.sym).setScale(k).setAlpha(s.alpha ?? 1).setPosition(s.x - 4 * k, s.y + r.dy + 1.5 * k);
+        o.sym?.setPosition(s.x - 4 * k, s.y + r.dy + 4 * k);
       } else {
-        o.t.setPosition(s.x, s.y + r.dy);
+        // Mit Symbol: Name um eine halbe Symbolbreite nach rechts, Symbol links davor
+        const half = o.sym ? 4.5 * k : 0;
+        o.t.setPosition(s.x + half, s.y + r.dy);
         o.dot.setVisible(false);
+        o.sym?.setPosition(s.x + half - (o.t.displayWidth / 2) - 5 * k, s.y + r.dy + 4 * k);
       }
+      o.sym?.setVisible(true).setAlpha(s.alpha ?? 1).setScale(((o.sym.getData('base') as number) ?? 1) * k);
       o.t.setVisible(true);
     });
     for (const [id, o] of this.tags) {
       if (seen.has(id)) continue;
       o.t.destroy();
       o.dot.destroy();
+      o.sym?.destroy();
       this.tags.delete(id);
     }
   }
 
   clear() {
-    for (const o of this.tags.values()) (o.t.destroy(), o.dot.destroy());
+    for (const o of this.tags.values()) (o.t.destroy(), o.dot.destroy(), o.sym?.destroy());
     this.tags.clear();
   }
 }

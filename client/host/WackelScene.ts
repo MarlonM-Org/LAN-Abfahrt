@@ -1,9 +1,23 @@
 import Phaser from 'phaser';
 import type { GameState } from '../../shared/types';
 import { WORLD } from '../../shared/flunky';
-import { WACKEL, type WackelFx, type WackelPlatform, type WackelPlayer, type WackelState, wackelStage } from '../../shared/wackel';
+import { WACKEL, WACKEL_HAZARD_ICON, type WackelFx, type WackelPlatform, type WackelPlayer, type WackelStage, type WackelState, wackelStage } from '../../shared/wackel';
 import { SHIRTS, SKINS } from '../../shared/avatar';
 import * as A from '../art/wackel';
+import {
+  BRIDGE_TOP,
+  BRIDGE_W,
+  GERUEST_FLAG,
+  GERUEST_TARP,
+  bridgeBeamPix,
+  bridgePillarPix,
+  duckSignPix,
+  geruestFlagPix,
+  geruestTarpPix,
+  wackelBackdropFor,
+  wackelLayers,
+  wackelPlatArt,
+} from '../art/wackelStages';
 import { sumoRing } from '../art/sumo';
 import { bus, getState, playerById } from './store';
 import { ensurePortrait } from './textures';
@@ -31,7 +45,15 @@ interface Doll {
 /** Reihenfolge beim Zeichnen: hinten → vorne */
 const DRAW_ORDER = [2, 4, 5, 0, 3, 1];
 
-/** Wackel-Prügelei: labbrige Puppen auf Steg oder Kutter – wer fällt ins Meer? */
+/** Was im Sudden Death passiert (Banner, HUD-Kürzel) – je nach Bühne */
+const SUDDEN: Record<string, { hud: string; title: string; sub: string; say: string }> = {
+  wave: { hud: 'FLUT', title: 'DAS WASSER STEIGT!', sub: 'Hoch mit euch – oder platsch!', say: 'Das Wasser steigt!' },
+  hook: { hud: 'FLUT', title: 'DAS WASSER STEIGT!', sub: 'Hoch mit euch – oder platsch!', say: 'Das Wasser steigt!' },
+  wind: { hud: 'STURM', title: 'STURM!', sub: 'Böen ohne Pause – und die Bretter brechen weg!', say: 'Sturm! Die Bretter brechen!' },
+  bridge: { hud: 'FINALE', title: 'ABGEKOPPELT!', sub: 'Hinten lösen sich die Waggons – ab nach vorn!', say: 'Die Waggons werden abgekoppelt!' },
+};
+
+/** Wackel-Prügelei: labbrige Puppen auf Steg, Kutter, Baugerüst oder Güterzug – wer fällt runter? */
 export class WackelScene extends Phaser.Scene {
   private latest: WackelState | null = null;
   private dolls = new Map<string, Doll>();
@@ -55,6 +77,21 @@ export class WackelScene extends Phaser.Scene {
   private juice!: Juice;
   private cheerRound = 0;
   private waveOn = false;
+  /** Bühnen-Deko der neuen Bühnen (wird bei jedem Bühnenwechsel neu gebaut) */
+  private deco: Phaser.GameObjects.GameObject[] = [];
+  private layers: { ts: Phaser.GameObjects.TileSprite; speed: number }[] = [];
+  private flag: Img | null = null;
+  private tarp: Img | null = null;
+  private beam: Img | null = null;
+  private pillar: Img | null = null;
+  private sign: Img | null = null;
+  private alert: Phaser.GameObjects.Container | null = null;
+  private alertKey = '';
+  private streakAt = 0;
+  private bridgeOn = false;
+  /** Brücken pro Runde (nur die erste wird angesagt) */
+  private bridgeSaid = 0;
+  private dropSeen = new Set<string>();
 
   constructor() {
     super('wackel');
@@ -73,6 +110,15 @@ export class WackelScene extends Phaser.Scene {
     this.fxSeen = 0;
     this.cheerRound = 0;
     this.waveOn = false;
+    this.deco = [];
+    this.layers = [];
+    this.flag = this.tarp = this.beam = this.pillar = this.sign = null;
+    this.alert = null;
+    this.alertKey = '';
+    this.streakAt = 0;
+    this.bridgeOn = false;
+    this.bridgeSaid = 0;
+    this.dropSeen = new Set();
     this.juice = new Juice(this, { depth: 1650 });
 
     this.water = this.add.rectangle(0, WACKEL.SEA_Y, WORLD.W, WORLD.H - WACKEL.SEA_Y, 0x2b6ba6, 0.45).setOrigin(0, 0).setDepth(60);
@@ -97,39 +143,55 @@ export class WackelScene extends Phaser.Scene {
     this.builtStage = st.stage;
     const stage = wackelStage(st.stage);
     this.bg?.destroy();
-    this.bg = this.add.image(0, 0, ensureTex(this, `wk_bg_${st.stage}`, () => A.wackelBackdrop(st.stage))).setOrigin(0, 0).setDepth(-1000);
+    this.bg = this.add.image(0, 0, ensureTex(this, `wk_bg_${st.stage}`, () => wackelBackdropFor(st.stage))).setOrigin(0, 0).setDepth(-1000);
     for (const { img } of this.plats) img.destroy();
     this.plats = [];
+    // Gleiche Platzierung wie das Vorschaubild der Bühnenwahl (art/wackelStages.ts)
     for (const p of stage.platforms) {
-      let img: Img;
-      switch (p.kind) {
-        case 'deck':
-          img = this.add.image(p.x, p.y, ensureTex(this, `wk_deck_${p.w}`, () => A.wackelDeckPix(p.w, p.h, WACKEL.SEA_Y + 8 - p.y - p.h))).setOrigin(0, 0).setDepth(2);
-          break;
-        case 'low':
-          img = this.add.image(p.x, p.y, ensureTex(this, `wk_low_${p.w}`, () => A.wackelLowPix(p.w, p.h))).setOrigin(0, 0).setDepth(1);
-          break;
-        case 'high': {
-          const below = stage.platforms.find((q) => q.kind === 'deck');
-          const postsTo = below ? below.y - p.y - p.h : 30;
-          img = this.add.image(p.x, p.y - 12, ensureTex(this, `wk_high_${p.w}`, () => A.wackelHighPix(p.w, p.h, postsTo))).setOrigin(0, 0).setDepth(3);
-          break;
-        }
-        case 'boat':
-          img = this.add.image(p.x + p.w / 2, p.y + p.h / 2, ensureTex(this, `wk_boat_${p.w}`, () => A.wackelBoatPix(p.w, p.h))).setOrigin(0.5, p.h / 2 / (p.h + 44)).setDepth(2);
-          break;
-        default: {
-          const deck = stage.platforms.find((q) => q.kind === 'boat');
-          const nest = deck && p.y < deck.y - 20;
-          img = nest
-            ? this.add.image(p.x + p.w / 2, p.y, ensureTex(this, `wk_nest_${p.w}`, () => A.wackelNestPix(p.w, p.h, deck!.y - p.y - p.h + 6))).setOrigin(0.5, 0).setDepth(1)
-            : this.add.image(p.x, p.y, ensureTex(this, `wk_crate_${p.w}`, () => A.wackelCratePix(p.w, p.h))).setOrigin(0, 0).setDepth(1);
-        }
-      }
+      const a = wackelPlatArt(stage, p);
+      const img = this.add.image(a.x, a.y, ensureTex(this, a.key, a.make)).setOrigin(a.ox, a.oy).setDepth(a.depth);
       this.plats.push({ p, img });
     }
     this.hook.setVisible(stage.hazard === 'hook');
     this.rope.clear();
+    const sea = stage.fallY === undefined;
+    this.water.setVisible(sea);
+    this.foam.setVisible(sea);
+    this.buildDeco(stage);
+  }
+
+  /** Parallax-Ebenen, Fahne/Plane, Brücke + Warnschild – nur auf Gerüst und Zug */
+  private buildDeco(stage: WackelStage) {
+    for (const o of this.deco) o.destroy();
+    this.deco = [];
+    this.layers = [];
+    this.flag = this.tarp = this.beam = this.pillar = this.sign = null;
+    this.alert = null;
+    this.alertKey = '';
+    for (const l of wackelLayers(stage.id)) {
+      const key = ensureTex(this, l.key, l.make);
+      const tex = this.textures.get(key).getSourceImage() as HTMLCanvasElement;
+      const ts = this.add.tileSprite(0, l.y, WORLD.W, tex.height, key).setOrigin(0, 0).setDepth(l.depth);
+      this.layers.push({ ts, speed: l.speed });
+      this.deco.push(ts);
+    }
+    if (stage.hazard === 'wind') {
+      for (let f = 0; f < 3; f++) ensureTex(this, `wk_flag_${f}`, () => geruestFlagPix(f));
+      this.flag = this.add.image(GERUEST_FLAG.x, GERUEST_FLAG.y, 'wk_flag_0').setOrigin(0, 0).setDepth(4);
+      this.tarp = this.add.image(GERUEST_TARP.x + GERUEST_TARP.w / 2, GERUEST_TARP.y, ensureTex(this, 'wk_tarp', geruestTarpPix)).setOrigin(0.5, 0).setDepth(4);
+      this.deco.push(this.flag, this.tarp);
+    }
+    if (stage.hazard === 'bridge') {
+      for (const t of [0, 1]) {
+        ensureTex(this, `wk_beam_${t}`, () => bridgeBeamPix(t));
+        ensureTex(this, `wk_pillar_${t}`, () => bridgePillarPix(t));
+      }
+      for (const f of [0, 1]) ensureTex(this, `wk_duck_${f}`, () => duckSignPix(f));
+      this.beam = this.add.image(-200, BRIDGE_TOP, 'wk_beam_0').setOrigin(0.5, 0).setDepth(30).setVisible(false);
+      this.pillar = this.add.image(-200, (stage.bridgeY ?? 155) - 2, 'wk_pillar_0').setOrigin(0.5, 0).setDepth(1).setVisible(false);
+      this.sign = this.add.image(458, 96, 'wk_duck_0').setOrigin(0.5, 0).setDepth(35).setVisible(false);
+      this.deco.push(this.beam, this.pillar, this.sign);
+    }
   }
 
   private ensureDoll(id: string, p: WackelPlayer): Doll | null {
@@ -164,7 +226,7 @@ export class WackelScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- Frame
 
-  update() {
+  update(_t: number, dtMs: number) {
     const st = this.latest;
     if (!st || this.juice.frozen) return;
     const now = this.time.now;
@@ -223,23 +285,166 @@ export class WackelScene extends Phaser.Scene {
         this.rope.lineBetween(stage.hookPivot.x, stage.hookPivot.y, st.hook[0], st.hook[1] - 8);
       }
     }
+    this.updateDeco(st, now, dtMs);
     if (st.sub === 'countdown') this.banner.setText(String(Math.max(1, this.clock.seconds)));
+  }
+
+  /** Gerüst und Zug: Landschaft rast vorbei, Fahne/Plane im Wind, Brücke + Warnschild, wegbrechende Bretter/Waggons */
+  private updateDeco(st: WackelState, now: number, dtMs: number) {
+    const stage = wackelStage(st.stage);
+    const dt = Math.min(dtMs, 50) / 1000;
+    for (const l of this.layers) l.ts.tilePositionX += l.speed * dt;
+    // Sudden Death: Bretter wackeln und fallen, Waggons rollen zurück (Index = Plattform)
+    const drops = new Map(st.drop.map((d) => [d.i, d]));
+    this.plats.forEach(({ p, img }, i) => {
+      if (stage.fallY === undefined) return;
+      const d = drops.get(i);
+      const a = wackelPlatArt(stage, p);
+      let x = a.x;
+      let y = a.y;
+      if (p.kind === 'wagon') y += Math.floor(now / 70 + i * 3) % 5 === 0 ? 1 : 0;
+      if (d) {
+        if (d.warn > 0) {
+          // Vorwarnung: zittern, Funken an der Kupplung bzw. knarzende Bretter
+          x += Math.round(Math.sin(now / 25 + i) * (d.warn < 900 ? 1.5 : 0.8));
+          img.setTint(Math.floor(now / 140) % 2 ? 0xffb0a0 : 0xffffff);
+          if (Math.random() < 0.12) this.juice.burst(p.kind === 'wagon' ? p.x + p.w : p.x + Math.random() * p.w, p.y + (p.kind === 'wagon' ? 36 : 4), p.kind === 'wagon' ? 'spark' : 'wood', 2);
+        } else {
+          img.clearTint();
+          x += d.dx;
+          y += d.dy;
+          img.setAngle(p.kind === 'plank' ? Math.min(40, d.dy * 0.35) * (i % 2 ? 1 : -1) : 0);
+          img.setAlpha(p.kind === 'plank' ? Math.max(0, 1 - d.dy / 130) : 1);
+        }
+      }
+      img.setPosition(x, y);
+    });
+    // Wind: Fahne flattert (schneller, sobald eine Böe kommt), Plane schwingt, Windlinien
+    const w = st.wind;
+    if (this.flag && this.tarp) {
+      const dir = w ? w[0] : 1;
+      const blowing = !!w && w[1] === 0;
+      const rate = blowing ? 60 : w ? 110 : 420;
+      this.flag.setTexture(`wk_flag_${Math.floor(now / rate) % 3}`).setFlipX(dir < 0).setX(dir < 0 ? GERUEST_FLAG.x - 24 : GERUEST_FLAG.x);
+      const sway = blowing ? (w![2] / 100) * 0.9 : w ? 0.25 + Math.sin(now / 90) * 0.12 : Math.sin(now / 900) * 0.08;
+      this.tarp.setAngle(-dir * sway * 40 + Math.sin(now / 70) * (blowing ? 4 : 1)).setScale(1 - (blowing ? 0.25 : 0), 1);
+      if (blowing && now > this.streakAt) {
+        this.streakAt = now + 45;
+        this.windStreak(dir, w![2] / 100);
+      }
+    }
+    // Brücke: Warnschild blinkt (immer schneller), dann rauscht sie von rechts durch
+    const br = st.bridge;
+    if (this.beam && this.pillar && this.sign) {
+      const warn = !!br && br[1] > 0;
+      this.sign.setVisible(warn);
+      if (warn) {
+        const rate = br![1] < 800 ? 90 : 200;
+        this.sign.setTexture(`wk_duck_${Math.floor(now / rate) % 2}`).setY(96 + Math.sin(now / 80) * 1);
+      }
+      const crossing = !!br && br[1] === 0;
+      this.beam.setVisible(crossing);
+      this.pillar.setVisible(crossing);
+      if (crossing) {
+        this.beam.setTexture(`wk_beam_${br![2]}`).setX(br![0]);
+        this.pillar.setTexture(`wk_pillar_${br![2]}`).setX(br![0]);
+        if (!this.bridgeOn) {
+          this.bridgeOn = true;
+          sfx('whoosh', { x: 470, vol: 1, pitch: 0.5 });
+          this.juice.shake(1);
+        }
+      } else this.bridgeOn = false;
+    }
+    this.drawAlert(st, now);
+  }
+
+  /** Großer Hinweis oben: „BÖE →“ bzw. „DUCKEN!“ mit Countdown-Balken (≥ 1,5 s vorher) */
+  private drawAlert(st: WackelState, now: number) {
+    let key = '';
+    let text = '';
+    let left = 0;
+    let total = 1;
+    let dir = 0;
+    if (st.wind && st.sub === 'play') {
+      dir = st.wind[0];
+      key = `wind${dir}-${st.wind[1] > 0}`;
+      text = st.wind[1] > 0 ? 'BÖE KOMMT!' : 'STURMBÖE!';
+      left = st.wind[1];
+      total = WACKEL.WIND_WARN_MS;
+    } else if (st.bridge && st.bridge[1] > 0 && st.sub === 'play') {
+      key = 'bridge';
+      text = 'BRÜCKE! DUCKEN!';
+      left = st.bridge[1];
+      total = WACKEL.BRIDGE_WARN_MS;
+    }
+    if (key !== this.alertKey) {
+      this.alertKey = key;
+      this.alert?.destroy();
+      this.alert = null;
+      if (!key) return;
+      // in der Aufwärmrunde liegt oben die AUFWÄRMEN-Leiste samt Bühnenwahl → tiefer
+      const c = this.add.container(240, getState()?.phase === 'intro' ? 94 : 44).setDepth(1990);
+      const t = txt(this, 0, 0, text, { size: 16, color: key === 'bridge' ? '#ff8a6a' : '#ffffff' }).setOrigin(0.5, 0);
+      c.add(t);
+      if (dir) {
+        // Pfeil in Windrichtung
+        const g = this.add.graphics();
+        const x0 = dir > 0 ? t.displayWidth / 2 + 8 : -t.displayWidth / 2 - 8;
+        g.fillStyle(0x2d1b12, 1).fillTriangle(x0 + dir * 22, 9, x0 + dir * 8, 0, x0 + dir * 8, 18).fillRect(Math.min(x0, x0 + dir * 10), 5, 10, 8);
+        g.fillStyle(0xffffff, 1).fillTriangle(x0 + dir * 19, 9, x0 + dir * 9, 3, x0 + dir * 9, 15).fillRect(Math.min(x0 + dir, x0 + dir * 9), 7, 8, 4);
+        c.add(g);
+      }
+      const barBg = this.add.rectangle(-60, 21, 120, 4, 0x2d1b12, 0.8).setOrigin(0, 0);
+      const bar = this.add.rectangle(-59, 22, 118, 2, key === 'bridge' ? 0xff8a6a : 0xffffff).setOrigin(0, 0).setName('bar');
+      c.add([barBg, bar]);
+      if (left <= 0) {
+        barBg.setVisible(false);
+        bar.setVisible(false);
+      }
+      this.alert = c;
+      c.setScale(0.6);
+      this.tweens.add({ targets: c, scale: 1, duration: 200, ease: 'Back.out' });
+      if (key === 'bridge') {
+        sfx('whistle', { vol: 0.9, pitch: 1.3 });
+        sfx('whistle', { vol: 0.7, pitch: 1.3, delay: 0.35 });
+        if (this.bridgeSaid++ === 0) say('Brücke! Ducken!');
+      } else if (left > 0) {
+        sfx('whoosh', { vol: 0.5, pitch: 0.45 });
+      }
+    }
+    if (this.alert) {
+      const bar = this.alert.getByName('bar') as Phaser.GameObjects.Rectangle | null;
+      if (bar && left > 0) bar.setScale(Math.max(0, Math.min(1, left / total)), 1);
+      this.alert.setAlpha(left > 0 && left < 700 ? (Math.floor(now / 90) % 2 ? 1 : 0.55) : 1);
+    }
+  }
+
+  private windStreak(dir: number, f: number) {
+    const y = 40 + Math.random() * 200;
+    const len = 14 + Math.random() * 26;
+    const x0 = dir > 0 ? -len : WORLD.W + len;
+    const s = this.add.rectangle(x0, y, len, 2, 0xffffff, 0.6 + f * 0.3).setDepth(50);
+    this.tweens.add({ targets: s, x: x0 + dir * (WORLD.W + len * 2), duration: 380 + Math.random() * 200, onComplete: () => s.destroy() });
+    if (Math.random() < 0.15) this.juice.burst(dir > 0 ? 10 : 470, y, 'puff', 1);
   }
 
   // ---------------------------------------------------------------- Zustand
 
   private resetRound(st: WackelState) {
     this.suddenShown = false;
+    this.bridgeSaid = 0;
     for (const [id, p] of Object.entries(st.players)) {
       const d = this.ensureDoll(id, p);
       if (!d) continue;
+      this.tweens.killTweensOf([...d.imgs, d.swim]);
       d.alive = p.alive;
       d.stun = false;
       d.pose = p.parts.length === 18 ? [...p.parts] : [];
-      for (const img of d.imgs) img.setVisible(p.alive).setAlpha(1);
+      for (const img of d.imgs) img.setVisible(p.alive).setAlpha(1).setScale(1);
       d.dizzy.setVisible(false);
       d.swim.setVisible(false);
     }
+    for (const { img } of this.plats) img.clearTint().setAlpha(1).setAngle(0);
   }
 
   private onState(s: GameState) {
@@ -257,19 +462,21 @@ export class WackelScene extends Phaser.Scene {
       this.clock.set(st.endsIn);
       this.onPhase(st);
     }
+    const stage = wackelStage(st.stage);
     for (const [id, p] of Object.entries(st.players)) {
       const d = this.ensureDoll(id, p);
       if (!d) continue;
       if (d.alive && !p.alive) {
         d.alive = false;
-        this.platsch(d, p);
+        if (stage.fallY === undefined) this.platsch(d, p);
+        else this.sturz(d, p, st.fx.some((f) => f.type === 'swept' && f.id === id));
       } else if (!d.alive && p.alive && st.sub === 'play') {
         // Aufwärmrunde: neue Puppe mitten in der Runde
         this.tweens.killTweensOf([...d.imgs, d.swim]);
         d.alive = true;
         d.stun = false;
         d.pose = p.parts.length === 18 ? [...p.parts] : [];
-        for (const img of d.imgs) img.setVisible(true).setAlpha(1);
+        for (const img of d.imgs) img.setVisible(true).setAlpha(1).setScale(1);
         d.dizzy.setVisible(false);
         d.swim.setVisible(false);
         this.juice.burst(p.x, p.y - 10, 'spark', 10);
@@ -283,11 +490,23 @@ export class WackelScene extends Phaser.Scene {
     }
     if (st.sudden && !this.suddenShown) {
       this.suddenShown = true;
-      this.flash('DAS WASSER STEIGT!', 'Hoch mit euch – oder platsch!');
+      const sd = SUDDEN[stage.hazard];
+      this.flash(sd.title, sd.sub);
       sfx('whistle', { vol: 0.8 });
-      sfx('splash', { vol: 0.8, pitch: 0.6, delay: 0.15 });
+      if (stage.fallY === undefined) sfx('splash', { vol: 0.8, pitch: 0.6, delay: 0.15 });
+      else sfx('crack', { vol: 0.8, pitch: 0.7, delay: 0.15 });
       this.juice.shake(2);
-      say('Das Wasser steigt!');
+      say(sd.say);
+    }
+    // Sudden Death: Ansage, sobald ein Brett/Waggon zu wackeln beginnt
+    for (const d of st.drop) {
+      const k = `${st.round}-${d.i}`;
+      if (this.dropSeen.has(k) || d.warn <= 0) continue;
+      this.dropSeen.add(k);
+      const p = stage.platforms[d.i];
+      if (!p) continue;
+      sfx('crack', { x: p.x + p.w / 2, vol: 0.6, pitch: 1.4 });
+      this.juice.float(p.x + p.w / 2, p.y - 18, p.kind === 'wagon' ? 'ABKOPPELN!' : 'KNACK!', '#ff8a7a');
     }
     this.drawHud(st);
   }
@@ -297,14 +516,21 @@ export class WackelScene extends Phaser.Scene {
     this.banner.setAlpha(1);
     this.sub.setAlpha(1);
     const stage = wackelStage(st.stage);
+    const sea = stage.fallY === undefined;
     if (st.sub === 'countdown') {
       this.banner.setText('3');
-      this.sub.setText(`Runde ${st.round} – ${stage.name}\nSchubst, haut, werft die anderen ins Meer! ${st.winRounds} Rundensiege gewinnen.`);
+      const tip =
+        stage.hazard === 'bridge'
+          ? 'Brücken! Stick nach unten = ducken.'
+          : stage.hazard === 'wind'
+            ? 'Böen! Dagegenhalten oder ducken (Stick runter).'
+            : `Schubst, haut, werft die anderen ins Meer! ${st.winRounds} Rundensiege gewinnen.`;
+      this.sub.setText(`Runde ${st.round} – ${sea ? '' : `${WACKEL_HAZARD_ICON[stage.hazard]} `}${stage.name}\n${tip}`);
     } else if (st.sub === 'play') {
       this.flash('LOS!', 'Joystick torkeln · HAUEN · GREIFEN halten & werfen');
     } else if (st.sub === 'roundOver' || st.sub === 'over') {
       const w = st.roundWinner ? playerById(st.roundWinner)?.name ?? '?' : null;
-      this.banner.setText(w ? `${w} gewinnt!` : 'Alle im Wasser!');
+      this.banner.setText(w ? `${w} gewinnt!` : sea ? 'Alle im Wasser!' : 'Alle abgestürzt!');
       if (this.cheerRound !== st.round) {
         this.cheerRound = st.round;
         sfx(w ? 'win' : 'lose');
@@ -312,7 +538,7 @@ export class WackelScene extends Phaser.Scene {
         if (wd && wd.pose.length === 18) this.juice.burst(wd.pose[0], wd.pose[1] - 14, 'confetti', 30);
         if (w) say(`${spokenName(w)} gewinnt die Runde!`);
       }
-      this.sub.setText(st.sub === 'over' ? 'Wackel-Prügelei vorbei!' : w ? 'Rundensieg – als Letzte(r) noch trocken!' : 'Unentschieden – diese Runde zählt nicht.');
+      this.sub.setText(st.sub === 'over' ? 'Wackel-Prügelei vorbei!' : w ? (sea ? 'Rundensieg – als Letzte(r) noch trocken!' : 'Rundensieg – als Letzte(r) noch oben!') : 'Unentschieden – diese Runde zählt nicht.');
     }
   }
 
@@ -356,6 +582,22 @@ export class WackelScene extends Phaser.Scene {
         this.juice.float(f.x, f.y - 14, 'BONK!', 'gold');
         break;
       }
+      case 'bridge':
+        // Brücke erwischt einen Kopf
+        this.stars(f.x, f.y, 6);
+        this.juice.burst(f.x, f.y, 'spark', 12);
+        this.juice.shake(3);
+        this.juice.hitStop(70);
+        sfx('bonk', { x: f.x, pitch: 0.7 });
+        sfx('hitHard', { x: f.x, pitch: 0.6, delay: 0.05 });
+        this.juice.float(f.x, f.y - 16, 'DONG!', 'gold');
+        break;
+      case 'break':
+        this.juice.burst(f.x, f.y, 'wood', 14);
+        this.juice.burst(f.x, f.y, 'smoke', 6);
+        this.juice.shake(2);
+        sfx('crack', { x: f.x });
+        break;
       case 'grab': {
         const ring = this.add.circle(f.x, f.y, 3, 0xffffff, 0).setStrokeStyle(1, 0xfff4d6).setDepth(1600);
         this.tweens.add({ targets: ring, scale: 2.5, alpha: 0, duration: 260, onComplete: () => ring.destroy() });
@@ -371,6 +613,8 @@ export class WackelScene extends Phaser.Scene {
         sfx('throw', { x: f.x });
         break;
       case 'platsch':
+      case 'sturz':
+      case 'swept':
         break;
     }
   }
@@ -414,9 +658,41 @@ export class WackelScene extends Phaser.Scene {
     this.juice.burst(x, y, 'splash', 16);
     this.juice.shake(2);
     sfx('splash', { x });
+    this.outText(d, x, Math.max(48, y - 40), 'PLATSCH!', '#93d3f3');
+  }
+
+  /**
+   * Abgrund statt Wasser: die Puppe stürzt weiter aus dem Bild, unten staubt es (Gerüst: Straße, Zug: Gleisbett) –
+   * bzw. die Brücke hat sie nach links aus dem Bild geräumt.
+   */
+  private sturz(d: Doll, p: WackelPlayer, swept: boolean) {
+    d.dizzy.setVisible(false);
+    if (swept) {
+      for (const img of d.imgs) this.tweens.add({ targets: img, x: img.x - 90, angle: img.angle - 200, alpha: 0, duration: 380, onComplete: () => img.setVisible(false) });
+      sfx('whoosh', { x: 10, pitch: 1.4 });
+      this.outText(d, 56, 178, 'ABGERÄUMT!', '#ff8a6a');
+      return;
+    }
+    const x = Phaser.Math.Clamp(p.x, 12, 468);
+    for (const img of d.imgs) {
+      this.tweens.add({ targets: img, y: img.y + 110, angle: img.angle + 160 * (x < 240 ? -1 : 1), scale: 0.6, duration: 650, ease: 'Quad.in', onComplete: () => img.setVisible(false).setScale(1) });
+    }
+    sfx('whoosh', { x, pitch: 0.5, vol: 0.7 });
+    this.time.delayedCall(560, () => {
+      const y = WORLD.H - 6;
+      this.juice.burst(x, y, 'smoke', 10);
+      this.juice.burst(x, y, 'gravel', 8);
+      sfx('boom', { x, vol: 0.35, pitch: 1.6 });
+      this.juice.shake(1);
+    });
+    this.outText(d, x, Math.max(48, Math.min(p.y, 220) - 30), 'ABGESTÜRZT!', '#ff8a6a');
+  }
+
+  /** „PLATSCH!“ / „ABGESTÜRZT!“ + Name, steigt auf und verblasst */
+  private outText(d: Doll, x: number, ty: number, text: string, color: string) {
     const name = playerById(d.id)?.name ?? '';
-    const ty = Math.max(48, y - 40);
-    const t = txt(this, x, ty, 'PLATSCH!', { color: '#93d3f3' }).setDepth(1700);
+    x = Phaser.Math.Clamp(x, 52, WORLD.W - 52);
+    const t = txt(this, x, ty, text, { color }).setDepth(1700);
     const n = txt(this, x, ty + 10, name.slice(0, 10)).setDepth(1700);
     this.tweens.add({ targets: [t, n], y: '-=12', alpha: 0, delay: 700, duration: 900, onComplete: () => (t.destroy(), n.destroy()) });
   }
@@ -431,7 +707,7 @@ export class WackelScene extends Phaser.Scene {
     this.hud.add(panel(this, 2, 1, 476, 32));
     const clock = secs >= 0 ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : '--';
     this.hud.add(ink(this, 10, 6, `Runde ${st.round}`, { origin: [0, 0] }));
-    this.hud.add(ink(this, 10, 19, st.sudden ? `FLUT ${clock}` : clock, { origin: [0, 0], color: st.sudden ? '#a8342a' : undefined }));
+    this.hud.add(ink(this, 10, 19, st.sudden ? `${SUDDEN[wackelStage(st.stage).hazard].hud} ${clock}` : clock, { origin: [0, 0], color: st.sudden ? '#a8342a' : undefined }));
     const n = ids.length;
     const slot = Math.min(44, Math.floor(360 / Math.max(1, n)));
     const x0 = 110 + (360 - slot * n) / 2;

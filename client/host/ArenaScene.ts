@@ -7,6 +7,7 @@ import { cardboardBox, comicBomb, fireBlast, fuseSpark, itemIcon, oilBarrel, pai
 import { bus, getState, playerById } from './store';
 import { type Figure, ensurePortrait, figure } from './textures';
 import { pcol } from './playerColor';
+import { addSymbol } from './farbsicht';
 import { Countdown, background, ensureTex, ink, panel, prop, tagName, txt } from './ui';
 import { Juice } from './juice';
 import { SnapBuffer, lerpJump } from './interp';
@@ -257,6 +258,7 @@ export class ArenaScene extends Phaser.Scene {
         const color = pcol(id).num;
         const ring = this.add.ellipse(this.px(p.x), this.py(p.y) + 6, 14, 6).setStrokeStyle(1, color).setDepth(2);
         const f = figure(this, pl.look, this.px(p.x), this.py(p.y) + 7);
+        addSymbol(f, this, id, 0, -31);
         a = { f, ring, x: p.x, y: p.y, alive: true };
         this.figs.set(id, a);
       }
@@ -614,6 +616,7 @@ export class ArenaScene extends Phaser.Scene {
       this.hud.add(this.add.rectangle(cx, 4, 18, 17, pcol(id).num).setOrigin(0.5, 0).setAlpha(p.alive ? 1 : 0.35));
       const img = this.add.image(cx, 5, ensurePortrait(this, pl.look)).setOrigin(0.5, 0).setAlpha(p.alive ? 1 : 0.35);
       this.hud.add(img);
+      addSymbol(this.hud, this, id, cx + 8, 18);
       if (!p.alive && st.sub !== 'countdown') this.hud.add(ink(this, cx, 8, 'x', { color: '#c8301f' }));
       for (let w = 0; w < st.winRounds; w++) {
         const dot = this.add.rectangle(cx - (st.winRounds - 1) * 3 + w * 6, 25, 4, 4, w < p.wins ? 0xffd25e : 0x000000, w < p.wins ? 1 : 0.2);

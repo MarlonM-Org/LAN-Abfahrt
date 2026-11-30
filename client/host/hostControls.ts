@@ -16,6 +16,7 @@ import { highlightCount, playBestOf, skipReplay, stopBestOf } from './replay';
  *   A               Arcade-Auswahl: beliebiges Spiel per Maus/Tastatur starten (im Ergebnis: anderes Spiel)
  *   L               Lobby: Leaderboard des Abends groß ein-/ausblenden
  *   S               Zug/Phase überspringen (wie das VIP-Menü am Handy) – nur in Zug-/Warte-Phasen
+ *   F               Farbsicht-Modus weiterschalten (Normal → Deuteranopie → Protanopie → Tritanopie → Hoher Kontrast)
  *   H               Highlights des Abends: Best of der 5 besten Wiederholungen (Lobby/Ergebnis)
  *   Enter / Leertaste  während einer Wiederholung bzw. im Best of: überspringen (Esc beendet das Best of)
  *   Auflösung ×1/×2  Render-Auflösung der TV-Seite (hd.ts) – lädt die Seite neu
@@ -23,7 +24,7 @@ import { highlightCount, playBestOf, skipReplay, stopBestOf } from './replay';
 const HIDE_MS = 3500;
 const ARM_MS = 3000;
 
-type Cmd = 'abort' | 'continue' | 'removeBots' | 'pick' | 'again' | 'menu' | 'board' | 'resetSession' | 'skip';
+type Cmd = 'abort' | 'continue' | 'removeBots' | 'pick' | 'again' | 'menu' | 'board' | 'resetSession' | 'skip' | 'colorMode';
 
 /** Eigenes Stylesheet, damit tv.html unangetastet bleibt */
 const CSS = `
@@ -64,10 +65,11 @@ export function installHostControls(socket: Socket) {
       <button data-cmd="menu" tabindex="-1" hidden>Anderes Spiel (A)</button>
       <button data-cmd="board" tabindex="-1">Leaderboard (L)</button>
       <button data-cmd="resetSession" tabindex="-1">Leaderboard zurücksetzen</button>
+      <button data-cmd="colorMode" tabindex="-1" title="Farbsicht-Modus für alle: andere Spielerfarben + Symbole (Rot-Grün, Blau-Gelb, Hoher Kontrast)">Farbsicht (F)</button>
       <button data-local="bestof" tabindex="-1" title="Die 5 besten Wiederholungen des Abends (Taste H)">Best of (H)</button>
       <button data-local="hd" tabindex="-1" title="Render-Auflösung: ×2 = 960 × 540 (glattere Bewegung, Welt bleibt 480 × 270) – lädt die TV-Seite neu">Auflösung ×${hdFactor()}</button>
     </div>
-    <div class="hc-keys">Esc 2× = abbrechen · Enter = weiter / jetzt starten / nochmal / Wiederholung überspringen · S = überspringen · A = Spiel wählen · L = Leaderboard · H = Best of</div>
+    <div class="hc-keys">Esc 2× = abbrechen · Enter = weiter / jetzt starten / nochmal / Wiederholung überspringen · S = überspringen · A = Spiel wählen · L = Leaderboard · H = Best of · F = Farbsicht</div>
     <div class="hc-msg"></div>
   `;
   document.body.append(root);
@@ -169,6 +171,7 @@ export function installHostControls(socket: Socket) {
   btn('menu').addEventListener('click', () => picker.toggle(true));
   btn('board').addEventListener('click', () => send('board'));
   btn('resetSession').addEventListener('click', resetSession);
+  btn('colorMode').addEventListener('click', () => send('colorMode'));
   // Best of: die besten Wiederholungen des Abends (nur zwischen den Spielen)
   const bestBtn = root.querySelector<HTMLButtonElement>('button[data-local="bestof"]')!;
   const bestOf = () => {
@@ -199,6 +202,13 @@ export function installHostControls(socket: Socket) {
       e.preventDefault();
       show();
       skip();
+    } else if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // F ist in der offenen Arcade-Auswahl „Favorit“ – dort nicht umschalten
+      if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable]')) return;
+      if (document.getElementById('ap-panel')?.hidden === false) return;
+      e.preventDefault();
+      show();
+      send('colorMode');
     } else if ((e.key === 'h' || e.key === 'H') && !e.ctrlKey && !e.metaKey && !e.altKey) {
       if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable]')) return;
       e.preventDefault();

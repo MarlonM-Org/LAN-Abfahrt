@@ -81,6 +81,8 @@ import { ReplayScene } from './ReplayScene';
 import { holdSceneSwitch, onHoldReleased, playBestOf, stopReplays } from './replay';
 import { installBalanceBoard } from './balanceBoard';
 import { hdFactor, installHd } from './hd';
+import { remapSnapshotColors } from '../../shared/farbsicht';
+import { initFarbsichtTv, syncTvColorMode } from './farbsicht';
 
 import { StirnScene } from './StirnScene';
 
@@ -166,9 +168,19 @@ async function start() {
       installBalanceBoard(socket);
     }
   });
+  // Farbsicht-Modus (VIP/Laptop): Anzeige umstellen, bevor Szenen Farben lesen – ein Wechsel startet die Szene neu
+  initFarbsichtTv(() => game.canvas);
+  let metaSeen = false;
   // meta (selten) + state (laufend) → ein GameState für Szenen und Panels
-  socket.on('meta', (m: GameMeta) => show(mergeMeta(m)));
-  socket.on('state', (l: GameLive) => show(mergeLive(l)));
+  socket.on('meta', (m: GameMeta) => {
+    if (syncTvColorMode(m.colorMode, { announce: metaSeen })) currentInst = Number.NaN;
+    metaSeen = true;
+    show(mergeMeta(m));
+  });
+  socket.on('state', (l: GameLive) => {
+    remapSnapshotColors(l.mini);
+    show(mergeLive(l));
+  });
 
   // Highlights & Replays (replay.ts): Endet ein Spiel, während am TV noch die Wiederholung läuft, wartet der Wechsel
   // zum Ergebnis kurz (Handys und Server sind schon weiter). Vor der Siegerehrung einer Party/eines Turniers läuft
