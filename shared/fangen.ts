@@ -1,5 +1,5 @@
 /**
- * Phantom-Jagd: Labyrinth der Ferienanlage + gemeinsame Bewegungs-/Wegfindungs-Helfer.
+ * Phantom-Jagd: Heckenlabyrinth im Schlossgarten + gemeinsame Bewegungs-/Wegfindungs-Helfer.
  * Wird vom Server (Spiellogik), von den Bots, vom TV und vom Handy (Karte des Flüchtlings) benutzt.
  *
  * Bild: Heckenlabyrinth im Schlossgarten bei Nacht (`client/art/schlossgarten.ts`).
