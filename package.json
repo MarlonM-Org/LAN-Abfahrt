@@ -33,6 +33,7 @@
     "test:siegerbuehne": "tsx scripts/test-siegerbuehne.ts",
     "test:parcours": "tsx scripts/test-parcours.ts",
     "test:uboot": "tsx scripts/test-uboot.ts",
+    "check:texte": "tsx scripts/check-texte.ts",
     "test:geheimcode": "tsx scripts/test-geheimcode.ts"
   },
   "dependencies": {

@@ -127,9 +127,47 @@ export function applyOverride(id: string, songs: SongInfo[]): string {
   return songs.find((s) => !s.builtin && s.overrides === id)?.id ?? id;
 }
 
-/** Song-IDs eines Stils für die Rotation – überschriebene eingebaute Songs durch ihre Überschreibung ersetzt */
+/**
+ * Ersetzt `s` gerade einen vorhandenen Song? (Eine Überschreibung, deren Original es nicht mehr
+ * gibt, zählt wie ein normaler eigener Song.)
+ */
+export function isActiveOverride(s: SongInfo, songs: SongInfo[]): boolean {
+  return !s.builtin && !!s.overrides && s.overrides !== s.id && songs.some((b) => b.id === s.overrides) && applyOverride(s.overrides, songs) === s.id;
+}
+
+/** Ein Eintrag der Bibliothek, wie TV-Menü und Werkstatt ihn zeigen: Überschreibungen nur einmal, an der Stelle ihres Originals */
+export interface LibraryEntry {
+  /** Wert für Zuordnungen – bei Überschreibungen das Original (übersteht „Original wiederherstellen“) */
+  id: string;
+  /** Was tatsächlich läuft: die Überschreibung oder der Song selbst */
+  play: SongInfo;
+  /** Eingebautes Original, wenn `play` es ersetzt */
+  original?: SongInfo;
+}
+
+export function libraryEntries(songs: SongInfo[]): LibraryEntry[] {
+  const out: LibraryEntry[] = [];
+  for (const s of songs) {
+    if (isActiveOverride(s, songs)) continue;
+    const ovId = applyOverride(s.id, songs);
+    const ov = ovId !== s.id ? songs.find((x) => x.id === ovId) : undefined;
+    out.push(ov ? { id: s.id, play: ov, original: s } : { id: s.id, play: s });
+  }
+  return out;
+}
+
+/** Anzeigename: Überschreibungen als „✎ Titel (angepasst)“, alles andere mit seinem Titel */
+export function songLabel(s: SongInfo, songs: SongInfo[]): string {
+  return isActiveOverride(s, songs) ? `✎ ${s.title} (angepasst)` : s.title;
+}
+
+/**
+ * Song-IDs eines Stils für die Rotation – überschriebene eingebaute Songs durch ihre Überschreibung
+ * ersetzt. Es zählt der Stil dessen, was wirklich läuft: Stellt man in einer Überschreibung einen
+ * anderen Stil ein, rotiert sie dort mit (an der Stelle des Originals) und nicht mehr im alten Stil.
+ */
 export function styleSongIds(style: string, songs: SongInfo[]): string[] {
-  return songs.filter((s) => s.style === style && !s.overrides).map((s) => applyOverride(s.id, songs));
+  return libraryEntries(songs).filter((e) => e.play.style === style).map((e) => e.play.id);
 }
 
 export function emptySong(id = 'neuer-song', title = 'Neuer Song'): Song {

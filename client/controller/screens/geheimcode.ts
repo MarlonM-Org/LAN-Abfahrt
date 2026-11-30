@@ -144,7 +144,7 @@ function buildPick() {
       <div class="team-badge team-${team}">${escapeHtml(TEAM_INFO[team].name)}</div>
       <h2>Wer funkt für euch?</h2>
       <p>Der <b>Funker</b> sieht den geheimen Lageplan und gibt Hinweise: EIN Wort + eine Zahl. Selbst raten darf er nicht.</p>
-      <button class="gc-volunteer">📡 ICH FUNKE!</button>
+      <button class="btn-primary gc-volunteer">📡 ICH FUNKE!</button>
       <p class="gc-pickstate"></p>
       <div class="gc-members"></div>
       <p class="gc-other"></p>
@@ -166,7 +166,7 @@ function buildPick() {
     const f = s.funker[team];
     const me = f === store.playerId;
     btn.textContent = me ? '↩ Doch nicht' : '📡 ICH FUNKE!';
-    btn.className = me ? 'gc-volunteer secondary' : 'gc-volunteer';
+    btn.className = me ? 'secondary gc-volunteer' : 'btn-primary gc-volunteer';
     btn.disabled = !!f && !me;
     q(box, '.gc-pickstate').innerHTML = f ? (me ? '<b class="gc-ok">Du funkst!</b> Gleich siehst du den Lageplan.' : `<b class="gc-ok">${escapeHtml(nameOf(f))}</b> funkt für euch – du rätst mit.`) : 'Noch niemand – wer traut sich?';
     q(box, '.gc-members').innerHTML = s.teams[team].map((id) => `<span class="${id === f ? 'f' : ''}" style="border-color:${colorOfId(id).hex}">${id === f ? '📡 ' : ''}${escapeHtml(nameOf(id))}</span>`).join('');
@@ -223,12 +223,12 @@ function buildBoard(mode: Mode) {
           <button class="secondary gc-minus">−</button>
           <span class="gc-n">2</span>
           <button class="secondary gc-plus">+</button>
-          <button class="gc-send">📡 FUNKEN!</button>
+          <button class="btn-primary gc-send">📡 FUNKEN!</button>
         </div>
         <p class="gc-reject"></p>
       </div>
       <div class="gc-actions hidden">
-        <button class="gc-confirm hidden"></button>
+        <button class="btn-primary gc-confirm hidden"></button>
         <button class="secondary gc-pass hidden">✋ Fertig – Zug beenden</button>
       </div>
       <button class="secondary small gc-mask hidden">🙈 Plan verdecken</button>
@@ -356,7 +356,7 @@ function buildBoard(mode: Mode) {
     if (canConfirm) {
       const r = s.ready!;
       confirmBtn.textContent = r === -1 ? '✋ ZUG BEENDEN' : `„${up(s.words[r])}“ AUFDECKEN!`;
-      confirmBtn.className = `gc-confirm ${r === -1 ? 'pass' : ''}`;
+      confirmBtn.className = `btn-primary gc-confirm${r === -1 ? ' pass' : ''}`;
     }
     const passVotes = Object.values(s.votes).filter((v) => v === -1).length;
     passBtn.classList.toggle('hidden', !(mode === 'team' && guessing && s.guesses >= 1));
@@ -462,15 +462,15 @@ const CSS = `
 .gc-num { display: grid; grid-template-columns: 44px 36px 44px 1fr; gap: 6px; align-items: center; }
 .gc-num button { padding: 12px 4px; }
 .gc-n { text-align: center; font-size: 18px; color: var(--red); }
-.gc-send { background: var(--red); font-size: 11px; }
+.gc-send { font-size: 11px; }
 .gc-reject { color: var(--red); font-size: 8px; line-height: 1.6; min-height: 1.6em; }
 .gc-actions { display: flex; flex-direction: column; gap: 8px; }
-.gc-confirm { background: var(--red); font-size: 12px; padding: 16px 8px; animation: gc-blink 1s infinite; }
-.gc-confirm.pass { background: var(--green); }
+.gc-confirm { font-size: 12px; padding: 16px 8px; animation: gc-glow 1s infinite alternate; }
+@keyframes gc-glow { to { filter: brightness(1.12); transform: scale(1.02); } }
 .gc-pass { font-size: 9px; }
 .gc-pass.picked { background: #cde7b0; }
-.gc-volunteer { font-size: 14px; padding: 18px 10px; background: var(--red); }
-.gc-volunteer.secondary { background: var(--paper-dark); font-size: 11px; }
+.gc-volunteer { font-size: 14px; padding: 18px 10px; }
+.gc-volunteer.secondary { font-size: 11px; }
 .gc-ok { color: var(--green); font-weight: normal; }
 .gc-members { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; font-size: 9px; }
 .gc-members span { padding: 3px 6px; border: 3px solid; background: var(--paper-light); }
