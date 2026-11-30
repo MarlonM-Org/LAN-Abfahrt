@@ -2,10 +2,11 @@
  * Das erste Gespräch: Bot-Verhalten. Im Soundcheck drückt er nach kurzer Zeit „Bereit“ (er hört den TV nicht,
  * misst also nichts). Im Song tippt er jede Note seiner Spur wie ein Mensch: mit normalverteilter Zeit-Streuung,
  * einer kleinen eigenen Verzögerung, ab und zu der falschen Taste oder einem Aussetzer – in schnellen Läufen öfter.
- * Gewertet wird er vom Server wie jedes Handy (`tipp` mit Songzeit).
+ * Halte-Noten hält er bis zum Ende (Loslassen etwas ungenauer als der Anschlag), lässt manchmal zu früh los oder
+ * hält zu lang. Gewertet wird er vom Server wie jedes Handy (`tipp` und `los` mit Songzeit).
  */
 import type { GameState } from '../shared/types';
-import { type RhythmState, rhythmusNoten } from '../shared/rhythmus';
+import { type RhythmState, rhSong, rhythmusNoten } from '../shared/rhythmus';
 
 export interface RhythmusBotHost {
   id: string;
@@ -39,7 +40,7 @@ export function rhythmusBot(bot: RhythmusBotHost, st: RhythmState, noise: number
 
   if (st.sub === 'play' && st.startAt && !mem.has(`play-${st.startAt}`)) {
     mem.add(`play-${st.startAt}`);
-    const chart = rhythmusNoten(st.order, bot.id, st.wettkampf);
+    const chart = rhythmusNoten(st.order, bot.id, st.wettkampf, rhSong(st.song));
     const startAt = st.startAt;
     const V = st.versatz;
     // Persönlichkeit: Streuung (Profi ≈ 12 ms, normal ≈ 38 ms, leicht ≈ 70 ms), eigene Verzögerung, Patzer-Rate
@@ -61,6 +62,25 @@ export function rhythmusBot(bot: RhythmusBotHost, st: RhythmState, noise: number
         const s = cur(bot);
         if (s?.sub !== 'play' || s.startAt !== startAt) return;
         bot.send('tipp', { l: lane, t: Math.round((n.t + err) * 10) / 10 });
+        // Halte-Note: bis zum Ende halten (eigener Ablauf – die nächste Note kann schon vor dem Loslassen kommen)
+        if (n.len && lane === n.lane) {
+          const r = Math.random();
+          const holdSlip = noise * 0.35;
+          const rel =
+            r < holdSlip * 1.5
+              ? n.t + err + n.len * rand(0.35, 0.8) // zu früh losgelassen
+              : r < holdSlip * 2
+                ? n.t + n.len + rand(220, 320) // zu lang gehalten
+                : n.t + n.len + Math.max(-240, Math.min(240, gauss() * sigma * 1.4 + bias));
+          const at = Math.max(n.t + err + 1, rel);
+          void (async () => {
+            const w = startAt + V + at - Date.now();
+            if (w > 0) await sleep(w);
+            const s2 = cur(bot);
+            if (s2?.sub !== 'play' || s2.startAt !== startAt) return;
+            bot.send('los', { i, t: Math.round(at * 10) / 10 });
+          })();
+        }
       }
     });
   }

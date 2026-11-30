@@ -1,7 +1,9 @@
 import {
-  RH, type RhythmState, feinAbgleich, markAt, rhBeatMs, rhSong, rhythmusNoten, tippWerten, verpassteNoten,
+  RH, type RhEnde, type RhythmState, endeAt, feinAbgleich, haltenVorbei, halteListe, loslassenWerten, markAt, rhBeatMs, rhSong, rhStepMs, rhythmusNoten,
+  tippWerten, verpassteNoten,
 } from '../../../shared/rhythmus';
 import { type Screen, app, el, message, nameOf, q, send, socket, store } from '../core';
+import { type HapticKind, haptic } from '../haptic';
 import { toLocalPerf, toServerMs } from '../../timesync';
 
 /**
@@ -10,6 +12,10 @@ import { toLocalPerf, toServerMs } from '../../timesync';
  * synchronisierten Uhr minus dem Ton-Versatz des TVs – dann erreicht die Note die Linie, wenn der Ton aus dem
  * Fernseher kommt. Jeder Tipp geht mit seiner Songzeit an den Server, der mit derselben Funktion wertet; das Handy
  * zeigt die Wertung sofort selbst an und übernimmt danach die des Servers.
+ *
+ * Halte-Noten: lange Balken – Finger drauf lassen, bis das Ende an der Linie ist (Zeiger festgehalten, damit das
+ * Loslassen auch neben der Taste ankommt). Das Loslassen geht wie ein Tipp mit seiner Songzeit an den Server (`los`);
+ * Handy gedreht, Overlay (`input-reset`) oder App gewechselt gilt als losgelassen.
  *
  * Kein Ton am Handy (der käme mit der Lautsprecher-Verzögerung des Handys und klänge neben dem TV wie daneben) –
  * Rückmeldung per Vibration und Bild.
@@ -20,7 +26,15 @@ const LANE_COLORS = ['#e46e98', '#f0b13a', '#4fb3e8', '#7cc04a'];
 const LANE_DARK = ['#b0306a', '#c08316', '#2d7fb8', '#4a8a2c'];
 /** Zeitpunkt der Berührung selbst (nicht erst, wenn der Handler drankommt) */
 const when = (e: Event) => (Math.abs(e.timeStamp - performance.now()) < 500 ? e.timeStamp : performance.now());
-const buzz = (ms: number) => navigator.vibrate?.(ms);
+const canVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+/**
+ * Rückmeldung über `haptic()` – aber nur, wo es vibriert: am iPhone wäre `haptic()` ein Klick aus dem
+ * Handy-Lautsprecher, der neben dem verzögerten TV-Ton wie daneben klänge (dort reicht das Bild).
+ */
+const fuehl = (kind: HapticKind | number) => {
+  if (canVibrate) haptic(kind);
+};
+const buzz = (ms: number) => fuehl(ms);
 
 export function pickRhythm(s: RhythmState, vip: boolean): Screen {
   const id = store.playerId!;
@@ -113,19 +127,32 @@ function buildWait(vip: boolean) {
 
 // ------------------------------------------------------------------ Spielen
 
+/** Rückmeldung beim Halten/Loslassen */
+const ENDE_TEXT: Record<RhEnde, [string, string]> = {
+  p: ['GEHALTEN!', '#c98a10'],
+  g: ['GEHALTEN', '#2f7d32'],
+  k: ['ZU FRÜH LOS', '#a8342a'],
+  l: ['ZU LANG', '#b8641a'],
+  x: ['DANEBEN', '#a8342a'],
+};
+
 function buildPlay(s: RhythmState) {
   const id = store.playerId!;
-  const song = rhSong();
+  const song = rhSong(s.song);
   const chart = rhythmusNoten(s.order, id, s.wettkampf, song);
   const lanes = RH.LANES;
   const beat = rhBeatMs(song);
+  const tickMs = rhStepMs(song) * RH.HOLD_TICK_STEPS;
   const startAt = s.startAt;
   const V = s.versatz;
   /** Songzeit, wie sie am TV zu hören ist: synchronisierte Uhr − Ton-Versatz des TVs */
   const songNow = (perf = performance.now()) => perf - toLocalPerf(startAt) - V;
   /** Eigene Wertung (sofort), danach die des Servers: 0 offen, 1 daneben, 2 gut, 3 perfekt */
   const local = new Uint8Array(chart.length);
+  /** Loslassen der Halte-Noten (Index `h`): null offen */
+  const localEnd: (RhEnde | null)[] = halteListe(chart).map(() => null);
   let lastSrv = '';
+  let lastSrvEnds = '';
   // Fein-Abgleich (nur das Bewertungsfenster): Start = eigene Soundcheck-Messung relativ zum Raum-Versatz
   const me0 = s.players[id];
   const start0 = me0?.kal.stabil && me0.kal.wert !== null ? me0.kal.wert - V : 0;
@@ -172,11 +199,37 @@ function buildPlay(s: RhythmState) {
     else if (mark === 2) feedback('GUT', '#2f7d32', lane);
     else feedback(early ? 'ZU FRÜH' : 'DANEBEN', '#a8342a', lane);
   };
+  /** Gehaltene Halte-Noten je Taste: Note, Finger (Zeiger/Taste), gespürte Achtel */
+  const holds = new Map<number, { i: number; pointer: string; ticks: number }>();
 
-  const tap = (lane: number, at: number) => {
+  /** Halte-Note `holds.get(lane)` zur (korrigierten) Songzeit `t` loslassen: werten, melden, an den Server */
+  const loslassen = (lane: number, t: number) => {
+    const h = holds.get(lane);
+    if (!h) return;
+    holds.delete(lane);
+    keys[lane]?.classList.remove('hold');
+    const n = chart[h.i];
+    const r = loslassenWerten(song, n, t);
+    localEnd[n.h!] = r.ende;
+    combo += r.ticks;
+    combo = r.ende === 'p' || r.ende === 'g' ? combo + 1 : 0;
+    const [text, color] = ENDE_TEXT[r.ende];
+    feedback(text, color, lane);
+    if (r.ende === 'p' || r.ende === 'g') {
+      burst[lane] = performance.now();
+      fuehl('hit');
+    } else fuehl(r.ende === 'k' ? 'bad' : 'tap');
+    send('los', { i: h.i, t: Math.round(t * 10) / 10 });
+  };
+  const allesLoslassen = () => {
+    const t = songNow() - bias;
+    for (const lane of [...holds.keys()]) loslassen(lane, t);
+  };
+
+  const tap = (lane: number, pointer: string, at: number) => {
     const raw = songNow(at);
     flash[lane] = performance.now();
-    buzz(6);
+    fuehl('tick');
     const t = raw - bias;
     const r = tippWerten(chart, local, lane, t);
     // Abweichung für den Fein-Abgleich: die getroffene Note – sonst die nächste nicht getroffene dieser Taste
@@ -200,6 +253,15 @@ function buildPlay(s: RhythmState) {
       combo = r.mark > 1 ? combo + 1 : 0;
       show(r.mark, lane, r.mark === 1);
       if (r.mark > 1) burst[lane] = performance.now();
+      const n = chart[r.i];
+      if (n.len) {
+        if (r.mark > 1) {
+          // Auf dieser Taste wird noch gehalten (zweiter Finger) → das alte Halten endet jetzt
+          if (holds.has(lane)) loslassen(lane, t);
+          holds.set(lane, { i: r.i, pointer, ticks: 0 });
+          keys[lane]?.classList.add('hold');
+        } else localEnd[n.h!] = 'x';
+      }
     } else {
       combo = 0;
       feedback('DANEBEN', '#a8342a', lane);
@@ -207,25 +269,49 @@ function buildPlay(s: RhythmState) {
     send('tipp', { l: lane, t: Math.round(t * 10) / 10 });
   };
 
+  /** Finger hoch (Zeiger oder Taste): seine Halte-Noten loslassen */
+  const release = (pointer: string, at: number) => {
+    const t = songNow(at) - bias;
+    for (const [lane, h] of [...holds]) if (h.pointer === pointer) loslassen(lane, t);
+  };
+
   // ---------------------------------------------------------------- Eingabe: Tasten, Bahnen im Bild, Tastatur
 
+  /** Finger festhalten, damit das Loslassen auch ankommt, wenn er beim Halten von der Taste rutscht */
+  const capture = (target: Element, pid: number) => {
+    try {
+      target.setPointerCapture(pid);
+    } catch {
+      /* kein aktiver Zeiger (synthetisches Ereignis) – egal */
+    }
+  };
   keys.forEach((b, lane) => {
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       b.classList.add('down');
-      tap(lane, when(e));
+      tap(lane, `p${e.pointerId}`, when(e));
+      capture(b, e.pointerId);
     });
-    const up = () => b.classList.remove('down');
+    const up = (e: PointerEvent) => {
+      b.classList.remove('down');
+      release(`p${e.pointerId}`, when(e));
+    };
     b.addEventListener('pointerup', up);
     b.addEventListener('pointercancel', up);
-    b.addEventListener('pointerleave', up);
+    b.addEventListener('lostpointercapture', up);
     b.addEventListener('contextmenu', (e) => e.preventDefault());
   });
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     const r = canvas.getBoundingClientRect();
-    tap(Math.max(0, Math.min(lanes - 1, Math.floor(((e.clientX - r.left) / r.width) * lanes))), when(e));
+    const lane = Math.max(0, Math.min(lanes - 1, Math.floor(((e.clientX - r.left) / r.width) * lanes)));
+    tap(lane, `p${e.pointerId}`, when(e));
+    capture(canvas, e.pointerId);
   });
+  const canvasUp = (e: PointerEvent) => release(`p${e.pointerId}`, when(e));
+  canvas.addEventListener('pointerup', canvasUp);
+  canvas.addEventListener('pointercancel', canvasUp);
+  canvas.addEventListener('lostpointercapture', canvasUp);
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   const KEYS = [['d', '1', 'ArrowLeft'], ['f', '2', 'ArrowDown'], ['j', '3', 'ArrowUp'], ['k', '4', 'ArrowRight']];
   const onKey = (e: KeyboardEvent) => {
@@ -236,23 +322,46 @@ function buildPlay(s: RhythmState) {
     e.preventDefault();
     if (e.type === 'keydown' && !e.repeat) {
       keys[lane]?.classList.add('down');
-      tap(lane, when(e));
-    } else if (e.type === 'keyup') keys[lane]?.classList.remove('down');
+      tap(lane, `k${lane}`, when(e));
+    } else if (e.type === 'keyup') {
+      keys[lane]?.classList.remove('down');
+      release(`k${lane}`, when(e));
+    }
   };
+  // Handy gedreht, Overlay, App gewechselt: gehaltene Noten gelten als losgelassen (sonst hinge der Finger fest)
+  const onReset = () => {
+    if (!canvas.isConnected) return cleanup();
+    allesLoslassen();
+    for (const b of keys) b.classList.remove('down', 'hold');
+  };
+  const onVis = () => document.hidden && onReset();
   window.addEventListener('keydown', onKey);
   window.addEventListener('keyup', onKey);
+  window.addEventListener('input-reset', onReset);
+  window.addEventListener('blur', onReset);
+  document.addEventListener('visibilitychange', onVis);
   const cleanup = () => {
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('keyup', onKey);
+    window.removeEventListener('input-reset', onReset);
+    window.removeEventListener('blur', onReset);
+    document.removeEventListener('visibilitychange', onVis);
     window.removeEventListener('resize', fit);
   };
 
   // ---------------------------------------------------------------- Zeichnen
 
+  /** Pixel-Rechteck (ganzzahlig) */
+  const box = (x: number, y: number, w: number, h: number, color: string) => {
+    g.fillStyle = color;
+    g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  };
+
   const frame = () => {
     if (!canvas.isConnected) return cleanup();
     const cur = st();
     const now = songNow();
+    const pnow = performance.now();
     // Wertung des Servers übernehmen (er hat das letzte Wort)
     const srv = cur?.players[id]?.marks ?? '';
     if (srv !== lastSrv) {
@@ -261,14 +370,45 @@ function buildPlay(s: RhythmState) {
         const m = markAt(srv, i);
         if (m && local[i] !== m) local[i] = m;
       }
+      // Server sagt: Anschlag daneben → nichts mehr zu halten
+      for (const [lane, h] of [...holds]) {
+        if (local[h.i] === 1) {
+          holds.delete(lane);
+          keys[lane]?.classList.remove('hold');
+        }
+      }
+    }
+    const srvEnds = cur?.players[id]?.ends ?? '';
+    if (srvEnds !== lastSrvEnds) {
+      lastSrvEnds = srvEnds;
+      for (let h = 0; h < localEnd.length; h++) {
+        const e = endeAt(srvEnds, h);
+        if (e) localEnd[h] = e;
+      }
     }
     // Selbst verpasste Noten (Anzeige sofort, der Server zählt mit etwas Puffer)
     for (const i of verpassteNoten(chart, local, now - bias, 20)) {
       local[i] = 1;
+      if (chart[i].len) localEnd[chart[i].h!] = 'x';
       if (now - chart[i].t < 1000) {
         combo = 0;
         show(1, chart[i].lane);
       }
+    }
+    // Halten: jede gehaltene Achtel kurz spüren; zu lang gehalten → selbst beenden
+    let holdCombo = 0;
+    for (const [lane, h] of [...holds]) {
+      const n = chart[h.i];
+      if (haltenVorbei(n, now - bias)) {
+        loslassen(lane, now - bias);
+        continue;
+      }
+      const ticks = Math.max(0, Math.min(Math.floor(((n.len ?? 0) + 1) / tickMs), Math.floor((now - bias - n.t + 1) / tickMs)));
+      if (ticks > h.ticks) {
+        h.ticks = ticks;
+        fuehl(4);
+      }
+      holdCombo += ticks;
     }
 
     const laneW = W / lanes;
@@ -278,7 +418,7 @@ function buildPlay(s: RhythmState) {
     for (let l = 0; l < lanes; l++) {
       g.fillStyle = l % 2 ? '#f3e4bf' : '#fbf1d8';
       g.fillRect(l * laneW, 0, laneW, H);
-      const fl = Math.max(0, 1 - (performance.now() - flash[l]) / 140);
+      const fl = Math.max(0, 1 - (pnow - flash[l]) / 140);
       if (fl > 0) {
         g.fillStyle = `rgba(255,255,255,${0.55 * fl})`;
         g.fillRect(l * laneW, 0, laneW, H);
@@ -299,7 +439,7 @@ function buildPlay(s: RhythmState) {
     g.fillRect(0, hitY - 1, W, 3);
     for (let l = 0; l < lanes; l++) {
       const x = l * laneW;
-      const age = performance.now() - burst[l];
+      const age = pnow - burst[l];
       g.strokeStyle = LANE_COLORS[l];
       g.lineWidth = 3;
       g.strokeRect(Math.round(x + 4), hitY - 12, Math.round(laneW - 8), 24);
@@ -311,27 +451,72 @@ function buildPlay(s: RhythmState) {
         g.globalAlpha = 1;
       }
     }
-    // Kacheln
+    // Kacheln (Halte-Noten: langer Balken bis zum Ende, gefüllt, solange gehalten wird)
     const tw = Math.max(16, laneW - 10);
     const th = Math.min(30, Math.max(16, H / 14));
+    const bw = Math.max(10, Math.round(tw * 0.46));
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
     for (let i = 0; i < chart.length; i++) {
       const n = chart[i];
       if (n.t - now > RH.FALL_MS + 200) break;
       const m = local[i];
-      if (m >= 2) continue;
       const y = yOf(n.t);
-      if (y < -th || y > H + th) continue;
       const x = n.lane * laneW + (laneW - tw) / 2;
-      g.fillStyle = m === 1 ? '#9a8f86' : '#2d1b12';
-      g.fillRect(Math.round(x), Math.round(y - th / 2), Math.round(tw), Math.round(th));
-      g.fillStyle = m === 1 ? '#bdb3aa' : LANE_COLORS[n.lane];
-      g.fillRect(Math.round(x + 2), Math.round(y - th / 2 + 2), Math.round(tw - 4), 4);
-      g.fillStyle = m === 1 ? '#8a8078' : LANE_DARK[n.lane];
-      g.fillRect(Math.round(x + 2), Math.round(y + th / 2 - 4), Math.round(tw - 4), 2);
+      const cx = n.lane * laneW + laneW / 2;
+      if (n.len) {
+        const e = localEnd[n.h!];
+        const held = [...holds.values()].some((h) => h.i === i);
+        const yE = yOf(n.t + n.len);
+        if (yE < H && (held || !e || e === 'k' || e === 'x')) {
+          const grey = !held && (e === 'k' || e === 'x' || m === 1);
+          const top = Math.max(-4, yE);
+          const bot = held ? hitY : m >= 2 ? Math.min(hitY, y) : y;
+          if (bot > top) {
+            box(cx - bw / 2 - 2, top - 2, bw + 4, bot - top + 4, grey ? '#8a8078' : '#2d1b12');
+            if (held) {
+              // Gefüllt: kräftig, mit Glanz und Lauflicht nach oben
+              box(cx - bw / 2, top, bw, bot - top, LANE_COLORS[n.lane]);
+              box(cx - bw / 2 + 2, top, 3, bot - top, 'rgba(255,255,255,0.55)');
+              const run = ((pnow / 4) % 24) | 0;
+              for (let yy = bot - run; yy > top; yy -= 24) box(cx - bw / 2, yy - 3, bw, 3, 'rgba(255,255,255,0.35)');
+            } else {
+              // Noch leer: helle Röhre mit farbigem Rand
+              box(cx - bw / 2, top, bw, bot - top, grey ? '#bdb3aa' : '#fff8e6');
+              box(cx - bw / 2, top, 3, bot - top, grey ? '#a79d94' : LANE_COLORS[n.lane]);
+              box(cx + bw / 2 - 3, top, 3, bot - top, grey ? '#a79d94' : LANE_COLORS[n.lane]);
+            }
+            // Ende des Haltens: Querbalken; kurz davor „LOS!“
+            if (yE > -4) {
+              box(x + 4, yE - 3, tw - 8, 6, grey ? '#8a8078' : '#2d1b12');
+              box(x + 6, yE - 1, tw - 12, 2, grey ? '#bdb3aa' : LANE_COLORS[n.lane]);
+              if (held && hitY - yE < 70) {
+                g.fillStyle = '#5e3518';
+                g.font = '8px "Press Start 2P", monospace';
+                g.fillText('LOS!', cx, yE - 12);
+              }
+            }
+          }
+          if (held) {
+            // Glimmen an der Linie
+            g.globalAlpha = 0.45 + 0.25 * Math.sin(pnow / 70);
+            box(n.lane * laneW + 4, hitY - 12, laneW - 8, 24, LANE_COLORS[n.lane]);
+            g.globalAlpha = 1;
+          }
+        }
+      }
+      if (m >= 2) continue;
+      if (y < -th || y > H + th) continue;
+      box(x, y - th / 2, tw, th, m === 1 ? '#9a8f86' : '#2d1b12');
+      box(x + 2, y - th / 2 + 2, tw - 4, 4, m === 1 ? '#bdb3aa' : LANE_COLORS[n.lane]);
+      box(x + 2, y + th / 2 - 4, tw - 4, 2, m === 1 ? '#8a8078' : LANE_DARK[n.lane]);
+      if (n.len && m !== 1 && tw >= 50) {
+        g.fillStyle = LANE_COLORS[n.lane];
+        g.font = '7px "Press Start 2P", monospace';
+        g.fillText('HALTEN', cx, y + 1);
+      }
     }
     // Einzähler (passend zu den Klicks vom TV)
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
     if (now < 0) {
       const left = Math.ceil(-now / beat);
       g.fillStyle = '#3d2414';
@@ -341,30 +526,31 @@ function buildPlay(s: RhythmState) {
       g.fillText(left <= RH.COUNT_IN ? 'Im Takt bleiben …' : 'Gleich geht’s los!', W / 2, H * 0.4 + 34);
     }
     // Rückmeldung
-    const age = performance.now() - fb.at;
+    const age = pnow - fb.at;
     if (age < 650) {
       g.globalAlpha = Math.max(0, 1 - age / 650);
       g.fillStyle = fb.color;
       g.font = '10px "Press Start 2P", monospace';
-      const fx = Math.max(44, Math.min(W - 44, fb.lane * laneW + laneW / 2));
+      const half = g.measureText(fb.text).width / 2 + 4;
+      const fx = Math.max(half, Math.min(W - half, fb.lane * laneW + laneW / 2));
       g.fillText(fb.text, fx, hitY - 30 - age / 40);
       g.globalAlpha = 1;
     }
     // Kopfzeile: Gespräch / Serie / Trefferquote (vom Server)
     if (cur) {
       const ph = cur.phrases.find((p) => now >= p.from && now < p.to);
-      if (cur.wettkampf) talk.textContent = now < 0 ? 'Gleich geht’s los …' : '💬 Wer trifft am besten?';
+      if (cur.wettkampf) talk.textContent = now < 0 ? `♪ ${cur.songTitle}` : '💬 Wer trifft am besten?';
       else if (now < 0) talk.textContent = 'Gleich geht’s los …';
       else if (ph) talk.textContent = ph.speaker === id ? `Du redest: „${ph.topic}“` : `${nameOf(ph.speaker)} redet – nick mit!`;
       else talk.textContent = '';
       const p = cur.players[id];
       const judged = p ? p.perfect + p.good + p.miss : 0;
-      pctEl.textContent = judged ? `${Math.round(((p!.perfect + p!.good) / judged) * 100)}%` : '';
+      pctEl.textContent = judged ? `${Math.round(((p!.perfect + p!.good + p!.teil) / judged) * 100)}%` : '';
     }
-    comboEl.textContent = combo >= 3 ? `x${combo}` : '';
+    const shown = combo + holdCombo;
+    comboEl.textContent = shown >= 3 ? `x${shown}` : '';
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
   return null;
 }
-

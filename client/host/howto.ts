@@ -59,6 +59,8 @@ export class HowToImage {
   private draw() {
     const t = this.scene.time.now - this.t0;
     const ctx = this.tex.getContext();
+    // Schon zerstört (z. B. vom onComplete eines Tweens im selben UPDATE – der Tick steht dann noch in der Liste)
+    if (!ctx) return;
     ctx.setTransform(this.res, 0, 0, this.res, 0, 0);
     drawHowTo(ctx, this.plan, t);
     this.tex.refresh();
