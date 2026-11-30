@@ -9,6 +9,7 @@ import { PARCOURS, PART_DEFS, canPlace, jumpPlan, parcoursMap, snap } from '../s
 import { BAZOOKA, GRENADE, IGEL, IGEL_TAUNTS, PUNCH, type Mask, applyOp, buildTerrain, isTool, ropeAnchor, sameSide, simulateBazooka, surfaceY } from '../shared/igel';
 import { randomLook } from '../shared/avatar';
 import { BOULE, bouleAim, bouleDist, boulePowerFor } from '../shared/boule';
+import { POCKET_X, aimFor } from '../shared/bowling';
 import type { BouleState } from '../shared/types';
 import { FLUNKY_THROWERS, TEAM_INFO, flunkyBotThrow } from '../shared/flunky';
 import { ARCADE_GROUPS, BLITZ_SPIELE, ITEM_INFO, KURVE, ROOMS, TTT, TURM, blitzValue, turmCellOffsets, turmSnapX } from '../shared/games';
@@ -1367,16 +1368,21 @@ export class Bot {
     if (m.kind === 'bowling' && m.state.sub === 'aim' && m.state.turn === this.id) {
       const bw = m.state;
       this.once(`bowl-${bw.aimSeq}`, async () => {
+        // Ziel: neben den Kopfpin; gelegentlich mit Drall von außen in die Pocket (Linksdrall → 1-3, Rechtsdrall → 1-2)
+        const speed = rand(0.45, 0.95);
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const spin = Math.random() < 0.4 ? -side * rand(0.3, 0.85) : 0;
+        const plan = aimFor(spin, speed, side * (spin ? POCKET_X : rand(2, 9))) ?? { start: 0, angle: 0 };
+        // mit Streuung wie ein Mensch (Start ±6 cm, Richtung, Drall ±15 %)
+        const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.4;
+        const start = Math.max(-1, Math.min(1, plan.start + gauss() * 0.15));
         // Startposition einstellen (sieht man auf dem TV), dann werfen
-        const start = rand(-0.5, 0.5);
         await sleep(rand(500, 900));
-        this.send('aim', { start: start / 2 });
+        this.send('aim', { start: Math.round((start / 2) * 20) / 20 });
         await sleep(rand(300, 600));
         this.send('aim', { start });
         await sleep(rand(500, 1200));
-        // Haken grob Richtung Mitte, Richtung leicht korrigieren – mit Streuung
-        const spin = -start * rand(0.4, 1.1) + rand(-0.2, 0.2);
-        this.send('throw', { seq: bw.aimSeq, start, speed: rand(0.35, 1), angle: rand(-0.3, 0.3), spin });
+        this.send('throw', { seq: bw.aimSeq, start, speed, angle: plan.angle + gauss() * 0.08, spin: spin * (1 + gauss() * 0.15) });
       });
     }
 

@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30T16:06",
+  "updated": "2026-11-30T16:25",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
@@ -9,8 +9,8 @@
     {
       "type": "in Arbeit · Claude",
       "kind": null,
-      "title": "Bowling: Drall per Handgelenk",
-      "detail": "Handgelenk beim Schwung drehen = Links-/Rechtsdrall, Kugel biegt sichtbar ab (Pocket), Live-Anzeige am Handy, Drall-Spur am TV, test:bowling",
+      "title": "Netz: Spielbrett nicht in Minispiel-Ständen + kein Schwall nach Funkloch",
+      "detail": "Lasttest-Tickets 1 und 6: Party-Minispiele ohne Brett-Zustand (≈ −5 KB pro Stand), nach einem WLAN-Loch nur der neueste Stand statt Hunderter",
       "branch": "claude/magical-faraday-f881v6",
       "since": "2026-11-30"
     }
@@ -33,7 +33,7 @@
       "size": "S–M",
       "kind": null,
       "title": "Lasttest 12 Handys + Netz-Robustheit (freigegeben)",
-      "detail": "← Claude (lokaler, automatisierter Teil). Bots über echtes WLAN statt localhost (zweiter Rechner oder Handys als Bot-Clients), 12 Spieler in Bomben-Arena, Smash, Kart, Igel und einer Party: Paketgrößen und -raten messen (Review-Werte als Vergleich: Arena ≈ 6 KB/Snapshot bei 20 Hz), Reconnect-Szenarien (Bildschirm aus, App-Wechsel, WLAN-Loch 2 s / 10 s / 60 s) automatisiert mit Playwright, CPU/Speicher des Servers über 2 Stunden; Ergebnis als Tabelle in docs/, gefundene Hänger als eigene Tickets.",
+      "detail": "Automatisierter Teil erledigt (#132): npm run lasttest, lasttest:reconnect, Ergebnisse und Tickets in docs/lasttest.md; Tickets 2–5 umgesetzt (Handys −62…−88 %), Tickets 1 und 6 in Arbeit. Offen für Marlon: Messung mit echten Handys im WLAN (zweiter Rechner oder Handys als Bot-Clients), 2-Stunden-Lauf; optional Ticket 7 (kurze Spieler-IDs, −10…20 %).",
       "prio": 8
     },
     {
@@ -61,6 +61,16 @@
     }
   ],
   "done": [
+    {
+      "title": "Bowling: Drall per Handgelenk – Drehung um den Unterarm beim Schwung (↺ Linksdrall, ↻ Rechtsdrall, voll ab 100°), Kugel biegt bis ≈ 58 cm, Pocket-Strikes mit Drall öfter; drehende Kugel + Drall-Spur am TV, Live-Anzeige am Handy, test:bowling",
+      "pr": 132,
+      "date": "2026-11-30"
+    },
+    {
+      "title": "Netz schlanker (Lasttest-Tickets 2–5): Handys bekommen eine eigene schlanke Fassung des Spielstands, Effekte nur der letzten Sekunde, Waschbär-Krater als Änderungen, inGame in meta – pro Handy −62…−88 % in Arena/Smash/Süßigkeiten-Klau/Wackel/Waschbär-Bande, Kart −23 %, test:netz",
+      "pr": 132,
+      "date": "2026-11-30"
+    },
     {
       "title": "Party-Modus 3.0 Stufe 2: drei Bretter – Gartenfest, Hafenstadt bei Nacht (Fähre, Nebelhorn, Möwe) und Berghütte (Seilbahn, Steinschlag, Nebel), eigener Wege-Graph je Brett, Brett-Wahl mit Vorschaubild (Standard Zufall)",
       "pr": 132,
@@ -780,8 +790,8 @@
       "notes": "„Physik anpassen, Blöcke verschieben sich unten komisch“ (24.11.) → gemeinsame Stapelphysik mit Kofferpacken: abgestützte Türme verrutschen auch nach ▼ nicht mehr, Hochkant-Surfbrett steht, Überhänge kippen statt schräg einzuschlafen (#122) · vorher: Kanten-Raster, Landevorschau, seitlich unter Überhänge schieben, Lock-Delay"
     },
     "bowling": {
-      "status": "in Arbeit",
-      "notes": "„Spin fehlt – Handy mit Handgelenk drehen sollte Links- oder Rechtsdrall geben“ (30.11.) → wird gebaut · vorher: Titel ohne „Strand“ (#122) · vorher: Handy zeigt nach jedem Wurf Kurve, Kraft vs. Ideal, Richtung + Tipp"
+      "status": "umgesetzt",
+      "notes": "„Spin fehlt – Handy mit Handgelenk drehen sollte Links- oder Rechtsdrall geben“ (30.11.) → Handgelenk-Drehung beim Schwung gibt Drall (↺ links, ↻ rechts, Totzone 20°, voll ab 100°), Kugel biegt sichtbar, Live-Anzeige am Handy, Drall-Spur am TV (#132). Am echten Handy prüfen: Richtung der Drehung, Stärke, Wischen mit Bogen · vorher: Titel ohne „Strand“ (#122) · vorher: Handy zeigt nach jedem Wurf Kurve, Kraft vs. Ideal, Richtung + Tipp"
     },
     "boule": {
       "status": "umgesetzt",

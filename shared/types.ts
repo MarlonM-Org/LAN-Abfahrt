@@ -628,6 +628,8 @@ export interface BowlingRoll {
   mark: BowlingMark;
   /** Strikes in Folge (für "Doppel!" / "Truthahn!") */
   streak: number;
+  /** Drall des Wurfs −1 (Linksdrall) … 1 (Rechtsdrall) – TV dreht die Kugel und zeigt ↺/↻ */
+  spin: number;
 }
 
 export interface BowlingState {

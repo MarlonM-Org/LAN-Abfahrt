@@ -26,8 +26,22 @@ export const BOWL = {
   SPEED_MAX: 1000,
   /** maximaler Abwurfwinkel (rad) */
   ANGLE_MAX: 0.05,
-  /** maximale seitliche Hakenbeschleunigung (cm/s²) durch Effet */
-  HOOK_MAX: 60,
+  /**
+   * Drall (Haken): seitliche Beschleunigung (cm/s²) bei vollem Drall und Tempo HOOK_V_REF – voller Drall versetzt
+   * die Kugel um gut eine halbe Bahnbreite (≈ 60 cm), leichter nur ein paar Bretter (siehe `hookOffset`)
+   */
+  HOOK_MAX: 65,
+  /** bis hier rutscht die Kugel geradeaus (Drall wirkt noch nicht) … */
+  HOOK_FROM: 420,
+  /** … ab hier greift er voll – auch noch auf dem Pindeck (die Kugel drückt durch die Pocket) */
+  HOOK_FULL: 1150,
+  /** Bezugstempo (cm/s): langsamere Kugeln biegen etwas stärker, schnellere etwas weniger */
+  HOOK_V_REF: 800,
+  /**
+   * „Durchschlagskraft“: Eine Kugel mit Drall lässt sich von den Pins weniger ablenken (wirkt beim Stoß wie bis zu
+   * 35 % schwerer) – zusammen mit dem schrägen Einschlag fallen Treffer in die Pocket öfter zum Strike
+   */
+  SPIN_DRIVE: 0.35,
   /** Zeit fürs Zielen am Handy: `null` = kein Limit (vorher 30 s) – der VIP kann den Wurf im Menü überspringen */
   AIM_MS: null as number | null,
   /** Wer offline ist, wirft nach so kurzer Zeit automatisch (schwacher Wurf) */
@@ -50,6 +64,89 @@ export const PIN_POS: { x: number; y: number }[] = (() => {
   }
   return out;
 })();
+
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+
+/** Wurf-Tempo 0 … 1 → cm/s */
+export const bowlSpeed = (speed: number) => BOWL.SPEED_MIN + clamp(speed, 0, 1) * (BOWL.SPEED_MAX - BOWL.SPEED_MIN);
+
+/**
+ * Drall → seitliche Beschleunigung (cm/s², + = nach rechts) an Position y für eine Kugel mit Tempo v (cm/s).
+ * Erst rutscht die Kugel (bis HOOK_FROM), dann greift der Drall sanft immer stärker (voll ab HOOK_FULL) und wirkt
+ * bis hinter die letzte Pin-Reihe weiter. Server-Simulation, Vorschau am Handy, Bots und Tests rechnen damit.
+ */
+export function hookAccel(spin: number, v: number, y: number): number {
+  if (y > BOWL.PIN_Y + 90) return 0;
+  const k = clamp((y - BOWL.HOOK_FROM) / (BOWL.HOOK_FULL - BOWL.HOOK_FROM), 0, 1);
+  return clamp(spin, -1, 1) * BOWL.HOOK_MAX * (v / BOWL.HOOK_V_REF) ** 1.5 * k * k * (3 - 2 * k);
+}
+
+export interface BowlLaunch {
+  /** Startposition −1 … 1 */
+  start: number;
+  /** 0 … 1 */
+  speed: number;
+  /** Richtung −1 … 1 */
+  angle: number;
+  /** Drall −1 (Haken nach links) … 1 (nach rechts) */
+  spin: number;
+}
+
+/**
+ * Weg der Kugel ohne Pins (gleiche Schritte wie die Simulation): Punkte alle ~`every` cm bis zur Kopfpin-Reihe,
+ * `x` = Ankunft dort, `vx`/`vy` = Tempo dort, `gutter` = vorher in der Rinne (y der Stelle) oder null.
+ */
+export function ballPath(l: BowlLaunch, every = 100): { x: number; vx: number; vy: number; gutter: number | null; pts: { x: number; y: number }[] } {
+  const v = bowlSpeed(l.speed);
+  const ang = clamp(l.angle, -1, 1) * BOWL.ANGLE_MAX;
+  let x = clamp(l.start, -1, 1) * BOWL.START_X;
+  let y = 0;
+  let vx = Math.sin(ang) * v;
+  const vy = Math.cos(ang) * v;
+  const dt = 1 / 400;
+  const pts = [{ x, y }];
+  let gutter: number | null = null;
+  while (y < BOWL.PIN_Y) {
+    vx += hookAccel(l.spin, v, y) * dt;
+    x += vx * dt;
+    y += vy * dt;
+    if (gutter === null && Math.abs(x) > BOWL.LANE_HALF && y < BOWL.PIN_Y - 20) gutter = y;
+    if (y >= pts[pts.length - 1].y + every || y >= BOWL.PIN_Y) pts.push({ x, y });
+  }
+  return { x, vx, vy, gutter, pts };
+}
+
+/** Seitlicher Versatz (cm) an der Kopfpin-Reihe allein durch den Drall (gerade gestartet aus der Mitte) */
+export const hookOffset = (spin: number, speed: number) => ballPath({ start: 0, speed, angle: 0, spin }).x;
+
+/**
+ * „Pocket“ = Lücke neben dem Kopfpin, in die ein Strike-Wurf schräg einschlägt: Rechtsdrall (Kugel kommt von links)
+ * zielt zwischen Pin 1 und 2, Linksdrall (von rechts) zwischen Pin 1 und 3; ohne Drall wahlweise.
+ */
+export const POCKET_X = 6.5;
+
+/**
+ * Start + Richtung, damit eine Kugel mit diesem Drall/Tempo bei `targetX` (cm) an der Kopfpin-Reihe ankommt –
+ * mit so wenig Richtung wie möglich (bei viel Drall wird nach außen gezielt). null = nicht erreichbar. Für Bots/Tests.
+ */
+export function aimFor(spin: number, speed: number, targetX: number): { start: number; angle: number } | null {
+  const solve = (angle: number) => {
+    let lo = -1;
+    let hi = 1;
+    for (let i = 0; i < 30; i++) {
+      const mid = (lo + hi) / 2;
+      if (ballPath({ start: mid, speed, angle, spin }).x < targetX) lo = mid;
+      else hi = mid;
+    }
+    return (lo + hi) / 2;
+  };
+  for (let k = 0; k <= 20; k++) {
+    const angle = -Math.sign(spin) * k * 0.05;
+    const start = solve(angle);
+    if (Math.abs(start) < 0.98 && ballPath({ start, speed, angle, spin }).gutter === null) return { start, angle };
+  }
+  return null;
+}
 
 /** Wie viele Frames? Je mehr Spieler, desto kürzer – damit das Spiel ~5 Minuten dauert. */
 export function bowlingFrames(players: number): number {

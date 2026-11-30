@@ -57,6 +57,116 @@ export function bowlingBall(color: string): Pix {
   return p;
 }
 
+// ------------------------------------------------------------------ Rollende Kugel (mit Drall)
+
+type RGB = [number, number, number];
+const rgb = (hex: string): RGB => {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+/** Farben der rollenden Kugel aus der Spielerfarbe (einmal pro Farbe ausrechnen) */
+export interface BallPalette {
+  /** Schattierung dunkel → hell, dann Glanzpunkt */
+  body: RGB[];
+  /** heller Zierstreifen (dreht sich mit – daran sieht man Rollen und Drall) */
+  band: RGB[];
+  hole: RGB;
+  outline: RGB;
+}
+
+export function ballPalette(color: string): BallPalette {
+  return {
+    body: [shade(color, 0.58), shade(color, 0.78), color, shade(color, 1.32), '#ffffff'].map(rgb),
+    band: [shade(color, 1.15), shade(color, 1.5), shade(color, 1.8), shade(color, 1.9), '#ffffff'].map(rgb),
+    hole: rgb('#140a07'),
+    outline: rgb(C.outline),
+  };
+}
+
+const norm = (x: number, y: number, z: number): [number, number, number] => {
+  const l = Math.hypot(x, y, z);
+  return [x / l, y / l, z / l];
+};
+/** Fingerlöcher (Daumen + zwei Finger) und Zierstreifen im Kugel-System */
+const HOLES: { d: [number, number, number]; cos: number }[] = [
+  { d: norm(0, -0.55, 0.83), cos: Math.cos(0.22) },
+  { d: norm(-0.2, 0.08, 0.97), cos: Math.cos(0.17) },
+  { d: norm(0.2, 0.08, 0.97), cos: Math.cos(0.17) },
+];
+const BAND = norm(1, 0, 0.3);
+const LOGO = norm(0, 0.3, -1);
+/** Licht von links oben vorn (im Bild-System: x rechts, y oben, z zur Kamera) */
+const LIGHT_DIR = norm(-0.55, 0.65, 0.6);
+/** Kamera schaut leicht von oben (rad) */
+const PITCH = 0.3;
+
+/**
+ * Rollende Bowlingkugel 16 × 16 pixelgenau in `img` malen (wie `bowlingBall`, aber gerendert): `rot` = Drehung
+ * Kugel → Welt (3 × 3, zeilenweise; Welt: x rechts, y Richtung Pins, z oben, Kamera schaut von hinten).
+ * Licht und Glanz bleiben stehen, Fingerlöcher und Zierstreifen drehen sich mit – so sieht man Vorwärtsrollen und Drall.
+ */
+export function paintRollingBall(img: ImageData, pal: BallPalette, rot: number[]) {
+  const W = img.width;
+  const d = img.data;
+  d.fill(0);
+  const cx = W / 2;
+  const R = W / 2 - 1;
+  const sp = Math.sin(PITCH);
+  const cp = Math.cos(PITCH);
+  const inside = (i: number, j: number) => (i + 0.5 - cx) ** 2 + (j + 0.5 - cx) ** 2 <= R * R;
+  const put = (i: number, j: number, c: RGB) => {
+    const k = (j * W + i) * 4;
+    d[k] = c[0];
+    d[k + 1] = c[1];
+    d[k + 2] = c[2];
+    d[k + 3] = 255;
+  };
+  for (let j = 0; j < W; j++) {
+    for (let i = 0; i < W; i++) {
+      if (!inside(i, j)) {
+        if (inside(i - 1, j) || inside(i + 1, j) || inside(i, j - 1) || inside(i, j + 1)) put(i, j, pal.outline);
+        continue;
+      }
+      const u = (i + 0.5 - cx) / R;
+      const v = -(j + 0.5 - cx) / R;
+      const w = Math.sqrt(Math.max(0, 1 - u * u - v * v));
+      // Bild → Welt (Kamera blickt nach +y, leicht nach unten geneigt)
+      const nx = u;
+      const ny = v * sp - w * cp;
+      const nz = v * cp + w * sp;
+      // Welt → Kugel (transponiert)
+      const qx = rot[0] * nx + rot[3] * ny + rot[6] * nz;
+      const qy = rot[1] * nx + rot[4] * ny + rot[7] * nz;
+      const qz = rot[2] * nx + rot[5] * ny + rot[8] * nz;
+      const lit = u * LIGHT_DIR[0] + v * LIGHT_DIR[1] + w * LIGHT_DIR[2];
+      const level = lit > 0.97 ? 4 : lit > 0.8 ? 3 : lit > 0.3 ? 2 : lit > -0.05 ? 1 : 0;
+      if (HOLES.some((h) => qx * h.d[0] + qy * h.d[1] + qz * h.d[2] > h.cos)) put(i, j, pal.hole);
+      else if (Math.abs(qx * BAND[0] + qy * BAND[1] + qz * BAND[2]) < 0.13 || qx * LOGO[0] + qy * LOGO[1] + qz * LOGO[2] > 0.95) put(i, j, pal.band[level]);
+      else put(i, j, pal.body[level]);
+    }
+  }
+}
+
+/** Drehpfeil ↺ (gegen den Uhrzeigersinn; gespiegelt = ↻), 11 × 11 */
+export function spinArrow(color: string): Pix {
+  const p = new Pix(11, 11);
+  const c = 5.5;
+  for (let y = 0; y < 11; y++) {
+    for (let x = 0; x < 11; x++) {
+      const dx = x + 0.5 - c;
+      const dy = c - (y + 0.5);
+      const r = Math.hypot(dx, dy);
+      const a = ((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360;
+      if (r >= 3 && r <= 4.6 && !(a > 100 && a < 170)) p.px(x, y, color);
+    }
+  }
+  // Spitze oben links, zeigt nach links (Drehsinn gegen den Uhrzeiger)
+  p.map(1, 0, ['..X', '.XX', 'XXX', '.XX', '..X'].map((r) => r.replace(/X/g, 'a')), { a: color });
+  p.outline(C.outline);
+  return p;
+}
+
 /** Kleine Kugel für die Kugelrückgabe, 12 × 12 (kein krummes Skalieren der großen) */
 export function rackBall(color: string): Pix {
   const p = new Pix(12, 12);
