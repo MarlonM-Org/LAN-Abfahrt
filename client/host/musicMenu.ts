@@ -3,7 +3,7 @@
  * und Sprung in die Musik-Werkstatt. Eigenständiges DOM-Overlay (eigener Container, Taste M),
  * damit es sich nicht mit anderen TV-Overlays in die Quere kommt.
  */
-import { ASSIGN_SCENES, STYLES, styleName } from '../../shared/music';
+import { ASSIGN_SCENES, STYLES, isActiveOverride, libraryEntries, songLabel } from '../../shared/music';
 import { assignScene } from '../music/api';
 import {
   getAssign, getCurrentSongId, getFxVolume, getMusicVolume, getScene, getSongs, getVolume, isMuted, isPreviewing,
@@ -45,6 +45,7 @@ const CSS = `
 .mm-song.playing { background: #ffe9a6; }
 .mm-song .t { font-weight: bold; }
 .mm-song .s { font-size: 12px; color: #7a5a3a; }
+.mm-song.edited .t { color: #a8342a; }
 .mm-badge { display: inline-block; font-size: 11px; color: #fff6dc; padding: 1px 6px; margin-left: 6px; vertical-align: middle; }
 .mm-assign { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px 14px; max-height: 30vh; overflow: auto; }
 .mm-assign label { display: flex; align-items: center; gap: 8px; justify-content: space-between; font-size: 13px; }
@@ -89,17 +90,30 @@ export function setupMusicMenu() {
   });
   onMusicChange((kind) => {
     updateButton();
+    markNow();
     if (!isMusicMenuOpen()) return;
     if (kind === 'volume') updateMute();
     else render();
   });
   updateButton();
+  markNow();
+}
+
+/**
+ * Nur zum Lesen (Tests, Fehlersuche): was gerade läuft – `data-song` (Song-ID, leer = Stille),
+ * `data-scene` und `data-preview` (1 = Vorhören aus dem Menü) am Container des Menüs.
+ */
+function markNow() {
+  if (!root) return;
+  root.dataset.song = getCurrentSongId() ?? '';
+  root.dataset.scene = getScene();
+  root.dataset.preview = isPreviewing() ? '1' : '0';
 }
 
 /** Knopf nur in der Lobby zeigen, sonst nach Mausbewegung (das Menü selbst geht per M überall) */
-
 export function musicMenuScene(scene: string) {
   btn?.classList.toggle('hidden', scene !== 'lobby');
+  markNow();
 }
 
 export function isMusicMenuOpen() {
@@ -148,7 +162,10 @@ function render() {
   const songs = getSongs();
   const assign = getAssign();
   const current = getCurrentSongId();
-  const nowTitle = current ? songs.find((s) => s.id === current)?.title ?? current : 'Stille';
+  const curInfo = current ? songs.find((s) => s.id === current) : undefined;
+  const nowTitle = current ? (curInfo ? songLabel(curInfo, songs) : current) : 'Stille';
+  // Zuordnung auf eine Überschreibung zeigt dasselbe wie auf ihr Original (ein Eintrag pro Song)
+  const base = (v: string | undefined) => songs.find((s) => s.id === v && isActiveOverride(s, songs))?.overrides ?? v;
 
   // --- Lautstärke
   const muteBtn = h('button', { id: 'mm-mute', class: `mm-btn ${isMuted() ? 'on' : ''}` }, isMuted() ? 'Stumm: AN' : 'Stumm: AUS');
@@ -185,25 +202,33 @@ function render() {
   };
   chips.append(chip('Alle', null), ...STYLES.map((s) => chip(s.name, s.id)));
   const list = h('div', { class: 'mm-list' });
-  for (const s of songs.filter((x) => !filter || x.style === filter)) {
+  // Überschreibungen („Direkt bearbeiten“ in der Werkstatt) stehen an der Stelle ihres Originals, mit ihrem eigenen Stil
+  for (const e of libraryEntries(songs).filter((x) => !filter || x.play.style === filter)) {
+    const s = e.play;
     const style = STYLES.find((x) => x.id === s.style);
     const play = h('button', { class: `mm-btn small ${current === s.id && isPreviewing() ? 'on' : ''}` }, current === s.id && isPreviewing() ? '■ Stopp' : '▶ Hören');
     play.addEventListener('click', () => {
       if (current === s.id && isPreviewing()) stopPreview();
       else void previewSong(s.id);
     });
-    const lobby = h('button', { class: `mm-btn small quiet ${assign.lobby === s.id ? 'on' : ''}` }, assign.lobby === s.id ? '✓ Lobby' : 'Lobby');
+    const onLobby = base(assign.lobby) === e.id;
+    const lobby = h('button', { class: `mm-btn small quiet ${onLobby ? 'on' : ''}` }, onLobby ? '✓ Lobby' : 'Lobby');
     lobby.title = 'Als Lobby-Musik festlegen';
-    lobby.addEventListener('click', () => void assignScene('lobby', assign.lobby === s.id ? null : s.id).catch(alertErr));
-    const std = h('button', { class: `mm-btn small quiet ${assign.standard === s.id ? 'on' : ''}` }, assign.standard === s.id ? '✓ Standard' : 'Standard');
+    lobby.addEventListener('click', () => void assignScene('lobby', onLobby ? null : e.id).catch(alertErr));
+    const onStd = base(assign.standard) === e.id;
+    const std = h('button', { class: `mm-btn small quiet ${onStd ? 'on' : ''}` }, onStd ? '✓ Standard' : 'Standard');
     std.title = 'Als Standard für alle Szenen ohne eigene Zuordnung';
-    std.addEventListener('click', () => void assignScene('standard', assign.standard === s.id ? null : s.id).catch(alertErr));
+    std.addEventListener('click', () => void assignScene('standard', onStd ? null : e.id).catch(alertErr));
+    const origin = e.original
+      ? ` · eingebaut, in der Werkstatt angepasst${e.original.title !== s.title ? ` (statt „${e.original.title}“)` : ''}`
+      : s.builtin ? ' · eingebaut' : s.author ? ` · von ${s.author}` : '';
     const row = h(
-      'div', { class: `mm-song ${current === s.id ? 'playing' : ''}` },
-      h('div', {}, h('span', { class: 't' }, s.title), h('span', { class: 'mm-badge', style: `background:${style?.color ?? '#7a5a3a'}` }, style?.name ?? s.style),
-        h('div', { class: 's' }, `${s.bpm} BPM · ${s.bars} Takte${s.builtin ? ' · eingebaut' : s.author ? ` · von ${s.author}` : ''}`)),
+      'div', { class: `mm-song ${current === s.id ? 'playing' : ''}${e.original ? ' edited' : ''}` },
+      h('div', {}, h('span', { class: 't' }, songLabel(s, songs)), h('span', { class: 'mm-badge', style: `background:${style?.color ?? '#7a5a3a'}` }, style?.name ?? s.style),
+        h('div', { class: 's' }, `${s.bpm} BPM · ${s.bars} Takte${origin}`)),
       play, lobby, std,
     );
+    row.dataset.song = s.id;
     list.append(row);
   }
   if (!list.childElementCount) list.append(h('div', { class: 'mm-song' }, 'Noch kein Song in diesem Stil – in der Werkstatt einen bauen!'));
@@ -217,8 +242,8 @@ function render() {
     opt('', sc.id === 'standard' ? 'Eingebaute Loops' : 'wie Standard');
     opt('none', 'Stille');
     for (const st of STYLES) opt(`style:${st.id}`, `Stil: ${st.name} (wechselnd)`);
-    for (const s of songs) opt(s.id, `♪ ${s.title}`);
-    sel.value = assign[sc.id] ?? '';
+    for (const e of libraryEntries(songs)) opt(e.id, `♪ ${songLabel(e.play, songs)}`);
+    sel.value = base(assign[sc.id]) ?? '';
     sel.addEventListener('change', () => void assignScene(sc.id, sel.value || null).catch(alertErr));
     grid.append(h('label', {}, h('span', {}, sc.name), sel));
   }
