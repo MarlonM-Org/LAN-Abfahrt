@@ -900,6 +900,7 @@ function toShowdown(n = 3): Rig {
 }
 
 // ---------------------------------------------------------------- Komplette Partien
+const allItems = new Set<string>();
 for (const boardId of BOARD_IDS) {
   const bName = BOARDS[boardId].name;
   console.log(`\nKomplette Partien auf „${bName}“ (alle Mechaniken, virtuelle Uhr, Spieler handeln wie Bots)`);
@@ -1030,9 +1031,12 @@ for (const boardId of BOARD_IDS) {
   if (boardId === 'hafen') ok('Hafen-Ereignisse kommen vor (Nebelhorn oder Möwe)', tally.horn + tally.gull > 0);
   if (boardId === 'berg') ok('Berg-Ereignisse kommen vor (Steinschlag oder Nebel)', tally.rock + tally.fog > 0);
   if (boardId === 'garten') ok('Gartenfest ohne Ereignisse der anderen Bretter', tally.horn + tally.gull + tally.rock + tally.fog === 0);
-  ok(`Bots kaufen verschiedene Items (${[...tally.items].join(', ')})`, tally.items.size >= 6);
+  // Zufall: pro Brett mal 5, mal 8 Sorten – geprüft wird pro Brett locker, über alle Bretter streng
+  ok(`Bots kaufen verschiedene Items (${[...tally.items].join(', ')})`, tally.items.size >= 4);
+  for (const it of tally.items) allItems.add(it);
   eq('Zwischenstand nach Runde 1 und 2, Rangliste einmal je Partie', [tally.standings, tally.ranking], [48, 24]);
 }
+ok(`Über alle Bretter kaufen Bots fast jedes Item (${allItems.size}/8)`, allItems.size >= 7);
 
 // ---------------------------------------------------------------- Brett-Wahl im echten Raum (Socket.IO, echte Zeit)
 {
