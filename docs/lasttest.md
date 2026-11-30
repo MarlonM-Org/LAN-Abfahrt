@@ -205,7 +205,8 @@ Am Lasttest selbst behoben: Bots treten gestaffelt bei (Leader zuerst), sonst wi
 ## Umsetzung der Netz-Tickets
 
 30.11. nachmittags, Tickets 2 → 4 → 5 → 3 (Ticket 1 baut der Spielbrett-Helfer). Gemessen wie oben mit `npm run lasttest`,
-12 Bots (Smash/Wackel 8), je 90 s, eigener Server (`--server --port=3562`, Prod-Server), Rechner frei (3–40 % belegt).
+12 Bots (Smash/Wackel 8), je 90 s, eigener Server (`--server --port=3562`, Prod-Server), Rechner geteilt (3–90 % belegt –
+betrifft Latenz und CPU-Werte, nicht die Bytes; Server-CPU blieb bei 2,5–4,5 % eines Kerns, RSS 112–152 MB).
 „vorher“ = frischer Lauf um 14:33 mit dem Stand vor den Tickets (gleiche Dauer; weicht leicht von der Tabelle oben ab,
 weil jede Partie anders läuft). Bytes sind vom Rechner unabhängig.
 
@@ -313,7 +314,8 @@ weil jede Partie anders läuft). Bytes sind vom Rechner unabhängig.
     `view`) und der Zieleinlauf (`finishOrder`), dazu die Emotes und `inGame` (Ticket 5): −23 % pro Handy.
 - **Messung:** `scripts/lasttest.ts` hat dafür ein **Mess-Handy** (verbindet, tritt nicht bei, bekommt genau die Sendung an
   alle Handys) und eine Spalte „Handy-state“; „Handy ↓“ = Mess-Handy + `private`/Toasts eines Bots. Bots bekommen ja
-  jetzt den vollen Stand wie der TV.
+  jetzt den vollen Stand wie der TV. Zwei Sendungen pro Takt + `privateFor` kosten keine messbare Server-CPU (Arena
+  4,5 → 4,2 %, Smash 3,8 → 4,1 %, Wackel 4,2 → 4,5 % eines Kerns – im Rauschen des geteilten Rechners).
 - **Geprüft:** `npm run test:netz` (je Spiel: Handy-Fassung hat alle Felder, die Screen und Zuschauer-Leiste lesen,
   `privateFor` die eigenen; im echten Raum über Socket.IO: TV/Bot voll, Handy und nicht beigetretene Verbindung schlank,
   ohne Emotes, gleich viele Stände pro Sekunde, `inGame` in `meta`, nach Neuverbinden wieder eigene Werte).
@@ -322,6 +324,9 @@ weil jede Partie anders läuft). Bytes sind vom Rechner unabhängig.
   Aufwärmrunde mit Figuren-/Bühnenwahl, Zuschauer-Leiste nach dem Ausscheiden mit Live-Stand und Wette
   („Dein Tipp: Bot Tobi 🎲“, eigene Wette aus `private`), TV unverändert inkl. „Schuss des Abends“ und Smash-K.O.-Effekten,
   keine Konsolenfehler. Bot-Partien bis zum Ergebnis: Wackel, Süßigkeiten-Klau, Arena, Smash, Kart, Waschbär-Bande.
+  `npm run lasttest:reconnect` (Prod-Build, alle 8 Szenarien) danach wieder ✅ – Handy und TV bekommen gleich viele Stände,
+  gleiche ID/Rolle/Punkte/VIP, Stick steuert. Der Schwall nach einem 10-s-Loch bleibt (232 Stände in der 1. s, jetzt aber
+  kleinere) – das ist Ticket 6.
 
 ## Entscheidungen für Marlon
 
