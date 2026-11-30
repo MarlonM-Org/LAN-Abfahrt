@@ -6,7 +6,8 @@
 import { ARCADE_GROUPS, MINI_INFO } from '../../shared/games';
 import type { MiniKind } from '../../shared/types';
 import {
-  ASSIGN_SCENES, type Assignment, STYLES, type SceneSource, type SongInfo, defaultSongForScene, sceneSource, styleName,
+  ASSIGN_SCENES, type Assignment, STYLES, type SceneSource, type SongInfo, applyOverride, defaultSongForScene, isActiveOverride, libraryEntries,
+  sceneSource, songLabel, styleName, styleSongIds,
 } from '../../shared/music';
 
 export interface SceneRow {
@@ -50,6 +51,27 @@ export function scenesPlaying(songId: string, assign: Assignment, songs: SongInf
     .map((r) => r.id);
 }
 
+/** Szenen (ohne „standard“), in denen ein Song über eine Stil-Zuordnung reihum läuft */
+export function scenesRotating(songId: string, assign: Assignment, songs: SongInfo[]): string[] {
+  return sceneRows()
+    .filter((r) => r.id !== 'standard')
+    .filter((r) => {
+      const src = sceneSource(r.id, assign, songs);
+      return src.kind === 'style' && src.ids.includes(songId);
+    })
+    .map((r) => r.id);
+}
+
+/** „läuft in Kart-Rennen, reihum (Stil Party) in Lobby und 3 weiteren Szenen“ – leer, wenn nirgends */
+export function whereText(songId: string, assign: Assignment, songs: SongInfo[], first?: string): string {
+  const fixed = scenesPlaying(songId, assign, songs);
+  const rot = scenesRotating(songId, assign, songs);
+  const parts: string[] = [];
+  if (fixed.length) parts.push(`in ${sceneList(fixed, first)}`);
+  if (rot.length) parts.push(`reihum (Stil ${styleName(songs.find((s) => s.id === songId)?.style ?? '')}) in ${sceneList(rot, first)}`);
+  return parts.length ? `läuft ${parts.join(', ')}` : '';
+}
+
 /** „Kart-Rennen“, „Kart-Rennen und Auto-Fußball“, „Kart-Rennen und 3 weiteren Szenen“ */
 export function sceneList(ids: string[], first?: string): string {
   const order = first && ids.includes(first) ? [first, ...ids.filter((x) => x !== first)] : ids;
@@ -62,8 +84,10 @@ export interface OverviewHandlers {
   listen(scene: string, src: SceneSource, btn: HTMLButtonElement): void;
   listenSong(id: string, btn: HTMLButtonElement): void;
   assign(scene: string, value: string | null): void;
-  copy(scene: string): void;
-  edit(scene: string): void;
+  /** Kopie des laufenden Songs – bei Stil-Szenen `from` = gewählter Song aus dem Stil */
+  copy(scene: string, from?: string): void;
+  /** Laufenden Song bearbeiten – bei Stil-Szenen `id` = gewählter Song aus dem Stil */
+  edit(scene: string, id?: string): void;
   editSong(id: string): void;
   deleteSong(id: string): void;
   restore(id: string): void;
@@ -106,7 +130,7 @@ export class Overview {
     const s = this.info(id);
     if (!s) return { label: '?', cls: '' };
     if (s.builtin) return { label: 'eingebaut', cls: 'tag-builtin' };
-    if (s.overrides) return { label: 'eingebaut · angepasst', cls: 'tag-override' };
+    if (isActiveOverride(s, this.songs)) return { label: 'eingebaut · angepasst', cls: 'tag-override' };
     return { label: 'eigen', cls: 'tag-own' };
   }
 
@@ -158,7 +182,7 @@ export class Overview {
       const st = STYLES.find((x) => x.id === src.style);
       const tag = el('span', 'tag tag-style', `Stil: ${st?.name ?? src.style}`);
       tag.style.background = st?.color ?? '';
-      now.append(tag, el('span', 'ov-sub', `wechselt reihum (${src.ids.length} Songs)`));
+      now.append(tag, el('span', 'ov-sub', src.ids.length === 1 ? 'nur 1 Song in diesem Stil' : `wechselt reihum (${src.ids.length} Songs)`));
     } else if (src.kind === 'none') {
       now.append(el('span', 'ov-song quiet', '🔇 Stille'));
     } else {
@@ -173,22 +197,68 @@ export class Overview {
     const sel = this.switcher(row.id);
     const copy = btn('Kopie & bearbeiten', '', 'Kopie des laufenden Songs anlegen, bearbeiten und hier abspielen');
     const edit = btn('Direkt bearbeiten', 'primary', 'Den laufenden Song direkt bearbeiten');
-    const editable = src.kind === 'song';
-    copy.disabled = edit.disabled = !editable;
-    if (!editable) copy.title = edit.title = 'Erst einen bestimmten Song wählen';
-    copy.addEventListener('click', () => this.h.copy(row.id));
-    edit.addEventListener('click', () => this.h.edit(row.id));
+    if (src.kind === 'song') {
+      copy.addEventListener('click', () => this.h.copy(row.id));
+      edit.addEventListener('click', () => this.h.edit(row.id));
+    } else if (src.kind === 'style') {
+      // Stil-Zuordnung: Song aus dem Stil gleich hier wählen, statt erst einen festen Song zuzuordnen
+      const name = styleName(src.style);
+      copy.textContent = 'Kopie & bearbeiten ▾';
+      edit.textContent = 'Direkt bearbeiten ▾';
+      copy.title = `Kopie eines Songs aus dem Stil ${name} anlegen – sie wechselt danach hier reihum mit`;
+      edit.title = `Einen Song aus dem Stil ${name} bearbeiten`;
+      copy.addEventListener('click', () => this.pickSong(copy, `Welchen Song aus „${name}“ kopieren?`, 'Die Kopie läuft danach im Stil reihum mit.', src.ids, (id) => this.h.copy(row.id, id)));
+      edit.addEventListener('click', () => this.pickSong(edit, `Welchen Song aus „${name}“ bearbeiten?`, 'Eingebaute Songs: Speichern ersetzt das Original überall.', src.ids, (id) => this.h.edit(row.id, id)));
+    } else if (src.kind === 'none' && row.id !== 'standard') {
+      // Stille: eine Kopie des eingebauten Songs der Szene wird nach dem Speichern hier zugeordnet
+      copy.title = `Kopie von „${this.title(applyOverride(defaultSongForScene(row.id), this.songs))}“ (eingebauter Song der Szene) anlegen – läuft nach dem Speichern hier statt Stille`;
+      copy.addEventListener('click', () => this.h.copy(row.id));
+      edit.disabled = true;
+      edit.title = 'Hier läuft gerade nichts – „Kopie & bearbeiten“ baut eigene Musik für diese Szene';
+    } else {
+      copy.disabled = edit.disabled = true;
+      copy.title = edit.title = 'Erst einen bestimmten Song wählen';
+    }
     const acts = el('div', 'ov-acts');
     acts.append(listen, sel, copy, edit);
     r.append(icon, name, now, acts);
     return r;
   }
 
+  /** Aufklapp-Liste „Welchen Song aus diesem Stil …?“ unter einem Knopf */
+  private pickSong(anchor: HTMLElement, heading: string, hint: string, ids: string[], onPick: (id: string) => void) {
+    document.querySelector('.menu')?.remove();
+    const m = el('div', 'menu pick');
+    m.append(el('div', 'menu-h', heading));
+    for (const id of ids) {
+      const o = this.origin(id);
+      const b = el('button');
+      b.dataset.song = id;
+      b.append(el('span', '', `♪ ${this.title(id)}`), el('span', `tag ${o.cls}`, o.label));
+      b.addEventListener('click', () => {
+        m.remove();
+        onPick(id);
+      });
+      m.append(b);
+    }
+    m.append(el('div', 'menu-hint', hint));
+    document.body.append(m);
+    const r = anchor.getBoundingClientRect();
+    const w = m.offsetWidth, hgt = m.offsetHeight;
+    m.style.left = `${Math.max(8, Math.min(r.right - w, innerWidth - w - 8))}px`;
+    m.style.top = `${r.bottom + 4 + hgt > innerHeight - 8 ? Math.max(8, r.top - 4 - hgt) : r.bottom + 4}px`;
+    const close = () => m.remove();
+    setTimeout(() => document.addEventListener('click', close, { once: true }), 0);
+    this.list.closest('.ov-body')?.addEventListener('scroll', close, { once: true });
+  }
+
   /** „Song wechseln“: eingebaute, eigene, Stile, Stille, zurück auf Standard */
   private switcher(scene: string) {
     const sel = el('select', 'ov-switch');
     sel.title = 'Song wechseln';
-    const cur = this.assign[scene] ?? '';
+    // Zuordnung auf eine Überschreibung = Zuordnung auf ihr Original (ein Eintrag pro Song)
+    const raw = this.assign[scene] ?? '';
+    const cur = this.songs.find((s) => s.id === raw && isActiveOverride(s, this.songs))?.overrides ?? raw;
     const opt = (parent: HTMLElement, value: string, label: string) => {
       const o = new Option(`${value === cur ? '✓ ' : ''}${label}`, value);
       parent.append(o);
@@ -203,14 +273,15 @@ export class Overview {
     else opt(sel, '', `Eingebaut: ${this.title(defaultSongForScene(scene))}`);
     const gB = el('optgroup') as HTMLOptGroupElement;
     gB.label = 'Eingebaute Songs';
-    for (const s of this.songs.filter((x) => x.builtin)) opt(gB, s.id, `${s.title}${this.songs.some((o) => o.overrides === s.id) ? ' (angepasst)' : ''}`);
+    const entries = libraryEntries(this.songs);
+    for (const e of entries.filter((x) => x.play.builtin || x.original)) opt(gB, e.id, songLabel(e.play, this.songs));
     const gO = el('optgroup') as HTMLOptGroupElement;
     gO.label = 'Eigene Songs';
-    for (const s of this.songs.filter((x) => !x.builtin && !x.overrides)) opt(gO, s.id, s.title);
+    for (const e of entries.filter((x) => !x.play.builtin && !x.original)) opt(gO, e.id, e.play.title);
     const gS = el('optgroup') as HTMLOptGroupElement;
     gS.label = 'Stil (wechselt reihum)';
     for (const st of STYLES) {
-      const n = this.songs.filter((x) => x.style === st.id).length;
+      const n = styleSongIds(st.id, this.songs).length;
       if (n) opt(gS, `style:${st.id}`, `${st.name} (${n})`);
     }
     sel.append(gB);
@@ -239,9 +310,8 @@ export class Overview {
       name.append(el('b', '', s.title));
       if (s.overrides) name.append(el('span', 'tag tag-override', 'ersetzt das eingebaute Original'));
       name.append(el('small', '', `${styleName(s.style)} · ${s.bpm} BPM · ${s.bars} Takte${s.author ? ` · von ${s.author}` : ''}`));
-      const where = scenesPlaying(s.id, this.assign, this.songs);
       const now = el('div', 'ov-now');
-      now.append(el('span', 'ov-sub', where.length ? `läuft in: ${sceneList(where)}` : 'läuft gerade nirgends'));
+      now.append(el('span', 'ov-sub', whereText(s.id, this.assign, this.songs) || 'läuft gerade nirgends'));
       const listen = btn('▶', 'ov-play', 'Anhören');
       listen.addEventListener('click', () => this.h.listenSong(s.id, listen));
       const edit = btn('Bearbeiten', 'primary');

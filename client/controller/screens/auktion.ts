@@ -137,7 +137,7 @@ function buildBid(s: AuktionState) {
     </div>
     <div class="ak-actions">
       <button class="secondary" data-act="pass">Passen</button>
-      <button class="ak-go" data-act="bid" disabled>Bieten!</button>
+      <button class="btn-primary ak-go" data-act="bid" disabled>Bieten!</button>
     </div>
     <p class="ak-note">Verdeckt – alle sehen nur, DASS du geboten hast.</p>
   `);
@@ -228,7 +228,7 @@ function buildBidded(s: AuktionState) {
 
 let lastNext = 0;
 function nextButton(label: string) {
-  const b = el(`<button class="ak-next">${label}</button>`).firstElementChild as HTMLButtonElement;
+  const b = el(`<button class="btn-primary ak-next">${label}</button>`).firstElementChild as HTMLButtonElement;
   b.addEventListener('click', () => {
     if (performance.now() - lastNext < 500) return;
     lastNext = performance.now();
@@ -345,7 +345,7 @@ const CSS = `
 .ak-pad button { font-size: 15px; padding: 9px 0; touch-action: none; }
 .ak-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
 .ak-actions button { padding: 12px 6px; }
-.ak-go { font-size: 11px; background: var(--green); box-shadow: inset 0 4px 0 #7fd47f, inset 0 -6px 0 #2f7d32, 0 3px 0 var(--outline); }
+.ak-go { font-size: 11px; }
 .ak-note { font-size: 8px; line-height: 1.5; }
 .ak-mine h1 { font-size: 22px; }
 .ak-won { color: #2f7d32; }
