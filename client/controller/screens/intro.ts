@@ -55,10 +55,10 @@ function buildIntro(kind: MiniKind, vipAtBuild: boolean, teams: MiniTeams | null
         <p class="it-orient${info.orientation === 'landscape' ? ' land' : ''}">${ORIENT_TEXT[info.orientation]}</p>
       </div>
       <div class="it-foot">
-        <button class="big-btn it-ready">BEREIT!</button>
+        <button class="big-btn btn-primary it-ready">BEREIT!</button>
         <p class="it-status"></p>
         <div class="it-vip${vipAtBuild ? '' : ' hidden'}">
-          <button class="it-go">▶ JETZT STARTEN</button>
+          <button class="secondary it-go">▶ JETZT STARTEN</button>
           <small>Du bist VIP: startet sofort, ohne zu warten</small>
         </div>
       </div>
@@ -157,7 +157,8 @@ const CSS = `
 .it-vip { display: flex; flex-direction: column; gap: 4px; }
 .it-vip.hidden { display: none; }
 .it-vip small { font-size: 6px; line-height: 1.5; color: var(--ink-soft); text-align: center; }
-.it-go { font-size: 12px; padding: 12px; background: #f0973a; box-shadow: inset 0 4px 0 #ffb867, inset 0 -6px 0 #c06a1f, 0 3px 0 var(--outline); }
+/* VIP-Start = Nebenaktion (Styleguide .secondary), BEREIT ist die Hauptaktion (.btn-primary, bleibt grün wie die Häkchen am TV) */
+.it-go { font-size: 12px; padding: 12px; }
 .it-go.hot { animation: it-pulse 1.1s ease-in-out infinite; }
 @keyframes it-pulse { 50% { filter: brightness(1.15); transform: scale(1.03); } }
 
