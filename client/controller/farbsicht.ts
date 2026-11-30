@@ -34,9 +34,8 @@ const CSS = `
 .psym { display: inline-block; vertical-align: -2px; flex: none; }
 .me-color .psym { margin-right: 4px; vertical-align: -3px; }
 .fs-panel .fs-tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 8px; }
-.fs-panel .fs-tabs button { padding: 9px 2px; font-size: 8px; line-height: 1.4; }
-.fs-panel .fs-tabs button.active { background: #e46e98; box-shadow: inset 0 3px 0 #f59ab9, inset 0 -4px 0 #b0306a, 0 3px 0 var(--outline); }
-.fs-panel .fs-tabs button.active::before { content: '✓ '; }
+.fs-panel .fs-tabs .mode-tab { font-size: 8px; padding-left: 2px; padding-right: 2px; line-height: 1.4; }
+.fs-panel .fs-tabs .mode-tab.active::before { content: '✓ '; }
 .fs-panel .fs-note { font-size: 8px; line-height: 1.6; color: var(--ink-soft); margin: 2px 0 8px; text-align: left; }
 .fs-panel .fs-preview { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 4px; margin-top: 4px; }
 .fs-panel .fs-chip { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 6px; line-height: 1.2; color: var(--ink); text-align: center; word-break: break-word; }
@@ -113,7 +112,7 @@ export function farbsichtPanel(vip: boolean) {
   const tvBtns = new Map<ColorMode, HTMLButtonElement>();
   if (vip) {
     for (const m of COLOR_MODES) {
-      const b = el(`<button class="secondary small">${label(m)}</button>`).firstElementChild as HTMLButtonElement;
+      const b = el(`<button class="mode-tab small secondary">${label(m)}</button>`).firstElementChild as HTMLButtonElement;
       b.addEventListener('click', () => socket.emit('vip:colorMode', m));
       tvBtns.set(m, b);
       q(root, '.fs-tvtabs').append(b);
@@ -121,7 +120,7 @@ export function farbsichtPanel(vip: boolean) {
   }
   const myBtns = new Map<Pref, HTMLButtonElement>();
   for (const m of ['tv', ...COLOR_MODES] as Pref[]) {
-    const b = el(`<button class="secondary small">${m === 'tv' ? 'Wie TV' : label(m)}</button>`).firstElementChild as HTMLButtonElement;
+    const b = el(`<button class="mode-tab small secondary">${m === 'tv' ? 'Wie TV' : label(m)}</button>`).firstElementChild as HTMLButtonElement;
     b.addEventListener('click', () => {
       pref = m;
       writePref(m);
@@ -134,8 +133,10 @@ export function farbsichtPanel(vip: boolean) {
   const preview = q(root, '.fs-preview');
   let shown = '';
   const update = () => {
-    for (const [m, b] of tvBtns) b.classList.toggle('active', m === tvMode);
-    for (const [m, b] of myBtns) b.classList.toggle('active', m === pref);
+    // Gewählter Knopf: aktiv (Styleguide wie die Modus-Tabs) + ✓ davor – Farbe nie allein
+    const mark = (b: HTMLButtonElement, on: boolean) => (b.classList.toggle('active', on), b.classList.toggle('secondary', !on));
+    for (const [m, b] of tvBtns) mark(b, m === tvMode);
+    for (const [m, b] of myBtns) mark(b, m === pref);
     const key = `${activeColorMode()}`;
     if (key === shown) return;
     shown = key;

@@ -290,6 +290,7 @@ Der Ton läuft nur am Laptop/TV. Drei Quellen (`server/liederton.ts`), alles wei
 | Bots entfernen | – | alle Bots rauswerfen (nur in der Lobby) |
 | Spiel wählen | `A` | Arcade-Auswahl mit allen Spielen (Icons, Spielerzahl, Stimmen), sortierbar: Getestet zuerst · A–Z · Kategorien, ☆ bzw. `F` = Favorit (steht oben). Klick oder Pfeiltasten + `Enter` startet, `Esc`/`A` schließt; „Zufall“ und „Meiste Stimmen“. Ausgegraut = passt nicht zur Spielerzahl (nur in der Lobby) |
 | Spieler (oben links) | `P` | Spielerliste mit online/offline, einzelne Spieler oder „Alle entfernen“ (auch während eines Spiels) |
+| Farbsicht (F) | `F` | Farbsicht-Modus für alle weiterschalten: Normal → Deuteranopie → Protanopie → Tritanopie → Hoher Kontrast (siehe unten) |
 
 Der Server nimmt diese Befehle **nur von Verbindungen an, die vom Laptop selbst kommen** (`127.0.0.1` / `::1`) und nicht über den Online-Tunnel laufen (der kommt zwar auch von localhost, setzt aber Proxy-Header wie `Cf-Connecting-Ip`). Öffnet jemand `tv.html` am Handy, über die LAN-IP, die HTTPS-Domain oder den Online-Link, gibt es kein Overlay und keine Befehle – deshalb die TV-Ansicht am Laptop immer über `localhost` öffnen.
 
@@ -304,6 +305,23 @@ Der Server nimmt diese Befehle **nur von Verbindungen an, die vom Laptop selbst 
 - Bleibt ein gehaltener Stick (oder Lenkung/Richtung) **0,7 s ohne Nachschub** – z. B. Bildschirm gesperrt, während der Daumen draufliegt –, lässt der Server ihn los. Niemand läuft mehr minutenlang gegen die Wand.
 
 Zum Testen lassen sich die Zeiten verkürzen: `VIP_GRACE_MS=15000 AUTO_CONTINUE_MS=5000 npm run dev`.
+
+## Farbsicht-Modus (Farbenblind-Modus)
+
+Für Mitspieler mit Farbsehschwäche: Der **VIP** stellt den Modus am Handy in der Lobby ein (Panel „Farbsicht“ → „Fernseher (gilt für alle)“), am Laptop schaltet **`F`** weiter. Der Modus wird in `data/farbsicht.json` gemerkt.
+
+| Modus | für | Was passiert |
+| --- | --- | --- |
+| Normal | – | Standardfarben, keine Symbole |
+| Rot-Grün (D) – Deuteranopie | häufigste Form | andere 12 Spielerfarben (Blau-Gelb-Achse + Helligkeit) + Symbole |
+| Rot-Grün (P) – Protanopie | Rot wirkt dunkel | eigene Palette + Symbole |
+| Blau-Gelb – Tritanopie | selten | eigene Palette + Symbole |
+| Hoher Kontrast | Art unbekannt / alle zugleich / Graustufen | eine Palette, die in jeder Sehweise trennt, + Symbole |
+
+- **Farbe nie allein:** Jede Spielerfarbe hat ein festes Symbol (● ▲ ■ ◆ ★ ✚ ♥ ✖ ☾ ⚡ ⧗ ♣) – an Namensschildern, Ergebnis-Liste, Leaderboard, Regelkarte, in der Lobby und an den HUD-Porträts (Smash, Bomben-Arena, Kart, Kopfball). Grüne Schild-Schrift („fertig“) bekommt ✓, rote („am Zug“, Busfahrer …) ◀; Teams tragen ● (Gelb) und ■ (Blau).
+- **Nur die Anzeige rechnet um:** Der Server vergibt weiter die Standardfarben, TV und Handys tauschen sie beim Zeichnen aus (`shared/farbsicht.ts`). Am Handy kann jeder zusätzlich für sich einen anderen Modus wählen („Nur dein Handy“, Standard „Wie TV“).
+- Nach einem Wechsel zeigt der TV kurz alle 12 Farben mit Symbol und Namen; in der Lobby bleibt oben rechts eine kleine Vorschau-Leiste, solange ein Modus aktiv ist.
+- **Geprüft** mit `npm run check:farben`: Simulation der Sehschwächen (Machado et al. 2009, im linearen RGB), Abstand CIEDE2000 – je Modus mindestens 15 in der Ziel-Sehweise und 14 für normal Sehende (Hoher Kontrast: 13 in allen), gegen typische Hintergründe mindestens 8 (zum Vergleich: die Standardfarben kommen bei Deuteranopie nur auf 2,4). Teams Gelb/Blau bleiben in jedem Modus – sie liegen schon auf der Achse, die bei Rot-Grün erhalten bleibt.
 
 ## Auf den Fernseher bringen
 

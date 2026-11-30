@@ -7,7 +7,8 @@
  * Dazu: die 12 Spieler-Symbole müssen auch klein (12 × 12 Pixel) klar verschiedene Umrisse haben.
  */
 import { TEAM_INFO } from '../shared/flunky';
-import { COLOR_MODES, COLOR_MODE_INFO, PLAYER_SYMBOLS, SYMBOL_SHAPES, type ColorMode, type Vision, hexToRgb, paletteOf, rgbToLab, simulate, visionDelta } from '../shared/farbsicht';
+import { PLAYER_COLOR_NUMS, playerColor } from '../shared/players';
+import { COLOR_MODES, COLOR_MODE_INFO, PLAYER_SYMBOLS, applyColorMode, remapSnapshotColors, SYMBOL_SHAPES, type ColorMode, type Vision, hexToRgb, paletteOf, rgbToLab, simulate, visionDelta } from '../shared/farbsicht';
 
 /** Mindestabstände (CIEDE2000) – Begründung im README, Abschnitt „Farbsicht-Modus“ */
 const LIMITS = {
@@ -173,6 +174,31 @@ if (process.argv.includes('--zeigen')) {
     console.log(`  ${PLAYER_SYMBOLS[a].char} ${PLAYER_SYMBOLS[a].name}`);
     for (let y = 0; y < R; y++) console.log(`    ${rasters[a].slice(y * R, y * R + R).map((v) => (v ? '█' : '·')).join('')}`);
   }
+}
+
+// ------------------------------------------------------------------ Umrechnung in der Anzeige
+
+console.log('\nAnzeige-Umrechnung (applyColorMode / remapSnapshotColors)');
+{
+  const kept = playerColor(4);
+  const std = paletteOf('normal');
+  let ok = true;
+  for (const mode of COLOR_MODES) {
+    applyColorMode(mode);
+    const pal = paletteOf(mode);
+    if (playerColor(4) !== kept || playerColor(4).hex !== pal[4].hex) ok = false;
+    if (PLAYER_COLOR_NUMS[7] !== parseInt(pal[7].hex.slice(1), 16)) ok = false;
+    // Snapshot mit Standardfarben (wie Golf/Boule): Spielerfarben werden umgerechnet, andere Zahlen bleiben
+    const snap = { kind: 'golf', state: { colors: { a: parseInt(std[2].hex.slice(1), 16) }, sides: [{ color: parseInt(std[9].hex.slice(1), 16) }, { color: 0x123456 }] } };
+    remapSnapshotColors(snap);
+    const st = snap.state;
+    if (st.colors.a !== parseInt(pal[2].hex.slice(1), 16) || st.sides[0].color !== parseInt(pal[9].hex.slice(1), 16) || st.sides[1].color !== 0x123456) ok = false;
+    if ((TEAM_INFO.B.dot === '🟦') !== (mode !== 'normal')) ok = false;
+  }
+  applyColorMode('normal');
+  if (playerColor(0).hex !== std[0].hex || TEAM_INFO.A.color !== '#f4c542') ok = false;
+  if (ok) pass('Spielerfarben, Zahlen-Liste, Snapshot-Farben und Team-Zeichen folgen dem Modus; zurück auf Normal = Standard');
+  else fail('Umrechnung in der Anzeige stimmt nicht');
 }
 
 console.log(failures ? `\n${failures} Prüfung(en) fehlgeschlagen.` : '\nAlle Farbsicht-Prüfungen bestanden.');
