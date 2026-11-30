@@ -1318,6 +1318,7 @@ canvas.vs-prop { width: 40px; height: 44px; image-rendering: pixelated; }
 :where(html.land) .wackel.picking .sm-info { white-space: nowrap; overflow: hidden; }
 :where(html.land) .wackel.picking .sm-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 :where(html.land) .wackel.picking .sm-btn { font-size: 8px; }
+:where(html.land) .wackel.picking .wk-btns .wk-jump { font-size: 7px; letter-spacing: -0.5px; padding: 2px; }
 .mode-tabs.four { grid-template-columns: 1fr 1fr; }
 .mode-tabs.five { grid-template-columns: 1fr 1fr 1fr; }
 /* Lobby: Arcade + Party groß, Turnier/Trinken/Story klein darunter */
