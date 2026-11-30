@@ -67,7 +67,7 @@ export function buildEdit(onDone: () => void) {
     <input type="text" maxlength="12" placeholder="z. B. Marlon" />
     <div class="pickers"></div>
     <button class="secondary small" data-act="random">Zufall</button>
-    <button data-act="go">Los geht's!</button>
+    <button class="btn-primary" data-act="go">Los geht's!</button>
   `);
   q(root, '.panel').append(preview);
   const input = q<HTMLInputElement>(root, 'input');
@@ -204,7 +204,7 @@ export function buildLobby(vip: boolean, onEdit: () => void) {
     lbUpdate = lb.update;
     menu.append(lb.root);
     if (vip) {
-      const reset = el(`<button class="secondary small">Leaderboard zurücksetzen</button>`).firstElementChild as HTMLButtonElement;
+      const reset = el(`<button class="btn-danger small">Leaderboard zurücksetzen</button>`).firstElementChild as HTMLButtonElement;
       reset.textContent = 'Ewige Tabelle zurücksetzen';
       reset.addEventListener('click', () => confirm('Ewige Arcade-Tabelle (alle Abende) löschen?') && socket.emit('vip:resetLeaderboard'));
       menu.append(reset);
@@ -253,7 +253,7 @@ export function buildLobby(vip: boolean, onEdit: () => void) {
     }
     const roundRow = el(`<div class="btn-row"></div>`);
     for (const r of PARTY_ROUND_OPTIONS) {
-      const b = el(`<button>${r} Runden</button>`).firstElementChild as HTMLButtonElement;
+      const b = el(`<button class="btn-primary">${r} Runden</button>`).firstElementChild as HTMLButtonElement;
       b.addEventListener('click', () => socket.emit('vip:start', { mode: 'party', rounds: r, longGames: partyLongGames }));
       q(roundRow, '.btn-row').append(b);
       gated.push({ btn: b, min: 2 });
@@ -284,7 +284,7 @@ export function buildLobby(vip: boolean, onEdit: () => void) {
     const row = el(`<div class="btn-row lb-vip"></div>`).firstElementChild as HTMLElement;
     tvBtn = el(`<button class="secondary small"></button>`).firstElementChild as HTMLButtonElement;
     tvBtn.addEventListener('click', () => socket.emit('vip:showBoard', !store.state?.showBoard));
-    resetSes = el(`<button class="secondary small">Zurücksetzen</button>`).firstElementChild as HTMLButtonElement;
+    resetSes = el(`<button class="btn-danger small">Zurücksetzen</button>`).firstElementChild as HTMLButtonElement;
     resetSes.addEventListener('click', () => confirm('Leaderboard des Abends löschen? Alle Punkte von heute gehen verloren.') && socket.emit('vip:resetSession'));
     row.append(tvBtn, resetSes);
     ses.root.append(row);
@@ -296,7 +296,7 @@ export function buildLobby(vip: boolean, onEdit: () => void) {
     const row = q(root, '.bot-row');
     const add = el(`<button class="secondary small">+ Bot</button>`).firstElementChild as HTMLButtonElement;
     add.addEventListener('click', () => socket.emit('vip:addBot'));
-    const rm = el(`<button class="secondary small">Bots entfernen</button>`).firstElementChild as HTMLButtonElement;
+    const rm = el(`<button class="btn-danger small">Bots entfernen</button>`).firstElementChild as HTMLButtonElement;
     rm.addEventListener('click', () => socket.emit('vip:removeBots'));
     // Stärke in Action-Spielen: Leicht → Normal (menschliche Reaktionszeit) → Profi (sofort, exakt)
     skillBtn = el(`<button class="secondary small" style="grid-column: 1 / -1"></button>`).firstElementChild as HTMLButtonElement;

@@ -5,7 +5,8 @@
 import '@fontsource/press-start-2p/400.css';
 import {
   ASSIGN_SCENES, type Assignment, CHANNELS, type ChannelId, MAX_BARS, NOTE_NAMES, STEPS_PER_BAR, STYLES, type Song, type SongInfo, WAVES,
-  type SceneSource, emptySong, overrideIdFor, sceneSource, slugId, styleName, validateSong,
+  type SceneSource, applyOverride, defaultSongForScene, emptySong, isActiveOverride, overrideIdFor, sceneSource, slugId, songInfo, styleName,
+  validateSong,
 } from '../../shared/music';
 import { BUILTIN_IDS } from '../../shared/musicBuiltin';
 import { assignScene, deleteSong, getAssignment, getSong, listSongs, saveSong } from '../music/api';
@@ -14,7 +15,7 @@ import { SongPlayer, Synth } from '../music/player';
 import { DrumGrid } from './drumgrid';
 import { Singer } from './einsingen';
 import { openMidiImport } from './midiImport';
-import { Overview, sceneList, sceneName, sceneRows, scenesPlaying } from './overview';
+import { Overview, sceneName, sceneRows, whereText } from './overview';
 import { PianoRoll } from './pianoroll';
 import { Store } from './store';
 
@@ -28,8 +29,9 @@ let assignment: Assignment = {};
 
 /**
  * Woher kommt der Song im Editor? `scene`: aus welcher Szene der Übersicht man kam;
- * `mode`: 'copy' = neue Kopie (wird beim ersten Speichern der Szene zugeordnet),
- * 'direct' = vorhandenen Song bearbeiten, 'new' = leerer Song.
+ * `mode`: 'copy' = neue Kopie (wird beim ersten Speichern der Szene zugeordnet – außer die Szene
+ * wechselt im Stil reihum, dann läuft die Kopie dort einfach mit), 'direct' = vorhandenen Song
+ * bearbeiten, 'new' = leerer Song.
  */
 interface EditCtx {
   scene: string | null;
@@ -261,22 +263,28 @@ async function save(asNew = false): Promise<boolean> {
     return false;
   }
   try {
+    const assign = assignsOnSave();
     const saved = await saveSong(v.song);
     store.song.updated = saved.updated;
     store.markSaved();
     // Neue Kopie gleich der Szene zuordnen, aus der man kam
-    if (ctx.mode !== 'direct' && ctx.scene) await assignScene(ctx.scene, saved.id);
+    if (assign && ctx.scene) await assignScene(ctx.scene, saved.id);
     ctx.mode = 'direct';
     setHash(editHash(ctx.scene, saved.overrides ?? saved.id), true);
     await refreshLibrary();
-    const where = scenesPlaying(saved.id, assignment, library);
-    status(where.length ? `Gespeichert – läuft jetzt in ${sceneList(where, ctx.scene ?? undefined)}` : `Gespeichert: ${saved.title} (läuft noch nirgends)`, 'ok');
+    const where = whereText(saved.id, assignment, library, ctx.scene ?? undefined);
+    status(where ? `Gespeichert – ${where.replace(/^läuft /, 'läuft jetzt ')}` : `Gespeichert: ${saved.title} (läuft noch nirgends)`, 'ok');
     render();
     return true;
   } catch (e) {
     status(`Speichern fehlgeschlagen: ${(e as Error).message}`, 'err');
     return false;
   }
+}
+/** Ordnet Speichern den Song der Szene zu, aus der man kam? (Kopie/neu ja – außer die Szene wechselt im Stil reihum) */
+function assignsOnSave(): boolean {
+  if (ctx.mode === 'direct' || !ctx.scene) return false;
+  return sceneSource(ctx.scene, assignment, library).kind !== 'style';
 }
 /** Freie ID: „turbo-runde-kopie“, „turbo-runde-kopie-2“, … */
 function uniqueId(base: string) {
@@ -296,8 +304,8 @@ async function restoreOriginal(id: string) {
     stopListening();
     await deleteSong(id);
     await refreshLibrary();
-    const where = scenesPlaying(base, assignment, library);
-    status(`Original wiederhergestellt${where.length ? ` – läuft wieder in ${sceneList(where, ctx.scene ?? undefined)}` : ''}`, 'ok');
+    const where = whereText(base, assignment, library, ctx.scene ?? undefined);
+    status(`Original wiederhergestellt${where ? ` – ${where.replace(/^läuft /, 'läuft wieder ')}` : ''}`, 'ok');
     // Im Editor: frischer Entwurf vom Original
     if (!$('editorView').hidden && store.song.id === id) {
       const { song } = await loadForEdit(base);
@@ -476,14 +484,18 @@ function renderCrumbs() {
   tag.textContent = label;
   tag.className = `tag ${cls}`;
   $('dirty').hidden = !store.dirty;
-  const where = stored ? scenesPlaying(s.id, assignment, library) : [];
-  $('where').textContent = where.length
-    ? `läuft in ${sceneList(where, ctx.scene ?? undefined)}`
-    : !stored && ctx.scene && ctx.mode !== 'direct'
-      ? `Speichern → läuft in ${sceneName(ctx.scene)}`
-      : s.overrides && !stored && scenesPlaying(s.overrides, assignment, library).length
-        ? `Speichern → läuft statt des Originals in ${sceneList(scenesPlaying(s.overrides, assignment, library), ctx.scene ?? undefined)}`
-        : 'läuft noch nirgends – in der Übersicht zuordnen';
+  const first = ctx.scene ?? undefined;
+  const now = stored ? whereText(s.id, assignment, library, first) : '';
+  // Was nach dem Speichern gilt: Song (mit Stil/Überschreibung) in der Bibliothek, Kopie ggf. der Szene zugeordnet
+  let after = now;
+  if (!stored || store.dirty) {
+    const songs = [...library.filter((x) => x.id !== s.id), songInfo(s)];
+    after = whereText(s.id, assignsOnSave() && ctx.scene ? { ...assignment, [ctx.scene]: s.id } : assignment, songs, first);
+  }
+  const plain = s.overrides && !stored && after ? after.replace(/^läuft /, 'läuft statt des Originals ') : after;
+  $('where').textContent = after === now
+    ? now || 'läuft noch nirgends – in der Übersicht zuordnen'
+    : after ? `Speichern → ${plain}` : stored ? 'Speichern → läuft dann nirgends mehr' : 'läuft noch nirgends – in der Übersicht zuordnen';
 }
 $('crumbScene').addEventListener('click', (e) => {
   e.preventDefault();
@@ -563,12 +575,13 @@ const overview = new Overview($('ovList'), $('ovOwn'), {
       status((e as Error).message, 'err');
     }
   },
-  copy: (scene) => go(`szene=${scene}&kopie=1`),
-  edit(scene) {
+  copy: (scene, from) => go(`szene=${scene}&kopie=1${from ? `&von=${encodeURIComponent(from)}` : ''}`),
+  edit(scene, id) {
     const src = sceneSource(scene, assignment, library);
-    if (src.kind === 'song') go(editHash(scene, library.find((x) => x.id === src.id)?.overrides ?? src.id));
+    const target = id ?? (src.kind === 'song' ? src.id : null);
+    if (target) go(editHash(scene, editId(target)));
   },
-  editSong: (id) => go(editHash(null, library.find((x) => x.id === id)?.overrides ?? id)),
+  editSong: (id) => go(editHash(null, editId(id))),
   restore: (id) => void restoreOriginal(id),
   async deleteSong(id) {
     const s = library.find((x) => x.id === id);
@@ -600,6 +613,11 @@ function flashRow(scene: string) {
 // ------------------------------------------------------------------ Navigation (#szene=…&song=…)
 
 const editHash = (scene: string | null, id: string) => (scene ? `szene=${scene}&song=${id}` : `song=${id}`);
+/** Überschreibungen öffnet man über ihr Original (`loadForEdit` lädt dann die Überschreibung) */
+function editId(id: string) {
+  const info = library.find((x) => x.id === id);
+  return info && isActiveOverride(info, library) ? info.overrides! : id;
+}
 function setHash(h: string, replace = false) {
   shownHash = h;
   if (replace) history.replaceState(null, '', h ? `#${h}` : location.pathname + location.search);
@@ -647,11 +665,17 @@ async function loadForEdit(id: string): Promise<{ song: Song; saved: boolean }> 
   return { song, saved: true };
 }
 
-/** Kopie des Songs, der in der Szene läuft – mit freiem Namen „<Titel> (Kopie)“ */
-async function makeCopy(scene: string): Promise<Song | null> {
+/**
+ * Kopie des Songs, der in der Szene läuft – mit freiem Namen „<Titel> (Kopie)“. Bei Stil-Szenen
+ * der gewählte Song aus dem Stil (`from`), bei Stille der eingebaute Song der Szene.
+ */
+async function makeCopy(scene: string, from: string | null): Promise<Song | null> {
   const src = sceneSource(scene, assignment, library);
-  if (src.kind !== 'song') return null;
-  const base = await getSong(src.id);
+  const id = from && library.some((x) => x.id === from)
+    ? from
+    : src.kind === 'song' ? src.id : src.kind === 'none' ? applyOverride(defaultSongForScene(scene), library) : null;
+  if (!id) return null;
+  const base = await getSong(id);
   const song = structuredClone(base);
   const plain = base.title.replace(/ \(Kopie( \d+)?\)$/, '');
   let title = `${plain} (Kopie)`.slice(0, 60);
@@ -681,10 +705,13 @@ async function route() {
   if (scene && !ASSIGN_SCENES.some((x) => x.id === scene)) return go('');
   try {
     if (scene && p.get('kopie')) {
-      const song = await makeCopy(scene);
+      const song = await makeCopy(scene, p.get('von'));
       if (!song) return go('');
       showEditor(song, false, { scene, mode: 'copy' });
-      status(`Kopie angelegt – nach dem Speichern läuft sie in ${sceneName(scene)}`);
+      const src = sceneSource(scene, assignment, library);
+      status(src.kind === 'style'
+        ? `Kopie angelegt – nach dem Speichern wechselt sie in ${sceneName(scene)} reihum mit (Stil ${styleName(src.style)})`
+        : `Kopie angelegt – nach dem Speichern läuft sie in ${sceneName(scene)}${src.kind === 'none' ? ' statt Stille' : ''}`);
     } else if (p.get('song') || (!h && legacy)) {
       const { song, saved } = await loadForEdit(p.get('song') ?? legacy!);
       showEditor(song, saved, { scene, mode: 'direct' });
