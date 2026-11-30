@@ -32,7 +32,8 @@
     "test:smash": "tsx scripts/test-smash.ts",
     "test:siegerbuehne": "tsx scripts/test-siegerbuehne.ts",
     "test:parcours": "tsx scripts/test-parcours.ts",
-    "test:uboot": "tsx scripts/test-uboot.ts"
+    "test:uboot": "tsx scripts/test-uboot.ts",
+    "test:auktion": "tsx scripts/test-auktion.ts"
   },
   "dependencies": {
     "@fontsource/press-start-2p": "^5.3.0",
