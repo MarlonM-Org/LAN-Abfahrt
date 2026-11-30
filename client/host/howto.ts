@@ -21,8 +21,6 @@ export class HowToImage {
   private t0: number;
   private step = -1;
   private readonly tick = () => this.draw();
-  /** Schon zerstört – ein UPDATE-Durchlauf, der gerade läuft, ruft `tick` trotz `off()` noch einmal auf */
-  private gone = false;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -59,9 +57,10 @@ export class HowToImage {
   }
 
   private draw() {
-    if (this.gone) return;
     const t = this.scene.time.now - this.t0;
     const ctx = this.tex.getContext();
+    // Schon zerstört (z. B. vom onComplete eines Tweens im selben UPDATE – der Tick steht dann noch in der Liste)
+    if (!ctx) return;
     ctx.setTransform(this.res, 0, 0, this.res, 0, 0);
     drawHowTo(ctx, this.plan, t);
     this.tex.refresh();
@@ -73,7 +72,6 @@ export class HowToImage {
   }
 
   destroy() {
-    this.gone = true;
     this.scene.events.off(Phaser.Scenes.Events.UPDATE, this.tick);
     this.image.destroy();
     this.scene.textures.remove(this.key);
