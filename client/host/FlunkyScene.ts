@@ -22,7 +22,8 @@ import { C } from '../art/palette';
 import { PARK_FLAG, PARK_FLAG_H, PARK_SUN, bulbPix, flagPix, glowPix, paintFlunkyPark, parkBunting, parkLights, pennantPix, sunGlowPix } from '../art/flunky';
 import { FONT, bus, getState, playerById } from './store';
 import { ensureBall, ensureBottle, figure } from './textures';
-import { BLUE_INK, INK, background, ensureTex, ink, panel, txt } from './ui';
+import { BLUE_INK, GOLD, INK, background, ensureTex, ink, panel, txt } from './ui';
+import { hintArrow } from './hinweis';
 import { Juice } from './juice';
 import { sfx } from './sfx';
 import { say } from './speech';
@@ -62,6 +63,8 @@ export class FlunkyScene extends Phaser.Scene {
   private bottle!: Phaser.GameObjects.Image;
   private bottleDown = false;
   private bottlePos: Point = { ...BOTTLE };
+  /** Beim Zielen: wippender Pfeil über der Flasche (statt „Pfeil auf die Flasche drehen“ als Satz) */
+  private aimHint: Phaser.GameObjects.Image | null = null;
   private status!: Phaser.GameObjects.Text;
   private roundText!: Phaser.GameObjects.Text;
   private windText!: Phaser.GameObjects.Text;
@@ -92,6 +95,7 @@ export class FlunkyScene extends Phaser.Scene {
 
   create() {
     this.actors.clear();
+    this.aimHint = null;
     this.bottleDown = false;
     this.flying = false;
     this.runTaps = 0;
@@ -373,17 +377,20 @@ export class FlunkyScene extends Phaser.Scene {
     const runner = playerById(f.runnerId)?.name ?? '?';
     const drinkTeam = TEAM_INFO[f.turnTeam].name;
     this.runBar.clear();
+    // Text-Diät: beim Zielen zeigt ein Pfeil auf die Flasche, die Zeile oben nennt nur noch, wer dran ist
+    if (f.sub === 'aim' && !this.aimHint) this.aimHint = hintArrow(this, this.bottlePos.x, this.bottlePos.y - 24, 'down', GOLD, 1.5).setDepth(4000);
+    if (f.sub !== 'aim' && this.aimHint) {
+      this.aimHint.destroy();
+      this.aimHint = null;
+    }
 
     if (f.sub === 'aim') {
-      this.status.setText(`${thrower} zielt …\nPfeil am Handy auf die Flasche drehen – dann werfen!`);
+      this.status.setText(`🎯 ${thrower} zielt …`);
     } else if (f.sub === 'flight') {
       this.status.setText(`${thrower} wirft …`);
     } else if (f.sub === 'chug' || f.sub === 'reset') {
-      this.status.setText(
-        f.sub === 'chug'
-          ? `TREFFER! ${drinkTeam} trinkt (max. ${FLUNKY.SIP_MAX} %)\n${runner} lauf! (${TEAM_INFO[otherTeam(f.turnTeam)].name})`
-          : 'Flasche steht wieder! Wechsel …',
-      );
+      // „Treffer!“ sagt der Sprecher
+      this.status.setText(f.sub === 'chug' ? `🍺 ${drinkTeam} trinkt (max. ${FLUNKY.SIP_MAX} %)\n🏃 ${runner} lauf!` : '🍾 Flasche steht · Wechsel …');
       const w = 160;
       const x = (WORLD.W - w) / 2;
       this.runBar.fillStyle(0x2d1b12).fillRect(x - 1, 67, w + 2, 8);
@@ -399,15 +406,14 @@ export class FlunkyScene extends Phaser.Scene {
     if (f.sub !== 'over') return;
     const pct = (t: Team) => Math.round(100 - teamBeer(f, t));
     const win = f.winner;
-    const why =
-      f.reason === 'empty' ? 'hat zuerst ausgetrunken!' : f.reason === 'forfeit' ? 'gewinnt kampflos.' : win ? `hat mehr getrunken (${pct(win)} % zu ${pct(otherTeam(win))} %)` : '';
+    const why = f.reason === 'empty' ? '🍺 zuerst ausgetrunken!' : f.reason === 'forfeit' ? 'kampflos' : win ? `🍺 ${pct(win)} % : ${pct(otherTeam(win))} %` : '';
     const names = win ? f.teams[win].map((id) => playerById(id)?.name ?? '?').join(', ') : '';
     this.overLayer.add([
       this.add.rectangle(0, 0, WORLD.W, WORLD.H, 0x1a1008, 0.5).setOrigin(0),
       panel(this, 90, 64, 300, 142),
       ink(this, WORLD.W / 2, 82, win ? `${TEAM_INFO[win].name}\ngewinnt!` : 'Unentschieden!', { size: 16, color: win ? TEAM_INK[win] : INK }),
-      ink(this, WORLD.W / 2, 130, win ? `${why}\n${names}` : `Beide ${pct('A')} % getrunken`, { wrap: 270 }),
-      ink(this, WORLD.W / 2, 176, `Treffer ${f.hits.A} : ${f.hits.B} · Gleich kommen die Ergebnisse …`, { color: '#7a5a3a', wrap: 280 }),
+      ink(this, WORLD.W / 2, 130, win ? `${why}\n${names}` : `🍺 beide ${pct('A')} %`, { wrap: 270 }),
+      ink(this, WORLD.W / 2, 176, `🎯 ${f.hits.A} : ${f.hits.B}`, { color: '#7a5a3a', wrap: 280 }),
     ]);
   }
 

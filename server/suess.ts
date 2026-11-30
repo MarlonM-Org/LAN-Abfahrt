@@ -211,10 +211,10 @@ export class SuessGame implements MiniGame {
         ),
         subtitle:
           thiefWins === this.history.length
-            ? 'Die Naschkatzen haben jede Runde die Minibar leergeräumt!'
+            ? `🍬 Naschkatzen ${thiefWins}:0 – Minibar leer!`
             : guardWins === this.history.length
-              ? 'Die Wächter haben jede Runde die Süßigkeiten gerettet!'
-              : `Naschkatzen ${thiefWins} : ${guardWins} Wächter`,
+              ? `🚨 Wächter ${guardWins}:0 – alles gerettet!`
+              : `🍬 Naschkatzen ${thiefWins} : ${guardWins} Wächter 🚨`,
       }),
     );
   }

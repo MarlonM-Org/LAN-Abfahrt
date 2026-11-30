@@ -211,8 +211,8 @@ function buildAim(team: Team) {
     area,
     root,
     {
-      ask: 'Erst mit den Pfeil-Knöpfen den Pfeil am TV auf die Flasche drehen, dann werfen wie beim echten Flunkyball: Knopf halten, kräftig durchschwingen, loslassen. Schwung = Weite.',
-      motionHint: 'Halten, ausholen, kräftig werfen, loslassen. Mehr Abstand = mehr Schwung.',
+      ask: '◀ ▶ Pfeil auf die 🍾 drehen, dann 📱 Knopf halten, schwingen, loslassen.',
+      motionHint: '📱 Halten · ausholen · loslassen · 💪 = Weite',
       padText: 'Ball nach oben schnippen!<br/>Schnell = weit · gerade wischen',
       padClass: 'fk-pad',
       button: 'HALTEN &amp;<br/>WERFEN',

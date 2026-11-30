@@ -26,6 +26,7 @@ import { Countdown, ensureTex, ink, panel, txt } from './ui';
 import { Juice } from './juice';
 import { sfx } from './sfx';
 import { say, spokenName } from './speech';
+import { hintArrow, roundGoal, roundScore } from './hinweis';
 
 type Img = Phaser.GameObjects.Image;
 
@@ -49,8 +50,8 @@ const DRAW_ORDER = [2, 4, 5, 0, 3, 1];
 const SUDDEN: Record<string, { hud: string; title: string; sub: string; say: string }> = {
   wave: { hud: 'FLUT', title: 'DAS WASSER STEIGT!', sub: 'Hoch mit euch – oder platsch!', say: 'Das Wasser steigt!' },
   hook: { hud: 'FLUT', title: 'DAS WASSER STEIGT!', sub: 'Hoch mit euch – oder platsch!', say: 'Das Wasser steigt!' },
-  wind: { hud: 'STURM', title: 'STURM!', sub: 'Böen ohne Pause – und die Bretter brechen weg!', say: 'Sturm! Die Bretter brechen!' },
-  bridge: { hud: 'FINALE', title: 'ABGEKOPPELT!', sub: 'Hinten lösen sich die Waggons – ab nach vorn!', say: 'Die Waggons werden abgekoppelt!' },
+  wind: { hud: 'STURM', title: 'STURM!', sub: '💨 Dauerböe · Bretter brechen!', say: 'Sturm! Die Bretter brechen!' },
+  bridge: { hud: 'FINALE', title: 'ABGEKOPPELT!', sub: '🚃 Hinten weg – ab nach vorn!', say: 'Die Waggons werden abgekoppelt! Ab nach vorn!' },
 };
 
 /** Wackel-Prügelei: labbrige Puppen auf Steg, Kutter, Baugerüst oder Güterzug – wer fällt runter? */
@@ -394,6 +395,11 @@ export class WackelScene extends Phaser.Scene {
         g.fillStyle(0xffffff, 1).fillTriangle(x0 + dir * 19, 9, x0 + dir * 9, 3, x0 + dir * 9, 15).fillRect(Math.min(x0 + dir, x0 + dir * 9), 7, 8, 4);
         c.add(g);
       }
+      // Brücke: 🕹 + wippender Pfeil nach unten (= Stick runter, ducken) neben dem Hinweis – wie auf der Regelkarte
+      if (key === 'bridge') {
+        c.add(txt(this, -t.displayWidth / 2 - 14, 9, '🕹', { size: 16, origin: [0.5, 0.5], shadow: false }).setScale(0.8));
+        c.add(hintArrow(this, t.displayWidth / 2 + 12, 16, 'down', '#ff8a6a', 1.5));
+      }
       const barBg = this.add.rectangle(-60, 21, 120, 4, 0x2d1b12, 0.8).setOrigin(0, 0);
       const bar = this.add.rectangle(-59, 22, 118, 2, key === 'bridge' ? 0xff8a6a : 0xffffff).setOrigin(0, 0).setName('bar');
       c.add([barBg, bar]);
@@ -519,15 +525,16 @@ export class WackelScene extends Phaser.Scene {
     const sea = stage.fallY === undefined;
     if (st.sub === 'countdown') {
       this.banner.setText('3');
+      // Text-Diät: Gefahr als Symbol + Stick-Pfeil, Ziel als Pokale (so viele wie Rundensiege nötig)
       const tip =
         stage.hazard === 'bridge'
-          ? 'Brücken! Stick nach unten = ducken.'
+          ? `🚇 Brücke: 🕹 ▼ = ducken · ${roundGoal(st.winRounds)}`
           : stage.hazard === 'wind'
-            ? 'Böen! Dagegenhalten oder ducken (Stick runter).'
-            : `Schubst, haut, werft die anderen ins Meer! ${st.winRounds} Rundensiege gewinnen.`;
+            ? `💨 Böe: dagegen oder 🕹 ▼ · ${roundGoal(st.winRounds)}`
+            : `🤸 → 🌊 · ${roundGoal(st.winRounds)} gewinnt`;
       this.sub.setText(`Runde ${st.round} – ${sea ? '' : `${WACKEL_HAZARD_ICON[stage.hazard]} `}${stage.name}\n${tip}`);
     } else if (st.sub === 'play') {
-      this.flash('LOS!', 'Joystick torkeln · HAUEN · GREIFEN halten & werfen');
+      this.flash('LOS!', '');
     } else if (st.sub === 'roundOver' || st.sub === 'over') {
       const w = st.roundWinner ? playerById(st.roundWinner)?.name ?? '?' : null;
       this.banner.setText(w ? `${w} gewinnt!` : sea ? 'Alle im Wasser!' : 'Alle abgestürzt!');
@@ -538,7 +545,7 @@ export class WackelScene extends Phaser.Scene {
         if (wd && wd.pose.length === 18) this.juice.burst(wd.pose[0], wd.pose[1] - 14, 'confetti', 30);
         if (w) say(`${spokenName(w)} gewinnt die Runde!`);
       }
-      this.sub.setText(st.sub === 'over' ? 'Wackel-Prügelei vorbei!' : w ? (sea ? 'Rundensieg – als Letzte(r) noch trocken!' : 'Rundensieg – als Letzte(r) noch oben!') : 'Unentschieden – diese Runde zählt nicht.');
+      this.sub.setText(st.sub === 'over' ? 'Wackel-Prügelei vorbei!' : roundScore(st.roundWinner ? st.players[st.roundWinner]?.wins : null, st.winRounds));
     }
   }
 

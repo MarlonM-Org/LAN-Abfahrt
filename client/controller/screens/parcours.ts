@@ -90,7 +90,7 @@ export function pickParcours(s: ParcoursState): Screen {
         buildWait(
           s,
           'Fallen-Parcours',
-          `Karte: ${parcoursMap(s.map).name}\n\nJede Runde baut jeder ein Teil in die Strecke – dann rennen alle ${parcoursMap(s.map).route}.\n\nPunkte gibt es nur, wenn manche ankommen – aber nicht alle! Halte das Handy quer.`,
+          `Karte: ${parcoursMap(s.map).name}\n\n🧱 1. bauen → 🏃 2. laufen ${parcoursMap(s.map).route}\n\n⭐ nur, wenn manche ankommen – nicht alle! 📱 quer halten`,
         ),
     ];
   }

@@ -204,21 +204,22 @@ export class FlunkyGame implements MiniGame {
       for (const t of ['A', 'B'] as Team[]) {
         for (const id of s.teams[t]) {
           const h = this.hitsBy.get(id) ?? 0;
-          details[id] = `${TEAM_INFO[t].name} · ${Math.round(100 - s.beer[id])}% getrunken · ${h} Treffer`;
+          // TV-Zeile: Team · 🍺 getrunken · 🎯 Treffer
+          details[id] = `${TEAM_INFO[t].dot} 🍺${Math.round(100 - s.beer[id])}% · 🎯${h}`;
         }
       }
       if (!winner) {
-        this.ctx.finish({ groups: [[...s.teams.A, ...s.teams.B]], details, subtitle: 'Unentschieden – beide Teams haben gleich viel getrunken!', coins: [6] });
+        this.ctx.finish({ groups: [[...s.teams.A, ...s.teams.B]], details, subtitle: '🤝 Unentschieden – gleich viel getrunken', coins: [6] });
         return;
       }
       const loser = otherTeam(winner);
       const pct = (t: Team) => Math.round(100 - this.liveBeer(t));
       const subtitle =
         reason === 'empty'
-          ? `${TEAM_INFO[winner].name} hat zuerst ausgetrunken!`
+          ? `🏆 ${TEAM_INFO[winner].name} – zuerst ausgetrunken!`
           : reason === 'forfeit'
-            ? `${TEAM_INFO[winner].name} gewinnt – ${TEAM_INFO[loser].name} ist weg.`
-            : `Nach ${s.throws[winner]} Runden: ${TEAM_INFO[winner].name} hat mehr getrunken (${pct(winner)} % zu ${pct(loser)} %)`;
+            ? `🏆 ${TEAM_INFO[winner].name} – ${TEAM_INFO[loser].name} ist weg`
+            : `🏆 ${TEAM_INFO[winner].name} · 🍺 ${pct(winner)} % : ${pct(loser)} %`;
       this.ctx.finish({ groups: [s.teams[winner], s.teams[loser]], details, subtitle, coins: [10, 3] });
     });
   }

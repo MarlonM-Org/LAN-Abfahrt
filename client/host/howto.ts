@@ -78,8 +78,8 @@ export class HowToImage {
   }
 }
 
-/** Ziel-Piktogramme „🏃 → 🚩 → 🏆“ als Gruppe (linke Kante bei x, Mitte bei y); liefert Objekte + Breite */
-export function pictoRow(scene: Phaser.Scene, kind: MiniKind, x: number, y: number, size: 8 | 16 = 16): { objs: Phaser.GameObjects.GameObject[]; width: number } {
+/** Ziel-Piktogramme „🏃 → 🚩 → 🏆“ als Gruppe (linke Kante bei x, Mitte bei y); liefert Objekte + Breite. `arrow` = Farbe der Pfeile (auf dunklem Grund heller wählen) */
+export function pictoRow(scene: Phaser.Scene, kind: MiniKind, x: number, y: number, size: 8 | 16 = 16, arrow = 0x7a5a3a): { objs: Phaser.GameObjects.GameObject[]; width: number } {
   const objs: Phaser.GameObjects.GameObject[] = [];
   const icons = howToPicto(kind);
   const gap = size === 16 ? 13 : 8;
@@ -91,7 +91,7 @@ export function pictoRow(scene: Phaser.Scene, kind: MiniKind, x: number, y: numb
     if (i < icons.length - 1) {
       const g = scene.add.graphics();
       const a = size === 16 ? 4 : 3;
-      g.fillStyle(0x7a5a3a, 1);
+      g.fillStyle(arrow, 1);
       g.fillRect(cx + gap / 2 - a - 1, y - 1, a + 1, 2);
       g.fillTriangle(cx + gap / 2, y - a, cx + gap / 2 + a, y, cx + gap / 2, y + a);
       objs.push(g);

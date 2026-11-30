@@ -318,17 +318,18 @@ export class AngelnGame implements MiniGame {
     const list = [...this.players.entries()];
     const rec = this.record;
     const subtitle = rec
-      ? `Größter Fang: ${this.ctx.nameOf(rec.pid)} mit ${FISH[rec.kind].name}, ${fmtKg(rec.kg)}!`
+      ? `🐟 Größter Fang: ${this.ctx.nameOf(rec.pid)} · ${FISH[rec.kind].name} ${fmtKg(rec.kg)}`
       : list.some(([, p]) => p.count)
-        ? 'Nur Krempel am Haken – aber immerhin!'
-        : 'Heute wollte kein Fisch beißen …';
+        ? '🥾 Nur Krempel am Haken'
+        : '🎣 Kein Fisch hat gebissen …';
     this.timers.later(ANGELN.OVER_MS, () => {
       this.ctx.finish({
         groups: groupByScore(this.ids, (id) => this.players.get(id)?.score ?? 0),
         details: Object.fromEntries(
           list.map(([id, p]) => {
             const best = p.best ? ` · ${FISH[p.best.kind].name} ${fmtKg(p.best.kg)}` : '';
-            return [id, `${p.score} P. · ${p.count} ${p.count === 1 ? 'Fang' : 'Fänge'}${best}`];
+            // TV-Zeile zeigt die ersten 16 Zeichen: ⭐ Punkte · 🐟 Fänge (der größte Fisch dahinter steht am Handy)
+            return [id, `⭐${p.score} · 🐟${p.count}${best}`];
           }),
         ),
         subtitle,

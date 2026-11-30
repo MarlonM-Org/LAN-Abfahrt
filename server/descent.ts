@@ -141,9 +141,10 @@ export class DescentGame implements MiniGame {
       this.ctx.finish({
         groups: coop ? [this.ids] : groupByScore(this.ids, (id) => score(this.runners.get(id)!)),
         details: Object.fromEntries(
-          runners.map(([id, r]) => [id, r.finished ? `${(r.finishMs! / 1000).toFixed(1)}s · ${r.hits}x gestolpert` : `nicht unten · ${r.hits}x gestolpert`]),
+          // 🏁 Zeit unten (bzw. ❌ nicht unten) · 💥 gestolpert
+          runners.map(([id, r]) => [id, r.finished ? `🏁 ${(r.finishMs! / 1000).toFixed(1)} s · 💥${r.hits}` : `❌ · 💥${r.hits}`]),
         ),
-        subtitle: unfinished ? 'Puh, der Abhang hatte es in sich!' : hits <= 2 ? 'Elegant wie Gämsen – ihr seid unten!' : 'Unten angekommen – mit ein paar blauen Flecken.',
+        subtitle: unfinished ? '⛰️ Puh, der Abhang hatte es in sich!' : hits <= 2 ? '🐐 Elegant wie Gämsen – unten!' : `🏁 Unten · 💥 ${hits}× gestolpert`,
         hearts: coop ? hearts : undefined,
       }),
     );

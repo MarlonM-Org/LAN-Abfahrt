@@ -384,11 +384,9 @@ export class BouleGame implements MiniGame {
       this.ctx.finish({
         groups: groupByScore(this.ids, (id) => this.scoreOf(id)),
         details: Object.fromEntries(
-          this.ids.map((id) => [id, this.teams ? `${TEAM_INFO[this.sideOf[id] as Team].name}: ${pts(this.scoreOf(id))}` : pts(this.scoreOf(id))]),
+          this.ids.map((id) => [id, this.teams ? `${TEAM_INFO[this.sideOf[id] as Team].dot} ${pts(this.scoreOf(id))}` : pts(this.scoreOf(id))]),
         ),
-        subtitle: tie
-          ? `Unentschieden nach ${this.end} Aufnahmen!`
-          : `${ranked[0].name} gewinnt mit ${ranked[0].score}:${ranked[1]?.score ?? 0} am Schweinchen!`,
+        subtitle: tie ? `🤝 Gleichstand nach ${this.end} Aufnahmen` : `🏆 ${ranked[0].name} ${ranked[0].score}:${ranked[1]?.score ?? 0} am Schweinchen`,
       }),
     );
   }

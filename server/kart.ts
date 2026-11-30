@@ -468,14 +468,14 @@ export class KartGame implements MiniGame {
     const groups = [...this.finishOrder.map((id) => [id]), ...dnf.map((c) => [c.id])].filter((g) => this.ids.includes(g[0]));
     const details: Record<string, string> = {};
     for (const c of this.cars.values()) {
-      details[c.id] = c.finished ? `Ziel: ${((c.finishMs ?? 0) / 1000).toFixed(1)}s` : `DNF (Runde ${Math.max(1, c.lap)}/${KART.LAPS})`;
+      details[c.id] = c.finished ? `🏁 ${((c.finishMs ?? 0) / 1000).toFixed(1)} s` : `❌ Runde ${Math.max(1, c.lap)}/${KART.LAPS}`;
     }
     const winner = this.finishOrder[0];
     this.timers.later(3000, () =>
       this.ctx.finish({
         groups,
         details,
-        subtitle: winner ? `${this.ctx.nameOf(winner)} gewinnt ${this.track.def.at}!` : `Keiner ist ${this.track.def.at} ins Ziel gekommen ...`,
+        subtitle: winner ? `🏆 ${this.ctx.nameOf(winner)} gewinnt ${this.track.def.at}!` : `❌ Keiner im Ziel ${this.track.def.at}`,
       }),
     );
   }

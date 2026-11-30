@@ -15,6 +15,7 @@ import { daylight } from './ambient';
 import { BogenAmbient } from './bogenAmbient';
 import { Replay } from './replay';
 import { say, spokenName } from './speech';
+import { roundScore } from './hinweis';
 
 type C = Phaser.GameObjects.Container;
 const AY = BOGEN.AY;
@@ -292,7 +293,9 @@ export class BogenScene extends Phaser.Scene {
     const winner = tagName(playerById(st.roundWinner)?.name ?? '?');
     const how = hit.type === 'stomp' ? 'springt auf' : hit.type === 'boom' ? 'kleckst' : 'trifft';
     const last = Object.values(st.players).some((p) => p.wins >= st.winRounds) || st.round >= st.maxRounds;
-    const sub = shooter ? `${shooter} ${how} ${victim}${shooter === winner ? ' – Rundensieg!' : ` – ${winner} gewinnt!`}` : `${victim} erwischt sich selbst – ${winner} gewinnt!`;
+    // Den Hergang sagt der Sprecher – die Unterzeile zeigt nur Pfeil + Rundensieger
+    const icon = hit.type === 'stomp' ? '🦘' : hit.type === 'boom' ? '💣' : '🏹';
+    const sub = `${shooter ? `${icon} ${shooter} → ${victim}` : `💥 ${victim} → ${victim}`} · 🏆 ${winner}`;
     this.replay.play(this.buf, {
       at: hit.ts,
       before: 1500,
@@ -335,13 +338,14 @@ export class BogenScene extends Phaser.Scene {
     this.sub.setAlpha(1);
     if (st.sub === 'countdown') {
       this.banner.setText('3');
-      this.sub.setText(`Runde ${st.round} · ${BOGEN_STAGES[st.stage].name}\nEin Treffer – und du bist raus!`);
+      // Text-Diät: Symbole statt Sätzen – 🎯 = raus, 🏹 einsammeln
+      this.sub.setText(`Runde ${st.round} · ${BOGEN_STAGES[st.stage].name}\n🎯 1 Treffer = raus`);
     } else if (st.sub === 'play') {
-      this.pop('LOS!', 'Pfeile einsammeln nicht vergessen!');
+      this.pop('LOS!', '🏹 Pfeile wieder einsammeln!');
     } else if (st.sub === 'roundOver') {
       const w = st.roundWinner ? (playerById(st.roundWinner)?.name ?? '?') : null;
       this.banner.setText(w ? `${w}\ngewinnt!` : 'Unentschieden!').setScale(w && w.length > 10 ? 0.67 : 1);
-      this.sub.setY(w ? 148 : 124).setText(w ? 'Letzte(r) im Spiel – Rundensieg!' : 'Keiner übrig – diese Runde zählt nicht.');
+      this.sub.setY(w ? 148 : 124).setText(roundScore(st.roundWinner ? st.players[st.roundWinner]?.wins : null, st.winRounds));
       if (st.roundWinner) {
         const g = this.figs.get(st.roundWinner);
         if (g) this.sparkle(g.x, AY + g.y - 14, 0xffd25e);

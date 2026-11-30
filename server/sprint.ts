@@ -115,11 +115,13 @@ export class SprintGame implements MiniGame {
     const s = this.state;
     s.sub = 'over';
     this.ctx.onChange();
+    const groups = groupByScore(this.ids, (id) => s.points[id]);
+    const top = groups[0] ?? [];
     this.timers.later(500, () =>
       this.ctx.finish({
-        groups: groupByScore(this.ids, (id) => s.points[id]),
-        details: Object.fromEntries(this.ids.map((id) => [id, `${s.points[id]} Punkte`])),
-        subtitle: 'Wer zuerst sein Handtuch drauf hat, kriegt die Liege.',
+        groups,
+        details: Object.fromEntries(this.ids.map((id) => [id, `⭐ ${s.points[id]}`])),
+        subtitle: top.length === 1 ? `🏆 ${this.ctx.nameOf(top[0])} kriegt die beste Liege!` : '🤝 Gleichstand an der Liege',
       }),
     );
   }

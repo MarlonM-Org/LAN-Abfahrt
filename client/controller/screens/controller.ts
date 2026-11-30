@@ -67,7 +67,7 @@ export function pickSup(s: SupState): Screen {
   if (!b) return ['spectate', message('Du schaust zu')];
   if (s.sub === 'countdown') {
     const role = b.left === b.right ? 'Du paddelst allein – beide Seiten!' : b.left === id ? `Du paddelst LINKS, ${nameOf(b.right)} rechts.` : `Du paddelst RECHTS, ${nameOf(b.left)} links.`;
-    return ['sup-count', message('Gleich geht’s los!', `${role}\nLinks paddeln dreht nach rechts – und umgekehrt. Gleichmäßig paddeln, sonst fallt ihr ins Wasser!`)];
+    return ['sup-count', message('Gleich geht’s los!', `${role}\n🛶 links paddeln → Kurve nach rechts · ⚖️ gleichmäßig, sonst 💦`)];
   }
   if (s.sub === 'over') return ['sup-over', message(b.finished ? 'Im Ziel!' : 'Zeit ist um!', 'Schau auf den Fernseher!')];
   const sides: ('left' | 'right')[] = b.left === b.right ? ['left', 'right'] : [b.left === id ? 'left' : 'right'];
@@ -133,7 +133,7 @@ export function pickTidy(s: TidyState): Screen {
       q(root, '.timer').textContent = st.endsIn > 0 ? `${Math.ceil(st.endsIn / 1000)}s` : '';
       q(root, '.score').textContent = st.baskets.length > 1 ? `${TEAM_INFO.A.short} ${st.score.A} : ${st.score.B} ${TEAM_INFO.B.short}` : `${st.score.A} Teile`;
       q(root, '.hint').textContent =
-        st.sub === 'countdown' ? 'Gleich geht’s los! Fegt die Sachen in euren Korb.' : 'Besen voran: Sachen vor dir herschieben – im Bogen laufen nimmt sie mit. SPRINT schießt sie geradeaus.';
+        st.sub === 'countdown' ? '🧹 Gleich geht’s los → alles in euren Korb!' : '🧹 Besen voran schieben · im Bogen mitnehmen · SPRINT = Schuss';
       const pl = st.players[store.playerId!];
       dash.disabled = !!pl && pl.dashLeft > 0;
     };
@@ -186,8 +186,8 @@ export function pickArena(s: ArenaState): Screen {
       q(root, '.arena-stats').textContent = `Bomben ${p.bombs} · Feuer ${p.range} · Tempo ${p.speed + 1}`;
       let hint = '';
       if (st.sub === 'countdown') hint = `Gleich geht’s los … ${secondsLeft()}`;
-      else if (st.sub === 'roundOver') hint = st.roundWinner === id ? 'Rundensieg! Du stehst als Letzte(r)!' : st.roundWinner ? `${nameOf(st.roundWinner)} gewinnt die Runde.` : 'Alle erwischt – Unentschieden!';
-      else if (st.floodActive) hint = 'ALARM! Die Wände rücken zu – ab in die Mitte!';
+      else if (st.sub === 'roundOver') hint = st.roundWinner === id ? '🏆 Rundensieg – du stehst als Letzte(r)!' : st.roundWinner ? `🏆 ${nameOf(st.roundWinner)}` : '🤝 Alle erwischt – zählt nicht';
+      else if (st.floodActive) hint = '🚨 Wände rücken zu → ab in die Mitte!';
       // Aufwärmrunde: kein Endspurt, kein Zeitlimit
       else hint = store.noTimer ? 'Bomben legen, ausprobieren – nichts zählt!' : `Wände rücken in ${secondsLeft()}s zu`;
       q(root, '.arena-hint').textContent = hint;

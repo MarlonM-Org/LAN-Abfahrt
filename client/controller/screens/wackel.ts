@@ -166,7 +166,7 @@ export function pickWackel(s: WackelState): Screen {
         title = 'Geduckt';
         hint = 'Unten bist du sicher vor Brücken und Böen – aber langsam.';
       } else if (warm && st.choose) hint = me()?.isVip ? 'Oben die Bühne wählen – die Übung startet dann dort.' : 'Der VIP wählt oben die Bühne · Joystick torkeln · HAUEN · GREIFEN';
-      else hint = stg.duck ? 'Joystick torkeln · ▼ ducken · HAUEN in Stick-Richtung · GREIFEN halten (Spieler, Kanten)' : 'Joystick torkeln · SPRINGEN · HAUEN in Stick-Richtung · GREIFEN halten (Spieler, Kanten, Haken)';
+      else hint = stg.duck ? '🕹 torkeln · ▼ ducken · 👊 HAUEN · 🤲 GREIFEN halten' : '🕹 torkeln · SPRINGEN · 👊 HAUEN · 🤲 GREIFEN halten';
       q(root, '.wk-title').textContent = title;
       q(root, '.wk-hint').textContent = hint;
       if (alert && alert !== lastAlert) haptic(alert === 'bridge' ? [90, 50, 90, 50, 90] : [70, 40, 70]);

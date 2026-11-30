@@ -113,7 +113,7 @@ export class SprintScene extends Phaser.Scene {
     this.layer.add(panel(this, 120, 4, 240, 30));
     this.layer.add(ink(this, WORLD.W / 2, 15, `Liegestuhl-Sprint · Runde ${sp.round}/${sp.rounds}`, { color: RED_INK }));
 
-    if (sp.sub === 'wait') this.layer.add(txt(this, WORLD.W / 2, 60, '6 Uhr morgens ... psst ...\nNOCH NICHT tippen!'));
+    if (sp.sub === 'wait') this.layer.add(txt(this, WORLD.W / 2, 60, '⏰ 6 Uhr · psst …\n✋ NOCH NICHT tippen!'));
     if (sp.sub === 'go') this.layer.add(txt(this, WORLD.W / 2, 54, 'JETZT!', { size: 24, color: C.gold }));
     this.renderChairs(sp);
   }

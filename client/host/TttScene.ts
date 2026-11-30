@@ -499,7 +499,7 @@ export class TttScene extends Phaser.Scene {
       if (this.feedText.width > 464) this.feedText.setScale(464 / this.feedText.width);
       this.tweens.add({ targets: this.feedText, alpha: { from: 0.2, to: 1 }, duration: 160, repeat: 2 });
     } else if (!f) {
-      this.feedText.setText(t.sub === 'play' ? 'Stromausfall! Macht Licht – im Dunkeln sieht man nur Umrisse.' : '').setColor(INK).setScale(1);
+      this.feedText.setText(t.sub === 'play' ? '💡 Stromausfall – macht Licht!' : '').setColor(INK).setScale(1);
       if (this.feedText.width > 464) this.feedText.setScale(464 / this.feedText.width);
     }
   }
@@ -519,9 +519,10 @@ export class TttScene extends Phaser.Scene {
   private renderOverlay(t: TttState) {
     this.overlay.removeAll(true);
     if (t.sub === 'roles') {
-      const y = this.card(`Runde ${t.round} von ${t.rounds}`, 'Schaut heimlich aufs Handy –\ndort steht eure Rolle!', 176);
-      this.overlay.add(ink(this, WORLD.W / 2, y + 62, `Unter euch: ${t.traitorCount} Verräter`, { color: RED_INK }));
-      this.overlay.add(ink(this, WORLD.W / 2, y + 78, 'Stromausfall: Lichtschalter mit BENUTZEN', { color: '#7a5a3a' }));
+      // Text-Diät: Symbol + Stichwort statt Sätzen
+      const y = this.card(`Runde ${t.round} von ${t.rounds}`, '🤫 Rolle heimlich am 📱', 176);
+      this.overlay.add(ink(this, WORLD.W / 2, y + 62, `🔪 ${t.traitorCount}× Verräter unter euch`, { color: RED_INK }));
+      this.overlay.add(ink(this, WORLD.W / 2, y + 78, '💡 Licht an: BENUTZEN', { color: '#7a5a3a' }));
       const det = playerById(t.detective);
       if (det) {
         const f = figure(this, det.look, WORLD.W / 2 - 60, y + 166, 2);
@@ -529,7 +530,7 @@ export class TttScene extends Phaser.Scene {
         this.overlay.add(f);
         this.overlay.add(ink(this, WORLD.W / 2 + 20, y + 126, `Detektiv:\n${det.name}`, { color: BLUE_INK }));
       } else {
-        this.overlay.add(ink(this, WORLD.W / 2, y + 116, 'Nudelhölzer bereit?\nKorkenpistolen liegen im Haus!', { color: '#7a5a3a' }));
+        this.overlay.add(ink(this, WORLD.W / 2, y + 116, '🔫 Korkenpistolen liegen im Haus!', { color: '#7a5a3a' }));
       }
     } else if (t.sub === 'roundEnd' && t.last) {
       const win = t.last.winner === 'traitor';

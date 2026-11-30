@@ -371,11 +371,11 @@ export class AuktionGame implements MiniGame {
       .map((it, i) => ({ it, lot: this.lots[i] }))
       .filter((d) => d.it.owner && d.it.price !== null && !d.lot.set)
       .map((d) => ({ ...d, gain: d.lot.value - d.it.price! }));
-    if (!deals.length) return 'Niemand hat etwas ersteigert – die Kasse bleibt voll.';
+    if (!deals.length) return '💰 Niemand hat etwas ersteigert';
     const best = deals.reduce((a, b) => (b.gain > a.gain ? b : a));
-    if (best.gain > 0) return `Schnäppchen: ${this.ctx.nameOf(best.it.owner!)} – ${best.it.name} für ${euro(best.it.price!)}, wert ${euro(best.lot.value)}!`;
+    if (best.gain > 0) return `🤑 Schnäppchen: ${this.ctx.nameOf(best.it.owner!)} · ${euro(best.it.price!)} → ${euro(best.lot.value)}`;
     const worst = deals.reduce((a, b) => (b.gain < a.gain ? b : a));
-    return `Reinfall: ${this.ctx.nameOf(worst.it.owner!)} – ${worst.it.name} für ${euro(worst.it.price!)}, wert ${euro(worst.lot.value)}.`;
+    return `😬 Reinfall: ${this.ctx.nameOf(worst.it.owner!)} · ${euro(worst.it.price!)} → ${euro(worst.lot.value)}`;
   }
 
   private checkAllDone() {

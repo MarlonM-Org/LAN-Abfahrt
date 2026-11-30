@@ -13,7 +13,7 @@ export function pickBowling(s: BowlingState): Screen {
   if (!s.order.includes(id)) return ['spectate', message('Du schaust zu', 'Nächstes Spiel bist du dabei!')];
   if (s.sub === 'intro') {
     forgetFeedback('bowling');
-    return ['bw-intro', message('Bowling!', `${s.frames} Frames pro Person. Reihum werfen – am Handy schwingen oder wischen. Strike = alle 10 Pins!`)];
+    return ['bw-intro', message('Bowling!', `🎳 ${s.frames} Frames · reihum · 💥 10 Pins = Strike`)];
   }
   if (s.sub === 'over') return ['bw-over', () => buildWatch(true)];
   if (s.sub === 'aim' && s.turn === id) return [`bw-aim-${s.aimSeq}`, () => buildAim(s)];
@@ -83,8 +83,8 @@ function buildAim(s: BowlingState) {
     area,
     root,
     {
-      ask: 'Wirf wie beim echten Bowling: Handy in die Hand, Knopf halten, Arm nach vorn schwingen, am Ende loslassen.',
-      motionHint: 'Halten, Arm nach vorn schwingen, am Ende loslassen. Handgelenk drehen = Effet.',
+      ask: '📱 Wie echtes Bowling: Knopf halten, Arm schwingen, loslassen.',
+      motionHint: '📱 Halten · schwingen · loslassen · ↻ Handgelenk = Effet',
       padText: 'Kugel nach oben wischen!<br/>Schnell = hart · schräg = Richtung · im Bogen = Effet',
     },
     (t: BowlThrow, info) => {

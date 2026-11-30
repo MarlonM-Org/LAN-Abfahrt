@@ -229,7 +229,7 @@ export class KartScene extends Phaser.Scene {
         return w;
       },
       title: second ? 'FOTOFINISH!' : overtook ? 'AUF DER LINIE!' : 'ZIELEINLAUF!',
-      sub: second ? `${name} vor ${second} – ${gap} s Vorsprung!` : overtook ? `${name} überholt kurz vor dem Ziel – und gewinnt!` : `${name} gewinnt das Rennen!`,
+      sub: second ? `🏁 ${name} vor ${second} · ${gap} s` : overtook ? `🏁 ${name} überholt auf der Linie!` : `🏁 ${name} gewinnt!`,
       say: second ? `Fotofinish! ${spokenName(name)} ist ${gap} Sekunden vor ${spokenName(second)}!` : overtook ? `Was für ein Finish! ${spokenName(name)} überholt auf der Linie!` : `Der Zieleinlauf: ${spokenName(name)} gewinnt!`,
       score: second ? 92 : overtook ? 85 : 56,
     });

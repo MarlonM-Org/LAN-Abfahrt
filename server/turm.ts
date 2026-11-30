@@ -609,17 +609,17 @@ export class TurmGame implements MiniGame {
     const subtitle = !winner
       ? 'Wackelig war’s!'
       : winner.place
-        ? `${this.ctx.nameOf(winner.id)} hat das Gipfelkreuz erreicht!`
+        ? `🏆 ${this.ctx.nameOf(winner.id)} am Gipfelkreuz!`
         : winner.height > 0
-          ? `${this.ctx.nameOf(winner.id)} baut den höchsten Turm!`
-          : 'Alles ist in den See gefallen ...';
+          ? `🏆 ${this.ctx.nameOf(winner.id)} · höchster Turm ${m(winner.height)}`
+          : '💦 Alles in den See gefallen …';
     this.timers.later(3000, () =>
       this.ctx.finish({
         groups: groupByScore(this.ids, score),
         details: Object.fromEntries(
           this.lanes.map((l) => [
             l.id,
-            l.place ? `Gipfel nach ${((l.finishMs ?? 0) / 1000).toFixed(0)}s` : `${m(l.height)}${l.frozen ? ' (eingefroren)' : ''}`,
+            l.place ? `⛰ Gipfel · ${((l.finishMs ?? 0) / 1000).toFixed(0)} s` : `📏 ${m(l.height)}${l.frozen ? ' ❄' : ''}`,
           ]),
         ),
         subtitle,

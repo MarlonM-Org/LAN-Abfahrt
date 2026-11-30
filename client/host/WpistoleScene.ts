@@ -11,6 +11,7 @@ import { ensureAvatar } from './textures';
 import { GOLD, LIGHT, RED_INK, ensureTex, ink, panel, txt } from './ui';
 import { Juice } from './juice';
 import { sfx } from './sfx';
+import { type Fact, introFacts } from './hinweis';
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 const short = (name: string) => name.replace(/^Bot\s+/, '').slice(0, 8);
@@ -359,21 +360,17 @@ export class WpistoleScene extends Phaser.Scene {
     this.overlay.removeAll(true);
     if (!key) return;
     if (st.sub === 'intro') {
-      this.overlay.add(panel(this, 40, 44, 400, 196, 'dark'));
-      this.overlay.add(txt(this, WORLD.W / 2, 56, 'HIGH NOON IM GARTEN', { size: 16, color: GOLD }));
-      const lines = [
-        'Hand ans Holster: Handy mit der Oberkante',
-        'nach unten halten – oder den Knopf halten.',
-        '',
-        'Erst bei ZIEHT! ziehen (nicht bei ZIEGE!).',
-        'Frühstart = Eimer Wasser über den Kopf!',
-        '',
-        'Dann auf den tänzelnden Gegner zielen',
-        'und spritzen – 3 Spritzer pro Duell.',
-        '',
-        st.rounds ? `${st.rounds} Runden Vorrunde, dann Finale bis ${st.finalTo} Siege.` : `Wer zuerst ${st.finalTo} Duelle gewinnt!`,
+      this.overlay.add(panel(this, 60, 56, 360, 144, 'dark'));
+      this.overlay.add(txt(this, WORLD.W / 2, 68, 'HIGH NOON IM GARTEN', { size: 16, color: GOLD }));
+      // Text-Diät: Piktogramme + Stichworte statt zehn Zeilen (Holster/Ziehen/Spritzen zeigt die Regelkarte)
+      const facts: Fact[] = [
+        ['📣', 'erst bei ZIEHT!'],
+        ['🐐', 'nicht bei ZIEGE!'],
+        ['💦', 'Frühstart = nass'],
+        ['🔫', '3 Spritzer'],
+        st.rounds ? ['🏆', `${st.rounds} Runden + Finale bis ${st.finalTo}`] : ['🏆', `${st.finalTo} Duelle gewinnen`],
       ];
-      this.overlay.add(txt(this, WORLD.W / 2, 84, lines.join('\n'), { color: LIGHT }).setLineSpacing(2));
+      this.overlay.add(introFacts(this, 'wpistole', WORLD.W / 2, 92, facts, { maxW: 340, arrow: 0xd8c8a8 }).objs);
       return;
     }
     if (st.sub === 'table') {

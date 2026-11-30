@@ -14,6 +14,7 @@ import { Juice } from './juice';
 import { sfx } from './sfx';
 import { pcol } from './playerColor';
 import { Darkness } from './darkness';
+import { factChips } from './hinweis';
 
 const A = GEIST.AREA;
 const DARK = 0x060818;
@@ -410,9 +411,9 @@ export class GeistScene extends Phaser.Scene {
       this.card.add(this.add.image(WORLD.W / 2, y + 44, 'g_ghost_boo').setScale(2));
       this.card.add(ink(this, WORLD.W / 2, y + 70, `${ghostName} ${gIds.length > 1 ? 'sind die Geister!' : 'ist der Geist!'}`, { size: 8, color: RED_INK, wrap: 310 }));
 
-      this.card.add(
-        ink(this, WORLD.W / 2, y + 90, 'Jäger: Licht an und den Geist anleuchten!\nHandy brummt = Geist in der Nähe.\nGeist: Von hinten anschleichen – BUH!', { wrap: 320 }),
-      );
+      // Text-Diät: drei Symbol-Chips statt drei Sätzen (wer Jäger/Geist ist, steht darüber)
+      const facts = [['🔦', 'Jäger: anleuchten'], ['📳', 'brummt = Geist nah'], ['👻', 'Geist: von hinten BUH!']] as const;
+      this.card.add(factChips(this, facts, WORLD.W / 2, y + 100, { maxW: 334 }).objs);
       this.tweens.add({ targets: this.card, alpha: { from: 0, to: 1 }, duration: 300 });
       this.time.delayedCall(GEIST.INTRO_MS - 400, () => {
         if (this.cardKey === key) this.tweens.add({ targets: this.card, alpha: 0, duration: 300 });

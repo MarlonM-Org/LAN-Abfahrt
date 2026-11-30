@@ -1585,19 +1585,20 @@ export class IgelGame implements MiniGame {
     const sideName = (side: string) => (this.squads ? `Team ${this.squads[Number(side.slice(1))].name}` : this.ctx.nameOf(side));
     const subtitle =
       alive.length === 1
-        ? `${sideName(alive[0])} beherrscht den Campingplatz!`
+        ? `🏆 ${sideName(alive[0])} beherrscht den Platz!`
         : alive.length === 0
-          ? 'Alle baden gegangen – Unentschieden!'
-          : 'Zeit um – die meisten Lebenspunkte gewinnen!';
+          ? '💦 Alle baden gegangen – unentschieden'
+          : '⏱ Zeit um – die meisten ❤ gewinnen';
     this.finishFn = () =>
       this.ctx.finish({
         groups: groupByScore(this.ids, score),
         details: Object.fromEntries(
           this.ids.map((id) => {
+            // TV-Zeile: ❤ Lebenspunkte bzw. 💀 raus · 💥 Schaden (Team dahinter, steht ganz am Handy)
             const side = this.sideOf(id);
-            const dmg = `${this.damage[id] ?? 0} Schaden`;
-            const team = this.squads ? `${sideName(side)} · ` : '';
-            return [id, outSide(side) ? `${team}ausgeschieden · ${dmg}` : `${team}${sideHp(side)} HP übrig · ${dmg}`];
+            const dmg = `💥${this.damage[id] ?? 0}`;
+            const team = this.squads ? ` · ${sideName(side)}` : '';
+            return [id, outSide(side) ? `💀 · ${dmg}${team}` : `❤${sideHp(side)} · ${dmg}${team}`];
           }),
         ),
         subtitle,

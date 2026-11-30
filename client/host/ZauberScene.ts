@@ -10,6 +10,8 @@ import { pcol } from './playerColor';
 import { Countdown, background, ensureTex, panel, txt } from './ui';
 import { Juice } from './juice';
 import { sfx } from './sfx';
+import { say, spokenName } from './speech';
+import { roundGoal, roundScore } from './hinweis';
 
 const T = ZAUBER.TILE;
 const hexNum = (h: string) => parseInt(h.slice(1), 16);
@@ -342,15 +344,17 @@ export class ZauberScene extends Phaser.Scene {
     this.sub.setAlpha(1);
     if (st.sub === 'countdown') {
       this.banner.setText('3');
-      this.sub.setText(`Runde ${st.round} – schleudert alle in die Lava!\nWer zuerst ${st.winRounds} Runden gewinnt, ist Erzmagier.`);
+      // Text-Diät: Ziel als Symbole (wie Regelkarte), so viele Pokale wie Rundensiege nötig
+      this.sub.setText(`Runde ${st.round} · 🔥 → 🌋\n${roundGoal(st.winRounds)} = Erzmagier`);
     } else if (st.sub === 'play') {
-      this.flash('LOS!', 'ANGRIFF = Zielsuch-Feuerball · EILE = Sprint');
+      this.flash('LOS!', '');
     } else if (st.sub === 'roundOver' || st.sub === 'over') {
       sfx(st.sub === 'over' ? 'fanfare' : st.roundWinner ? 'win' : 'lose');
       if (st.roundWinner) this.juice.burst(WORLD.W / 2, 100, 'confetti', 40);
       const w = st.roundWinner ? playerById(st.roundWinner)?.name ?? '?' : null;
       this.banner.setText(w ? `${w} gewinnt!` : 'Alle verpufft!');
-      this.sub.setText(st.sub === 'over' ? 'Zauber-Arena vorbei!' : w ? 'Rundensieg – als Letzte(r) übrig!' : 'Unentschieden – diese Runde zählt nicht.');
+      this.sub.setText(st.sub === 'over' ? 'Zauber-Arena vorbei!' : roundScore(st.roundWinner ? st.players[st.roundWinner]?.wins : null, st.winRounds));
+      if (st.sub === 'roundOver') say(w ? `${spokenName(w)} gewinnt die Runde!` : 'Alle verpufft – unentschieden!');
     }
   }
 

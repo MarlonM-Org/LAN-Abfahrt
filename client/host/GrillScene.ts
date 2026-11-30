@@ -99,7 +99,7 @@ export class GrillScene extends Phaser.Scene {
     this.hi = this.add.graphics().setDepth(940);
     this.hud = this.add.container(0, 0).setDepth(1000);
     this.banner = txt(this, WORLD.W / 2, 104, '', { size: 24, color: C.gold }).setDepth(1101);
-    this.helpBg = panel(this, 60, 96, 360, 124, 'dark').setDepth(1100).setVisible(false);
+    this.helpBg = panel(this, 60, 96, 360, 86, 'dark').setDepth(1100).setVisible(false);
     this.help = txt(this, WORLD.W / 2, 132, '', { color: C.white, wrap: 340 }).setDepth(1101);
     this.overLayer = this.add.container(0, 0).setDepth(1200);
 
@@ -256,11 +256,8 @@ export class GrillScene extends Phaser.Scene {
     this.helpBg.setVisible(st.sub === 'countdown');
     if (st.sub === 'countdown') {
       this.banner.setText(String(Math.max(1, Math.ceil(st.endsIn / 1000)))).setY(100);
-      this.help.setText(
-        `${st.teams ? `${TEAM_INFO.A.name} gegen ${TEAM_INFO.B.name} – wer serviert mehr?` : 'Kocht zusammen für die Grillparty!'}\n` +
-          'Joystick: laufen · NEHMEN: aufheben/ablegen\nAKTION halten: schneiden / löschen\n' +
-          'Zettel oben = Bestellungen. Nicht anbrennen lassen!',
-      );
+      // Text-Diät: Modus + Symbole statt Steuer-Sätzen (Steuerung zeigt die Regelkarte)
+      this.help.setText(`${st.teams ? `${TEAM_INFO.A.name} gegen ${TEAM_INFO.B.name}` : '👥 Alle zusammen'}\n🥕 → 🔥 → 🍽️\n🧾 oben = Bestellung · 🔥 nicht anbrennen!`);
     } else {
       this.banner.setText('');
       this.help.setText('');

@@ -333,7 +333,7 @@ export class DracheScene extends Phaser.Scene {
       if (st.sub === 'race') {
         this.raceStartLocal = toLocalPerf(st.t0);
         if (prev === 'countdown') {
-          this.juice.banner('LOS!', 'Paddelt im Takt der Trommel!', 900);
+          this.juice.banner('LOS!', '🥁 im Takt paddeln!', 900);
           this.namesUntil = now + 2500;
         }
       }
@@ -413,10 +413,10 @@ export class DracheScene extends Phaser.Scene {
       const gap = ph ? Math.abs(ph.A - ph.B) : Math.abs(st.boats.A.x - st.boats.B.x);
       const m = gap < 10 ? gap.toFixed(1).replace('.', ',') : String(Math.round(gap));
       sub = timeUp
-        ? `${TEAM_INFO[w].name} lag ${m} m vor ${TEAM_INFO[l].name}`
+        ? `⏱ ${TEAM_INFO[w].name} ${m} m vor ${TEAM_INFO[l].short}`
         : ph && ph.ms >= 0
-          ? `${TEAM_INFO[w].name} vorn – um ${drSeconds(ph.ms)}`
-          : `${TEAM_INFO[w].name} – ${m} m vor ${TEAM_INFO[l].name}`;
+          ? `📸 ${TEAM_INFO[w].name} vorn · ${drSeconds(ph.ms)}`
+          : `🏁 ${TEAM_INFO[w].name} · ${m} m vor ${TEAM_INFO[l].short}`;
     }
     this.endTitle = title;
     this.endSub = sub;
@@ -679,13 +679,14 @@ export class DracheScene extends Phaser.Scene {
         if (this.cmdStarted !== c.seq) {
           this.cmdStarted = c.seq;
           if (c.k === 'ruhe') {
-            this.juice.banner('RUHE!', 'Paddel hoch – wer paddelt, bremst!', 1200);
+            // Kommandos ruft der Sprecher – die Unterzeile nur als Symbol + Stichwort
+            this.juice.banner('RUHE!', '✋ Paddel hoch – paddeln bremst', 1200);
             say('Ruhe!', { interrupt: true, rate: 1.2 });
           } else if (c.k === 'spurt') {
-            this.juice.banner('SPURT!', 'Schneller paddeln!', 1000);
+            this.juice.banner('SPURT!', '⚡ schneller paddeln', 1000);
             say('Spurt!', { interrupt: true, rate: 1.2 });
           } else {
-            this.juice.banner('ENDSPURT!', 'Alles geben bis ins Ziel!', 1200);
+            this.juice.banner('ENDSPURT!', '🏁 alles geben!', 1200);
             say('Endspurt!', { interrupt: true, rate: 1.2 });
           }
         }
@@ -704,7 +705,7 @@ export class DracheScene extends Phaser.Scene {
     if (st.sub === 'countdown') {
       const sec = Math.max(1, Math.ceil((this.raceStartLocalFor(st) - now) / 1000));
       this.center.setText(String(sec)).setY(70);
-      this.centerSub.setText('Paddel bereit – los geht’s mit dem ersten Trommelschlag!').setY(100);
+      this.centerSub.setText('🚣 bereit · los beim ersten 🥁').setY(100);
     } else if (st.sub === 'over') {
       this.center.setText(this.endTitle).setY(48);
       this.centerSub.setText(this.endSub).setY(80);

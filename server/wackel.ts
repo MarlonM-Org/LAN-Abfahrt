@@ -367,12 +367,11 @@ export class WackelGame implements MiniGame {
         details: Object.fromEntries(
           this.ids.map((id) => {
             const p = this.players.get(id)!;
-            return [id, `${p.wins} ${p.wins === 1 ? 'Sieg' : 'Siege'} · ${p.outs}× rausgeworfen`];
+            // Ergebnis-Zeile am TV: 🏆 Rundensiege · 💥 andere rausgeworfen
+            return [id, `🏆${p.wins} · 💥${p.outs}`];
           }),
         ),
-        subtitle: champ
-          ? `${champ} ${dry ? 'bleibt als Einzige(r) trocken!' : 'hält sich als Einzige(r) oben!'}`
-          : dry ? 'Alle baden gegangen – Unentschieden!' : 'Alle abgestürzt – Unentschieden!',
+        subtitle: champ ? `🏆 ${champ} ${dry ? 'bleibt trocken!' : 'hält sich oben!'}` : dry ? '💦 Alle im Wasser – unentschieden' : '💥 Alle abgestürzt – unentschieden',
       }),
     );
   }

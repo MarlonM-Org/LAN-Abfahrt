@@ -14,6 +14,7 @@ import { SnapBuffer, lerpJump } from './interp';
 import { sfx } from './sfx';
 import { say, spokenName } from './speech';
 import { Replay } from './replay';
+import { hintArrow, roundGoal, roundScore } from './hinweis';
 
 const T = ARENA.TILE;
 /**
@@ -306,10 +307,12 @@ export class ArenaScene extends Phaser.Scene {
 
     if (st.floodActive && !this.floodShown) {
       this.floodShown = true;
-      this.flash('ALARM!', 'Die Wände rücken zu – ab in die Mitte!');
+      // Text-Diät: Pfeile von den Wänden zur Mitte zeigen, wohin – der Sprecher sagt den Rest
+      this.flash('ALARM!', '🧱 → Mitte!');
+      this.centerArrows();
       sfx('whistle', { vol: 0.8, pitch: 0.7 });
       sfx('boom', { vol: 0.9, pitch: 0.5, delay: 0.25 });
-      say('Alarm! Die Wände rücken zu!');
+      say('Alarm! Die Wände rücken zu! Ab in die Mitte!');
       this.juice.shake(2);
     }
     this.drawHud(st);
@@ -511,7 +514,7 @@ export class ArenaScene extends Phaser.Scene {
       focus: () => (fig ? { x: this.px(fig.x), y: this.py(fig.y) - 4 } : null),
       title: by ? 'WEGGESPRENGT!' : ko.press ? 'ZERQUETSCHT!' : 'EIGENE BOMBE!',
       color: '#ff9a4a',
-      sub: (by ? `${by} sprengt ${victim} weg` : ko.press ? `Die Presse erwischt ${victim}` : `${victim} sprengt sich selbst weg`) + (winner ? ` – ${winner} gewinnt!` : ''),
+      sub: (by ? `💣 ${by} → ${victim}` : ko.press ? `🧱 → ${victim}` : `💣 ${victim} → ${victim}`) + (winner ? ` · 🏆 ${winner}` : ''),
       say: by ? `Der letzte Knall: ${spokenName(by)} sprengt ${spokenName(victim)} weg!` : ko.press ? `Die Presse erwischt ${spokenName(victim)}!` : `Autsch! ${spokenName(victim)} sprengt sich selbst weg!`,
       score: (last ? 58 : 46) + (by ? 0 : 6),
     });
@@ -526,7 +529,7 @@ export class ArenaScene extends Phaser.Scene {
     this.sub.setAlpha(1);
     if (st.sub === 'countdown') {
       this.banner.setText('3');
-      this.sub.setText(`Runde ${st.round} – wer zuerst ${st.winRounds} Runden gewinnt!`);
+      this.sub.setText(`Runde ${st.round} · ${roundGoal(st.winRounds)} gewinnt`);
     } else if (st.sub === 'play') {
       this.flash('LOS!', '');
     } else if (st.sub === 'roundOver' || st.sub === 'over') {
@@ -539,8 +542,25 @@ export class ArenaScene extends Phaser.Scene {
         const wf = st.roundWinner ? this.figs.get(st.roundWinner) : undefined;
         if (wf) this.juice.burst(this.px(wf.x), this.py(wf.y) - 10, 'confetti', 30);
       }
-      this.sub.setText(st.sub === 'over' ? 'Arena vorbei!' : w ? 'Rundensieg – als Letzte(r) übrig!' : 'Unentschieden – diese Runde zählt nicht.');
+      this.sub.setText(st.sub === 'over' ? 'Arena vorbei!' : roundScore(st.roundWinner ? st.players[st.roundWinner]?.wins : null, st.winRounds));
     }
+  }
+
+  /** Wände rücken zu: wippende Pfeile an allen vier Seiten zeigen zur Mitte (ca. 3 s) */
+  private centerArrows() {
+    const aw = this.cols * T;
+    const ah = this.rows * T;
+    const cx = this.ox + aw / 2;
+    const cy = this.oy + ah / 2;
+    const red = '#ff6b5a';
+    const arrows = [
+      hintArrow(this, this.ox + T * 2.2, cy, 'right', red, 1.5),
+      hintArrow(this, this.ox + aw - T * 2.2, cy, 'left', red, 1.5),
+      hintArrow(this, cx, this.oy + T * 2.2, 'down', red, 1.5),
+      hintArrow(this, cx, this.oy + ah - T * 2.2, 'up', red, 1.5),
+    ];
+    for (const a of arrows) a.setDepth(1900);
+    this.tweens.add({ targets: arrows, alpha: 0, delay: 2600, duration: 400, onComplete: () => arrows.forEach((a) => a.destroy()) });
   }
 
   private flash(text: string, sub: string) {

@@ -193,10 +193,10 @@ export class FangenGame implements MiniGame {
         ),
         subtitle:
           caughtCount === this.history.length
-            ? 'Kein Phantom ist entkommen!'
+            ? '🚔 Kein Phantom ist entkommen!'
             : caughtCount === 0
-              ? 'Die Phantome waren zu schnell für euch!'
-              : `${caughtCount} von ${this.history.length} Flüchtlingen geschnappt.`,
+              ? '👻 Die Phantome waren zu schnell!'
+              : `🚔 ${caughtCount} von ${this.history.length} Phantomen geschnappt`,
       }),
     );
   }

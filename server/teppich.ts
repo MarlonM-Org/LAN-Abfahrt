@@ -164,15 +164,18 @@ export class TeppichGame extends BalanceTurnGame<TepState> {
     this.ctx.onChange();
     this.timers.later(1500, () => {
       const score = (id: string) => -(s.runs[id]?.score ?? 999);
+      const groups = groupByScore(this.ids, score);
+      const top = groups[0]?.length === 1 ? s.runs[groups[0][0]] : undefined;
       this.ctx.finish({
-        groups: groupByScore(this.ids, score),
+        groups,
         details: Object.fromEntries(
           this.ids.map((id) => {
+            // ⏱ Zeit (Juwelen ziehen ab) · 💎 Juwelen · ❌ nicht im Ziel
             const r = s.runs[id];
-            return [id, !r || r.dns ? 'nicht geflogen' : `${r.score.toFixed(2)} s · ${r.gems} 💎${r.finished ? '' : ' · nicht im Ziel'}`];
+            return [id, !r || r.dns ? '–' : `⏱ ${r.score.toFixed(2)} s · 💎${r.gems}${r.finished ? '' : ' · ❌'}`];
           }),
         ),
-        subtitle: 'Wer die Juwelen holt und die Geier meidet, landet vorn.',
+        subtitle: top && !top.dns ? `🏆 ${this.ctx.nameOf(groups[0][0])} · ⏱ ${top.score.toFixed(2)} s` : '💎 Juwelen holen, Geier meiden',
       });
     });
   }

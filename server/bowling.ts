@@ -345,10 +345,11 @@ export class BowlingGame implements MiniGame {
         details: Object.fromEntries(
           this.order.map((id) => {
             const n = strikes(id);
-            return [id, `${this.total(id)} Pins${n ? ` · ${n}× Strike` : ''}`];
+            // 🎳 Pins · X = Strike (wie auf der Anzeigetafel)
+            return [id, `🎳 ${this.total(id)}${n ? ` · ${n}× X` : ''}`];
           }),
         ),
-        subtitle: `${this.ctx.nameOf(best)} ist König der Bahn! (${this.frames} Frames)`,
+        subtitle: `🏆 ${this.ctx.nameOf(best)} – König der Bahn · 🎳 ${this.total(best)}`,
       }),
     );
   }
