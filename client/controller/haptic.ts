@@ -76,3 +76,27 @@ export function haptic(kind: HapticKind | number | number[] = 'tap') {
   // ganz kurze Ticks (Stick, Knopf-Wiederholung) nur hörbar, sonst flackert der Rand dauernd
   if (total >= 12) flash(total >= 60);
 }
+
+/** Primär-/Gefahr-Knöpfe außerhalb der Spiele (Styleguide in style.css) – dort fehlte bisher jede Rückmeldung */
+const HAPTIC_OUTSIDE = '.btn-primary, .btn-danger, .drink-btn, .nochmal-btn, .date-btn, .mode-tab, .arcade-tile, .vote-toggle';
+/** VIP-Blätter und „Abbrechen“ liegen über jedem Screen – auch im Spiel */
+const HAPTIC_ALWAYS = '.vm-panel .btn-primary, .vm-panel .btn-danger, .pl-sheet .btn-danger, .abort';
+
+/**
+ * Einmal beim Start: kurzes Antippen-Feedback für Primär-/Gefahr-Knöpfe an einer Stelle statt in jedem Screen
+ * (Spiel-Screens und Spielbrett rufen `haptic()` selbst und stehen deshalb nicht in der Liste).
+ * Dazu ein leerer touchstart-Lauscher: ohne ihn zeigt iOS Safari den gedrückt-Zustand (`:active`) gar nicht.
+ */
+export function initButtonHaptics() {
+  document.addEventListener('touchstart', () => {}, { passive: true });
+  document.addEventListener(
+    'click',
+    (e) => {
+      const b = (e.target as Element | null)?.closest?.('button');
+      if (!b || b.disabled) return;
+      const inGame = document.documentElement.classList.contains('in-game');
+      if (b.matches(HAPTIC_ALWAYS) || (!inGame && b.matches(HAPTIC_OUTSIDE))) haptic('tap');
+    },
+    true,
+  );
+}

@@ -38,7 +38,7 @@ function fillList(list: HTMLElement, players: PlayerPublic[], kickable: (p: Play
     q(row, '.pl-name').innerHTML = `${escapeHtml(p.name)}${p.isVip ? ' <b class="pl-tag">VIP</b>' : ''}${p.id === store.playerId ? ' <b class="pl-tag">du</b>' : ''}`;
     q(row, '.pl-state').textContent = statusText(p);
     if (kickable(p)) {
-      const b = el(`<button class="secondary small pl-kick">✕ entfernen</button>`).firstElementChild as HTMLButtonElement;
+      const b = el(`<button class="btn-danger small pl-kick">✕ entfernen</button>`).firstElementChild as HTMLButtonElement;
       b.addEventListener('click', () => kick(p));
       row.append(b);
     }
@@ -58,7 +58,7 @@ export function lobbyPlayerList() {
     <div class="panel pl-panel">
       <p class="label-left">Spieler</p>
       <div class="pl-list"></div>
-      <button class="secondary small pl-all hidden">Alle anderen entfernen</button>
+      <button class="btn-danger small pl-all hidden">Alle anderen entfernen</button>
     </div>
   `);
   const list = q(root, '.pl-list');
@@ -85,7 +85,7 @@ export function buildKicked(onRejoin: () => void) {
       <h1>Tschüss!</h1>
       <h2>Du wurdest aus der Runde entfernt</h2>
       <p>Der VIP oder der Laptop hat dich rausgenommen. Du kannst jederzeit wieder einsteigen.</p>
-      <button data-act="rejoin">Neu beitreten</button>
+      <button class="btn-primary" data-act="rejoin">Neu beitreten</button>
     </div>
   `);
   q(root, '[data-act=rejoin]').addEventListener('click', onRejoin);
@@ -119,6 +119,10 @@ export function initVipPlayersButton() {
   let key = '';
   btn.addEventListener('click', () => ((open = true), (key = ''), update()));
   q(sheet, '[data-act=close]').addEventListener('click', () => ((open = false), update()));
+  // Tipp neben das Blatt schließt es (wie beim VIP-Menü)
+  sheet.addEventListener('click', (e) => {
+    if (e.target === sheet) ((open = false), update());
+  });
 
   const update = () => {
     const s = store.state;
@@ -137,7 +141,9 @@ export function initVipPlayersButton() {
     const k = listKey(players, vip);
     if (k === key) return;
     key = k;
-    fillList(list, players, (p) => !p.connected && p.id !== store.playerId);
+    // Offline zuerst – um die geht es hier; „Schließen“ bleibt unten angeheftet (style.css)
+    const sorted = [...players].sort((a, b) => Number(a.connected) - Number(b.connected));
+    fillList(list, sorted, (p) => !p.connected && p.id !== store.playerId);
   };
   socket.on('meta', update);
   setInterval(update, 1000);
