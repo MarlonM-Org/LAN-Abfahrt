@@ -52,14 +52,14 @@ export class GolfGame implements MiniGame {
   /** Loch wurde vorzeitig beendet (VIP „Nächstes Loch“) – Handy/TV erklären die Wertung */
   private ended = false;
   private timers = new Timers();
-  /** Party-Modus: nur 5 Bahnen (Pacing auf dem Spielbrett), sonst alle */
+  /** Party-Modus: nur 5 Bahnen (Pacing), Kurzform vom Spielbrett: 3, sonst alle */
   private holeCount: number;
 
   constructor(
     private ids: string[],
     private ctx: MiniCtx,
   ) {
-    this.holeCount = ctx.mode === 'party' ? Math.min(5, GOLF_HOLES.length) : GOLF_HOLES.length;
+    this.holeCount = Math.min(ctx.kurz ? GOLF.KURZ_HOLES : ctx.mode === 'party' ? 5 : GOLF_HOLES.length, GOLF_HOLES.length);
     this.order = shuffle(ids);
     this.order.forEach((id, i) => {
       // Ballfarbe = Spielerfarbe des Abends

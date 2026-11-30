@@ -4,6 +4,7 @@ import { type Screen, LS, app, el, kartViewPref, me, message, socket, store, toa
 import { startTimeSync } from '../timesync';
 import { knownKind, watchServerVersion } from '../version';
 import { buildEdit, buildLobby } from './screens/lobby';
+import { buildLobbyWalk, lobbyTab } from './screens/lobbyWalk';
 import { pickBoard } from './screens/board';
 import { pickResults } from './screens/results';
 import { pickFlunky } from './screens/flunky';
@@ -59,6 +60,10 @@ import { pickWolfrunde } from './screens/wolfrunde';
 import { pickWerwars } from './screens/werwars';
 import { pickMaler } from './screens/maler';
 import { pickUboot } from './screens/uboot';
+import { pickAuktion } from './screens/auktion';
+import { pickDrache } from './screens/drache';
+import { pickStirn } from './screens/stirn';
+import { pickGeheimcode } from './screens/geheimcode';
 import { pickEntschaerfer } from './screens/entschaerfer';
 import { pickIntro } from './screens/intro';
 import { WARM_PREFIX, pickWarmup, syncWarmup } from './warmup';
@@ -71,6 +76,9 @@ import { initButtonHaptics } from './haptic';
 import { pickFunk } from './screens/funk';
 import { pickKugel, pickSkisprung, pickTeppich } from './screens/balance';
 import { pickBand } from './screens/band';
+import { onboardingScreen } from './onboarding';
+import { remapSnapshotColors } from '../../shared/farbsicht';
+import { syncPhoneColorMode } from './farbsicht';
 
 initZoomGuard();
 initButtonHaptics();
@@ -180,11 +188,18 @@ let meta: GameMeta | null = null;
 let live: GameLive | null = null;
 socket.on('meta', (m: GameMeta) => {
   meta = m;
+  syncPhoneColorMode(m.colorMode);
   if (live) onState({ ...m, ...live });
 });
 socket.on('state', (l: GameLive) => {
+  remapSnapshotColors(l.mini);
   live = l;
   if (meta) onState({ ...meta, ...l });
+});
+// Farbsicht gewechselt (TV-Modus oder eigene Wahl): Screen in den neuen Farben neu bauen
+window.addEventListener('farbsicht', () => {
+  screenKey = '';
+  render();
 });
 
 function onState(s: GameState) {
@@ -282,7 +297,12 @@ function pickScreen(): Screen {
 
   switch (s.phase) {
     case 'lobby':
-      return [`lobby-${vip}-${s.mode}-${s.mode === 'arcade' && s.arcadeVote ? 'vote' : ''}`, () => buildLobby(vip, () => ((store.editing = true), render()))];
+      // Erster Beitritt dieses Handys: erst die kurze Handy-Übung (onboarding.ts), sonst das Lobby-Menü
+      const ob = onboardingScreen();
+      if (ob) return ob;
+      // Arcade: Reiter „🕹️ Laufen“ – eigene Figur in der Halle am TV (vor einem Automaten stehen = Stimme)
+      if (lobbyTab(vip) === 'walk') return [`lobby-walk-${vip}`, () => buildLobbyWalk(vip, render)];
+      return [`lobby-${vip}-${s.mode}-${s.mode === 'arcade' && s.arcadeVote ? 'vote' : ''}`, () => buildLobby(vip, () => ((store.editing = true), render()), render)];
     case 'board':
       return s.board ? withPrefix('b', pickBoard(s.board)) : ['wait', message('Warte ...')];
     case 'results':
@@ -442,6 +462,14 @@ function pickMini(m: MiniSnapshot, vip: boolean): Screen {
       return pickMaler(m.state);
     case 'uboot':
       return pickUboot(m.state);
+    case 'auktion':
+      return pickAuktion(m.state, vip);
+    case 'drache':
+      return pickDrache(m.state);
+    case 'stirn':
+      return pickStirn(m.state, vip);
+    case 'geheimcode':
+      return pickGeheimcode(m.state);
     case 'entschaerfer':
       return pickEntschaerfer(m.state);
   }

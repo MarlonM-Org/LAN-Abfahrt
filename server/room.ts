@@ -23,7 +23,9 @@ import type {
 } from '../shared/types';
 import { sanitizeLook } from '../shared/avatar';
 import { type BotSkill, asBotSkill, freePlayerColor } from '../shared/players';
-import { DEFAULT_NHIE, DEFAULT_QUESTIONS, DRINK_KINDS, MINI_INFO, PARTY_ROUND_OPTIONS, groupPlaces, isWarmupKind, placeCoins, teamLabel } from '../shared/games';
+import { COLOR_MODES, COLOR_MODE_INFO, type ColorMode, asColorMode } from '../shared/farbsicht';
+import { ladeFarbsicht, speichereFarbsicht } from './farbsicht';
+import { DEFAULT_NHIE, DEFAULT_QUESTIONS, DRINK_KINDS, MINI_INFO, groupPlaces, isWarmupKind, placeCoins, teamLabel } from '../shared/games';
 import { BombGame, NhieGame } from './drinkgames';
 import { BusfahrerGame } from './busfahrer';
 import { KingsCupGame } from './kingscup';
@@ -56,6 +58,7 @@ import { BandGame } from './band';
 import { WrapGame } from './wrap';
 import { StarsGame } from './stars';
 import { Board, type PartySave, partyResumeInfo, resumeSave } from './board';
+import { type PartySettings, parsePartySettings } from './partyplan';
 import { FlunkyGame } from './flunky';
 import { GeistGame } from './geist';
 import { SumoGame } from './sumo';
@@ -65,6 +68,8 @@ import { DartsGame } from './darts';
 import { AutoballGame } from './autoball';
 import { KopfballGame } from './kopfball';
 import { UbootGame } from './uboot';
+import { AuktionGame } from './auktion';
+import { DracheGame } from './drache';
 import { type MiniCtx, type MiniGame, type MiniResult, PRACTICE_OUT_MS, asRecord, splitTeams } from './minigame';
 import { MurderGame } from './murder';
 import { QuestionStore } from './questions';
@@ -85,13 +90,15 @@ import { TouristGame } from './tourist';
 import { WerwolfGame } from './werwolf';
 import { WolfrundeGame } from './wolfrunde';
 import { reviewedKinds } from './reviewed';
+import { LobbyHall } from './lobbyHall';
+import { LOBBY } from '../shared/lobby';
 import { SpruecheGame } from './sprueche';
 import { PixelGame } from './pixel';
 import { WpistoleGame } from './wpistole';
 import { AngelnGame } from './angeln';
 import { SektGame } from './sekt';
 import { KofferGame } from './koffer';
-import { WackelGame } from './wackel';
+import { type WackelChoice, WackelGame } from './wackel';
 import { SuessGame } from './suess';
 import { UmzugGame } from './umzug';
 import { FunkGame } from './funk';
@@ -102,6 +109,8 @@ import { liederTon } from './liederton';
 import { MaexGame } from './maexchen';
 import { WerwarsGame } from './werwars';
 import { MalerGame } from './maler';
+import { StirnGame } from './stirn';
+import { GeheimcodeGame } from './geheimcode';
 import { EntschaerferGame } from './entschaerfer';
 import { KickList, OFFLINE_REMOVE_MS } from './players';
 import { EmoteFeed } from './spectator';
@@ -171,7 +180,7 @@ function practiceOut(snap: MiniSnapshot, humans: string[]): boolean {
   });
 }
 
-export type HostCommand = 'abort' | 'continue' | 'removeBots' | 'again' | 'menu' | 'resetSession' | 'board' | 'skip';
+export type HostCommand = 'abort' | 'continue' | 'removeBots' | 'again' | 'menu' | 'resetSession' | 'board' | 'skip' | 'colorMode';
 
 interface Player extends PlayerPublic {
   socketId: string | null;
@@ -189,7 +198,7 @@ interface Player extends PlayerPublic {
  * Start-Optionen eines Minispiels: Kart-Strecke („Nochmal“ fährt die nächste), feste Teams vom Spielbrett,
  * Teams der Aufwärmrunde (gelten auch fürs echte Spiel)
  */
-type MiniOpts = { track?: number; teams?: MiniTeams | null; warmTeams?: MiniTeams | null };
+type MiniOpts = { track?: number; teams?: MiniTeams | null; warmTeams?: MiniTeams | null; kurz?: boolean };
 
 /** Ein einziger Raum pro Server – das reicht für den Abend mit der Freundesgruppe. */
 export class Room {
@@ -224,6 +233,8 @@ export class Room {
   private bots: Bot[] = [];
   /** Stärke der Lobby-Bots (VIP schaltet um) */
   private botSkill: BotSkill = 'normal';
+  /** Farbsicht-Modus des TVs (VIP/Laptop) – nur Anzeige, gespeichert in data/farbsicht.json */
+  private colorMode: ColorMode = ladeFarbsicht();
   /** Ewige Tabelle (data/arcade.json) */
   private leaderboard = new Leaderboard();
   /** Bestleistungen der Board-Spiele (Weite, Zeiten) über alle Abende */
@@ -274,6 +285,8 @@ export class Room {
   private skipSince = 0;
   /** Online-Adresse (Cloudflare-Tunnel), sobald bekannt – Handys bieten sie in der Lobby zum Teilen an */
   private onlineUrl: string | null = null;
+  /** Lobby-Halle: Spiele auf den Automaten, Rampenlicht und (Arcade) die frei laufenden Figuren – Stimme = davorstehen */
+  private hall = new LobbyHall({ reviewed: () => reviewedKinds() });
 
   constructor(
     private io: Server,
@@ -282,6 +295,7 @@ export class Room {
   ) {
     setInterval(() => this.tick(), 1000).unref();
     setInterval(() => this.releaseStaleHolds(), 100).unref();
+    setInterval(() => this.lobbyTick(), LOBBY.TICK_MS).unref();
   }
 
   /** Tunnel steht (bzw. ist weg) → per `meta` an alle */
@@ -407,8 +421,7 @@ export class Room {
         // Gespeicherten Brettstand (data/party.json) fortsetzen – Spieler werden über ID bzw. Namen wiedererkannt
         const from = req.resume === true ? resumeSave(ids.map((id) => ({ id, name: this.nameOf(id) }))) : undefined;
         if (from === null) return socket.emit('toast', 'Keine passende gespeicherte Party gefunden.');
-        const rounds = PARTY_ROUND_OPTIONS.includes(Number(req.rounds)) ? Number(req.rounds) : 5;
-        this.startParty(ids, rounds, req.longGames === true, from ?? undefined);
+        this.startParty(ids, parsePartySettings(req), from ?? undefined);
       } else if (req.mode === 'turnier') {
         const err = this.startTurnier(req);
         if (err) socket.emit('toast', err);
@@ -427,6 +440,7 @@ export class Room {
     socket.on('vip:arcadeVote', (on: unknown) => {
       if (!isVip() || this.phase !== 'lobby') return;
       this.arcadeVotes = on ? (this.arcadeVotes ?? new Map()) : null;
+      if (!on) this.hall.forgetVotes();
       this.changed();
     });
 
@@ -436,8 +450,27 @@ export class Room {
       const kind = typeof raw === 'string' && MINI_KINDS.includes(raw as MiniKind) ? (raw as MiniKind) : null;
       if (!kind || this.arcadeVotes.get(playerId) === kind) this.arcadeVotes.delete(playerId);
       else if (!fitsPlayers(kind, this.connectedIds().length)) return socket.emit('toast', this.fitError(kind) ?? 'Passt gerade nicht.');
-      else this.arcadeVotes.set(playerId, kind);
+      else {
+        this.arcadeVotes.set(playerId, kind);
+        // Ein Automat schaltet auf das gewünschte Spiel (Rampenlicht mit Titel)
+        this.hall.feature(kind, Date.now());
+      }
+      // Liste hat Vorrang vor dem Automaten, vor dem man gerade steht
+      this.hall.noteListVote(playerId);
       this.changed();
+    });
+
+    // Lobby-Halle (Arcade): eigene Figur mit dem Stick laufen lassen, hüpfen, Automaten umschalten (🪙)
+    socket.on('lobby:move', (raw: unknown) => {
+      if (!playerId || !this.walkActive()) return;
+      const m = asRecord(raw);
+      this.hall.input(playerId, m.x, m.y, Date.now());
+    });
+    socket.on('lobby:hop', () => {
+      if (playerId && this.walkActive() && this.hall.hop(playerId, Date.now())) this.changed();
+    });
+    socket.on('lobby:switch', () => {
+      if (playerId && this.walkActive() && this.hall.switchCab(playerId, Date.now())) this.changed();
     });
 
     // Regelkarte: „Bereit!“ vom Handy (Bots sofort)
@@ -481,6 +514,12 @@ export class Room {
       this.changed();
     });
 
+    // Farbsicht-Modus des TVs (gilt für alle, Handys folgen, wenn sie nichts Eigenes gewählt haben) – jederzeit
+    socket.on('vip:colorMode', (v: unknown) => {
+      if (!isVip()) return;
+      this.setColorMode(asColorMode(v));
+    });
+
     // Ewige Tabelle (alle Abende) löschen
     socket.on('vip:resetLeaderboard', () => {
       if (!isVip() || this.phase !== 'lobby') return;
@@ -511,6 +550,7 @@ export class Room {
       if (isVip() && this.phase === 'lobby' && (mode === 'party' || mode === 'date' || mode === 'drink' || mode === 'arcade' || mode === 'turnier')) {
         this.mode = mode;
         this.arcadeVotes?.clear();
+        this.hall.forgetVotes();
         this.changed();
       }
     });
@@ -525,7 +565,12 @@ export class Room {
     });
 
     socket.on('vip:mini', (action: string) => {
-      if (isVip() && this.phase === 'mini') this.mini?.vipAction?.(String(action));
+      if (isVip()) this.vipMini(String(action));
+    });
+
+    // Laptop: dieselben VIP-Aktionen fürs laufende Spiel bzw. die Aufwärmrunde (z. B. Wackel-Bühnenwahl per Zahlentaste)
+    socket.on('host:vip', (action: unknown) => {
+      if (local) this.vipMini(String(action ?? ''));
     });
 
     // VIP-Menü am Handy: Zug/Phase überspringen (gleiche Logik wie Taste S am Laptop)
@@ -557,6 +602,10 @@ export class Room {
     socket.on('board:duel', (msg: { seq: number; pick?: unknown }) => {
       if (playerId && this.phase === 'board') this.board?.duelPick(playerId, Number(asRecord(msg).seq), asRecord(msg).pick);
     });
+    // Spiele-Roulette: Stimme für einen der Vorschläge
+    socket.on('board:vote', (msg: { seq: number; idx?: unknown }) => {
+      if (playerId && this.phase === 'board') this.board?.vote(playerId, Number(asRecord(msg).seq), asRecord(msg).idx);
+    });
 
     // Eingaben ans laufende Minispiel – in der Aufwärmrunde (Phase `intro`) ans Übungsspiel, dort ohne Wetten
     socket.on('mini:input', (msg: { action: string; payload?: unknown }) => {
@@ -574,6 +623,17 @@ export class Room {
       if (!playerId || this.phase !== 'results') return;
       this.syncStage();
       if (this.stage.pose(playerId, asRecord(msg).down === true)) this.changed();
+    });
+
+    // Handy-Übung für neue Gäste (client/controller/onboarding.ts): nur in der Lobby, nur Menschen – der TV zeigt „🎓 übt noch“.
+    // Der Spielstart wartet nicht darauf; verlässt der Raum die Lobby oder geht das Handy weg, ist das Flag weg.
+    socket.on('player:onboarding', (on: unknown) => {
+      const p = me();
+      if (!p || p.isBot || p.removed) return;
+      const want = on === true && this.phase === 'lobby' && p.connected;
+      if (!!p.onboarding === want) return;
+      p.onboarding = want;
+      this.changed();
     });
 
     // Zuschauer-Emotes: generisch für alle Spiele (das Minispiel merkt davon nichts). Keine Abklingzeit, nur ein stiller
@@ -611,6 +671,7 @@ export class Room {
       p.connected = false;
       p.socketId = null;
       p.disconnectedAt = Date.now();
+      p.onboarding = false;
       // Handy weg, während es auf HOCKE lag → Figur steht wieder auf
       this.stage.release(playerId);
       if (this.phase === 'lobby') {
@@ -633,12 +694,13 @@ export class Room {
 
   // ---------------------------------------------------------------- Ablauf
 
-  private startParty(ids: string[], rounds: number, longGames = false, from?: PartySave) {
+  private startParty(ids: string[], settings: PartySettings, from?: PartySave) {
     this.session.endSeries();
     this.board?.dispose();
-    this.board = new Board(ids, rounds, {
+    this.board = new Board(ids, settings, {
       onChange: () => this.changed(),
-      startMini: (kind, teams) => this.startMini(kind, teams ? { teams } : undefined),
+      // Brett-Teams (Feldfarbe) und Kurzform (`ctx.kurz`) gehen an Aufwärmrunde und echtes Spiel
+      startMini: (kind, teams, kurz) => this.startMini(kind, teams || kurz ? { ...(teams ? { teams } : {}), ...(kurz ? { kurz } : {}) } : undefined),
       isConnected: (id) => this.inPlay(id),
       nameOf: (id) => this.nameOf(id),
       connectedCount: () => this.gameIds().length,
@@ -651,7 +713,9 @@ export class Room {
         this.phase = 'results';
         this.changed();
       },
-    }, longGames, from);
+      // Pool „Getestete“: Spiele mit Feedback (docs/status.json)
+      reviewed: () => reviewedKinds(),
+    }, from);
     this.results = null;
     this.phase = 'board';
     this.changed();
@@ -755,6 +819,39 @@ export class Room {
     return top[Math.floor(Math.random() * top.length)];
   }
 
+  // ---------------------------------------------------------------- Lobby-Halle (frei laufende Figuren)
+
+  /** Laufen gibt es in der Arcade-Auswahl am TV: Lobby, Arcade-Modus, kein Leaderboard groß auf dem TV */
+  private walkActive(): boolean {
+    return this.phase === 'lobby' && this.mode === 'arcade' && !this.showBoard;
+  }
+
+  /** Lobby lief im letzten Takt (sonst: Figuren beim Verlassen einmal zurücksetzen) */
+  private hallLive = false;
+
+  /**
+   * Lobby-Takt (`LOBBY.TICK_MS`): Spielerliste abgleichen, Rampenlicht weiterschieben, Figuren bewegen und
+   * Stimmen vom Davorstehen übernehmen. Sendet nur, wenn sich etwas geändert hat – steht alles, bleibt es still.
+   */
+  private lobbyTick() {
+    if (this.phase !== 'lobby') {
+      if (this.hallLive) this.hall.reset(this.arcadeVotes);
+      this.hallLive = false;
+      return;
+    }
+    this.hallLive = true;
+    const now = Date.now();
+    const players = [...this.players.values()].filter((p) => !p.removed).map((p) => ({ id: p.id, connected: p.connected }));
+    let dirty = this.hall.sync(players, now);
+    dirty = this.hall.rotate(now) || dirty;
+    if (this.walkActive()) {
+      dirty = this.hall.step(now) || dirty;
+      const n = this.connectedIds().length;
+      dirty = this.hall.applyVotes(this.arcadeVotes, (k) => fitsPlayers(k, n)) || dirty;
+    }
+    if (dirty) this.changed();
+  }
+
   /** Stimmen nur von Spielern, die gerade da sind */
   private currentVotes(): Map<string, MiniKind> {
     const out = new Map<string, MiniKind>();
@@ -786,6 +883,14 @@ export class Room {
   private introSeen = new Set<MiniKind>();
   /** Smash-Arena: gewählte Figur pro Spieler (Aufwärmrunde → echtes Spiel → „Nochmal“, gilt den ganzen Abend) */
   private smashPicks = new Map<string, SmashCharId>();
+  /** Wackel-Prügelei: Bühnenwahl (VIP/Laptop in der Aufwärmrunde; gilt den Abend über, `mix` = alle im Wechsel) */
+  private wackelChoice: WackelChoice = { stage: 'mix' };
+
+  /** VIP-Aktion (Handy-VIP oder Laptop) ans laufende Minispiel – in der Aufwärmrunde ans Übungsspiel (z. B. Bühnenwahl) */
+  private vipMini(action: string) {
+    if (this.phase === 'mini') this.mini?.vipAction?.(action);
+    else if (this.phase === 'intro') this.intro?.game?.vipAction?.(action);
+  }
 
   /**
    * Minispiel starten – vorher die Regelkarte (Ziel, Steuerung, „Bereit!“) bzw. bei Echtzeit-Spielen
@@ -969,6 +1074,7 @@ export class Room {
       board: !!this.board,
       teams: opts?.teams ?? null,
       warmTeams: opts?.warmTeams ?? null,
+      ...(opts?.kurz ? { kurz: true } : {}),
       ...(practice ? { practice: true } : {}),
       log: practice ? () => undefined : (type, data) => this.fx.push(type, data, kind),
       record: (k: BalanceKind, id, value, detail) => {
@@ -1063,7 +1169,7 @@ export class Room {
       case 'spion':
         return new SpionGame(ids, ctx);
       case 'wackel':
-        return new WackelGame(ids, ctx);
+        return new WackelGame(ids, ctx, this.wackelChoice);
       case 'skisprung':
         return new SkisprungGame(ids, ctx);
       case 'teppich':
@@ -1129,6 +1235,14 @@ export class Room {
         return new MalerGame(ids, ctx);
       case 'uboot':
         return new UbootGame(ids, ctx);
+      case 'auktion':
+        return new AuktionGame(ids, ctx);
+      case 'drache':
+        return new DracheGame(ids, ctx);
+      case 'stirn':
+        return new StirnGame(ids, ctx);
+      case 'geheimcode':
+        return new GeheimcodeGame(ids, ctx);
       case 'entschaerfer':
         return new EntschaerferGame(ids, ctx);
     }
@@ -1274,6 +1388,8 @@ export class Room {
     this.singleActive = false;
     this.arcadeActive = false;
     this.results = null;
+    // Wer vor dem Spiel noch übte, wurde vom Spielstart mitgenommen – kein altes „übt noch“ in der neuen Lobby
+    if (this.phase !== 'lobby') for (const p of this.players.values()) p.onboarding = false;
     this.phase = 'lobby';
     // Entfernte Spieler und Bots endgültig raus; Offline-Menschen bleiben (grau), bis ihre Frist abläuft
     for (const [id, p] of this.players) if (p.removed || (!p.connected && (p.isBot || this.lobbyExpired(p)))) this.players.delete(id);
@@ -1338,6 +1454,11 @@ export class Room {
       this.showBoard = !this.showBoard;
       this.changed();
       return { ok: true, msg: this.showBoard ? 'Leaderboard des Abends' : 'Lobby' };
+    }
+    if (cmd === 'colorMode') {
+      const next = COLOR_MODES[(COLOR_MODES.indexOf(this.colorMode) + 1) % COLOR_MODES.length];
+      this.setColorMode(next);
+      return { ok: true, msg: `Farbsicht: ${COLOR_MODE_INFO[next].label}` };
     }
     if (cmd === 'removeBots') {
       if (this.phase !== 'lobby') return { ok: false, msg: 'Bots nur in der Lobby entfernen (erst abbrechen).' };
@@ -1873,12 +1994,19 @@ export class Room {
     return [...this.players.values()].map(({ id, name, look, connected, removed, isBot }) => ({ id, name, look, connected, removed, isBot }));
   }
 
+  private setColorMode(mode: ColorMode) {
+    if (mode === this.colorMode) return;
+    this.colorMode = mode;
+    speichereFarbsicht(mode);
+    this.changed();
+  }
+
   /** Selten wechselnde Daten – gehen als `meta` nur bei Änderung raus. */
   private meta(now = Date.now()): GameMeta {
     return {
       players: [...this.players.values()]
         .sort((a, b) => a.joinedAt - b.joinedAt)
-        .map(({ id, name, look, color, connected, isVip, disconnectedAt, removed, isBot }) => ({
+        .map(({ id, name, look, color, connected, isVip, disconnectedAt, removed, isBot, onboarding }) => ({
           id,
           name,
           look,
@@ -1888,12 +2016,14 @@ export class Room {
           ...(!connected && disconnectedAt ? { offlineMs: now - disconnectedAt } : {}),
           ...(removed ? { removed } : {}),
           ...(isBot ? { bot: true } : {}),
+          ...(onboarding && connected && this.phase === 'lobby' ? { onboarding: true } : {}),
         })),
       joinUrl: this.joinUrl,
       onlineUrl: this.onlineUrl,
       customNhieCount: this.nhie.all.length,
       botCount: this.bots.length,
       botSkill: this.botSkill,
+      colorMode: this.colorMode,
       leaderboard: this.leaderboard.list,
       customQuestionCount: this.questions.all.length,
       customPostCount: this.posts.all.length,
@@ -1930,13 +2060,14 @@ export class Room {
       date: this.dateRun?.state ?? null,
       drinkActive: !!this.drinkRun,
       arcadeActive: this.arcadeActive,
-      board: this.board?.state ?? null,
+      board: this.board?.view() ?? null,
       mini: this.liveGame()?.snapshot() ?? null,
       miniSeq: this.miniSeq,
       results: this.results,
       winnerStage: this.syncStage(),
       inGame: this.phase === 'mini' ? this.miniIds : this.phase === 'intro' && this.intro?.game ? this.intro.ids : null,
       arcadeVote: this.arcadeVotes ? { votes: Object.fromEntries(this.currentVotes()) } : null,
+      lobby: this.phase === 'lobby' ? this.hall.snapshot(this.walkActive()) : null,
       skippable: this.skippable(),
       nochmal: this.nochmalState(),
       intro: this.introState(),

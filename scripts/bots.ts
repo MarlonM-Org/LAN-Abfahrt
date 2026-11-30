@@ -4,10 +4,11 @@
  *
  *   npm run bots              → 3 Bots treten bei
  *   npm run bots -- 5         → 5 Bots
- *   npm run bots -- 3 --party → Bot wird VIP und startet direkt eine Party (3 Runden)
- *   npm run bots -- 8 --party --rounds=5 → Party mit 5 Runden
+ *   npm run bots -- 3 --party → Bot wird VIP und startet direkt eine Kurzparty (3 Runden, Zeitbudget 45 min, Spiele-Roulette)
+ *   npm run bots -- 8 --party --rounds=5 → große Party mit 5 Runden (ohne Zeitbudget)
+ *   npm run bots -- 4 --party --pool=action → Minispiel-Pool: alle | action | kopf | favoriten | getestet
  *   npm run bots -- 8 --party --resume   → gespeicherte Party (data/party.json) fortsetzen, z. B. nach Server-Neustart
- *   npm run bots -- 4 --game=murder → Bot startet direkt ein Einzelspiel (z. B. flunky, sprint, descent, wrap, nhie, hilo, bomb, kingscup, kurve, arena, bowling, enten, ttt, verstecken, parcours, kart, fangen, geist, grill, boule, sumo, kopfball, kopfkorb, tourist, sprueche, werwolf, wolfrunde, pixel, bogen, darts, golf, autoball, wpistole, zauber, angeln, koffer, suess, spion, umzug, wackel, werwars …, maexchen, skisprung, teppich, kugel, uboot, entschaerfer)
+ *   npm run bots -- 4 --game=murder → Bot startet direkt ein Einzelspiel (z. B. flunky, sprint, descent, wrap, nhie, hilo, bomb, kingscup, kurve, arena, bowling, enten, ttt, verstecken, parcours, kart, fangen, geist, grill, boule, sumo, kopfball, kopfkorb, tourist, sprueche, werwolf, wolfrunde, pixel, bogen, darts, golf, autoball, wpistole, zauber, angeln, koffer, suess, spion, umzug, wackel, werwars …, maexchen, skisprung, teppich, kugel, uboot, drache, geheimcode, entschaerfer)
  *   npm run bots -- 4 --game=kart --nochmal=2 → danach zweimal „Nochmal“ (Leaderboard des Abends zählt weiter)
  *   npm run bots -- 6 --game=kart --kartview=phone → alle fahren „am Handy“, der TV zeigt die Draufsicht mit Regie-Kamera
  *   npm run bots -- 2 --date        → zwei Bots spielen die komplette Date Night
@@ -27,6 +28,7 @@ const NOCHMAL = Number(args.find((a) => a.startsWith('--nochmal='))?.slice(10) ?
 const DATE = args.includes('--date');
 const ROUNDS = Number(args.find((a) => a.startsWith('--rounds='))?.slice(9) ?? 3);
 const RESUME = args.includes('--resume');
+const POOL = args.find((a) => a.startsWith('--pool='))?.slice(7);
 const DRINK = args.includes('--drink');
 const KART_VIEW = args.includes('--kartview=phone') ? 'phone' : undefined;
 const TURNIER_ARG = args.find((a) => a === '--turnier' || a.startsWith('--turnier='));
@@ -48,6 +50,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
       count: COUNT,
       nochmal: NOCHMAL,
       rounds: ROUNDS,
+      pool: POOL,
       resume: RESUME,
       kartView: KART_VIEW,
       turnier: TURNIER,

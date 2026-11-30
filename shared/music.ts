@@ -224,6 +224,11 @@ export function defaultSongForScene(scene: string): string {
       return 'party';
     // Wer war's?/Montagsmaler: Party-Stil, aber nicht derselbe Loop wie Lobby und Spielbrett
     case 'werwars': case 'maler':
+    // Stirnraten: Spieleabend-Wohnzimmer, Party-Stil
+    case 'stirn':
+      return 'poolparty';
+    // Flohmarkt-Auktion: lockerer Party-Groove auf dem Hinterhof (statt „Vollgas“ als Standard)
+    case 'auktion':
       return 'poolparty';
     case 'story': case 'stars': case 'rhythm':
       return 'romantic';
@@ -231,6 +236,8 @@ export function defaultSongForScene(scene: string): string {
     case 'stillepost':
     // Band: nur bei der Instrument-Wahl – im Song spielt die Szene selbst (Hintergrundmusik geduckt)
     case 'band':
+    // Geheimcode: lange Beratungen am Kartentisch – ruhiger Loop statt „Vollgas“ (Krimi hat schon 7 Szenen)
+    case 'geheimcode':
       return 'strandpromenade';
     case 'sprint': case 'tidy': case 'kurve': case 'koffer': case 'umzug': case 'pixel': case 'schaetz':
       return 'pixel-arcade';

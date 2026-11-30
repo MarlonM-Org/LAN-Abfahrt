@@ -108,6 +108,13 @@ export const igelSuddenMs = (n: number) => (n >= 7 ? IGEL.SUDDEN_MS_BIG : IGEL.S
  */
 export const igelWidth = (n: number) => (n <= 5 ? IGEL.W : Math.min(IGEL.W_MAX, Math.max(IGEL.W, Math.ceil((n * IGEL.W_PER_PLAYER) / 40) * 40)));
 
+/**
+ * Kurzform aufs Spielbrett (`MiniCtx.kurz`): kleinere Insel (¾, mindestens Bildbreite), ein Waschbär pro Spieler,
+ * 60 LP, Hochwasser schon ab 1:30 und spätestens nach 4 min Schluss (dann gewinnen die meisten LP).
+ */
+export const IGEL_KURZ = { W_SCALE: 0.75, HP: 60, SUDDEN_MS: 90_000, HARD_CAP_MS: 4 * 60_000 };
+export const igelKurzWidth = (n: number) => Math.max(IGEL.W, Math.round((igelWidth(n) * IGEL_KURZ.W_SCALE) / 40) * 40);
+
 /** Zuschauer-Sprüche (Action `taunt` mit `{ i }` = Index in diese Liste) */
 export const IGEL_TAUNTS = ['Rache!', 'Feigling!', 'Ups.', 'Für die Bande!', 'Daneben!', 'Volltreffer!'];
 
