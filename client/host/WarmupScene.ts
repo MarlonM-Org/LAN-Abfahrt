@@ -176,7 +176,7 @@ export class WarmupScene extends Phaser.Scene {
     if (fresh.length) sfx('select', { pitch: 1 + Math.min(0.4, it.ready.length * 0.04) });
 
     this.count.setText(`BEREIT ${it.ready.length}/${it.ids.length}`).setColor(waiting.length ? '#fff4d6' : '#9be37b');
-    this.hint.setText(isAtLaptop() ? 'Sofort los: VIP-Handy / Enter' : 'Sofort los: VIP-Handy');
+    this.hint.setText(isAtLaptop() ? 'Sofort: VIP / Enter' : 'Sofort: VIP-Handy');
     fitText(this.hint, 190 - this.barRight / 2, 0.75);
     const x = 6 + this.count.displayWidth + 8;
     let text: string;
@@ -186,6 +186,6 @@ export class WarmupScene extends Phaser.Scene {
       text = `· Warte auf ${names.length > 4 ? `${names.slice(0, 4).join(', ')} +${names.length - 4}` : names.join(', ')}`;
     }
     this.wait.setPosition(x, this.wait.y).setText(text).setColor(waiting.length ? '#ffd25e' : '#9be37b');
-    fitText(this.wait, WORLD.W - 6 - this.hint.displayWidth - 10 - x, 0.75);
+    fitText(this.wait, WORLD.W - 6 - this.barRight - this.hint.displayWidth - 10 - x, 0.75);
   }
 }
