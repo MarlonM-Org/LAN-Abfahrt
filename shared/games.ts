@@ -97,6 +97,8 @@ export const MINI_INFO: Record<MiniKind, MiniInfo> = {
   auktion: { title: 'Flohmarkt-Auktion', icon: '🔨', inspiredBy: 'Kuhhandel', tagline: 'Verdeckt bieten auf Trödel – Schatz oder Fälschung?', minPlayers: 3, maxPlayers: 8, orientation: 'portrait' },
   // Team Gelb gegen Team Blau, 1 gegen 1 bis 6 gegen 6 – Kraft pro Kopf normiert, ungleiche Teams sind fair
   drache: { title: 'Drachenboot', icon: '🐉', tagline: 'Die Trommel gibt den Takt – paddelt alle zugleich!', minPlayers: 2, orientation: 'portrait' },
+  // ab 4: zwei Teams mit je mindestens einem Erklärer neben dem Rater; nur der Rater hält quer (Screen-Übersteuerung)
+  stirn: { title: 'Stirnraten', icon: '🙆', inspiredBy: 'Heads Up', tagline: 'Handy an die Stirn – dein Team erklärt, du rätst!', minPlayers: 4, orientation: 'any' },
 };
 
 /** „🏎️ Kart-Rennen“ – Titel mit Icon für Listen und Ansagen */
@@ -210,6 +212,7 @@ export const MINI_HOWTO: Record<MiniKind, HowTo> = {
   uboot: { goal: 'Unsichtbar unter Wasser: lauschen, orten und per Torpedo versenken!', picto: ['⚓', '📡', '💥'], controls: [{ icon: '🕹️', text: 'Stick: Kurs, schnell = laut' }, { icon: '🎯', text: 'TORPEDO: geradeaus (Stick ±35°)' }, { icon: '📡', text: 'PING: ortet alle, verrät dich' }] },
   auktion: { goal: 'Trödel verdeckt ersteigern – am Ende zählt der echte Wert!', picto: ['🤫', '🔨', '💰'], controls: [{ icon: '🤫', text: 'Geheimer Hinweis am Handy' }, { icon: '🔢', text: 'Gebot eintippen – Höchster zahlt' }, { icon: '🍽️', text: 'Serie: 3 Teile = +45 €' }] },
   drache: { goal: 'Paddelt im Takt der Trommel – alle zugleich, dann fliegt das Boot!', picto: ['🥁', '🚣', '🏁'], controls: [{ icon: '📱', text: 'Handy wie ein Paddel durchziehen', kind: 'tilt' }, { icon: '👆', text: 'Ohne Sensor: im Takt tippen', kind: 'tap' }, { icon: '🥁', text: 'Spurt = schneller, Ruhe = still!', kind: 'info' }] },
+  stirn: { goal: 'Handy an die Stirn, dein Team erklärt – errate so viele wie möglich!', picto: ['🙆', '🗣️', '🏆'], controls: [{ icon: '⬇️', text: 'Nach unten kippen = erraten', kind: 'tilt' }, { icon: '⬆️', text: 'Nach oben kippen = weiter', kind: 'tilt' }, { icon: '🗣️', text: 'Team erklärt, sagt nie das Wort', kind: 'say' }] },
 };
 
 /**
@@ -230,7 +233,7 @@ export const DRINK_KINDS: MiniKind[] = ['wwe', 'nhie', 'hilo', 'bomb', 'kingscup
 export const fitsPlayers = (kind: MiniKind, n: number) => n >= MINI_INFO[kind].minPlayers && n <= (MINI_INFO[kind].maxPlayers ?? Infinity);
 
 /** Minispiele, die im Party-Modus vorkommen */
-export const PARTY_KINDS: MiniKind[] = ['flunky', 'sprint', 'descent', 'wrap', 'sup', 'tidy', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'murder', 'ttt', 'verstecken', 'parcours', 'kart', 'turm', 'igel', 'smash', 'stillepost', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'kopfball', 'kopfkorb', 'tourist', 'sprueche', 'werwolf', 'wolfrunde', 'pixel', 'bogen', 'darts', 'golf', 'autoball', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'maler', 'band', 'uboot', 'auktion', 'drache'];
+export const PARTY_KINDS: MiniKind[] = ['flunky', 'sprint', 'descent', 'wrap', 'sup', 'tidy', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'murder', 'ttt', 'verstecken', 'parcours', 'kart', 'turm', 'igel', 'smash', 'stillepost', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'kopfball', 'kopfkorb', 'tourist', 'sprueche', 'werwolf', 'wolfrunde', 'pixel', 'bogen', 'darts', 'golf', 'autoball', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'maler', 'band', 'uboot', 'auktion', 'drache', 'stirn'];
 /** Versteckte-Rollen-Spiele: eines davon ist das Finale im Party-Modus */
 export const FINALE_KINDS: MiniKind[] = ['murder', 'ttt'];
 /**
@@ -338,6 +341,8 @@ export const MINI_LENGTH: Record<MiniKind, MiniLength> = {
   auktion: 'lang',
   // Countdown 3 s + Rennen meist 60–90 s (spätestens 100 s) + Zieleinlauf und Fotofinish ≈ 10 s
   drache: 'kurz',
+  // je Runde LOS + 3 s + 60 s Raten + 7 s Auflösung ≈ 75 s; jeder rät einmal (2–4 Runden je Team) → 4 Spieler ≈ 5 min, 8 ≈ 10 min
+  stirn: 'lang',
 };
 /** Minispiele der Date Night */
 export const DATE_KINDS: MiniKind[] = ['descent', 'rhythm', 'wrap', 'stars'];
@@ -935,7 +940,7 @@ const SERIES_WORD: Partial<Record<MiniKind, string>> = { kart: 'Rennen', sup: 'R
 export const seriesLabel = (kind: MiniKind, round: number) => `${SERIES_WORD[kind] ?? 'Runde'} ${round}`;
 
 /** Zufallsauswahl im Arcade-Modus (ohne reine Trinkspiele und ohne Date-Night-Kapitel) */
-export const ARCADE_RANDOM: MiniKind[] = ['flunky', 'sprint', 'sup', 'tidy', 'murder', 'wwe', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'ttt', 'verstecken', 'parcours', 'kart', 'turm', 'igel', 'smash', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'bogen', 'darts', 'golf', 'autoball', 'kopfball', 'kopfkorb', 'pixel', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'maler', 'band', 'uboot', 'auktion', 'drache'];
+export const ARCADE_RANDOM: MiniKind[] = ['flunky', 'sprint', 'sup', 'tidy', 'murder', 'wwe', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'ttt', 'verstecken', 'parcours', 'kart', 'turm', 'igel', 'smash', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'bogen', 'darts', 'golf', 'autoball', 'kopfball', 'kopfkorb', 'pixel', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'maler', 'band', 'uboot', 'auktion', 'drache', 'stirn'];
 
 /** Alle Spiele, nach Kategorie sortiert (für das Arcade-Menü) */
 export const ARCADE_GROUPS: { title: string; kinds: MiniKind[] }[] = [
@@ -944,7 +949,7 @@ export const ARCADE_GROUPS: { title: string; kinds: MiniKind[] }[] = [
   { title: 'Gemeinsam', kinds: ['rhythm', 'stars', 'flieger', 'grill', 'umzug', 'band'] },
   { title: 'Geheime Rollen', kinds: ['murder', 'ttt', 'verstecken', 'fangen', 'geist', 'spion', 'tourist', 'werwolf', 'wolfrunde'] },
   { title: 'Balance Board', kinds: ['skisprung', 'teppich', 'kugel'] },
-  { title: 'Partyklassiker', kinds: ['wwe', 'nhie', 'hilo', 'bomb', 'kingscup', 'stillepost', 'sprueche', 'pixel', 'maler', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'auktion'] },
+  { title: 'Partyklassiker', kinds: ['wwe', 'nhie', 'hilo', 'bomb', 'kingscup', 'stillepost', 'sprueche', 'pixel', 'maler', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'auktion', 'stirn'] },
 ];
 
 /**

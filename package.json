@@ -35,7 +35,8 @@
     "test:uboot": "tsx scripts/test-uboot.ts",
     "test:auktion": "tsx scripts/test-auktion.ts",
     "check:texte": "tsx scripts/check-texte.ts",
-    "test:drache": "tsx scripts/test-drache.ts"
+    "test:drache": "tsx scripts/test-drache.ts",
+    "test:stirn": "tsx scripts/test-stirn.ts"
   },
   "dependencies": {
     "@fontsource/press-start-2p": "^5.3.0",

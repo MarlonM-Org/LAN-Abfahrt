@@ -23,6 +23,7 @@ import type { MalerPrivate, MalerState } from './maler';
 import type { UbootPrivate, UbootState } from './uboot';
 import type { AuktionPrivate, AuktionState } from './auktion';
 import type { DracheState } from './drache';
+import type { StirnPrivate, StirnState } from './stirn';
 
 export interface Look {
   skin: number;
@@ -110,7 +111,8 @@ export type MiniKind =
   | 'maler'
   | 'uboot'
   | 'auktion'
-  | 'drache';
+  | 'drache'
+  | 'stirn';
 
 export type GameMode = 'party' | 'date' | 'drink' | 'arcade' | 'turnier';
 
@@ -2341,7 +2343,8 @@ export type MiniSnapshot =
   | { kind: 'maler'; state: MalerState }
   | { kind: 'uboot'; state: UbootState }
   | { kind: 'auktion'; state: AuktionState }
-  | { kind: 'drache'; state: DracheState };
+  | { kind: 'drache'; state: DracheState }
+  | { kind: 'stirn'; state: StirnState };
 
 /**
  * Selten wechselnde Daten (Spielerliste, Leaderboards, Beitritts-Link, Zähler).
@@ -2534,6 +2537,7 @@ export type PrivateState =
   | { kind: 'hilo'; state: import('./busfahrer').BusPrivate }
   | { kind: 'uboot'; state: UbootPrivate }
   | { kind: 'auktion'; state: AuktionPrivate }
+  | { kind: 'stirn'; state: StirnPrivate }
   | { kind: 'board'; state: BoardPrivate }
   | null;
 

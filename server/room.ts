@@ -104,6 +104,7 @@ import { liederTon } from './liederton';
 import { MaexGame } from './maexchen';
 import { WerwarsGame } from './werwars';
 import { MalerGame } from './maler';
+import { StirnGame } from './stirn';
 import { KickList, OFFLINE_REMOVE_MS } from './players';
 import { EmoteFeed } from './spectator';
 import { FxLog } from './fx';
@@ -1134,6 +1135,8 @@ export class Room {
         return new AuktionGame(ids, ctx);
       case 'drache':
         return new DracheGame(ids, ctx);
+      case 'stirn':
+        return new StirnGame(ids, ctx);
     }
   }
 
