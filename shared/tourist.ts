@@ -32,7 +32,6 @@ export const tourRoundMs = (players: number) => Math.max(360000, Math.min(480000
  * und Reise (Flughafen, Hotel, Hütte …); Strand/Meer nur noch vereinzelt.
  */
 export const TOUR_LOCATIONS: { name: string; roles: string[] }[] = [
-  { name: 'Waschsalon', roles: ['Student mit Wäscheberg', 'Rentnerin, die der Trommel zuschaut', 'Besitzer mit Kleingeld-Schürze', 'Jemand, der eine Socke sucht', 'Pärchen beim ersten Date', 'Wartender mit Kreuzworträtsel', 'Waschmaschine im Schleudergang'] },
   { name: 'Ballermann-Bude', roles: ['Schlagersänger', 'Kellner mit Sangria-Eimer', 'Kegelclub-Präsident', 'Türsteher', 'Junggesellin mit Krone', 'Polizistin', 'Strohhalm-Verkäufer'] },
   { name: 'Baumarkt', roles: ['Fachverkäufer in Latzhose', 'Heimwerker-Papa', 'Paar, das Wandfarben aussucht', 'Kunde mit einer Schraube in der Hand', 'Gabelstaplerfahrerin', 'Opa, der alles besser weiß', 'Grill-Vorführer am Eingang'] },
   { name: 'Bürgeramt', roles: ['Sachbearbeiterin', 'Wartender mit Nummer 437', 'Kunde ohne Termin', 'Wachmann am Eingang', 'Mann mit falschem Formular', 'Student, der sich ummeldet', 'Kaputter Nummern-Automat'] },
@@ -67,6 +66,7 @@ export const TOUR_LOCATIONS: { name: string; roles: string[] }[] = [
   { name: 'Strandbar', roles: ['Barkeeper', 'Betrunkener Animateur', 'Möwe', 'Rentnerin mit Sonnenhut', 'DJ mit Ukulele', 'Cocktail-Kellnerin', 'Influencerin mit Selfie-Stick', 'Rettungsschwimmer in der Pause'] },
   { name: 'Supermarkt', roles: ['Kassiererin', 'Regaleinräumer', 'Filialleiterin', 'Kind in der Quengelzone', 'Rentner mit Pfandflaschen', 'Frau an der Käsetheke', 'Probierhäppchen-Jäger', 'Einkaufswagen mit wackligem Rad'] },
   { name: 'Tierarztpraxis', roles: ['Tierärztin', 'Arzthelfer', 'Dackel mit Bauchweh', 'Katze in der Transportbox', 'Nervöses Herrchen', 'Kind mit Hamster', 'Papagei, der flucht'] },
+  { name: 'Waschsalon', roles: ['Student mit Wäscheberg', 'Rentnerin, die der Trommel zuschaut', 'Besitzer mit Kleingeld-Schürze', 'Jemand, der eine Socke sucht', 'Pärchen beim ersten Date', 'Wartender mit Kreuzworträtsel', 'Waschmaschine im Schleudergang'] },
   { name: 'Weinprobe', roles: ['Winzer', 'Sommelière', 'Gast, der nur Saft trinkt', 'Weinkenner mit Monokel', 'Kellnerin', 'Weinbergschnecke', 'Busfahrer der Gruppe'] },
   { name: 'Wellness-Spa', roles: ['Masseur', 'Gast mit Gurkenmaske', 'Saunameister', 'Bademantel-Dieb', 'Yoga-Lehrerin', 'Gestresste Managerin', 'Rezeptionistin'] },
   { name: 'Zahnarztpraxis', roles: ['Zahnärztin', 'Helfer mit Absauger', 'Patient mit dicker Backe', 'Kind, das den Mund nicht aufmacht', 'Angsthase im Wartezimmer', 'Mann, der nie Zahnseide benutzt', 'Zahnfee'] },
