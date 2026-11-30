@@ -1,13 +1,13 @@
 /**
- * Startseite der Werkstatt: „Wo läuft was?“ – jede Szene (Standard, Phasen, Minispiele in
+ * Startseite der Werkstatt: „Wo läuft was?“ – jede Szene (Standard, Phasen, Kategorien, Minispiele in
  * Arcade-Reihenfolge) mit aktivem Song, Anhören, Song wechseln, Kopie anlegen und Bearbeiten.
  * Darunter die eigenen Songs. Zeichnet nur DOM; Laden/Speichern/Navigation macht main.ts.
  */
 import { ARCADE_GROUPS, MINI_INFO } from '../../shared/games';
 import type { MiniKind } from '../../shared/types';
 import {
-  ASSIGN_SCENES, type Assignment, STYLES, type SceneSource, type SongInfo, applyOverride, defaultSongForScene, isActiveOverride, libraryEntries,
-  sceneSource, songLabel, styleName, styleSongIds,
+  ASSIGN_SCENES, type Assignment, CATEGORY_PREFIX, MUSIC_CATEGORIES, STYLES, type SceneSource, type SongInfo, applyOverride, categoryKey, categoryName,
+  defaultSongForScene, isActiveOverride, isCategoryKey, libraryEntries, sceneChoice, sceneSource, songLabel, styleName, styleSongIds,
 } from '../../shared/music';
 
 export interface SceneRow {
@@ -15,9 +15,14 @@ export interface SceneRow {
   name: string;
   icon: string;
   group: string;
+  /** Kategorie-Zeile: die Spiele, die von ihr erben */
+  kinds?: string[];
 }
 
-/** Alle Szenen in Anzeige-Reihenfolge: Standard + Phasen, dann die Minispiele wie in der Arcade */
+/** Bildchen der Kategorien (Zeilen im Abschnitt „Kategorien“) */
+const CATEGORY_ICONS: Record<string, string> = { action: '⚡', zielen: '🎯', gemeinsam: '🤝', rollen: '🕵️', balance: '⚖️', klassiker: '🎉' };
+
+/** Alle Szenen in Anzeige-Reihenfolge: Standard + Phasen, die Kategorien, dann die Minispiele wie in der Arcade */
 export function sceneRows(): SceneRow[] {
   const rows: SceneRow[] = [
     { id: 'standard', name: 'Standard', icon: '⭐', group: 'Allgemein' },
@@ -25,6 +30,7 @@ export function sceneRows(): SceneRow[] {
     { id: 'board', name: 'Spielbrett', icon: '🎲', group: 'Allgemein' },
     { id: 'results', name: 'Ergebnisse', icon: '🏆', group: 'Allgemein' },
     { id: 'story', name: 'Date Night – Geschichte', icon: '💕', group: 'Allgemein' },
+    ...MUSIC_CATEGORIES.map((c) => ({ id: categoryKey(c.id), name: c.name, icon: CATEGORY_ICONS[c.id] ?? '🗂️', group: 'Kategorien', kinds: c.kinds })),
   ];
   const seen = new Set(rows.map((r) => r.id));
   const add = (k: string, group: string) => {
@@ -38,12 +44,15 @@ export function sceneRows(): SceneRow[] {
   return rows;
 }
 
-export const sceneName = (id: string) => sceneRows().find((r) => r.id === id)?.name ?? ASSIGN_SCENES.find((s) => s.id === id)?.name ?? id;
+export const sceneName = (id: string) =>
+  isCategoryKey(id) ? `Kategorie ${categoryName(id.slice(CATEGORY_PREFIX.length))}` : (sceneRows().find((r) => r.id === id)?.name ?? ASSIGN_SCENES.find((s) => s.id === id)?.name ?? id);
+
+/** Echte Szenen (ohne „standard“ und Kategorien) */
+const realScenes = () => sceneRows().filter((r) => r.id !== 'standard' && !isCategoryKey(r.id));
 
 /** Szenen (ohne „standard“), in denen ein Song gerade fest läuft */
 export function scenesPlaying(songId: string, assign: Assignment, songs: SongInfo[]): string[] {
-  return sceneRows()
-    .filter((r) => r.id !== 'standard')
+  return realScenes()
     .filter((r) => {
       const src = sceneSource(r.id, assign, songs);
       return src.kind === 'song' && src.id === songId;
@@ -53,8 +62,7 @@ export function scenesPlaying(songId: string, assign: Assignment, songs: SongInf
 
 /** Szenen (ohne „standard“), in denen ein Song über eine Stil-Zuordnung reihum läuft */
 export function scenesRotating(songId: string, assign: Assignment, songs: SongInfo[]): string[] {
-  return sceneRows()
-    .filter((r) => r.id !== 'standard')
+  return realScenes()
     .filter((r) => {
       const src = sceneSource(r.id, assign, songs);
       return src.kind === 'style' && src.ids.includes(songId);
@@ -129,9 +137,19 @@ export class Overview {
   origin(id: string): { label: string; cls: string } {
     const s = this.info(id);
     if (!s) return { label: '?', cls: '' };
-    if (s.builtin) return { label: 'eingebaut', cls: 'tag-builtin' };
-    if (isActiveOverride(s, this.songs)) return { label: 'eingebaut · angepasst', cls: 'tag-override' };
+    if (s.builtin) return s.paket ? { label: 'aus dem Paket', cls: 'tag-paket' } : { label: 'eingebaut', cls: 'tag-builtin' };
+    if (isActiveOverride(s, this.songs)) return { label: `${this.fromPaket(s.overrides) ? 'Paket' : 'eingebaut'} · angepasst`, cls: 'tag-override' };
     return { label: 'eigen', cls: 'tag-own' };
+  }
+
+  /** Steht dieser eingebaute Song im Musik-Paket (aus der Werkstatt übernommen)? */
+  fromPaket(id: string | undefined) {
+    return !!id && !!this.info(id)?.paket;
+  }
+
+  /** Zuordnungswert als Text: „Titel“, „Stil Party“, „Stille“ */
+  private valueText(v: string) {
+    return v === 'none' ? 'Stille' : v.startsWith('style:') ? `Stil ${styleName(v.slice(6))}` : this.title(v);
   }
 
   private usage(id: string) {
@@ -165,6 +183,20 @@ export class Overview {
     const name = el('div', 'ov-name');
     name.append(el('b', '', row.name));
     if (row.id === 'standard') name.append(el('small', '', 'gilt für alle Szenen ohne eigene Wahl'));
+    if (row.kinds) {
+      r.classList.add('cat');
+      const games = el('small', 'ov-kinds', row.kinds.map((k) => MINI_INFO[k as MiniKind]?.icon ?? '').join(' '));
+      games.title = `Für alle Spiele ohne eigene Wahl: ${row.kinds.map((k) => MINI_INFO[k as MiniKind]?.title ?? k).join(', ')}`;
+      // Wie viele Spiele erben gerade wirklich (die übrigen haben eine eigene Wahl)?
+      const catId = row.id.slice(CATEGORY_PREFIX.length);
+      const n = row.kinds.length;
+      const inherit = row.kinds.filter((k) => {
+        const s = sceneSource(k, this.assign, this.songs);
+        return s.kind !== 'perScene' && s.kat === catId;
+      }).length;
+      const count = src.kind === 'perScene' || inherit === n ? `${n} Spiele` : `${n} Spiele · ${n - inherit} mit eigener Wahl`;
+      name.append(el('small', '', count), games);
+    }
 
     // Was läuft?
     const now = el('div', 'ov-now');
@@ -186,9 +218,12 @@ export class Overview {
     } else if (src.kind === 'none') {
       now.append(el('span', 'ov-song quiet', '🔇 Stille'));
     } else {
-      now.append(el('span', 'ov-song quiet', 'eingebauter Song je Szene'));
+      now.append(el('span', 'ov-song quiet', row.kinds ? 'jedes Spiel sein eigener' : 'eingebauter Song je Szene'));
     }
-    if (src.via === 'standard') now.append(el('span', 'ov-sub', '(von Standard)'));
+    const kat = src.kind !== 'perScene' && src.kat ? categoryName(src.kat) : '';
+    if (src.via === 'kategorie') now.append(el('span', 'ov-sub ov-inherit', `(aus Kategorie ${kat})`));
+    else if (src.via === 'standard') now.append(el('span', 'ov-sub', '(von Standard)'));
+    else if (src.via === 'paket') now.append(el('span', 'ov-sub', kat ? `(aus dem Paket · Kategorie ${kat})` : '(Zuordnung aus dem Paket)'));
 
     // Knöpfe
     const listen = btn('▶', 'ov-play', 'Anhören');
@@ -209,7 +244,7 @@ export class Overview {
       edit.title = `Einen Song aus dem Stil ${name} bearbeiten`;
       copy.addEventListener('click', () => this.pickSong(copy, `Welchen Song aus „${name}“ kopieren?`, 'Die Kopie läuft danach im Stil reihum mit.', src.ids, (id) => this.h.copy(row.id, id)));
       edit.addEventListener('click', () => this.pickSong(edit, `Welchen Song aus „${name}“ bearbeiten?`, 'Eingebaute Songs: Speichern ersetzt das Original überall.', src.ids, (id) => this.h.edit(row.id, id)));
-    } else if (src.kind === 'none' && row.id !== 'standard') {
+    } else if (src.kind === 'none' && row.id !== 'standard' && !row.kinds) {
       // Stille: eine Kopie des eingebauten Songs der Szene wird nach dem Speichern hier zugeordnet
       copy.title = `Kopie von „${this.title(applyOverride(defaultSongForScene(row.id), this.songs))}“ (eingebauter Song der Szene) anlegen – läuft nach dem Speichern hier statt Stille`;
       copy.addEventListener('click', () => this.h.copy(row.id));
@@ -268,8 +303,15 @@ export class Overview {
     head.disabled = true;
     head.selected = true;
     sel.append(head);
-    if (scene === 'standard') opt(sel, '', 'Eingebaute Songs je Szene');
-    else if (this.assign.standard) opt(sel, '', `Wie Standard`);
+    // Was ohne eigenen Eintrag gilt: Kategorie, Standard, Zuordnung aus dem Musik-Paket oder der eingebaute Song
+    const rest = { ...this.assign };
+    delete rest[scene];
+    const fb = sceneChoice(scene, rest);
+    if (isCategoryKey(scene)) opt(sel, '', fb.via === 'paket' ? `Aus dem Paket: ${this.valueText(fb.raw)}` : 'Jedes Spiel sein eigener');
+    else if (fb.via === 'kategorie') opt(sel, '', `Wie Kategorie ${categoryName(fb.kat ?? '')}`);
+    else if (fb.via === 'standard') opt(sel, '', 'Wie Standard');
+    else if (fb.via === 'paket') opt(sel, '', `Aus dem Paket: ${this.valueText(fb.raw)}`);
+    else if (scene === 'standard') opt(sel, '', 'Eingebaute Songs je Szene');
     else opt(sel, '', `Eingebaut: ${this.title(defaultSongForScene(scene))}`);
     const gB = el('optgroup') as HTMLOptGroupElement;
     gB.label = 'Eingebaute Songs';
@@ -308,7 +350,8 @@ export class Overview {
       r.dataset.song = s.id;
       const name = el('div', 'ov-name');
       name.append(el('b', '', s.title));
-      if (s.overrides) name.append(el('span', 'tag tag-override', 'ersetzt das eingebaute Original'));
+      const pk = this.fromPaket(s.overrides);
+      if (s.overrides) name.append(el('span', 'tag tag-override', pk ? 'ersetzt die Fassung aus dem Paket' : 'ersetzt das eingebaute Original'));
       name.append(el('small', '', `${styleName(s.style)} · ${s.bpm} BPM · ${s.bars} Takte${s.author ? ` · von ${s.author}` : ''}`));
       const now = el('div', 'ov-now');
       now.append(el('span', 'ov-sub', whereText(s.id, this.assign, this.songs) || 'läuft gerade nirgends'));
@@ -316,7 +359,7 @@ export class Overview {
       listen.addEventListener('click', () => this.h.listenSong(s.id, listen));
       const edit = btn('Bearbeiten', 'primary');
       edit.addEventListener('click', () => this.h.editSong(s.id));
-      const del = s.overrides ? btn('↺ Original', '', 'Original wiederherstellen') : btn('Löschen', 'danger');
+      const del = s.overrides ? btn(pk ? '↺ Paket-Fassung' : '↺ Original', '', pk ? 'Deine Änderungen verwerfen – wieder die Fassung aus dem Paket' : 'Original wiederherstellen') : btn('Löschen', 'danger');
       del.addEventListener('click', () => (s.overrides ? this.h.restore(s.id) : this.h.deleteSong(s.id)));
       const acts = el('div', 'ov-acts');
       acts.append(listen, edit, del);

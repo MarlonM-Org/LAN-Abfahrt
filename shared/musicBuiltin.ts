@@ -6,9 +6,15 @@
  * wie der alte Sequencer sie gespielt hat (Bass, leises Arpeggio, Melodie, Schlagzeug).
  * Dazu kommen neue Beispiel-Loops in weiteren Stilen, direkt in v2 (freie Tonhöhen), und die
  * längeren Themen-Songs für die Minispiele (`musicThemen.ts`).
+ *
+ * Eingebaut ist außerdem das **Musik-Paket** (`musicPaket.ts`, erzeugt von `npm run musik:paket`):
+ * Songs aus der Werkstatt, die ins Spiel übernommen wurden. Ein Paket-Song mit der ID eines Songs
+ * aus dem Code ersetzt dieses Original (gleiche ID, gleicher Platz), alle anderen kommen hinten dazu
+ * (`buildLibrary`). Lokale Fassungen in `data/music/` ordnet `sortLocal` dagegen ein.
  */
-import { type Song, type SongInfo, type StyleId, type Wave, emptySong, songInfo } from './music';
+import { type Song, type SongInfo, type StyleId, type Wave, emptySong, songInfo, validateSong } from './music';
 import { hits, seq } from './musicCompose';
+import { PAKET_SONGS } from './musicPaket';
 import { THEME_SONGS } from './musicThemen';
 
 export { midiOf } from './musicCompose';
@@ -225,12 +231,122 @@ const NEW_SONGS: Song[] = [
   }),
 ];
 
-export const BUILTIN_SONGS: Song[] = [
+/** Die Songs aus dem Code (ohne Musik-Paket) */
+export const BASE_SONGS: Song[] = [
   ...Object.entries(LEGACY).map(([id, l]) => fromLegacy(id, l.title, l.style, l.key, l.track)),
   ...NEW_SONGS,
   ...THEME_SONGS,
 ];
+/** Song aus dem Code – unabhängig vom Musik-Paket (z. B. für die Garagen-Band, deren Spuren auf diese Songs abgestimmt sind) */
+export const baseSong = (id: string) => BASE_SONGS.find((s) => s.id === id);
 
-export const BUILTIN_IDS = new Set(BUILTIN_SONGS.map((s) => s.id));
-export const builtinSong = (id: string) => BUILTIN_SONGS.find((s) => s.id === id);
-export const BUILTIN_INFOS: SongInfo[] = BUILTIN_SONGS.map((s) => songInfo(s, true));
+// ------------------------------------------------------------------ Bibliothek = Code + Musik-Paket
+
+/** Alle eingebauten Songs: Code-Songs, im Paket ersetzte Originale an ihrem Platz, neue Paket-Songs dahinter */
+export interface MusicLibrary {
+  songs: Song[];
+  ids: Set<string>;
+  infos: SongInfo[];
+  /** IDs aus dem Code (auch wenn das Paket sie ersetzt) */
+  base: Set<string>;
+  /** Songs aus dem Paket (neue und ersetzte Originale) nach ID */
+  paket: Map<string, Song>;
+  song(id: string): Song | undefined;
+}
+
+/** Titel ohne den Anzeige-Zusatz „(angepasst)“ der Werkstatt */
+export const paketTitle = (title: string) => title.replace(/\s*\(angepasst\)\s*$/i, '').trim() || title.trim();
+
+/**
+ * Song so, wie er als eingebauter Song im Paket steht: Eine Überschreibung (`overrides: X`, X eingebaut)
+ * wird zu X selbst (ID von X, Titel ohne „(angepasst)“), alles andere behält seine ID. Ohne `overrides`.
+ */
+export function paketForm(s: Song, builtinIds: Set<string>): Song {
+  const target = s.overrides && s.overrides !== s.id && builtinIds.has(s.overrides) ? s.overrides : s.id;
+  const out: Song = { ...s, id: target, title: target === s.id ? s.title : paketTitle(s.title) };
+  delete out.overrides;
+  return out;
+}
+
+/** Inhalt eines Songs als Vergleichsschlüssel – ohne `id`, `overrides` und `updated` (feste Feld-Reihenfolge) */
+export function songKey(s: Song): string {
+  const ch = (c: Song['lead']) => ({ wave: c.wave, volume: c.volume, env: c.env, notes: c.notes.map((n) => [n.step, n.midi, n.len]) });
+  return JSON.stringify({
+    title: s.title, author: s.author, style: s.style, bpm: s.bpm, swing: s.swing, bars: s.bars, key: [s.key.root, s.key.minor],
+    lead: ch(s.lead), bass: ch(s.bass), harmony: ch(s.harmony),
+    drums: { volume: s.drums.volume, kick: s.drums.kick, snare: s.drums.snare, hat: s.drums.hat },
+  });
+}
+
+/** Bibliothek aus Code-Songs und Paket bauen (Paket-Songs dürfen auch noch `overrides` tragen) */
+export function buildLibrary(base: Song[], paket: Song[]): MusicLibrary {
+  const baseIds = new Set(base.map((s) => s.id));
+  const pk = new Map<string, Song>();
+  for (const raw of paket) {
+    const v = validateSong(raw);
+    if (!v.ok) continue; // kaputter Eintrag (von Hand bearbeitet?) – test:music meldet ihn
+    const s = paketForm(v.song, baseIds);
+    if (!pk.has(s.id)) pk.set(s.id, s);
+  }
+  const songs = [...base.map((s) => pk.get(s.id) ?? s), ...[...pk.values()].filter((s) => !baseIds.has(s.id))];
+  const byId = new Map(songs.map((s) => [s.id, s]));
+  return {
+    songs,
+    ids: new Set(byId.keys()),
+    infos: songs.map((s) => (pk.has(s.id) ? { ...songInfo(s, true), paket: true } : songInfo(s, true))),
+    base: baseIds,
+    paket: pk,
+    song: (id) => byId.get(id),
+  };
+}
+
+export const LIBRARY = buildLibrary(BASE_SONGS, PAKET_SONGS);
+export const BUILTIN_SONGS: Song[] = LIBRARY.songs;
+export const BUILTIN_IDS = LIBRARY.ids;
+export const builtinSong = (id: string) => LIBRARY.song(id);
+export const BUILTIN_INFOS: SongInfo[] = LIBRARY.infos;
+
+// ------------------------------------------------------------------ Lokale Fassungen (data/music) gegen das Paket
+
+/**
+ * Was ein lokaler Song neben den eingebauten ist:
+ * - `eigen`: eigener Song (auch eine Überschreibung, deren Original es nicht gibt)
+ * - `aktiv`: lokale Fassung eines eingebauten Songs, die gilt (Überschreibung wie „Direkt bearbeiten“)
+ * - `gleich`: steckt mit gleichem Inhalt schon im Paket → ausgeblendet
+ * - `aelter`: älter als die Fassung im Paket → ausgeblendet (das Paket ist neuer)
+ * - `verdeckt`: eine neuere lokale Fassung desselben Songs gilt → ausgeblendet
+ */
+export type LocalState = 'eigen' | 'aktiv' | 'gleich' | 'aelter' | 'verdeckt';
+export interface LocalEntry {
+  song: Song;
+  /** Eingebauter Song, für den dieser lokale Song steht (Überschreibung oder gleiche ID wie ein Paket-Song) */
+  target: string | null;
+  state: LocalState;
+}
+
+/**
+ * Lokale Songs einordnen. Für jeden eingebauten Song gilt höchstens eine lokale Fassung: die neueste
+ * (`updated`). Steht der Song im Paket, wird sie ausgeblendet, wenn sie inhaltlich gleich oder älter
+ * ist – sonst gilt sie (seine neueren Änderungen gewinnen). Eine lokale Datei mit der ID eines
+ * Paket-Songs (er hat sie vor dem Übernehmen gebaut) zählt dabei wie eine Überschreibung.
+ */
+export function sortLocal(songs: Song[], lib: MusicLibrary): LocalEntry[] {
+  const out: LocalEntry[] = [];
+  const groups = new Map<string, LocalEntry[]>();
+  for (const song of songs) {
+    const target = song.overrides && song.overrides !== song.id && lib.ids.has(song.overrides) ? song.overrides : lib.paket.has(song.id) ? song.id : null;
+    const e: LocalEntry = { song, target, state: target ? 'verdeckt' : 'eigen' };
+    out.push(e);
+    if (target) groups.set(target, [...(groups.get(target) ?? []), e]);
+  }
+  for (const [target, group] of groups) {
+    group.sort((a, b) => (b.song.updated ?? 0) - (a.song.updated ?? 0) || (a.song.id < b.song.id ? -1 : a.song.id > b.song.id ? 1 : 0));
+    const top = group[0];
+    const pk = lib.paket.get(target);
+    if (!pk) top.state = 'aktiv';
+    else if (songKey(paketForm(top.song, lib.ids)) === songKey(pk)) top.state = 'gleich';
+    else if (top.song.updated && pk.updated && top.song.updated < pk.updated) top.state = 'aelter';
+    else top.state = 'aktiv';
+  }
+  return out;
+}
