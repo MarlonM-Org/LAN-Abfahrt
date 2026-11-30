@@ -36,6 +36,17 @@ export interface Look {
   shirt: number;
   /** 0 = kein Bart */
   beard: number;
+  /**
+   * Accessoires (Indizes in `HATS`/`EYEWEAR`/`MARKS`/`JEWELS`/`OUTFITS`, `shared/avatar.ts`): optional, fehlend = 0 =
+   * nichts bzw. das bisherige T-Shirt – alte Looks (localStorage, Profile, Bots) bleiben gültig. Texturschlüssel immer
+   * über `lookKey()` bauen, nie aus Einzel-Feldern.
+   */
+  hat?: number;
+  eyes?: number;
+  /** Gesichts-Deko (Nasenring, Tattoo …) – nicht `face`, das ist der Gesichtsausdruck der Pose */
+  mark?: number;
+  jewel?: number;
+  outfit?: number;
 }
 
 export interface PlayerPublic {

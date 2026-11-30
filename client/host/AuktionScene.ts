@@ -13,10 +13,10 @@ import { say, spokenName } from './speech';
 
 /** Füße der Bieterreihe */
 const ROW_Y = 230;
-/** Auktionator Theo: Schnauzer, weiße Haare, dunkler Anzug */
-const THEO: Look = { skin: 1, hair: 5, hairStyle: 0, shirt: 8, beard: 3 };
-/** Gutachterin Dr. Lupe: rote Haare im Dutt, heller Kittel */
-const LUPE: Look = { skin: 0, hair: 4, hairStyle: 4, shirt: 7, beard: 0 };
+/** Auktionator Theo: Schnauzer, weiße Haare, dunkles Sakko mit Fliege */
+const THEO: Look = { skin: 1, hair: 5, hairStyle: 0, shirt: 8, beard: 3, jewel: 5, outfit: 5 };
+/** Gutachterin Dr. Lupe: rote Haare im Dutt, heller Kittel, Monokel */
+const LUPE: Look = { skin: 0, hair: 4, hairStyle: 4, shirt: 7, beard: 0, eyes: 1 };
 /** Stempel der Gutachterin: vorn aufs Podest (verdeckt das Fundstück nicht) */
 const STAMP_Y = HOF.PED_Y + 17;
 /** Hammer in Ruhe (Kopf oben) bzw. beim Zuschlag (Kopf unten, Grad im Uhrzeigersinn) */

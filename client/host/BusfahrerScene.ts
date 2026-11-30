@@ -67,8 +67,8 @@ const STOP_X = 0;
 const CURB_Y = 266;
 const SIGN_X = 458;
 
-/** Der Busfahrer selbst: Schnauzer und Mütze */
-const DRIVER_LOOK: Look = { skin: 1, hair: 6, hairStyle: 3, shirt: 1, beard: 3 };
+/** Der Busfahrer selbst: Schnauzer, Mütze, Hemd mit Krawatte */
+const DRIVER_LOOK: Look = { skin: 1, hair: 6, hairStyle: 3, shirt: 1, beard: 3, jewel: 6, outfit: 2 };
 
 const winX = (col: number) => WIN_X0 + col * PITCH;
 

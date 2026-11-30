@@ -8,6 +8,7 @@ import * as O from '../art/objects';
 import { CABINET_ACCENTS, CABINET_H, CABINET_SCREEN, CABINET_W, HALL, HALL_FLOOR_Y, cabinet, marquee, neonPanel, paintHall, qrKiosk } from '../art/arcadeHall';
 import { bus, getState, joinUrlOf } from './store';
 import { type Figure, figure } from './textures';
+import { lookKey } from '../../shared/avatar';
 import { GOLD, LIGHT, RED_INK, background, ensureTex, fitText, ink, layoutNameTags, nameTag, tagName, txt } from './ui';
 import { drawSessionBoard } from './sessionBoard';
 import { Juice } from './juice';
@@ -303,7 +304,7 @@ export class LobbyScene extends Phaser.Scene {
     const scores = scored ? new Map(s.session.rows.map((r) => [r.id, r])) : null;
     const key =
       s.mode +
-      players.map((p) => `${p.id}${p.connected}${p.isVip}${p.onboarding ? '🎓' : ''}${p.name}${JSON.stringify(p.look)}${p.connected ? '' : offMin(p)}`).join('|') +
+      players.map((p) => `${p.id}${p.connected}${p.isVip}${p.onboarding ? '🎓' : ''}${p.name}${lookKey(p.look)}${p.connected ? '' : offMin(p)}`).join('|') +
       (s.showBoard ? `S${JSON.stringify(s.session)}` : scores ? `P${s.session.rows.map((r) => `${r.id}:${r.rank}:${r.points}`).join('|')}` : '');
     if (key === this.renderedPlayers) return;
     this.renderedPlayers = key;

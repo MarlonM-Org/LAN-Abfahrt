@@ -10,7 +10,7 @@ import { BAZOOKA, GRENADE, IGEL, IGEL_TAUNTS, PUNCH, type Mask, applyOp, buildTe
 import { randomLook } from '../shared/avatar';
 import { BOULE, bouleAim, bouleDist, boulePowerFor } from '../shared/boule';
 import { POCKET_X, aimFor } from '../shared/bowling';
-import type { BouleState } from '../shared/types';
+import type { BouleState, Look } from '../shared/types';
 import { FLUNKY_THROWERS, TEAM_INFO, flunkyBotThrow } from '../shared/flunky';
 import { ARCADE_GROUPS, BLITZ_SPIELE, ITEM_INFO, KURVE, ROOMS, TTT, TURM, blitzValue, turmCellOffsets, turmSnapX } from '../shared/games';
 import { botBahn, botBlitzPlan, botShopPick, botShowdownPick, botUseItem } from './brettbot';
@@ -102,6 +102,8 @@ export interface BotOptions {
   turnier?: string;
   /** Stärke: leicht/normal (menschliche Reaktionszeit, kleine Fehler) oder profi (sofort, exakt) – Standard normal */
   skill?: string;
+  /** Figur des Bots (`--style` im Test-Skript) – sonst Zufall (`randomLook`, mit seltenen Accessoires) */
+  look?: Look;
   /** Ausgaben (z. B. Phasenwechsel) */
   log?: (msg: string) => void;
   onDone?: () => void;
@@ -214,10 +216,12 @@ export class Bot {
     this.leader = !!opts.leader;
     this.setSkill(asBotSkill(opts.skill));
     this.socket = io(opts.url, { transports: ['websocket'], forceNew: true });
+    // Figur einmal würfeln – nach einem Verbindungsabbruch kommt der Bot im selben Look zurück
+    const look = opts.look ?? randomLook();
     // Regelmäßig "nachdenken" – der Zustand kommt nicht immer, wenn der Bot dran ist
     this.timer = setInterval(() => this.state && this.react(this.state), 200);
     this.socket.on('connect', () => {
-      this.socket.emit('player:join', { name, look: randomLook(), bot: true, ...(opts.kartView ? { kartView: opts.kartView } : {}) }, (r: { ok: boolean; playerId?: string; error?: string }) => {
+      this.socket.emit('player:join', { name, look, bot: true, ...(opts.kartView ? { kartView: opts.kartView } : {}) }, (r: { ok: boolean; playerId?: string; error?: string }) => {
         if (r.ok) this.id = r.playerId!;
         else opts.log?.(`${name}: ${r.error}`);
       });

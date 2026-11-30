@@ -1,4 +1,6 @@
 import { C } from './palette';
+import type { Look } from '../../shared/types';
+import { SHIRTS, SKINS } from '../../shared/avatar';
 import { Pix, rng, shade } from './pix';
 import { paintSky, paintWater } from './ground';
 import { palm } from './objects';
@@ -253,30 +255,78 @@ export function wackelWavePix(): Pix {
 
 // ================================================================== Körperteile
 
-export function wackelTorsoPix(shirt: string): Pix {
+/** Farben der Wackel-Puppe aus dem Look – das Outfit der Figur (`OUTFITS`) grob übernommen */
+function dollColors(look: Look) {
+  const shirt = SHIRTS[look.shirt] ?? '#ffffff';
+  const skin = SKINS[look.skin] ?? SKINS[0];
+  const outfit = look.outfit ?? 0;
+  const n = parseInt(shirt.slice(1), 16);
+  const light = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 190;
+  return { shirt, skin, outfit, contrast: light ? '#2b3a6b' : '#f8f4ea', light };
+}
+const DENIM = '#3d6cb0';
+
+export function wackelTorsoPix(look: Look): Pix {
+  const { shirt, outfit, contrast, light } = dollColors(look);
   const p = new Pix(10, 14);
   p.rect(1, 1, 8, 12, shirt);
   p.rect(1, 1, 2, 12, shade(shirt, 1.18));
   p.rect(7, 1, 2, 12, shade(shirt, 0.78));
   p.rect(1, 11, 8, 2, shade(shirt, 0.78));
   p.rect(3, 1, 4, 1, '#f9d8bd');
+  switch (outfit) {
+    case 1: // Sommerkleid: Taille, helle Borte, Blümchen
+      p.hline(1, 7, 8, shade(shirt, 0.78)).hline(1, 12, 8, light ? '#ee5c9c' : '#f8f4ea');
+      p.px(3, 4, '#fff3b0').px(6, 9, '#fff3b0');
+      break;
+    case 2: // Hemd: Kragen, Knopfleiste, Gürtel
+      p.px(2, 1, contrast).px(7, 1, contrast).vline(5, 2, 8, shade(shirt, 0.7)).hline(1, 11, 8, '#4a2e1c').px(4, 11, '#f5c63c');
+      break;
+    case 3: // Hoodie: Kordeln, Bauchtasche
+      p.vline(3, 2, 3, '#f8f4ea').vline(6, 2, 3, '#f8f4ea').rect(2, 7, 6, 3, shade(shirt, 0.78));
+      break;
+    case 4: // Latzhose
+      p.rect(2, 6, 6, 7, DENIM).vline(2, 1, 5, DENIM).vline(7, 1, 5, DENIM).px(2, 6, '#f5c63c').px(7, 6, '#f5c63c');
+      break;
+    case 5: // Sakko: helles Hemd im Ausschnitt
+      p.rect(4, 1, 2, 5, '#f8f4ea').vline(3, 1, 5, shade(shirt, 0.7)).vline(6, 1, 5, shade(shirt, 0.7));
+      break;
+    case 6: // Ringelshirt
+      for (const y of [3, 6, 9]) p.hline(1, y, 8, contrast);
+      break;
+    case 7: // Hawaiihemd: Blüten
+      for (const [x, y] of [[3, 4], [6, 8]]) p.px(x, y, '#ffd23a').px(x - 1, y, contrast).px(x + 1, y, contrast).px(x, y - 1, contrast).px(x, y + 1, contrast);
+      break;
+    case 8: // Trikot: Nummer
+      p.vline(5, 3, 6, contrast).px(4, 3, contrast).hline(4, 9, 3, contrast);
+      break;
+  }
   p.outline(C.outline);
   return p;
 }
 
-export function wackelArmPix(shirt: string, skin: string): Pix {
+export function wackelArmPix(look: Look): Pix {
+  const { shirt, skin, outfit } = dollColors(look);
+  // Ärmel-Länge: Kleid Puffärmel, Hawaiihemd/Trikot kurz, sonst lang
+  const sleeve = outfit === 1 ? 2 : outfit === 7 || outfit === 8 ? 3 : 6;
   const p = new Pix(5, 11);
-  p.rect(1, 1, 3, 6, shirt);
-  p.vline(1, 1, 6, shade(shirt, 1.15));
-  p.rect(1, 7, 3, 3, skin);
+  p.rect(1, 1, 3, 9, skin);
+  p.rect(1, 1, 3, sleeve, shirt);
+  p.vline(1, 1, sleeve, shade(shirt, 1.15));
+  if (outfit === 5) p.hline(1, 6, 3, '#f8f4ea');
   p.outline(C.outline);
   return p;
 }
 
-export function wackelLegPix(): Pix {
+export function wackelLegPix(look: Look): Pix {
+  const { shirt, skin, outfit, light } = dollColors(look);
+  const pants = outfit === 4 ? DENIM : outfit === 5 ? '#34344a' : outfit === 1 ? skin : PANTS;
   const p = new Pix(5, 12);
-  p.rect(1, 1, 3, 8, PANTS);
-  p.vline(1, 1, 8, shade(PANTS, 1.2));
+  p.rect(1, 1, 3, 8, pants);
+  if (outfit === 8) {
+    // Trikot: Shorts, Knie, Stutzen
+    p.rect(1, 1, 3, 3, light ? '#3b3b4f' : '#f8f4ea').rect(1, 4, 3, 2, skin).rect(1, 6, 3, 3, shirt);
+  } else p.vline(1, 1, 8, shade(pants, 1.2));
   p.rect(0, 9, 5, 2, SHOES);
   p.outline(C.outline);
   return p;

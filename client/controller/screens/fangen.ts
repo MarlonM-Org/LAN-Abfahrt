@@ -1,5 +1,5 @@
 import type { FangenState, Look } from '../../../shared/types';
-import { AV_H, AV_W, drawAvatar } from '../../../shared/avatar';
+import { AV_H, AV_W, drawAvatar, lookKey } from '../../../shared/avatar';
 import { FANGEN, HEAT_LABELS } from '../../../shared/fangen';
 import { PHANTOM_H, PHANTOM_W, paintSchlossgarten, phantomBadge, phantomFigure, phantomPrints } from '../../art/schlossgarten';
 import type { Pix } from '../../art/pix';
@@ -49,7 +49,7 @@ const phantomCache = new Map<string, Pix>();
 
 /** Eigene Figur im Kostüm (Umhang, Dreispitz, Halbmaske) */
 function phantomImg(look: Look) {
-  const key = JSON.stringify(look);
+  const key = lookKey(look);
   let p = phantomCache.get(key);
   if (!p) {
     p = phantomFigure(look);
@@ -59,7 +59,7 @@ function phantomImg(look: Look) {
 }
 
 function avatarImg(look: Look) {
-  const key = JSON.stringify(look);
+  const key = lookKey(look);
   let c = avatarCache.get(key);
   if (!c) {
     c = document.createElement('canvas');

@@ -1,5 +1,6 @@
 /** Entwickler-Galerie aller prozeduralen Sprites: http://localhost:3000/art.html */
-import { drawAvatar, drawAvatarSheet, AV_H, AV_W, AV_SHEET_COLS, AV_SHEET_ROWS, HAIR_STYLES } from '../../shared/avatar';
+import { drawAvatar, drawAvatarSheet, AV_H, AV_W, AV_SHEET_COLS, AV_SHEET_ROWS, HAIR_STYLES, LOOK_EXTRAS } from '../../shared/avatar';
+import type { Look } from '../../shared/types';
 import { PLAYER_COLORS } from '../../shared/players';
 import * as O from './objects';
 import { C } from './palette';
@@ -72,3 +73,60 @@ out.height = sheet.h * SCALE;
 const g = out.getContext('2d')!;
 g.imageSmoothingEnabled = false;
 g.drawImage(sheet.canvas, 0, 0, out.width, out.height);
+
+// Accessoires: je Feld eine Reihe, jede Option von vorn und von hinten (mit Namen) + ein paar Kombinationen in allen Posen
+const acc = document.createElement('section');
+acc.id = 'accessoires';
+acc.innerHTML = '<h2>Accessoires</h2>';
+document.body.append(acc);
+const AS = 4;
+const pairCanvas = (look: Look, poses: Parameters<typeof drawAvatar>[5][]) => {
+  const c = document.createElement('canvas');
+  c.width = poses.length * (AV_W + 2) * AS;
+  c.height = AV_H * AS;
+  const g2 = c.getContext('2d')!;
+  poses.forEach((pose, i) => drawAvatar(g2, look, i * (AV_W + 2) * AS, 0, AS, pose));
+  return c;
+};
+const accBase: Look[] = [
+  { skin: 0, hair: 1, hairStyle: 0, shirt: 1, beard: 0 },
+  { skin: 4, hair: 0, hairStyle: 1, shirt: 9, beard: 0 },
+];
+for (const f of LOOK_EXTRAS) {
+  const row = document.createElement('div');
+  row.className = 'acc-row';
+  row.innerHTML = `<h3>${f.label} <small>(Look.${f.key})</small></h3>`;
+  const cells = document.createElement('div');
+  cells.className = 'acc-cells';
+  f.names.forEach((name, i) => {
+    const cell = document.createElement('figure');
+    cell.append(pairCanvas({ ...accBase[0], [f.key]: i }, [{}, { view: 'back' }]));
+    cell.append(pairCanvas({ ...accBase[1], [f.key]: i }, [{}, { view: 'back' }]));
+    const cap = document.createElement('figcaption');
+    cap.textContent = `${i} ${name}`;
+    cell.append(cap);
+    cells.append(cell);
+  });
+  row.append(cells);
+  acc.append(row);
+}
+const combos: Look[] = [
+  { skin: 1, hair: 0, hairStyle: 0, shirt: 8, beard: 3, hat: 1, eyes: 1, mark: 0, jewel: 5, outfit: 5 },
+  { skin: 0, hair: 3, hairStyle: 1, shirt: 3, beard: 0, hat: 6, eyes: 0, mark: 3, jewel: 4, outfit: 1 },
+  { skin: 4, hair: 6, hairStyle: 7, shirt: 0, beard: 2, hat: 0, eyes: 3, mark: 2, jewel: 3, outfit: 0 },
+  { skin: 2, hair: 8, hairStyle: 4, shirt: 6, beard: 0, hat: 8, eyes: 5, mark: 0, jewel: 2, outfit: 3 },
+  { skin: 3, hair: 4, hairStyle: 6, shirt: 1, beard: 1, hat: 5, eyes: 0, mark: 0, jewel: 7, outfit: 7 },
+  { skin: 5, hair: 2, hairStyle: 3, shirt: 7, beard: 0, hat: 9, eyes: 4, mark: 7, jewel: 6, outfit: 8 },
+];
+const comboRow = document.createElement('div');
+comboRow.className = 'acc-row';
+comboRow.innerHTML = '<h3>Kombinationen (alle Posen + Rückansicht)</h3>';
+const comboCells = document.createElement('div');
+comboCells.className = 'acc-cells';
+for (const look of combos) {
+  const cell = document.createElement('figure');
+  cell.append(pairCanvas(look, [...AV_SHEET_ROWS.flatMap((r) => r.poses), { view: 'back' }, { view: 'back', arms: 'out' }]));
+  comboCells.append(cell);
+}
+comboRow.append(comboCells);
+acc.append(comboRow);

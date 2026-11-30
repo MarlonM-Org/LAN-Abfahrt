@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { GameState, Team } from '../../shared/types';
+import { lookKey } from '../../shared/avatar';
 import { WORLD, TEAM_INFO } from '../../shared/flunky';
 import { KB, KB_WORDS, type KbField, type KbKind, type KbState, kbDir, kbField, kbMode } from '../../shared/kopfball';
 import { kopfBall, kopfBody, kopfGoal, kopfHoop, kopfHudPix, kopfLeg, kopfLines, kopfLinesTop, kopfMarker, kopfWall } from '../art/kopfball';
@@ -176,7 +177,7 @@ export class KopfballScene extends Phaser.Scene {
     const p = st.players[id];
     const pl = playerById(id);
     if (!p || !pl) return undefined;
-    const lk = `${pl.look.skin}_${pl.look.hair}_${pl.look.hairStyle}_${pl.look.shirt}_${pl.look.beard ?? 0}`;
+    const lk = lookKey(pl.look);
     const flip = p.t === 'B';
     const body = this.add.image(0, 0, ensureTex(this, `kb_body_${lk}_${p.t}`, () => kopfBody(pl.look, p.t))).setOrigin(0.5, 1).setFlipX(flip);
     // Bein: Drehpunkt an der Hüfte (Bildpunkt 4,3 von 14 × 12) – Phaser spiegelt um den Ursprung

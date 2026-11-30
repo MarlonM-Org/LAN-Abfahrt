@@ -1,13 +1,11 @@
 import type Phaser from 'phaser';
 import type { Look } from '../../shared/types';
-import { AV_H, AV_SHEET_COLS, AV_SHEET_ROWS, AV_W, type AvatarAnim, avatarFrames, drawAvatar, drawAvatarSheet } from '../../shared/avatar';
+import { AV_H, AV_SHEET_COLS, AV_SHEET_ROWS, AV_W, type AvatarAnim, avatarFrames, drawAvatar, drawAvatarSheet, lookKey } from '../../shared/avatar';
 import { ball, bottle } from '../art/objects';
 import { FIGURE_ART, FIG_SHEET_COLS, FIG_SHEET_ROWS, type FigureId, drawFigure, drawFigurePortrait } from '../../shared/smashFiguren';
 import { ensureTex } from './ui';
 
 export type { AvatarAnim } from '../../shared/avatar';
-
-const lookKey = (look: Look) => `${look.skin}_${look.hair}_${look.hairStyle}_${look.shirt}_${look.beard ?? 0}`;
 
 export function ensureAvatar(scene: Phaser.Scene, look: Look): string {
   const key = `av2_${lookKey(look)}`;

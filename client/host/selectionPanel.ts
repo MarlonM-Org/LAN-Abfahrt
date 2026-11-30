@@ -6,6 +6,7 @@ import { heart } from '../art/objects';
 import { loadFavorites } from '../favorites';
 import { joinUrlOf } from './store';
 import { ensurePortrait } from './textures';
+import { lookKey } from '../../shared/avatar';
 import { sfx } from './sfx';
 import type { Juice } from './juice';
 import { GOLD, LIGHT, ensureTex, fitText, txt } from './ui';
@@ -246,7 +247,7 @@ export class SelectionPanel {
     if (!page) return;
     const n = this.connected();
     const counts = this.voteCounts();
-    const key = `${page.id}|${page.kinds.map((k) => `${k}${fitsPlayers(k, n) ? 1 : 0}:${(counts.get(k) ?? []).map((p) => p.id + JSON.stringify(p.look)).join(',')}`).join('|')}`;
+    const key = `${page.id}|${page.kinds.map((k) => `${k}${fitsPlayers(k, n) ? 1 : 0}:${(counts.get(k) ?? []).map((p) => p.id + lookKey(p.look)).join(',')}`).join('|')}`;
     if (page.id !== this.pageId) {
       this.pageId = page.id;
       this.pageStart = this.scene.time.now;

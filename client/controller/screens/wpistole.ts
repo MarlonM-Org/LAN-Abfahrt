@@ -1,6 +1,6 @@
 import type { Look } from '../../../shared/types';
 import { WP, type WpDuel, type WpSide, type WpistoleState, wpSec, wpTargetAt } from '../../../shared/wpistole';
-import { AV_H, AV_W, drawAvatar } from '../../../shared/avatar';
+import { AV_H, AV_W, drawAvatar, lookKey } from '../../../shared/avatar';
 import { type Screen, app, el, message, q, send, store, toast } from '../core';
 import { enableMotion, motionSupport, onMotion } from '../motion';
 import { type AimCalib, orientToAim, smoothAim } from '../aim';
@@ -103,7 +103,7 @@ function buildAsk() {
 /** Figur-Bilder fürs Zielfenster (einmal gezeichnet) */
 const figCache = new Map<string, HTMLCanvasElement>();
 function figureCanvas(id: string, look: Look | undefined): HTMLCanvasElement {
-  const key = id === WP.GNOME_ID || !look ? 'gnome' : JSON.stringify(look);
+  const key = id === WP.GNOME_ID || !look ? 'gnome' : lookKey(look);
   let c = figCache.get(key);
   if (c) return c;
   c = document.createElement('canvas');

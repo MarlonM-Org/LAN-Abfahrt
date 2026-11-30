@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { GameState } from '../../shared/types';
 import { WORLD } from '../../shared/flunky';
 import { WACKEL, WACKEL_HAZARD_ICON, type WackelFx, type WackelPlatform, type WackelPlayer, type WackelStage, type WackelState, wackelStage } from '../../shared/wackel';
-import { SHIRTS, SKINS } from '../../shared/avatar';
+import { SHIRTS, lookKey } from '../../shared/avatar';
 import * as A from '../art/wackel';
 import {
   BRIDGE_TOP,
@@ -201,10 +201,10 @@ export class WackelScene extends Phaser.Scene {
     const pl = playerById(id);
     if (!pl) return null;
     const shirt = SHIRTS[pl.look.shirt] ?? '#ffffff';
-    const skin = SKINS[pl.look.skin] ?? SKINS[0];
-    const torso = ensureTex(this, `wk_torso_${pl.look.shirt}`, () => A.wackelTorsoPix(shirt));
-    const arm = ensureTex(this, `wk_arm_${pl.look.shirt}_${pl.look.skin}`, () => A.wackelArmPix(shirt, skin));
-    const leg = ensureTex(this, 'wk_leg', A.wackelLegPix);
+    const lk = lookKey(pl.look);
+    const torso = ensureTex(this, `wk_torso_${lk}`, () => A.wackelTorsoPix(pl.look));
+    const arm = ensureTex(this, `wk_arm_${lk}`, () => A.wackelArmPix(pl.look));
+    const leg = ensureTex(this, `wk_leg_${lk}`, () => A.wackelLegPix(pl.look));
     const head = ensurePortrait(this, pl.look);
     const imgs = [
       this.add.image(0, 0, torso),
