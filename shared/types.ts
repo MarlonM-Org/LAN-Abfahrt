@@ -1767,7 +1767,7 @@ export interface SpionPlayer {
   unmasks: number;
 }
 
-/** Ein Wasserballon im Flug (hit = null) bzw. gelandet */
+/** Eine Konfetti-Bombe im Flug (hit = null) bzw. geplatzt */
 export interface SpionThrow {
   seq: number;
   by: string;

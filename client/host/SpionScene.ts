@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import type { GameState, SpionState } from '../../shared/types';
-import { SPION, SP_A, STATIONS, guestAnim, guestDir, guestVariant } from '../../shared/spion';
-import { GF, guestPix, paintParty, partyBalloon, partyObjects, puddle } from '../art/spion';
+import { SPION, SP_A, STATIONS, TABLES, WALL, guestAnim, guestDir, guestVariant } from '../../shared/spion';
+import {
+  type BallProp, DANCE_CENTER, FIRE, GF, HEARTH_X, WALL_FLAMES, ballProps, confettiBomb, dancerPix, droppedMask, fireplaceFire, guestPix, paintBallroom,
+} from '../art/spion';
 import { C } from '../art/palette';
 import { bus, getState, playerById } from './store';
 import { GOLD, INK, RED_INK, background, ensureTex, ink, nameTag, panel, txt } from './ui';
@@ -20,18 +22,27 @@ interface GuestSprite {
   y: number;
 }
 
-const STATION_LABELS = ['BUFFET', 'GRILL', 'POOL', 'HÄNGEMATTE'];
+const STATION_LABELS = ['BUFFET', 'CHAMPAGNER', 'TANZFLÄCHE', 'STREICHQUARTETT'];
 const LABEL_POS = [
   { x: 92, y: 62 },
   { x: 399, y: 62 },
-  { x: 240, y: 104 },
+  { x: 240, y: 118 },
   { x: 396, y: 236 },
 ];
+/** Schilder in dunklem Bordeaux auf dem hellen Marmor, hell auf dem Parkett der Tanzfläche */
+const LABEL_ON_PARQUET = [false, false, true, false];
+
+interface AnimProp {
+  img: Phaser.GameObjects.Image;
+  prop: BallProp;
+  frame: number;
+}
 
 /**
- * TV-Ansicht von „Spion unter Gästen“: alle Gäste sehen gleich aus und verhalten sich gleich –
- * welcher Gast ein Spieler ist, weiß nur das jeweilige Handy. Namensschilder gibt es nur für
- * Enttarnte, Fehlwürfe (kurz) und am Rundenende.
+ * TV-Ansicht von „Spion unter Gästen“ (Maskenball im Schloss): alle Gäste sehen gleich aus und
+ * verhalten sich gleich – welcher Gast ein Spieler ist, weiß nur das jeweilige Handy. Namensschilder
+ * gibt es nur für Enttarnte, Fehlwürfe (kurz) und am Rundenende. Dazu dezente Kulisse: Kerzen und
+ * Kaminfeuer flackern, Tanzpaare drehen sich, das Quartett wippt im Takt, das Pendel schwingt.
  */
 export class SpionScene extends Phaser.Scene {
   private guests: GuestSprite[] = [];
@@ -52,6 +63,13 @@ export class SpionScene extends Phaser.Scene {
   private throwSeen = new Map<number, boolean | null>();
   private flying = new Map<number, Phaser.GameObjects.Image>();
   private juice!: Juice;
+  private animProps: AnimProp[] = [];
+  private dancers: Phaser.GameObjects.Image[] = [];
+  private fire!: Phaser.GameObjects.Image;
+  private flames!: Phaser.GameObjects.Graphics;
+  private lightPools!: Phaser.GameObjects.Graphics;
+  private flickerAt = 0;
+  private sparkAt = 0;
 
   constructor() {
     super('spion');
@@ -67,15 +85,30 @@ export class SpionScene extends Phaser.Scene {
     this.phaseKey = '';
     this.stripKey = '';
     this.newsSeq = 0;
+    this.animProps = [];
+    this.dancers = [];
+    this.flickerAt = 0;
+    this.sparkAt = 0;
     const st = getState();
     const m = st?.mini?.kind === 'spion' ? st.mini.state : null;
     // Alte Würfe nicht erneut abspielen
     for (const t of m?.throws ?? []) this.throwSeen.set(t.seq, t.hit);
     this.newsSeq = m?.news?.seq ?? 0;
 
-    background(this, 'spion', SPION.W, SPION.H, paintParty);
-    for (const [key, make, x, y] of partyObjects()) this.add.image(x, y, ensureTex(this, key, make)).setOrigin(0.5, 1).setDepth(y);
-    STATION_LABELS.forEach((l, i) => txt(this, LABEL_POS[i].x, LABEL_POS[i].y, l, { color: '#fff4d6' }).setDepth(940).setAlpha(0.75));
+    background(this, 'spion_ball', SPION.W, SPION.H, (p) => paintBallroom(p, true));
+    for (const prop of ballProps()) {
+      const img = this.add.image(prop.x, prop.y, ensureTex(this, `${prop.key}_0`, () => prop.make(0))).setOrigin(0.5, 1).setDepth(prop.y);
+      if (prop.frames > 1) this.animProps.push({ img, prop, frame: 0 });
+    }
+    // Kulisse, die sich bewegt: Lichtkreise, Kaminfeuer, Wandkerzen, Tanzpaare
+    const wallFront = WALL.y + WALL.h - 1;
+    this.lightPools = this.add.graphics().setDepth(-900).setBlendMode(Phaser.BlendModes.ADD);
+    this.fire = this.add.image(FIRE.x, FIRE.y, ensureTex(this, 'sp_fire0', () => fireplaceFire(0))).setOrigin(0, 0).setDepth(wallFront);
+    this.flames = this.add.graphics().setDepth(wallFront);
+    this.dancers = [0, 1, 2].map((v) => this.add.image(DANCE_CENTER.x, DANCE_CENTER.y, ensureTex(this, `sp_dance${v}_0`, () => dancerPix(v, 0))).setOrigin(0.5, 1));
+    STATION_LABELS.forEach((l, i) =>
+      txt(this, LABEL_POS[i].x, LABEL_POS[i].y, l, LABEL_ON_PARQUET[i] ? { color: '#fff4d6' } : { color: '#5c1626', shadow: false }).setDepth(940).setAlpha(0.8),
+    );
     this.glow = this.add.graphics().setDepth(-500);
     this.bubbles = this.add.graphics().setDepth(960);
     panel(this, 0, 0, SPION.W, 22).setDepth(2000);
@@ -97,6 +130,7 @@ export class SpionScene extends Phaser.Scene {
   }
 
   update() {
+    this.ambient(this.time.now);
     const m = this.latest;
     if (!m) return;
     const left = Math.max(0, this.endsAt - performance.now());
@@ -151,7 +185,9 @@ export class SpionScene extends Phaser.Scene {
       c.setPosition(Math.round(s.x), Math.round(s.y) + 2);
       if (k.endsWith(':miss')) c.setAlpha(Math.floor(now / 250) % 2 ? 1 : 0.55);
     }
-    // Ballons im Flug
+    // Konfetti-Bomben im Flug (die Lunte sprüht Funken)
+    const spark = now >= this.sparkAt;
+    if (spark) this.sparkAt = now + 70;
     for (const [seq, img] of this.flying) {
       const gi = img.getData('g') as number;
       const s = this.guests[gi];
@@ -159,7 +195,48 @@ export class SpionScene extends Phaser.Scene {
       const t = Math.min(1, (performance.now() - (img.getData('t0') as number)) / SPION.FLY_MS);
       img.setPosition(s.x, s.y - 12 - (1 - t * t) * 90).setAngle(t * 360);
       img.setData('seq', seq);
+      if (spark) this.juice.burst(img.x, img.y - 4, 'spark', 1);
     }
+  }
+
+  /** Bewegte Kulisse: Tanzpaare, Quartett im Takt, Standuhr-Pendel, flackernde Kerzen und Kaminfeuer */
+  private ambient(now: number) {
+    this.dancers.forEach((img, v) => {
+      const a = now / 2600 + (v * Math.PI * 2) / 3;
+      const y = DANCE_CENTER.y + Math.sin(a) * 7;
+      const step = Math.floor(now / 280 + v * 1.3);
+      const f = step % 2;
+      const key = ensureTex(this, `sp_dance${v}_${f}`, () => dancerPix(v, f));
+      if (img.texture.key !== key) img.setTexture(key);
+      img.setFlipX(Math.floor(step / 2) % 2 === 1);
+      img.setPosition(Math.round(DANCE_CENTER.x + Math.cos(a) * 40), Math.round(y) - f).setDepth(y);
+    });
+    const flicker = now >= this.flickerAt;
+    if (flicker) this.flickerAt = now + 110;
+    const swing = Math.sin(now / 520);
+    for (const a of this.animProps) {
+      const { prop } = a;
+      let f = a.frame;
+      if (prop.anim === 'beat') f = Math.floor(now / 600 + (prop.phase ?? 0) * 0.5) % prop.frames;
+      else if (prop.anim === 'swing') f = swing < -0.4 ? 0 : swing > 0.4 ? 2 : 1;
+      else if (flicker && Math.random() < 0.5) f = Math.floor(Math.random() * prop.frames);
+      if (f === a.frame) continue;
+      a.frame = f;
+      a.img.setTexture(ensureTex(this, `${prop.key}_${f}`, () => prop.make(f)));
+    }
+    if (!flicker) return;
+    const ff = Math.floor(Math.random() * 4);
+    this.fire.setTexture(ensureTex(this, `sp_fire${ff}`, () => fireplaceFire(ff)));
+    this.flames.clear();
+    for (const [x, y] of WALL_FLAMES) {
+      const k = Math.random();
+      this.flames.fillStyle(k < 0.2 ? 0xf0973a : 0xffd25e, 1).fillRect(x, y, 1, 1);
+      if (k > 0.3) this.flames.fillStyle(k > 0.7 ? 0xfff4c2 : 0xffd25e, 1).fillRect(x, y - 1, 1, 1);
+    }
+    this.lightPools.clear();
+    for (const t of TABLES) this.lightPools.fillStyle(0xffe6a0, 0.04 + Math.random() * 0.03).fillEllipse(t.x, t.y - 3, 46, 18);
+    this.lightPools.fillStyle(0xff9a50, 0.05 + Math.random() * 0.05).fillEllipse(HEARTH_X, WALL.y + WALL.h + 6, 46, 14);
+    for (const [x, y] of WALL_FLAMES) this.lightPools.fillStyle(0xffc860, 0.08 + Math.random() * 0.1).fillCircle(x, y, 3);
   }
 
   private onState(s: GameState) {
@@ -220,7 +297,16 @@ export class SpionScene extends Phaser.Scene {
       if (t.why === 'reveal') c.add(txt(this, 0, -30, '▼', { color: GOLD }));
       this.tags.set(k, c);
       if (t.why === 'out' && !this.puddles.has(t.g)) {
-        const p = this.add.image(s.x, s.y + 2, ensureTex(this, 'sp_puddle', puddle)).setOrigin(0.5, 1).setDepth(s.y - 2);
+        // Die Maske fliegt vom Gesicht, wirbelt hoch und bleibt auf dem Boden liegen – der Spion ist weg
+        const x = s.x, y = s.y;
+        const p = this.add.image(x, y - 12, ensureTex(this, 'sp_mask', droppedMask)).setOrigin(0.5, 1).setDepth(1450);
+        this.tweens.add({
+          targets: p, y: y - 40, angle: -200, duration: 330, ease: 'Quad.out',
+          onComplete: () => {
+            if (!p.active) return;
+            this.tweens.add({ targets: p, y: y + 2, angle: -360, duration: 420, ease: 'Bounce.out', onComplete: () => p.active && p.setAngle(0).setDepth(y - 2) });
+          },
+        });
         this.puddles.set(t.g, p);
       }
     }
@@ -232,7 +318,7 @@ export class SpionScene extends Phaser.Scene {
       if (seen === undefined) {
         this.throwSeen.set(t.seq, t.hit);
         if (t.hit === null) {
-          const img = this.add.image(0, -20, ensureTex(this, 'sp_balloon', partyBalloon)).setDepth(1400);
+          const img = this.add.image(0, -20, ensureTex(this, 'sp_bomb', confettiBomb)).setDepth(1400);
           img.setData('g', t.g).setData('t0', performance.now());
           this.flying.set(t.seq, img);
           sfx('throw', { pitch: 1.2, vol: 0.6 });
@@ -244,26 +330,23 @@ export class SpionScene extends Phaser.Scene {
         this.flying.get(t.seq)?.destroy();
         this.flying.delete(t.seq);
         const s = this.guests[t.g];
-        if (s) this.splash(s.x, s.y, t.hit, t.victim);
+        if (s) this.burst(s.x, s.y, t.hit, t.victim);
       }
     }
   }
 
-  private splash(x: number, y: number, hit: boolean, victim: string | null) {
-    for (let i = 0; i < 12; i++) {
-      const d = this.add.rectangle(x, y - 10, 2, 2, i % 2 ? 0x93d3f3 : 0x4aa2dc).setDepth(1400);
-      const a = (i / 12) * Math.PI * 2;
-      this.tweens.add({ targets: d, x: x + Math.cos(a) * 18, y: y - 10 + Math.sin(a) * 10 + 6, alpha: 0, duration: 650, ease: 'Quad.out', onComplete: () => d.destroy() });
-    }
-    const label = hit ? `ENTTARNT: ${short(playerById(victim)?.name ?? '?', 10)}!` : 'PLATSCH! NUR EIN GAST';
+  /** Die Konfetti-Bombe platzt: Treffer = Maske fliegt (siehe syncTags), daneben = ein Gast voller Konfetti */
+  private burst(x: number, y: number, hit: boolean, victim: string | null) {
+    const label = hit ? `ENTTARNT: ${short(playerById(victim)?.name ?? '?', 10)}!` : 'KONFETTI! NUR EIN GAST';
     const t = txt(this, Phaser.Math.Clamp(x, 90, SPION.W - 90), Math.max(30, y - 44), label, { color: hit ? C.gold : '#ff8a7a' }).setDepth(1450);
     this.tweens.add({ targets: t, y: t.y - 10, alpha: 0, delay: 1300, duration: 700, onComplete: () => t.destroy() });
-    sfx('splash', { x, vol: 0.7 });
+    sfx('pop', { x, vol: 0.8 });
+    this.juice.burst(x, y - 12, 'confetti', hit ? 40 : 18);
     if (hit) {
-      // Enttarnt: Fanfare, Konfetti, kurzer Stopp
+      // Enttarnt: Fanfare, Funken, kurzer Stopp
+      this.juice.burst(x, y - 12, 'spark', 10);
       this.juice.shake(2);
       this.juice.hitStop(80);
-      this.juice.burst(x, y - 12, 'confetti', 30);
       sfx('fanfare', { delay: 0.1 });
     } else sfx('error', { x, delay: 0.1 });
   }
@@ -291,7 +374,7 @@ export class SpionScene extends Phaser.Scene {
       const g = this.add.graphics();
       const px = x + w - 26;
       for (let k = 0; k < STATIONS.length; k++) g.fillStyle(k < p.tasks ? 0xffd25e : 0x5a4a3a, 1).fillRect(px + k * 4, y + 1, 3, 6);
-      for (let k = 0; k < SPION.BALLOONS; k++) g.fillStyle(k < p.balloons ? 0xf07aa8 : 0x5a4a3a, 1).fillCircle(px + 19 + k * 4, y + 4, 1.6);
+      for (let k = 0; k < SPION.BALLOONS; k++) g.fillStyle(k < p.balloons ? 0xe0506a : 0x5a4a3a, 1).fillCircle(px + 19 + k * 4, y + 4, 1.6);
       this.strip.add(g);
     });
   }
@@ -307,7 +390,7 @@ export class SpionScene extends Phaser.Scene {
           this,
           240,
           74,
-          'Jeder von euch ist einer der Gäste –\nnur euer Handy verrät, welcher!\n\nTippt auf die Karte, um hinzuschlendern.\nErledigt unauffällig alle 4 Aufträge:\nBuffet, Grill, Pool, Hängematte.\n\n2 Wasserballons enttarnen Spione –\nwer einen echten Gast trifft, fliegt auf!',
+          'Jeder von euch ist einer der Maskierten –\nnur euer Handy verrät, welcher!\n\nTippt auf die Karte, um hinzuschlendern.\nErledigt unauffällig alle 4 Aufträge:\nBuffet, Champagner, Tanzfläche, Quartett.\n\n2 Konfetti-Bomben enttarnen Spione –\nwer einen echten Gast trifft, fliegt auf!',
           { wrap: 340 },
         ),
       );
@@ -317,7 +400,7 @@ export class SpionScene extends Phaser.Scene {
     const h = 60 + Math.min(12, ids.length) * 11;
     const y0 = Math.max(26, Math.round((SPION.BOTTOM + 22 - h) / 2));
     this.overlay.add(panel(this, 110, y0, 260, h).setAlpha(0.95));
-    this.overlay.add(ink(this, 240, y0 + 10, m.sub === 'over' ? 'PARTY VORBEI!' : `RUNDE ${m.round} VORBEI`));
+    this.overlay.add(ink(this, 240, y0 + 10, m.sub === 'over' ? 'DER BALL IST VORBEI!' : `RUNDE ${m.round} VORBEI`));
     this.overlay.add(ink(this, 240, y0 + 24, m.news?.text ?? '', { wrap: 240 }));
     ids.forEach((id, i) => {
       const p = m.players[id];
