@@ -97,7 +97,7 @@ export class FangenGame implements MiniGame {
     this.hunters.clear();
     this.runners.clear();
 
-    // Fänger starten an der Rezeption (Holzdeck), dicht beieinander
+    // Fänger starten am Rondell (Mitte unten), dicht beieinander
     const spawn = FANGEN.HUNTER_SPAWN;
     const fromSpawn = bfsFrom([spawn]);
     const near = [...WALK_TILES].sort((a, b) => distAt(fromSpawn, a.col, a.row) - distAt(fromSpawn, b.col, b.row));
@@ -109,7 +109,7 @@ export class FangenGame implements MiniGame {
       this.hunters.set(id, { x: c.x, y: c.y, sx: 0, sy: 0, dir: 1, moving: false, sprintUntil: 0, sprintReady: 0, heat: 0 });
     });
 
-    // Flüchtlinge starten weit weg von der Rezeption (und nicht nebeneinander)
+    // Flüchtlinge starten weit weg vom Rondell (und nicht nebeneinander)
     const far = WALK_TILES.filter((t) => distAt(fromSpawn, t.col, t.row) >= 16);
     const used: { x: number; y: number }[] = [];
     for (const id of rids) {

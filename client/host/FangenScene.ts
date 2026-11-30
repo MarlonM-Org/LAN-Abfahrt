@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
-import type { FangenState, GameState } from '../../shared/types';
+import type { FangenState, GameState, Look } from '../../shared/types';
 import { WORLD } from '../../shared/flunky';
 import { FANGEN, HEAT_LABELS } from '../../shared/fangen';
-import { animateurHat, footprints, paintResort } from '../art/resort';
+import { paintSchlossgarten, phantomFigure, phantomMask, phantomPrints } from '../art/schlossgarten';
+import { GardenAmbient } from './schlossgartenAmbient';
 import { bus, getState, playerById } from './store';
 import { figure, playAvatar } from './textures';
 import { GOLD, NameTags, ensureTex, panel, tagName, txt } from './ui';
@@ -12,6 +13,20 @@ import { pcol } from './playerColor';
 
 const HEAT_COLORS = [0x5aa0e8, 0xf2e05a, 0xf0973a, 0xe0402f];
 const HEAT_CSS = ['#8cc4ff', '#fff07a', '#ffb867', '#ff6a5a'];
+/** Spuren des Phantoms: blasses Geisterviolett (hebt sich vom Laternenlicht und den Glühwürmchen ab) */
+const PRINT_GLOW = 0xd7c8ff;
+/** Enttarntes Phantom: vor den Jägern, aber unter Glühwürmchen (800) und Namensschildern (900) */
+const REVEAL_DEPTH = 700;
+const lookId = (l: Look) => `${l.skin}_${l.hair}_${l.hairStyle}_${l.shirt}_${l.beard ?? 0}`;
+
+/** Namensschilder im nächtlichen Garten: dunkle Spielerfarben etwas aufhellen (der Punkt behält die echte Farbe) */
+function nightTag(hex: string) {
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  if (0.299 * r + 0.587 * g + 0.114 * b >= 140) return hex;
+  const up = (v: number) => Math.round(v + (255 - v) * 0.25);
+  return `#${((1 << 24) | (up(r) << 16) | (up(g) << 8) | up(b)).toString(16).slice(1)}`;
+}
 
 interface HunterSprite {
   f: Phaser.GameObjects.Container;
@@ -40,6 +55,7 @@ export class FangenScene extends Phaser.Scene {
   private juice!: Juice;
   private tags!: NameTags;
   private lastSub = '';
+  private ambient!: GardenAmbient;
 
   constructor() {
     super('fangen');
@@ -55,7 +71,8 @@ export class FangenScene extends Phaser.Scene {
     this.lastSub = '';
     this.juice = new Juice(this, { depth: 1400 });
     this.tags = new NameTags(this, 900);
-    this.add.image(0, 0, ensureTex(this, 'bg_resort', () => paintResort(WORLD.W, WORLD.H))).setOrigin(0, 0).setDepth(-1000);
+    this.add.image(0, 0, ensureTex(this, 'bg_schlossgarten', () => paintSchlossgarten(WORLD.W, WORLD.H))).setOrigin(0, 0).setDepth(-1000);
+    this.ambient = new GardenAmbient(this);
     this.hud = this.add.container(0, 0).setDepth(1000);
     this.overlay = this.add.container(0, 0).setDepth(1500);
     const fn = (s: GameState) => this.onState(s);
@@ -66,10 +83,11 @@ export class FangenScene extends Phaser.Scene {
   }
 
   update() {
+    this.ambient.update(this.time.now);
     const s = this.latest;
     if (s?.mini?.kind !== 'fangen') return;
     const st = s.mini.state;
-    const tagSpecs: { id: string; x: number; y: number; name: string; color: string }[] = [];
+    const tagSpecs: { id: string; x: number; y: number; name: string; color: string; dot: number }[] = [];
     for (const [id, h] of Object.entries(st.hunters)) {
       const a = this.hunters.get(id);
       if (!a) continue;
@@ -80,7 +98,8 @@ export class FangenScene extends Phaser.Scene {
       playAvatar(img, h.moving ? 'walk' : 'idle', h.sprinting ? 1.6 : 1);
       a.f.setPosition(a.x, a.y + 6).setDepth(a.y + 6);
       a.ring.setPosition(a.x, a.y + 5).setDepth(a.y - 1);
-      tagSpecs.push({ id, x: a.x, y: a.y - 29, name: a.name, color: pcol(id).hex });
+      const pc = pcol(id);
+      tagSpecs.push({ id, x: a.x, y: a.y - 29, name: a.name, color: nightTag(pc.hex), dot: pc.num });
       if (h.sprinting && !a.sprinting) sfx('whoosh', { x: a.x, vol: 0.5 });
       a.sprinting = h.sprinting;
       const heat = st.sub === 'chase' ? h.heat : -1;
@@ -93,7 +112,7 @@ export class FangenScene extends Phaser.Scene {
       // Sprint-Staubwölkchen
       if (h.sprinting && this.time.now > a.dust) {
         a.dust = this.time.now + 90;
-        const puff = this.add.circle(a.x - h.dir * 4, a.y + 5, 2, 0xf3e6c4, 0.8).setDepth(a.y - 2);
+        const puff = this.add.circle(a.x - h.dir * 4, a.y + 5, 2, 0xa3adc0, 0.8).setDepth(a.y - 2);
         this.tweens.add({ targets: puff, scale: 2, alpha: 0, duration: 350, onComplete: () => puff.destroy() });
       }
     }
@@ -142,24 +161,34 @@ export class FangenScene extends Phaser.Scene {
       if (this.reveals.has(o.runner)) continue;
       const pl = playerById(o.runner);
       if (!pl) continue;
-      const f = figure(this, pl.look, o.x, o.y + 6);
-      f.add(this.add.image(0, -24, ensureTex(this, 'fg_hat', animateurHat)));
-      f.setDepth(o.y + 7);
-      const glow = this.add.circle(o.x, o.y, 14, o.caught ? 0xe0402f : 0xffd25e, 0.35).setDepth(o.y - 2);
+      // Phantom mit Umhang und Dreispitz – gefangen ohne Maske (die fliegt davon), entkommen mit Maske
+      const tex = ensureTex(this, `fg_ph_${o.caught ? 'u' : 'm'}_${lookId(pl.look)}`, () => phantomFigure(pl.look, { mask: !o.caught }));
+      const f = this.add.container(o.x, o.y + 6, [this.add.ellipse(0, -1, 16, 5, 0x000000, 0.3), this.add.image(0, 0, tex).setOrigin(0.5, 1)]);
+      const glow = this.add.circle(o.x, o.y, 14, o.caught ? 0xe0402f : 0xa58cff, 0.35).setBlendMode(Phaser.BlendModes.ADD);
       this.tweens.add({ targets: glow, scale: 1.6, alpha: 0.1, duration: 500, yoyo: true, repeat: -1 });
-      this.reveals.set(o.runner, this.add.container(0, 0, [glow, f]));
+      // über den Jägern (die oft drumherum stehen), unter Glühwürmchen und Namensschildern
+      this.reveals.set(o.runner, this.add.container(0, 0, [glow, f]).setDepth(REVEAL_DEPTH));
       this.tweens.add({ targets: f, y: f.y - 6, duration: 220, yoyo: true, repeat: 2 });
       if (o.caught) {
-        // Fang: Pfiff, Konfetti, kurzer Stopp
+        // Fang: Pfiff, Schattenwolke + Funken + Konfetti, Maske fliegt weg, kurzer Stopp
         sfx('catch', { x: o.x });
         sfx('whistle', { x: o.x, delay: 0.1 });
         sfx('cheer', { x: o.x, vol: 0.6, delay: 0.2 });
-        this.juice.burst(o.x, o.y - 8, 'confetti', 30);
+        this.juice.burst(o.x, o.y - 12, 'shadow', 18);
+        this.juice.burst(o.x, o.y - 14, 'spark', 12);
+        this.juice.burst(o.x, o.y - 8, 'confetti', 24);
+        this.juice.flash(0xe8e0ff, 110);
+        this.juice.zoomPunch(0.04);
         this.juice.shake(2);
         this.juice.hitStop(80);
         this.juice.float(o.x, o.y - 40, 'GESCHNAPPT!', 'gold');
+        const mask = this.add.image(o.x, o.y - 12, ensureTex(this, 'fg_mask', phantomMask)).setDepth(REVEAL_DEPTH + 1);
+        const away = o.x < WORLD.W / 2 ? 1 : -1;
+        this.tweens.add({ targets: mask, x: o.x + away * 28, y: Math.max(20, o.y - 40), angle: away * 340, scale: 1.4, duration: 850, ease: 'Quad.Out' });
+        this.tweens.add({ targets: mask, alpha: 0, delay: 800, duration: 450, onComplete: () => mask.destroy() });
       } else {
-        this.juice.burst(o.x, o.y - 8, 'puff', 10);
+        // Entkommen: tritt aus den Schatten
+        this.juice.burst(o.x, o.y - 10, 'shadow', 14);
         sfx('pop', { x: o.x });
       }
     }
@@ -175,12 +204,12 @@ export class FangenScene extends Phaser.Scene {
     for (const p of st.prints) {
       let c = this.prints.get(p.id);
       if (!c) {
-        const img = this.add.image(0, 0, ensureTex(this, 'fg_prints', footprints)).setRotation(p.angle);
-        const ring = this.add.circle(0, 0, 9, 0xfff4d6, 0.12).setStrokeStyle(1, 0xfff4d6, 0.8);
+        const img = this.add.image(0, 0, ensureTex(this, 'fg_phantom_prints', phantomPrints)).setRotation(p.angle);
+        const ring = this.add.circle(0, 0, 9, PRINT_GLOW, 0.12).setStrokeStyle(1, PRINT_GLOW, 0.8);
         this.tweens.add({ targets: ring, scale: 1.4, duration: 400, yoyo: true, repeat: -1 });
         c = this.add.container(p.x, p.y + 3, [ring, img]).setDepth(p.y - 3);
         // kurzer "Plopp", damit man neue Spuren bemerkt
-        const ping = this.add.circle(p.x, p.y + 3, 5, 0xfff4d6, 0).setStrokeStyle(2, 0xffd25e, 1).setDepth(p.y - 3);
+        const ping = this.add.circle(p.x, p.y + 3, 5, PRINT_GLOW, 0).setStrokeStyle(2, PRINT_GLOW, 1).setDepth(p.y - 3);
         this.tweens.add({ targets: ping, scale: 5, alpha: 0, duration: 700, onComplete: () => ping.destroy() });
         sfx('tick', { x: p.x, vol: 0.25, pitch: 0.8 });
         this.prints.set(p.id, c);
