@@ -24,9 +24,9 @@ export const gcCardPos = (i: number) => ({
 export const GC_LAMP = { x: 240, y: 132 };
 
 const MAP = { x: 6, y: 4, w: 468, h: 262 };
-const PAPER = '#1d3a40';
-const BLOCK = '#21434a';
-const BLOCK_HI = '#27505a';
+const PAPER = '#21424a';
+const BLOCK = '#264c54';
+const BLOCK_HI = '#2d5964';
 const STREET = '#3d6b72';
 const STREET_HI = '#5a8a8f';
 const WATER = '#132c3a';
@@ -53,7 +53,7 @@ function light(p: Pix) {
     for (let x = 0; x < W; x++) {
       const dd = Math.hypot((x - GC_LAMP.x) / 270, (y - GC_LAMP.y) / 170);
       const k = Math.max(0, 1 - dd);
-      const l = 0.32 + 0.95 * Math.pow(k, 1.3);
+      const l = 0.4 + 1.0 * Math.pow(k, 1.2);
       const q = l / step;
       const fl = Math.floor(q);
       const lq = (q - fl > BAYER[y & 3][x & 3] ? fl + 1 : fl) * step;

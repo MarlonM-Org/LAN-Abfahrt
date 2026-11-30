@@ -268,12 +268,17 @@ export class GeheimcodeScene extends Phaser.Scene {
     v.word.setVisible(false);
   }
 
-  /** Umdrehen: zusammenklappen, Rückseite, aufklappen */
-  private flip(i: number, c: GcColor, delay = 0, alpha = 1) {
+  /**
+   * Umdrehen: zusammenklappen, Rückseite, aufklappen (mit `bounce` danach ein kleiner Hüpfer). Alles in einer Kette –
+   * ein zweiter, getrennt gestarteter Skalier-Tween könnte mitten im Umdrehen „scaleX 0“ als Ruhewert übernehmen.
+   */
+  private flip(i: number, c: GcColor, delay = 0, alpha = 1, bounce = false) {
     const v = this.cards[i];
     if (!v || v.shown === c) return;
     v.shown = c;
-    v.c.setDepth(150);
+    this.tweens.killTweensOf(v.c);
+    v.c.setScale(1).setDepth(150);
+    const done = () => v.c.setScale(1).setDepth(100);
     this.tweens.add({
       targets: v.c,
       scaleX: 0,
@@ -283,7 +288,17 @@ export class GeheimcodeScene extends Phaser.Scene {
       ease: 'Quad.In',
       onComplete: () => {
         this.setCover(i, c, alpha);
-        this.tweens.add({ targets: v.c, scaleX: 1, scaleY: 1, duration: 170, ease: 'Back.Out', onComplete: () => v.c.setDepth(100) });
+        this.tweens.add({
+          targets: v.c,
+          scaleX: 1,
+          scaleY: 1,
+          duration: 170,
+          ease: 'Back.Out',
+          onComplete: () => {
+            if (!bounce) return done();
+            this.tweens.add({ targets: v.c, scaleX: 1.08, scaleY: 1.08, duration: 90, yoyo: true, delay: 40, onComplete: done });
+          },
+        });
       },
     });
   }
@@ -332,7 +347,7 @@ export class GeheimcodeScene extends Phaser.Scene {
     const L = g.last!;
     const p = gcCardPos(L.idx);
     sfx('whoosh', { x: p.x, vol: 0.6 });
-    this.flip(L.idx, L.c);
+    this.flip(L.idx, L.c, 0, 1, true);
     const other = TEAM_INFO[gcOther(L.team)];
     this.time.delayedCall(300, () => {
       if (L.c === L.team) {
@@ -362,8 +377,6 @@ export class GeheimcodeScene extends Phaser.Scene {
         this.juice.shake(1);
         say(`Autsch! Ein Agent von ${other.name}.`, { interrupt: true });
       }
-      const v = this.cards[L.idx];
-      if (v) this.tweens.add({ targets: v.c, scale: 1.08, duration: 90, yoyo: true, delay: 60 });
     });
   }
 
@@ -547,26 +560,26 @@ export class GeheimcodeScene extends Phaser.Scene {
       ids.forEach((id, i) => {
         const p = playerById(id);
         const cx = Math.round(x0 + aw / 2 + (i - (ids.length - 1) / 2) * spacing);
-        const y = 214;
+        const y = 211;
         const w = Math.min(34, spacing - 3);
         const c = this.add.container(cx, y);
         const gr = this.add.graphics();
-        gr.fillStyle(0x000000, 0.45).fillRect(-w / 2 + 2, 2, w, 48);
-        gr.fillStyle(pcol(id).num).fillRect(-w / 2 - 1, -1, w + 2, 50);
-        gr.fillStyle(0x14100c).fillRect(-w / 2, 0, w, 48);
-        gr.fillStyle(0xece3cb).fillRect(-w / 2 + 1, 1, w - 2, 46);
+        gr.fillStyle(0x000000, 0.45).fillRect(-w / 2 + 2, 2, w, 52);
+        gr.fillStyle(pcol(id).num).fillRect(-w / 2 - 1, -1, w + 2, 54);
+        gr.fillStyle(0x14100c).fillRect(-w / 2, 0, w, 52);
+        gr.fillStyle(0xece3cb).fillRect(-w / 2 + 1, 1, w - 2, 50);
         gr.fillStyle(TEAM_INFO[t].colorNum).fillRect(-w / 2 + 1, 1, w - 2, 4);
-        gr.fillStyle(0xcfc3a3).fillRect(-w / 2 + 3, 7, w - 6, 27);
+        gr.fillStyle(0xcfc3a3).fillRect(-w / 2 + 3, 6, w - 6, 27);
         c.add(gr);
-        if (p) c.add(this.add.image(0, 8, ensurePortrait(this, p.look)).setOrigin(0.5, 0).setScale(Math.min(1.75, (w - 6) / 16)));
-        const nm = txt(this, 0, 36, tagName(p?.name ?? '?'), { color: INK, shadow: false });
+        if (p) c.add(this.add.image(0, 7, ensurePortrait(this, p.look)).setOrigin(0.5, 0).setScale(Math.min(1.75, (w - 6) / 16)));
+        const nm = txt(this, 0, 35, tagName(p?.name ?? '?'), { color: INK, shadow: false });
         fitText(nm, w - 3, 0.45);
         c.add(nm);
         const isF = g.funker[t] === id;
         const isEx = g.ex.includes(id);
         if (isF || isEx) {
           const tag = this.add.graphics();
-          tag.fillStyle(isF ? 0xa8342a : 0x6b6355).fillRect(-w / 2 + 1, 44, w - 2, 5);
+          tag.fillStyle(isF ? 0xa8342a : 0x6b6355).fillRect(-w / 2 + 1, 45, w - 2, 6);
           c.add(tag);
           // Antenne über dem Ausweis
           if (isF) {
@@ -576,7 +589,7 @@ export class GeheimcodeScene extends Phaser.Scene {
             c.add(ant);
             this.tweens.add({ targets: ant, alpha: 0.35, duration: 420, yoyo: true, repeat: -1 });
           }
-          c.add(txt(this, 0, 43, isF ? 'FUNKER' : 'EX', { color: '#fff4d6', shadow: false }).setScale(0.45));
+          c.add(txt(this, 0, 45.5, isF ? 'FUNKER' : 'EX-FUNKER', { color: '#fff4d6', shadow: false }).setScale(Math.min(0.45, (w - 3) / ((isF ? 6 : 9) * 8))));
         }
         if (!p?.connected) c.setAlpha(0.4);
         else if (dim) c.setAlpha(0.75);

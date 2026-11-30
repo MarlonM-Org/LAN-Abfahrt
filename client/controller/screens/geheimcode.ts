@@ -318,7 +318,7 @@ function buildBoard(mode: Mode) {
     const opp = TEAM_INFO[gcOther(team)].name;
     let txt = '';
     if (mode === 'funker') {
-      if (s.sub === 'clue' && ours) txt = 'Dein Funkspruch: EIN Wort, das zu möglichst vielen gelben/blauen Karten deines Teams passt – plus die Anzahl.';
+      if (s.sub === 'clue' && ours) txt = `EIN Wort, das zu möglichst vielen ${team === 'A' ? 'gelben' : 'blauen'} Karten passt – plus die Anzahl. Bloß weg vom ALARM!`;
       else if (s.sub === 'clue') txt = `${opp} überlegt – schau dir schon mal den Plan an.`;
       else if (guessing) txt = 'Dein Team rät – Pokerface! Punkte = ihre Stimmen.';
       else if (s.sub === 'flip') txt = 'Karte wird aufgedeckt …';
@@ -447,6 +447,7 @@ const CSS = `
 .gc-card.o-x { background: #c9302a; color: #fff6dc; box-shadow: inset 0 0 0 3px #1a1a1a; }
 .gc-card[class*=' o-']::after { content: '✓'; position: absolute; right: 3px; top: 1px; font-size: 7px; opacity: .8; }
 .gc-card.o-x::after { content: '!'; }
+.gc-card.late::after { content: none; }
 .gc-card.done { opacity: .45; }
 .gc-card.done .w { text-decoration: line-through; }
 .gc-card.late { opacity: .55; border-style: dashed; }
@@ -466,7 +467,7 @@ const CSS = `
 .gc-reject { color: var(--red); font-size: 8px; line-height: 1.6; min-height: 1.6em; }
 .gc-actions { display: flex; flex-direction: column; gap: 8px; }
 .gc-confirm { font-size: 12px; padding: 16px 8px; animation: gc-glow 1s infinite alternate; }
-@keyframes gc-glow { to { filter: brightness(1.12); transform: scale(1.02); } }
+@keyframes gc-glow { to { filter: brightness(1.15); } }
 .gc-pass { font-size: 9px; }
 .gc-pass.picked { background: #cde7b0; }
 .gc-volunteer { font-size: 14px; padding: 18px 10px; }

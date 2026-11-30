@@ -319,11 +319,12 @@ export class GeheimcodeGame implements MiniGame {
     this.timers.later(GEHEIM.OVER_MS, () =>
       this.ctx.finish({
         groups: [s.teams[winner], s.teams[loser]].filter((g) => g.length),
+        // Ergebnis-Screen zeigt höchstens 16 Zeichen: „Gelb 6/6 Agenten“, „Blau 7/7 Funker“
         details: Object.fromEntries(
           this.ids.map((id) => {
             const t = this.teamOf(id);
-            const role = s.funker[t] === id ? ' · Funker' : this.saw.has(id) ? ' · Ex-Funker' : '';
-            return [id, `${TEAM_INFO[t].name}: ${s.found[t]}/${s.total[t]} Agenten${role}`];
+            const role = s.funker[t] === id ? 'Funker' : this.saw.has(id) ? 'Ex' : 'Agenten';
+            return [id, `${TEAM_INFO[t].short} ${s.found[t]}/${s.total[t]} ${role}`];
           }),
         ),
         subtitle,
