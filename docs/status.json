@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30T10:42+00:00",
+  "updated": "2026-11-30T10:47+00:00",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
@@ -11,6 +11,86 @@
       "kind": "wackel",
       "title": "Wackel-Prügelei: zwei neue Bühnen ohne Wasser + Bühnenwahl mit Vorschaubild",
       "detail": "Marlon (30.11.): beide Karten bauen – „Baugerüst im Wind“ und „Güterzug-Dach“ – und zur Auswahl mit Vorschaubild anbieten (VIP wählt in der Aufwärmrunde, Vorschau am Handy und TV).",
+      "branch": "claude/magical-faraday-f881v6",
+      "since": "2026-11-30"
+    },
+    {
+      "type": "in Arbeit · Claude",
+      "kind": null,
+      "title": "Usability-Pass Handy-UI",
+      "detail": "Knöpfe ≥ 48 px, Kontrast, Primär/Sekundär/Gefahr-Knöpfe, gedrückt-Zustand + Haptik; Lobby, VIP-Menü, Ergebnis zuerst",
+      "branch": "claude/magical-faraday-f881v6",
+      "since": "2026-11-30"
+    },
+    {
+      "type": "in Arbeit · Claude",
+      "kind": null,
+      "title": "Text-Diät: Regelkarte mit Bildern",
+      "detail": "Handy-Silhouette mit den echten Knöpfen, Daumen-Animation, Ziel-Piktogramme; Texte auf einen Satz gekürzt; Lint-Skript gegen zu lange Texte",
+      "branch": "claude/magical-faraday-f881v6",
+      "since": "2026-11-30"
+    },
+    {
+      "type": "in Arbeit · Claude",
+      "kind": null,
+      "title": "Party-Modus 3.0 Stufe 1: Kurzparty 45 min",
+      "detail": "3 Runden, nur kurze Spiele, Zeitbudget am TV, Kurzformen (Wackelturm 90 s, Kofferpacken 60 s, Minigolf 3 Löcher …), Minispiel-Pool wählbar, Spiele-Roulette mit Handy-Abstimmung",
+      "branch": "claude/magical-faraday-f881v6",
+      "since": "2026-11-30"
+    },
+    {
+      "type": "in Arbeit · Claude",
+      "kind": null,
+      "title": "Highlights & Replays am TV",
+      "detail": "K.O./letzter Treffer/Zieleinlauf in Zeitlupe (Smash, Bogen, Waschbär, Kart, Sumo, Bomben-Arena), „Best of“ vor der Siegerehrung",
+      "branch": "claude/magical-faraday-f881v6",
+      "since": "2026-11-30"
+    },
+    {
+      "type": "in Arbeit · Claude",
+      "kind": null,
+      "title": "Farbenblind-Modus",
+      "detail": "Deuteranopie, Protanopie, Tritanopie, Hoher Kontrast; Spieler-Symbole zusätzlich zur Farbe, Teams mit Muster",
+      "branch": "claude/magical-faraday-f881v6",
+      "since": "2026-11-30"
+    },
+    {
+      "type": "in Arbeit · Claude",
+      "kind": null,
+      "title": "Musik-Werkstatt: Nacharbeit",
+      "detail": "Überschreibungen im TV-Menü kennzeichnen, Stil-Songs direkt bearbeitbar, Stil der Überschreibung zählt",
+      "branch": "claude/magical-faraday-f881v6",
+      "since": "2026-11-30"
+    },
+    {
+      "type": "in Arbeit · Claude",
+      "kind": "rhythm",
+      "title": "Halte-Noten im Rhythmusspiel",
+      "detail": "Lange Noten in einer Spur, Wertung für Anschlag und Loslassen",
+      "branch": "claude/magical-faraday-f881v6",
+      "since": "2026-11-30"
+    },
+    {
+      "type": "in Arbeit · Claude",
+      "kind": null,
+      "title": "Neues Spiel: Stirnraten",
+      "detail": "Begriff am Handy an der Stirn, Kippen = erraten/überspringen, Team Gelb gegen Team Blau (à la Heads Up)",
+      "branch": "claude/magical-faraday-f881v6",
+      "since": "2026-11-30"
+    },
+    {
+      "type": "in Arbeit · Claude",
+      "kind": null,
+      "title": "Neues Spiel: Drachenboot",
+      "detail": "Team-Paddeln im Takt mit dem Handy als Paddel, 60–90 s Rennen",
+      "branch": "claude/magical-faraday-f881v6",
+      "since": "2026-11-30"
+    },
+    {
+      "type": "in Arbeit · Claude",
+      "kind": null,
+      "title": "Neues Spiel: Flohmarkt-Auktion",
+      "detail": "Verdeckt bieten, jeder kennt nur einen Teil der echten Werte (à la Kuhhandel)",
       "branch": "claude/magical-faraday-f881v6",
       "since": "2026-11-30"
     }
