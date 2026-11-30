@@ -91,6 +91,26 @@ export const KB = {
   THROW_REACH: 36,
   THROW_ANGLE: 56,
 
+  // Treten (nur Kopfball-Duell): SCHUSS trifft im selben Trefferfenster auch Gegner vor dem Fuß
+  /**
+   * Gegner in Fußreichweite: vorwärts (Füße zu Füßen; Gegner nebeneinander stehen ≥ 26 px auseinander) und Höhe
+   * seiner Füße über meinen (negativ = ich springe und trete von oben, positiv = er springt über meinem Fuß)
+   */
+  TRITT_FWD: [-4, 40] as [number, number],
+  TRITT_UP: [-38, 36] as [number, number],
+  /** Rückstoß vom Treter weg und leicht nach oben (px/s) */
+  TRITT_V: 150,
+  TRITT_VY: 130,
+  /** So lange taumelt der Getroffene (keine Steuerung, fliegt bzw. rutscht weiter) */
+  TAUMEL_MS: 320,
+  /** K.O.: so viele Tritte innerhalb des Fensters … */
+  KO_HITS: 3,
+  KO_WINDOW_MS: 6000,
+  /** … dann so lange K.O. (keine Eingaben, der Ball prallt normal ab) … */
+  KO_MS: 2000,
+  /** … und danach so lange unverwundbar (blinkt) */
+  SAFE_MS: 2000,
+
   // Fußballtor
   GOAL_D: 30,
   GOAL_H: 72,
@@ -391,6 +411,14 @@ export interface KbPlayer {
   g: number;
   /** Ballkontakte */
   h: number;
+  /** Treten (nur Fußball, alles weggelassen = 0/aus): kassierte Tritte (Zähler – TV-Effekt und Haptik bei jeder Erhöhung) */
+  kd?: number;
+  /** Tritte im K.O.-Fenster (`KB.KO_HITS` − 1 = der nächste sitzt) */
+  kc?: number;
+  /** K.O.: Restzeit (ms, auf 100 gerundet) */
+  ko?: number;
+  /** Nach dem K.O. kurz unverwundbar */
+  inv?: boolean;
 }
 
 export interface KbGoal {
