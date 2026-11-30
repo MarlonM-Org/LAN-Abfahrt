@@ -1,11 +1,20 @@
 {
-  "updated": "2026-11-30T20:47:05.576Z",
+  "updated": "2026-11-30T21:06:00.498Z",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [],
+  "inProgress": [
+    {
+      "type": "in Arbeit · Claude",
+      "kind": "kopfball",
+      "title": "Kopfball-Duell: Gegner treten und kurz K.O.",
+      "detail": "Marlons Feedback (30.11.): SCHUSS trifft auch Gegner in Fußreichweite (Rückstoß), nach mehreren Tritten kurz K.O. (Sternchen, kann sich nicht bewegen), danach kurz unverwundbar",
+      "branch": "claude/magical-faraday-f881v6",
+      "since": "2026-11-30"
+    }
+  ],
   "queue": [
     {
       "area": "Spielbrett",
@@ -902,6 +911,10 @@
     "rhythm": {
       "status": "umgesetzt",
       "notes": "Halte-Noten + zweiter Song „Sternschnuppen“ (#132) · „Beats auf dem Nachschlag“ – Ursache: TV-Ton per AirPlay ≈ 100–300 ms später, ohne Ausgleich → Soundcheck vor jedem Song (zum TV-Klick tippen, Taste K = neu einmessen), neuer Uhrabgleich; Klavier-Kacheln auf 4 Tasten exakt im Raster, schwerere Rhythmen; außerhalb der Story Wettkampf 1–8 Spieler nach Trefferquote (#124). Halte-Noten auf der Roadmap"
+    },
+    "kopfball": {
+      "status": "in Arbeit",
+      "notes": "„Man sollte sich gegenseitig treten und nach einigen Tritten auch kurzzeitig K.O. machen können“ (30.11.)"
     }
   },
   "general": [
