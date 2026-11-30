@@ -1,6 +1,6 @@
 import type { SpionPrivate, SpionState } from '../../../shared/types';
 import { SPION, SP_A, STATIONS, guestAnim, guestDir, guestVariant } from '../../../shared/spion';
-import { GF, GUEST_H, GUEST_W, guestPix, paintPartyFlat, partyBalloon, puddle } from '../../art/spion';
+import { GF, GUEST_H, GUEST_W, confettiBomb, droppedMask, guestPix, paintBallroomFlat } from '../../art/spion';
 import type { Pix } from '../../art/pix';
 import { type Screen, app, el, message, nameOf, q, send, store, tapButton, toast } from '../core';
 
@@ -11,12 +11,12 @@ export function pickSpion(s: SpionState): Screen {
   const id = store.playerId!;
   const me = s.players[id];
   if (!me) return ['spectate', message('Du schaust zu')];
-  if (s.sub === 'over') return ['sp-over', message('Party vorbei!', 'Schau auf den Fernseher!')];
+  if (s.sub === 'over') return ['sp-over', message('Der Ball ist vorbei!', 'Schau auf den Fernseher!')];
   if (s.sub === 'reveal') {
     const title = s.winner === id ? 'Alle Aufträge erledigt!' : me.out ? 'Enttarnt!' : 'Unerkannt geblieben!';
     return [`sp-reveal-${s.round}`, message(title, `${s.news?.text ?? ''} Du hast ${me.score} Punkte.`)];
   }
-  if (me.out) return [`sp-out-${s.round}`, message('Enttarnt! 💦', `${nameOf(me.outBy)} hat dich mit einem Wasserballon erwischt. Schau auf den TV, wer gewinnt!`)];
+  if (me.out) return [`sp-out-${s.round}`, message('Enttarnt! 🎭', `${nameOf(me.outBy)} hat dir mit einer Konfetti-Bombe die Maske vom Gesicht geholt. Schau auf den TV, wer gewinnt!`)];
   return [`sp-play-${s.round}`, buildPlay];
 }
 
@@ -47,18 +47,18 @@ const FULL: View = { x: 0, y: SPION.TOP, w: SPION.W, h: SPION.BOTTOM - SPION.TOP
 function buildPlay() {
   const root = el(`
     <div class="top-row"><span class="timer"></span><span class="sp-round"></span></div>
-    <div class="sp-id">🕶️ Du bist Gast Nr. <b></b></div>
+    <div class="sp-id">🎭 Du bist Gast Nr. <b></b></div>
     <div class="sp-tasks">${STATIONS.map((s, i) => `<span data-i="${i}">${s.icon}<small>${s.name}</small></span>`).join('')}</div>
     <div class="sp-map"><canvas width="480" height="${FULL.h}"></canvas><button class="sp-zoom small secondary">🔍</button></div>
     <p class="hint sp-hint"></p>
-    <div class="sp-modes"><button class="sp-walk">🚶 GEHEN</button><button class="sp-aim">🎈 ZIELEN</button></div>
+    <div class="sp-modes"><button class="sp-walk">🚶 GEHEN</button><button class="sp-aim">🎊 ZIELEN</button></div>
     <div class="sp-acts"><button class="sp-chat">💬 PLAUDERN</button><button class="sp-use">✋ ERLEDIGEN</button></div>
-    <div class="sp-acts sp-throwrow"><button class="sp-throw danger">🎈 WERFEN!</button></div>
+    <div class="sp-acts sp-throwrow"><button class="sp-throw danger">🎊 WERFEN!</button></div>
   `);
   const canvas = q<HTMLCanvasElement>(root, '.sp-map canvas');
   const ctx = canvas.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
-  bgCache ??= paintPartyFlat();
+  bgCache ??= paintBallroomFlat();
   app.append(root);
 
   let mode: 'walk' | 'aim' = 'walk';
@@ -92,7 +92,7 @@ function buildPlay() {
   tapButton(walkBtn, () => setMode('walk'));
   tapButton(aimBtn, () => {
     const me = cur()?.players[store.playerId!];
-    if (!me?.balloons) return toast('Keine Wasserballons mehr!');
+    if (!me?.balloons) return toast('Keine Konfetti-Bomben mehr!');
     setMode(mode === 'aim' ? 'walk' : 'aim');
   });
   tapButton(chatBtn, () => send('chat'));
@@ -182,7 +182,7 @@ function buildPlay() {
       const pp = pos[i];
       const a = guestAnim(g);
       if (a === SP_A.OUT || outTags.has(i)) {
-        const pd = sprite('puddle', puddle);
+        const pd = sprite('mask', droppedMask);
         ctx.drawImage(pd.canvas, X(pp.x) - (pd.w * k) / 2, Y(pp.y) - pd.h * k, pd.w * k, pd.h * k);
         continue;
       }
@@ -231,12 +231,12 @@ function buildPlay() {
       ctx.fillStyle = Math.floor(now / 250) % 2 ? '#ff4a3a' : '#ffd25e';
       ctx.fillText('!', X(pp.x), Y(pp.y) - GUEST_H * k - 4);
     }
-    // Ballons im Flug
+    // Konfetti-Bomben im Flug
     for (const t of st.throws) {
       if (t.hit !== null) continue;
       const pp = pos[t.g];
       if (!pp) continue;
-      const b = sprite('balloon', partyBalloon);
+      const b = sprite('bomb', confettiBomb);
       ctx.drawImage(b.canvas, X(pp.x) - b.w, Y(pp.y) - GUEST_H * k - 18 - Math.abs(Math.sin(now / 90)) * 6, b.w * 2, b.h * 2);
     }
     // Ziel-Auswahl
@@ -292,13 +292,13 @@ function buildPlay() {
     }
     walkBtn.classList.toggle('active', mode === 'walk');
     aimBtn.classList.toggle('active', mode === 'aim');
-    aimBtn.textContent = `🎈 ZIELEN (${balloons})`;
+    aimBtn.textContent = `🎊 ZIELEN (${balloons})`;
     aimBtn.disabled = !play || !balloons;
     acts.style.display = mode === 'aim' ? 'none' : '';
     throwRow.style.display = mode === 'aim' ? '' : 'none';
     if (selected !== null && (!st.guests[selected] || guestAnim(st.guests[selected]) === SP_A.OUT)) selected = null;
     throwBtn.disabled = !play || selected === null;
-    throwBtn.textContent = selected === null ? '🎯 Tippe auf einen Gast' : '🎈 WERFEN!';
+    throwBtn.textContent = selected === null ? '🎯 Tippe auf einen Gast' : '🎊 WERFEN!';
     chatBtn.disabled = !play || !!p?.using;
     chatBtn.textContent = p?.chatting ? '👋 TSCHÜSS' : '💬 PLAUDERN';
     const near = p?.near ?? -1;
