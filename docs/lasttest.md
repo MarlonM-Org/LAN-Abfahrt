@@ -1,0 +1,280 @@
+# Lasttest: 12 Handys + Netz-Robustheit
+
+**Stand: 30.11.2026** · automatisierter, lokaler Teil (Bots, Mess-Client und Server auf einem Rechner, über localhost).
+Der Teil mit echten Handys im WLAN steht noch aus – Anleitung ganz unten, die Skripte sind dafür vorbereitet.
+
+## Kurzfazit
+
+- **Der Server ist kein Engpass.** 12 Spieler in Bomben-Arena, Kart, Waschbär-Bande, Blitz-Chaos und Party, 8 in Smash und
+  Wackel-Prügelei: **2–4 % eines CPU-Kerns** (Spitzen 7 %), 115–148 MB RAM, Event-Loop-Verzögerung p99 **1 ms** auf dem freien
+  Rechner (≤ 15 ms, während der Rechner nebenbei zu über 90 % ausgelastet war).
+- **Engpass ist das WLAN.** Jedes Handy bekommt den kompletten Zustand, den eigentlich nur der TV braucht:
+  Bomben-Arena mit 12 Spielern = 31 Stände/s à Ø 4,6 KB = **139 kB/s pro Gerät, ≈ 14 Mbit/s für alle 13 Geräte**;
+  Waschbär-Bande 17/s à 12,5 KB = **207 kB/s pro Gerät, ≈ 22 Mbit/s** – und dort wächst der Stand im Lauf des Spiels weiter.
+  Handys senden dagegen nur 0,1–0,4 kB/s.
+- **Vergleich mit dem Review** („Arena ≈ 6 KB/Snapshot bei 20 Hz“ = 120 kB/s pro Gerät): Der Snapshot ist kleiner geworden
+  (Ø 4,6 KB, max 5,9 KB – `meta` geht seit dem Umbau nur noch bei Änderung raus, im ganzen Arena-Spiel 2-mal),
+  dafür tickt die Arena jetzt mit 30 statt 20 Hz → pro Gerät **≈ 15 % mehr** als damals geschätzt.
+- **Reconnect klappt in allen 8 Szenarien** (WLAN-Loch 2/10/60 s, WLAN am Handy aus, App-Wechsel, Bildschirm aus 30/90 s,
+  Tab neu geladen): gleiche ID, Name, Farbe, Rolle, VIP, kein Doppel-Spieler, wieder im laufenden Spiel **≤ 3,4 s** nach
+  Rückkehr des Netzes, der Stick steuert danach wieder die Figur. Einzige Beobachtung: Nach Lücken kommen alle aufgestauten
+  Stände auf einmal (185 in der ersten Sekunde nach einem 10-s-Loch).
+- **25-min-Dauerlauf** (Arcade-Zufall, 8 Bots, 11 Spiele): kein Hänger, keine Fehler, kein Speicherleck erkennbar
+  (RSS nach dem Anlauf flach bei ≈ 128 MB, Heap 44–52 MB ohne Trend).
+- **Auffällig:** In der Party steckt das ganze Brett (≈ 5,5 KB) in jedem Minispiel-Stand – in Drachenboot 69 % der Bytes;
+  die Waschbär-Bande schickt während der Wiederholung 41 KB Aufzeichnung in jedem Stand an jedes Handy.
+- Größte Hebel (Tickets unten, nichts davon umgesetzt): Brett aus den Minispiel-Ständen, Waschbär-Bande entschlacken,
+  Handys einen schlanken Stand schicken (−80…90 % Funkzeit).
+
+## Aufbau und Rechner-Last
+
+| | |
+|---|---|
+| Rechner | 4 Kerne, 16 GB RAM, **geteilt** mit anderen Sessions: vor dem Start 95–97 % CPU belegt, Load 6–11 – alle Latenzwerte (Event-Loop, Ping) sind deshalb Obergrenzen; die CPU-Prozente des Servers sind davon unabhängig |
+| Server | eigener Prozess (`npm run lasttest -- … --server --port=3560`): Prod-Build (`--prod`), `LAG_PROBE=2000` |
+| Spieler | Bots aus `server/botclient.ts` (Stärke „normal“), WebSocket wie die Handys, alle im Messprozess; Smash und Wackel-Prügelei sind auf 8 Spieler begrenzt → mit 8 gemessen |
+| TV | Mess-Client mit `host:hello` (bekommt dasselbe `state`/`meta` wie die Handys) |
+| Bytes | WebSocket-Nutzlast + Rahmenkopf, gemessen an den Engine.IO-Paketen jedes Geräts; ohne TCP/IP (im WLAN kommen ≈ 3–4 % dazu) |
+| Ping | `time:ping` alle 250 ms vom TV-Client – der Server antwortet sofort, die Zeit ist also Event-Loop + Netz (+ Last des Messprozesses) |
+
+## Ergebnisse pro Spiel
+
+Nur die Spielphase (`mini`), ohne Lobby/Regelkarte/Ergebnis. „gesamt“ = 13 Geräte (12 Handys + TV) bzw. 9 bei 8 Spielern.
+
+| Spiel | Sp. | Mess-zeit | Stände/s | `state` Ø / 95 % / max | `meta` im Spiel | ↓ pro Gerät | ↓ gesamt | ↑ pro Handy | Server-CPU (1 Kern) | RAM (RSS) | Event-Loop p99 / max | Ping p50 / p95 / max | Rechner belegt |
+|---|---:|---:|---:|---|---|---:|---:|---:|---:|---:|---|---|---:|
+| 💣 Bomben-Arena | 12 | 120 s | 30,9 | 4,6 / 5,3 / 5,9 KB | 2× à 5,5 KB | 139 kB/s | 14,8 Mbit/s | 0,2 kB/s | 3,3 % | 136 MB | 7 / 46 ms | 0,4 / 2,0 / 24 ms | 92 % |
+| 💣 Bomben-Arena, Rechner frei | 12 | 90 s | 31,4 | 4,4 / 5,0 / 5,6 KB | – | 135 kB/s | 14,4 Mbit/s | 0,3 kB/s | 4,1 % | 115 MB | **1** / 12 ms | 0,6 / 1,0 / 3,5 ms | 5 % |
+| 🥊 Smash-Arena | 8 | 112 s | 25,9 | 5,1 / 5,4 / 6,2 KB | 7× à 4,1 KB | 129 kB/s | 9,5 Mbit/s | 0,3 kB/s | 3,2 % | 114 MB | 3 / 33 ms | 0,4 / 2,3 / 30 ms | 92 % |
+| 🏎️ Kart-Rennen | 12 | 116 s | 17,2 | 5,5 / 5,8 / 6,0 KB | 2× à 5,8 KB | 92 kB/s | 9,8 Mbit/s | 0,4 kB/s | 2,8 % | 120 MB | 3 / 18 ms | 0,4 / 1,6 / 6 ms | 85 % |
+| 🦝 Waschbär-Bande | 12 | 120 s | 16,9 | 12,5 / 13,4 / 13,9 KB | 11× à 6,3 KB | 207 kB/s | 22,1 Mbit/s | 0,0 kB/s | 2,2 % | 123 MB | 10 / 57 ms | 0,4 / 2,7 / 13 ms | 97 % |
+| 🦝 Waschbär-Bande, 3 Partien | 12 | 352 s | 13,9 | 12,9 / 14,0 / **55,5** KB | 28× à 6,2 KB | 176 kB/s | 18,7 Mbit/s | 0,0 kB/s | 2,0 % | 132 MB | 3 / 49 ms | 0,6 / 2,1 / 30 ms | 62 % |
+| 🤸 Wackel-Prügelei | 8 | 120 s | 25,1 | 3,7 / 4,1 / 4,2 KB | – | 91 kB/s | 6,7 Mbit/s | 0,2 kB/s | 3,4 % | 133 MB | 14 / 76 ms | 0,4 / 3,4 / 25 ms | 97 % |
+| ⚡ Blitz-Chaos | 12 | 120 s | 1,8 | 3,2 / 3,9 / 4,1 KB | – | 6 kB/s | 0,6 Mbit/s | 0,1 kB/s | 0,6 % | 135 MB | 6 / 30 ms | 0,5 / 2,5 / 8 ms | 92 % |
+| 🎲 Party: Brett | 12 | 178 s | 1,2 | 5,1 / 5,7 / 7,8 KB | 2× à 5,6 KB | 6 kB/s | 0,6 Mbit/s | 0,0 kB/s | 0,5 % | 135 MB | 6 / 46 ms | 0,5 / 2,5 / 22 ms | 91 % |
+| 🎲 Party: Flunkyball | 12 | 84 s | 5,2 | 8,2 / 8,3 / 8,3 KB | 1× | 42 kB/s | 4,5 Mbit/s | 0,0 kB/s | 1,0 % | 135 MB | 15 / 81 ms | 0,4 / 2,6 / 40 ms | 98 % |
+| 🎲 Party (Action): Süßigkeiten-Klau | 12 | 180 s | 19,6 | 10,8 / 11,3 / 11,8 KB | – | 206 kB/s | 22,0 Mbit/s | 0,3 kB/s | 3,1 % | 138 MB | **1** / 22 ms | 0,5 / 1,0 / 22 ms | 17 % |
+| 🎲 Party (Action): Drachenboot | 12 | 72 s | 23,3 | 8,2 / 8,3 / 8,3 KB | 1× | 187 kB/s | 19,9 Mbit/s | 0,1 kB/s | 2,7 % | 138 MB | **1** / 12 ms | 0,6 / 0,8 / 3 ms | 5 % |
+
+- `private` kam in keinem dieser Spiele vor (nur auf dem Brett: 46 Byte bei Änderung). In Verräter in der Villa (Reconnect-Test)
+  geht `private` mit jeder Bewegung raus – dort ist es mit ≈ 0,3 KB aber klein.
+- Kart: zweiter Mess-Lauf. Im ersten (86 s, gleiche Werte) hing die Lobby 20 s, weil im Lasttest ein beliebiger Bot VIP wurde
+  und „Nochmal“ ausblieb – im Skript behoben (Leader tritt zuerst bei), kein Fehler im Spiel.
+- Event-Loop/Ping auf dem **ruhigen** Rechner (Party-Action, 5–17 % belegt): p99 **1 ms** bei 12 Spielern und 20–23 Ständen/s.
+  Die höheren Werte der anderen Zeilen kommen von der Fremdlast (85–98 %), nicht vom Spiel.
+- `/proc` und `LAG_PROBE` zeigen dieselbe Server-CPU (± 0,3 Prozentpunkte). „gesamt“ = Bytes × 8 für alle Geräte (kB = 1024 B).
+
+Volle Tabelle mit allen Phasen (Lobby, Ergebnis, Brett …), Client-Event-Loop und Rechner-Auslastung: siehe
+[Rohdaten](#rohdaten).
+
+### Auffälligkeiten
+
+1. **Party: das Brett steckt in jedem Minispiel-Stand.** `live()` schickt `board` (≈ 5,2–5,6 KB bei 12 Spielern) auch in der
+   Phase `mini` mit – in Drachenboot sind das **69 % jedes Stands**, in Süßigkeiten-Klau 48 %. Bei 23 Ständen/s macht allein das
+   Brett ≈ 130 kB/s pro Gerät bzw. ≈ 14 Mbit/s für 13 Geräte aus. Gelesen wird `board` nur auf dem Brett, im Ergebnis und von den
+   Bots (siehe Ticket 1).
+2. **Waschbär-Bande: Wiederholung im Stand.** Während „Schuss des Abends“ (`sub: 'replay'`, bis ≈ 10 s) steckt die komplette
+   Aufzeichnung `best` (**41 KB**) in jedem Stand – bis 55 KB pro Stand an jedes Handy, obwohl nur der TV sie einmal braucht.
+   Außerdem sind `ammo` (alle Waffen aller Spieler, 2,6 KB), `fx` (letzte 40 Effekte, 2,3 KB) und `ops` (alle Krater seit
+   Spielbeginn, wächst mit jeder Explosion – 2,3 KB nach 2 min, bis 3 KB in unseren 2–3-min-Partien; in langen Partien mehr)
+   dauernd dabei.
+3. **Smash und Wackel-Prügelei** bleiben trotz 30-Hz-Takt unter 6,2 KB; `fighters`/`players` sind der Hauptteil, danach `fx`.
+4. **Blitz-Chaos und Brett** sind praktisch kostenlos (≤ 6 kB/s pro Gerät).
+5. **`meta`** kommt während der Spiele 0–28-mal (Ergebnis-Tabellen, Profile, Titel des Abends) mit je 4–6 KB – vernachlässigbar
+   (< 1 kB/s). Der Großteil sind `session` (Leaderboard des Abends, 2,1–3,2 KB) und `players` (2,1 KB).
+6. **Server-RAM** blieb über alle Läufe bei 115–148 MB, keine Fehler im Server-Log, keine Hänger in den Spielen.
+
+## Was macht die Stände so groß?
+
+Aufschlüsselung des jeweils größten `state` (Bytes je Feld, JSON):
+
+| Spiel | größter Stand | davon (Bytes) |
+|---|---:|---|
+| Bomben-Arena (12) | 5 925 B | `players` 1 734 · `emotes` 1 038 · `spectator` 1 036 · `inGame` 469 · `flames` 354 · `grid` 327 · `bombs` 277 |
+| Smash-Arena (8) | 6 164 B | `fighters` 2 259 · `fx` 1 481 · `emotes` 662 · `spectator` 568 · `projectiles` 320 · `inGame` 313 |
+| Kart-Rennen (12) | 5 961 B | `karts` 3 352 · `events` 624 · `finishOrder` 469 · `inGame` 469 · `boxes` 342 · `panes` 157 |
+| Waschbär-Bande (12), Wiederholung | 55 450 B | **`best` 41 344** · `ops` 2 959 · `ammo` 2 569 · `fx` 2 302 · `hogs` 1 764 · `squads` 653 · `weapons` 589 |
+| Waschbär-Bande (12), normal | 13 861 B | `ammo` 2 569 · `fx` 2 318 · `ops` 2 278 · `hogs` 1 743 · `squads` 653 · `weapons` 593 · `damage` 505 · `fuse` 493 |
+| Wackel-Prügelei (8) | 4 176 B | `players` 2 072 · `fx` 1 200 · `inGame` 313 |
+| Blitz-Chaos (12) | 4 092 B | `players` 1 381 · `spectator` 802 · `emotes` 748 · `inGame` 469 |
+| Party: Drachenboot (12) | 8 330 B | **`board` 5 627** · `players` 1 185 · `inGame` 469 · `beats` 289 |
+| Party: Süßigkeiten-Klau (12) | 11 832 B | **`board` 5 214** · `thieves` 1 510 · `candy` 1 299 · `events` 1 128 · `stats` 943 · `points` 499 · `inGame` 469 |
+
+(Spiel-Felder liegen unter `mini.state`, `board`/`inGame`/`emotes` direkt im Stand.) Beispiel Bomben-Arena: Der Handy-Screen liest
+davon nur `sub`, `round`, `winRounds`, `floodActive`, `roundWinner` und den eigenen Spieler – keine 300 Byte von 4,6 KB.
+
+**Muster über alle Spiele:**
+
+1. **Handys bekommen die TV-Welt.** Positionen, Effekte, Karte, Projektile – das rendert nur der TV. Die Handy-Screens der
+   Echtzeit-Spiele lesen daraus nur wenige Felder (Timer, eigene Lebenspunkte, Phase). Das ist mit Abstand der größte Posten.
+2. **Effekt-Listen (`fx`) als Ringpuffer:** Smash (16 Einträge, 1,5 KB), Wackel (14, 1,2 KB), Igel (40, 2,3 KB) schicken die
+   letzten N Effekte in *jedem* Stand mit, auch wenn sie längst vorbei sind. Die Szenen erkennen neue Effekte ohnehin an `seq`.
+3. **Spieler-IDs sind UUIDs (36 Zeichen).** Jede Map pro Spieler und jede ID-Liste kostet bei 12 Spielern ≈ 470 Byte nur für
+   die Schlüssel – `inGame` allein ist 469 Byte und ändert sich während eines Spiels nie.
+4. **Wetten/Emotes:** `spectator` (Wettbuch, bis 1 KB) und `emotes` (bis 1 KB) stecken in jedem Stand, ändern sich aber selten.
+
+## Reconnect-Szenarien
+
+`npm run lasttest:reconnect` – ein „Handy“ (Chromium in iPhone-13-Größe, quer gehalten, Playwright) spielt
+**Verräter in der Villa** mit 5 Bots (Rolle + Punkte + Echtzeit-Stick). Zwischen Handy und Server sitzt ein kleiner TCP-Proxy
+im Skript; `page.context().setOffline()` trennt WebSockets nicht zuverlässig, der Proxy schon.
+
+- **WLAN-Loch:** Proxy hält beide Richtungen an, neue Verbindungen hängen – danach geht es weiter wie TCP nach einem Funkloch.
+- **WLAN am Handy aus/an:** Handy-Seite sofort hart getrennt (RST), die Server-Seite bleibt stumm offen (der Server merkt
+  nichts), neue Verbindungen werden 10 s abgewiesen.
+- **App-Wechsel / Bildschirm aus:** Seite unsichtbar (`visibilitychange`) und eingefroren (angehaltener JavaScript-Debugger
+  wie iOS/Android im Hintergrund – `Page.setWebLifecycleState` wirkt headless nicht), bei „Bildschirm aus“ zusätzlich WLAN-Loch.
+- **Tab neu:** Seite verlassen, 10 s später neu geöffnet (Safari verwirft Tabs) – Wiedererkennung über `localStorage`.
+
+Pro Szenario startet ein frisches Spiel; danach wird geprüft (Server-Sicht über einen TV-Client, Handy-Sicht über den
+mitgeschnittenen WebSocket): gleiche Spieler-ID, Name/Farbe, kein Doppel-Spieler, wieder in `inGame`, Rolle (gleiche Runde),
+Punkte (Runde/Abend, nichts verloren), VIP, bekommt das Handy wieder jeden Stand wie der TV, und bewegt der Stick die Figur.
+
+Letzter Lauf (14:18, Rechner frei, alle 8 ✅; zwei frühere Läufe ebenso, bis auf zu streng formulierte Prüfungen im Skript):
+
+| Szenario | Server merkt Trennung | wieder im Spiel nach | Stände in der 1. s danach (Handy/TV) | neue Verbindung | ID | Name/Farbe | kein Doppel | im Spiel | Rolle | Punkte | VIP | Stand fließt (Handy/TV in 2 s) | Stick | |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| WLAN-Loch 2 s | nein | 0,1 s | 52/22 | nein | ok | ok | ok | ok | ok | ok | ok | 42/42 | ok | ✅ |
+| WLAN-Loch 10 s | nein | 0,0 s | **185/22** | nein | ok | ok | ok | ok | ok | ok | ok | 40/40 | ok | ✅ |
+| WLAN-Loch 60 s | nach 16,8 s | 3,3 s | 0/0 | ja | ok | ok | ok | Spiel inzwischen vorbei | – | ok (+6 im Abend) | ok | 17/17 | – | ✅ |
+| WLAN am Handy aus/an 10 s | nein | 2,6 s | 0/22 | ja | ok | ok | ok | ok | ok | ok (Runde vorbei, 0→3) | ok | 0/0 | – | ✅ |
+| App-Wechsel 15 s (versteckt + eingefroren, Netz bleibt) | nein | 0,0 s | **166/0** | nein | ok | ok | ok | ok | ok | ok (Runde vorbei, 0→3) | ok | 0/0 | – | ✅ |
+| Bildschirm aus 30 s (+ Netz weg) | nach 19,3 s | 1,3 s | 0/20 | ja | ok | ok | ok | ok | ok | ok | ok | 40/40 | ok | ✅ |
+| Bildschirm aus 90 s (> VIP-Frist 60 s) | nach 16,8 s | 1,3 s | 0/20 | ja | ok | ok | ok | ok | neue Runde | ok | ok | 40/40 | ok | ✅ |
+| Tab verworfen, 10 s später neu geöffnet | nach 0,1 s | 0,0 s | 2/1 | ja | ok | ok | ok | ok | ok | ok (Runde vorbei, 0→4) | ok | 0/0 | – | ✅ |
+
+„–“ beim Stick: Runde inzwischen vorbei (nichts zu steuern). „0/0“: ruhige Phase (Rundenende), der Server sendet nur bei Änderung.
+
+- **Server merkt Trennung:** bei stummen Löchern nach 16–20 s (Heartbeat `pingInterval` 10 s + `pingTimeout` 12 s);
+  kürzere Löcher überbrückt TCP, der Server merkt gar nichts. Ab der Trennung greift die Gnadenfrist (3 s) – erst dann
+  erfährt das Spiel davon.
+- **Zurück:** 0,1–3,4 s nach Rückkehr des Netzes; danach steuert der Stick wieder (wo die Runde noch lief).
+- **VIP:** Auch nach 90 s Bildschirm aus (länger als die VIP-Frist von 60 s) ist das Handy danach wieder VIP – der Gastgeber
+  bekommt die Krone zurück.
+- „Runde vorbei“: Mit Bots enden Verräter-Runden oft schon nach 15–60 s; dann gibt es neue Punkte und eine neue Rolle,
+  der Stick-Test entfällt. Kein Fall hat Punkte verloren.
+- **Stau nach Lücken:** Nach einem 10-s-Loch liefert TCP alle aufgestauten Stände auf einmal – **185 Stände in der ersten
+  Sekunde** statt 22 (Verräter in der Villa, ≈ 20/s). Nach einem App-Wechsel arbeitet die aufgetaute Seite 166 liegengebliebene
+  Stände ab. Am Laptop-Chromium dauert das Sekundenbruchteile; auf schwachen Handys kann es kurz ruckeln (Ticket 6).
+  Sonst wurde **kein Fehler** gefunden.
+
+## Dauerlauf (25 min, Arcade-Zufall, 8 Bots)
+
+`npm run lasttest -- 8 --dauerlauf=25 --server --port=3560` – Rechner diesmal fast frei (vorher 4 % belegt, im Lauf 2–90 %).
+11 Spiele nacheinander: Smash 50 s, Spion unter Gästen 276 s, Minigolf 144 s, Versteckspiel 357 s, Kopfball-Duell 79 s,
+U-Boot-Jagd 50 s, Spion 255 s, Wackelturm 45 s, SUP-Rennen 34 s, Blitz-Chaos 134 s, Lügen-Lexikon (lief bei Ende noch).
+
+| Minute | 0 | 1 | 5 | 10 | 15 | 19 | 21 | 25 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| RSS (MB) | 139 | 114 | 122 | 124 | 126 | 128 | 128 | 129 |
+| Heap (MB) | 52 | 45 | 45 | 49 | 52 | 47 | 49 | 50 |
+| Spiel | Lobby | Spion | Spion | Verstecken | Kopfball | Spion | Wackelturm | Lexikon |
+
+- **Kein Leck erkennbar:** RSS +14 MB in den ersten 19 Minuten, während immer neue Spiele zum ersten Mal liefen (neuer Code wird
+  übersetzt, Puffer wachsen einmal), danach flach. Der Heap schwankt mit der Müllabfuhr zwischen 44 und 52 MB ohne Trend
+  (Minimum pro Minute: 45,5 → 49,2 MB). Die Trend-Rechnung (23,7 MB/h RSS) überschätzt bei 25 min wegen des Anlaufs – der
+  2-Stunden-Lauf (`--dauerlauf=120`) sollte flach bleiben, sonst ist das ein Ticket.
+- **Server-CPU** Ø 2,2 % eines Kerns, höchstens 7,2 % (10-s-Fenster); **Event-Loop** p99 ≤ 5 ms in jedem 2-s-Fenster.
+- **Keine Hänger** (Wächter: Spiel > 15 min, Regelkarte/Ergebnis > 30 s, Lobby > 20 s ohne Start), keine Fehler im Server-Log,
+  keine Eingriffe nötig. Private Infos laufen mit: Spion 4,8/s à 0,2 KB, Versteckspiel 7/s à 0,3 KB, U-Boot 11,5/s à 0,5 KB
+  (bis 1,2 KB Sonar-Kontakte) pro Handy.
+- Kurve als CSV: `data/lasttest/dauerlauf-*.csv` (alle 10 s: RSS, CPU, Heap, Event-Loop, Phase, Spiel, Verbundene, Rechner-Last).
+
+## Tickets
+
+Nichts davon ist umgesetzt – alles Vorschläge mit Messwerten, sortiert nach Nutzen pro Aufwand.
+
+| # | Ticket | Aufwand | Effekt (12 Spieler) |
+|---|---|---|---|
+| 1 | **Party: `board` nicht in Minispiel-Ständen.** `live()` schickt `board` nur in den Phasen `board`/`results` (bzw. separat bei Änderung). Vorher prüfen: `BoardScene` liest `getState()?.board` auch in verzögerten Callbacks (≈ Zeilen 671/779) – dort mit `null` rechnen; mit dem Spielbrett-Helfer abstimmen. | S | −5,2…5,6 KB pro Stand in jedem Party-Minispiel; Drachenboot −69 % (≈ −130 kB/s pro Gerät) |
+| 2 | **Waschbär-Bande schlanker:** `best` (41 KB) nur im ersten Stand der Phase `replay` bzw. als eigenes Ereignis an `hosts`; `ops` nur neue Einträge + Zähler (Neuabgleich wie bei Montagsmaler mit `need`); `ammo`/`weapons`/`fuse` nur bei Änderung oder nur für den aktiven Spieler; `fx` nur die der letzten ≈ 1 s. | S–M | Stand 12,5 → ≈ 5 KB, Spitzen 55 → ≈ 6 KB |
+| 3 | **Handys bekommen einen schlanken Stand.** Der Raum schickt `state` an die TV-Räume (`hosts`) komplett, an `players` eine Handy-Fassung: optional `MiniGame.phoneSnapshot()` (Standard = wie bisher), z. B. Arena nur `sub/round/winRounds/floodActive/roundWinner/endsIn` + den eigenen Spieler. Zwei Broadcasts pro Flush statt einer – kostet kaum CPU. Spiel für Spiel umstellbar, Echtzeit-Spiele zuerst (Arena, Igel, Süßigkeiten-Klau, Smash, Kart, Wackel). Zuschauer-Leiste (`spectator`) mitdenken. | M (pro Spiel S) | Funkzeit der Handys −80…90 %: Arena 139 → ≈ 15 kB/s pro Handy, gesamt 14,8 → ≈ 2,6 Mbit/s |
+| 4 | **Effekt-Ringpuffer kürzen:** Smash/Wackel/Igel schicken die letzten 14–40 `fx` immer mit; nur Effekte der letzten ≈ 1 s senden (die Szenen erkennen neue an `seq`). | S je Spiel | −1,2…2,3 KB pro Stand |
+| 5 | **`inGame` in `meta`** (ändert sich nur beim Spielstart) – die Clients setzen `meta` + `state` ohnehin zusammen. Achtung: `scripts/test-onboarding.ts` und `lasttest-reconnect.ts` lesen `live.inGame`. Dasselbe für `spectator.bets/bonus` prüfen. | S | −0,3…0,5 KB pro Stand (Arena −14 kB/s pro Gerät) |
+| 6 | **Veraltete Stände nach einem WLAN-Loch verwerfen:** Stände sind Vollbilder – ein Handy, das 10 s hing, braucht nur den letzten (gemessen: 185 Stände in der ersten Sekunde danach). Z. B. pro Socket „erst senden, wenn der vorige raus ist“ (oder `volatile`), mit Nachschub-Timer, damit der letzte Stand einer ruhigen Phase nie verloren geht. Am Handy zusätzlich `render()` pro Animationsframe bündeln. | M | kein Schwall (Arena: ≈ 1,4 MB nach 10 s Loch) nach Funklöchern |
+| 7 | **Kurze Spieler-IDs im Netzformat** (Index statt UUID in Maps/Listen) | L | −10…20 % in spielerlastigen Ständen |
+
+**Kein Hänger, kein Absturz, kein Speicherleck gefunden** – deshalb keine Fehler-Tickets und keine Änderung am Spiel-Code.
+Am Lasttest selbst behoben: Bots treten gestaffelt bei (Leader zuerst), sonst wird ein beliebiger Bot VIP und „Nochmal“ bleibt aus.
+
+## Entscheidungen für Marlon
+
+1. **WLAN:** Mit 12 Handys in Arena/Igel/Party-Action gehen heute 15–22 Mbit/s an die Handys. Auf 2,4 GHz kann das je nach
+   Router knapp werden (Latenz-Spitzen); **5 GHz für die Handys** bzw. Laptop per Kabel ist die einfachste Absicherung –
+   steht schon im README, beim echten Test bitte darauf achten, in welchem Band die Handys hängen.
+2. **Reihenfolge der Tickets** – meine Empfehlung: 1 (Brett aus den Minispiel-Ständen: klein, großer Effekt in jeder Party) →
+   2 (Waschbär-Bande) → 3 (schlanker Handy-Stand: größter Hebel, Spiel für Spiel) → 4/5. Ticket 6/7 erst, wenn der echte
+   WLAN-Test Probleme zeigt.
+3. **Echter WLAN-Test:** Anleitung unten – besonders interessant: Ping p95/max mit 12 echten Handys (hier ≤ 3,4 ms p95 über
+   localhost) und ob iPhones nach „Bildschirm aus“ wirklich in ≤ 4 s zurück sind.
+4. **2-Stunden-Lauf:** Skript ist fertig (`--dauerlauf=120`), Ergebnis des 25-min-Laufs siehe oben.
+
+## Mit echten Handys / zweitem Rechner / 2-Stunden-Lauf
+
+1. **Server am Laptop mit Messpunkt:** `LAG_PROBE=1 npm start | tee server.log` (oder `npm run dev`; `LAG_PROBE=1` loggt alle
+   5 s Event-Loop, CPU und Speicher, sonst ändert die Variable nichts).
+2. **Echte Handys** verbinden (gern alle 12), ein Spiel starten. Der Lasttest füllt mit Bots bis N auf:
+   - auf dem Laptop selbst: `npm run lasttest -- 12 --spiele=arena,kart,igel` – findet den Server-Prozess über den Port,
+     misst CPU/RAM direkt und startet die Spiele über die Laptop-Steuerung, wenn ein Mensch VIP ist;
+   - vom **zweiten Rechner** übers WLAN (realistischer, weil die Bots dann auch funken):
+     `URL=http://<laptop-ip>:3000 npm run lasttest -- 12 --spiele=arena,kart` – Bytes, Raten und Ping misst er dann über
+     das echte WLAN; CPU/RAM/Event-Loop des Servers stehen in den `[lag]`-Zeilen von `server.log` am Laptop (Zeitstempel `t`
+     in ms). Liegt das Log für den zweiten Rechner erreichbar (z. B. Netzlaufwerk), liest `--laglog=<pfad>` es am Ende automatisch
+     ein. Spiele startet dann das VIP-Handy (die Laptop-Steuerung geht nur vom Laptop selbst).
+3. **Reconnect mit echten Handys** (von Hand, Checkliste wie oben): Bildschirm sperren 30 s / 90 s, App wechseln, WLAN aus/an,
+   Router-Funkloch (WLAN am Router kurz aus). Erwartung laut Automatik: zurück nach ≤ 4 s, gleiche Figur/Rolle/Punkte.
+4. **2-Stunden-Dauerlauf:** `npm run lasttest -- 8 --dauerlauf=120 --server --port=3560` (oder ohne `--server` gegen den
+   laufenden Server). Schreibt alle 10 s eine Zeile nach `data/lasttest/dauerlauf-*.csv` (RSS, CPU, Heap, Event-Loop, Phase, Spiel)
+   und am Ende den Trend (MB pro Stunde); ein Spiel, das länger als `--haenger=15` min läuft, wird als Hänger notiert und abgebrochen.
+
+## Messmethode und Skripte
+
+- `scripts/lasttest.ts` (`npm run lasttest`): Bots wie `npm run bots` (der erste ist Leader/VIP und startet die Spiele,
+  „Nochmal“ hält das Spiel am Laufen), ein TV-Client, Zähler an jedem Engine.IO-Paket (rein/raus, je Ereignis), `/proc` des
+  Server-Prozesses (CPU, RSS) jede Sekunde, `time:ping` alle 250 ms. Messung pro Abschnitt (Spielphase); Ausgabe als
+  Markdown-Tabelle, JSON (mit Aufschlüsselung der größten Pakete) und – im Dauerlauf – CSV unter `data/lasttest/`.
+- `server/lagprobe.ts`: abschaltbarer Messpunkt (`LAG_PROBE=1` bzw. `=<ms>`), nur Logzeilen `[lag] {…}` mit Event-Loop-Verzögerung
+  (`monitorEventLoopDelay`, über dem 10-ms-Takt), CPU, RSS, Heap.
+- `scripts/lasttest-reconnect.ts` (`npm run lasttest:reconnect`): Playwright + TCP-Proxy, siehe oben. Braucht den Prod-Build
+  (`npm run build && npm start`): Im Dev-Modus lädt Vites HMR-Client die Seite nach jedem Verbindungsabbruch neu.
+
+## Rohdaten
+
+Ausgabe von `npm run lasttest` (Bytes je Paket; kB/s mit kB = 1024 B; „Rechner %“ = Auslastung aller 4 Kerne, „Client-CPU“ =
+Bots + Mess-Client in % eines Kerns). Lauf 1 um 13:03 (Rechner stark belegt), Lauf 2 um 13:37, Dauerlauf um 13:53 (Rechner frei).
+
+| Lauf | Abschnitt | Sp. | s | state/s | state Ø / 95 % / max (B) | meta (Anz., Ø B) | private/s je Handy, Ø / max (B) | TV ↓ kB/s | Handy ↓ kB/s Ø (max) | Handy ↑ kB/s | Server-CPU % | RSS MB Ø/max | Loop p99 / max ms | Ping p50 / p95 / max ms | Rechner % | Client-CPU % |
+|---|---|---:|---:|---:|---|---|---|---:|---|---:|---:|---|---|---|---:|---:|
+| arena | mini:arena | 12 | 120 | 30.9 | 4595 / 5301 / 5925 | 2, 5483 | 0, 0 / 0 | 138.8 | 138.7 (138.7) | 0.2 | 3.3 | 136/145 | 7.1 / 45.7 | 0.4 / 2 / 24.2 | 92.1 | 4.7 |
+| smash | mini:smash | 8 | 112 | 25.9 | 5105 / 5408 / 6164 | 7, 4057 | 0, 0 / 0 | 129.4 | 129.2 (129.2) | 0.3 | 3.2 | 114/116 | 3.4 / 32.7 | 0.4 / 2.3 / 30 | 91.7 | 3 |
+| smash | results | 8 | 8 | 2.5 | 1920 / 3438 / 3438 | 0, 0 | 0, 0 / 0 | 4.9 | 5.3 (5.3) | 0 | 0.6 | 114/115 | 5 / 25.7 | 0.5 / 3.6 / 5.1 | 95.3 | 0.7 |
+| kart | mini:kart | 12 | 86 | 16 | 5502 / 5822 / 5955 | 3, 5996 | 0, 0 / 0 | 86.3 | 86.1 (86.1) | 0.4 | 2.7 | 118/120 | 2.6 / 37.5 | 0.5 / 1.1 / 13.5 | 53.8 | 3.3 |
+| kart | lobby | 12 | 20 | 16.4 | 1205 / 1200 / 5305 | 0, 0 | 0, 0 / 0 | 19.5 | 19 (19) | 0.1 | 2.1 | 120/120 | 2.5 / 32.1 | 0.6 / 1 / 1.5 | 49.2 | 1.8 |
+| kart | results | 12 | 13 | 1.5 | 2178 / 2292 / 2292 | 0, 0 | 0, 0 / 0 | 3.4 | 3.7 (3.8) | 0 | 0.7 | 119/119 | 2 / 4.3 | 0.6 / 1 / 4.3 | 44.7 | 0.7 |
+| igel | mini:igel | 12 | 120 | 16.9 | 12493 / 13445 / 13861 | 11, 6316 | 0, 0 / 0 | 207.4 | 207.2 (207.2) | 0 | 2.2 | 123/126 | 9.5 / 56.8 | 0.4 / 2.7 / 12.8 | 97.1 | 4.4 |
+| wackel | mini:wackel | 8 | 120 | 25.1 | 3690 / 4099 / 4176 | 0, 0 | 0, 0 / 0 | 90.6 | 90.4 (90.4) | 0.2 | 3.4 | 133/135 | 13.7 / 75.5 | 0.4 / 3.4 / 24.6 | 96.9 | 2.1 |
+| blitz | mini:blitz | 12 | 120 | 1.8 | 3221 / 3864 / 4092 | 0, 0 | 0, 0 / 0 | 5.9 | 5.7 (5.7) | 0.1 | 0.6 | 135/135 | 6 / 30 | 0.5 / 2.5 / 8 | 92.1 | 0.7 |
+| party | board | 12 | 178 | 1.2 | 5086 / 5747 / 7811 | 2, 5636 | 0, 46 / 61 | 6 | 5.8 (5.8) | 0 | 0.5 | 135/135 | 6.2 / 45.6 | 0.5 / 2.5 / 22.2 | 91.1 | 0.6 |
+| party | mini:flunky | 12 | 84 | 5.2 | 8222 / 8298 / 8299 | 1, 5634 | 0, 0 / 0 | 42.1 | 41.9 (41.9) | 0 | 1 | 135/135 | 15.3 / 81.1 | 0.4 / 2.6 / 40.1 | 97.7 | 1.5 |
+| party | mini:sprint | 12 | 29 | 1.4 | 7256 / 7269 / 7272 | 1, 5636 | 0, 0 / 0 | 10.5 | 10.5 (10.5) | 0 | 0.6 | 135/135 | 3.7 / 34.6 | 0.5 / 2.5 / 5.2 | 90.7 | 0.9 |
+| party | results | 12 | 8 | 5.1 | 7526 / 7964 / 8003 | 2, 5636 | 0, 0 / 0 | 39.2 | 38.2 (38.2) | 0 | 0.9 | 135/135 | 8.1 / 20.3 | 0.4 / 1.6 / 2.9 | 92.4 | 1.2 |
+| kart (2) | mini:kart | 12 | 116 | 17.2 | 5479 / 5795 / 5961 | 2, 5837 | 0, 0 / 0 | 92.3 | 92.1 (92.1) | 0.4 | 2.8 | 120/148 | 2.5 / 18.2 | 0.4 / 1.6 / 5.5 | 84.6 | 3.2 |
+| kart (2) | results | 12 | 4 | 3.2 | 2468 / 4760 / 4760 | 0, 0 | 0, 0 / 0 | 8 | 8.7 (8.7) | 0 | 1 | 119/119 | 3.3 / 3.8 | 0.6 / 5.4 / 5.4 | 90.6 | 0.9 |
+| igel (2) | mini:igel | 12 | 352 | 13.9 | 12858 / 14044 / 55450 | 28, 6249 | 0, 0 / 0 | 175.6 | 175.4 (175.4) | 0 | 2 | 132/138 | 2.8 / 49.3 | 0.6 / 2.1 / 29.6 | 62 | 4.4 |
+| igel (2) | results | 12 | 8 | 2.5 | 3237 / 9017 / 9017 | 0, 0 | 0, 0 / 0 | 8.1 | 7 (7.1) | 0 | 0.6 | 135/137 | 3.4 / 15 | 0.5 / 0.7 / 1.2 | 81.1 | 0.8 |
+| party-action | mini:suess | 12 | 180 | 19.6 | 10755 / 11311 / 11832 | 0, 0 | 0, 0 / 0 | 206.3 | 206.2 (206.2) | 0.3 | 3.1 | 138/138 | 1 / 21.6 | 0.5 / 1 / 21.6 | 17.4 | 5.5 |
+| party-action | board | 12 | 164 | 1.1 | 5120 / 5835 / 10656 | 5, 5737 | 0, 46 / 61 | 5.7 | 5.4 (5.4) | 0 | 0.8 | 138/138 | 0.8 / 46.9 | 0.6 / 0.9 / 3.6 | 16.5 | 1 |
+| party-action | mini:drache | 12 | 72 | 23.3 | 8204 / 8301 / 8330 | 1, 5737 | 0, 0 / 0 | 186.8 | 186.7 (186.7) | 0.1 | 2.7 | 138/138 | 1 / 11.5 | 0.6 / 0.8 / 2.8 | 5.3 | 4.1 |
+| party-action | results | 12 | 4 | 7 | 7492 / 7685 / 7685 | 1, 5739 | 0, 0 / 0 | 52.7 | 53.1 (54.3) | 0 | 1 | 138/138 | 4 / 5.7 | 0.5 / 4.7 / 4.7 | 53.5 | 1.5 |
+| random | mini:spion | 8 | 531 | 18.4 | 3288 / 4086 / 4227 | 4, 4613 | 4.8, 218 / 251 | 59.2 | 60 (60.2) | 0 | 2 | 123/128 | 1.5 / 32 | 0.6 / 1.1 / 6.8 | 45.9 | 2.1 |
+| random | mini:verstecken | 8 | 357 | 20.4 | 4752 / 5201 / 5285 | 4, 4471 | 7, 337 / 376 | 94.7 | 96.8 (97.7) | 0.2 | 2.5 | 124/125 | 1 / 23.1 | 0.6 / 1.1 / 7.9 | 19.4 | 2.7 |
+| random | mini:golf | 8 | 144 | 15.8 | 3800 / 4268 / 4346 | 1, 4327 | 0, 0 / 0 | 58.9 | 58.7 (58.7) | 0.1 | 2.3 | 122/124 | 0.9 / 9.7 | 0.6 / 0.8 / 6.3 | 3.4 | 2.9 |
+| random | mini:blitz | 8 | 134 | 1.5 | 2435 / 2838 / 3532 | 1, 4917 | 0, 0 / 0 | 3.8 | 3.6 (3.6) | 0 | 0.9 | 128/128 | 0.8 / 6.8 | 0.6 / 1 / 3.5 | 14.1 | 1.1 |
+| random | mini:kopfball | 8 | 79 | 28.9 | 2153 / 2197 / 2212 | 4, 4743 | 0, 0 / 0 | 61.1 | 60.9 (60.9) | 0.4 | 2.7 | 126/126 | 3.1 / 21.7 | 0.3 / 3 / 6.4 | 86 | 2.7 |
+| random | mini:smash | 8 | 50 | 26.5 | 5076 / 5349 / 5787 | 6, 4045 | 0, 0 / 0 | 132.2 | 131.9 (132) | 0.3 | 4.8 | 117/144 | 1.1 / 18.2 | 0.7 / 1.1 / 3 | 5.9 | 5.1 |
+| random | mini:uboot | 8 | 50 | 18.1 | 2688 / 3382 / 3878 | 1, 4878 | 11.5, 479 / 1246 | 47.8 | 52.9 (55.8) | 0.1 | 2.1 | 126/127 | 2.8 / 6.8 | 0.4 / 2.6 / 4.9 | 87.3 | 2.1 |
+| random | mini:turm | 8 | 45 | 21.6 | 3780 / 4447 / 4527 | 1, 4906 | 0, 0 / 0 | 79.9 | 79.7 (79.8) | 0.1 | 5.3 | 129/129 | 1.3 / 9.4 | 0.5 / 0.9 / 3.5 | 34.8 | 3 |
+| random | results | 8 | 40 | 3.3 | 1797 / 1987 / 2152 | 0, 0 | 0.1, 20 / 20 | 6 | 6.7 (7.2) | 0 | 1 | 125/129 | 0.8 / 11 | 0.6 / 1 / 8.8 | 32 | 1 |
+| random | mini:sup | 8 | 34 | 23 | 3400 / 3438 / 3445 | 1, 4908 | 0, 0 / 0 | 76.8 | 76.6 (76.7) | 0.1 | 2.2 | 128/128 | 1 / 4.7 | 0.5 / 0.9 / 1.4 | 23.5 | 2.6 |
+| random | mini:lexikon | 8 | 17 | 1.1 | 2379 / 2954 / 2954 | 0, 0 | 0.3, 142 / 156 | 2.8 | 2.7 (2.7) | 0 | 0.9 | 129/129 | 0.7 / 6.7 | 0.6 / 2.5 / 12.1 | 11 | 3.5 |
+| random | lobby | 8 | 15 | 1.3 | 1257 / 2607 / 2607 | 0, 0 | 0, 0 / 0 | 1.8 | 1.1 (1.1) | 0 | 1 | 125/129 | 0.7 / 14.6 | 0.6 / 1.1 / 3.7 | 33.8 | 0.8 |
