@@ -102,22 +102,48 @@ input[type='text'] {
 }
 input::placeholder { color: #b89a70; }
 
-.picker { display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px; align-items: center; }
-.picker span.value { min-width: 86px; text-align: center; color: var(--red); }
+.picker { display: grid; grid-template-columns: 1fr auto minmax(86px, 104px) auto; gap: 8px; align-items: center; }
+.picker span.value { min-width: 0; text-align: center; white-space: nowrap; color: var(--red); }
+.picker button { min-width: var(--tap); min-height: var(--tap); padding: 0; font-size: 13px; }
 
-/* Holzknöpfe */
+/* ================================================================ Knöpfe – Styleguide
+   Vier Sorten, überall gleich (Kontrast der Schrift in Klammern, Schatten zählt nicht mit):
+     Holz      <button> ohne Klasse – normale Aktion (dunkles Holz, helle Schrift 4,9:1)
+     Primär    .btn-primary – DIE Hauptaktion eines Screens: Starten, Nochmal, Weiter, Überspringen (Orange, dunkle Schrift 7,2:1).
+               Ältere Namen mit demselben Aussehen: .drink-btn, .nochmal-btn
+     Sekundär  .secondary – Nebenaktion, Umschalter, Schließen (Pergament, dunkle Schrift 8,9:1)
+     Gefahr    .btn-danger – entfernen, zurücksetzen, abbrechen (Pergament, roter Rahmen, dunkelrote Schrift 8,3:1);
+               gefüllt rot (.danger) gibt es nur in Spielen
+     Geist     durchsichtig und klein – nur im Spiel (VIP-„Abbrechen“ oben rechts), damit nichts verdeckt wird
+   Regeln: helle Füllung → dunkle Schrift, dunkle Füllung → helle Schrift (≥ 4,5:1). Außerhalb der Spiele (`html:not(.in-game)`,
+   zoom.ts) und in VIP-Blättern mindestens --tap hoch. Gedrückt: 2 px tiefer, Schatten weg, etwas dunkler (iOS zeigt :active nur
+   mit dem touchstart-Lauscher aus haptic.ts). Fokus per Tastatur: blauer Rahmen. Deaktiviert: blass, grau, rührt sich nicht.
+   Haptik für Primär-/Gefahr-Knöpfe außerhalb der Spiele kommt zentral aus `initButtonHaptics()` (haptic.ts). */
+:root {
+  --tap: 48px;
+  --btn-wood: #985c28;
+  --btn-ink: #2d1b12;
+  --btn-light: #fff4d6;
+  --primary: #f0973a;
+  --primary-hi: #ffb867;
+  --primary-lo: #c06a1f;
+  --danger-ink: #8a2419;
+  --danger-line: #a8342a;
+  --focus: #2d7fd8;
+}
 button {
   font: inherit;
-  color: #fff4d6;
+  color: var(--btn-light);
   text-shadow: 1px 1px 0 var(--wood-darker);
-  background: var(--wood);
+  background: var(--btn-wood);
   border: 3px solid var(--wood-darker);
   padding: 14px 12px;
-  box-shadow: inset 0 3px 0 var(--wood-light), inset 0 -4px 0 var(--wood-dark), 0 3px 0 var(--outline);
+  box-shadow: inset 0 3px 0 var(--wood), inset 0 -4px 0 #74431c, 0 3px 0 var(--outline);
   cursor: pointer;
   border-radius: 0;
 }
-button:active { transform: translateY(2px); box-shadow: inset 0 3px 0 var(--wood-dark), 0 1px 0 var(--outline); }
+button:where(:not(:disabled)):active { transform: translateY(2px); box-shadow: inset 0 3px 0 rgba(45, 27, 18, 0.3), 0 1px 0 var(--outline); filter: brightness(0.92); }
+button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 button.small { padding: 8px 12px; }
 button.secondary {
   background: var(--paper-dark);
@@ -126,7 +152,28 @@ button.secondary {
   border-color: var(--wood-dark);
   box-shadow: inset 0 3px 0 #f3dcaa, inset 0 -3px 0 #cfae6f, 0 3px 0 var(--wood-darker);
 }
-button:disabled { opacity: 0.45; filter: grayscale(0.4); }
+/* Primär: Orange mit dunkler Schrift */
+button.btn-primary, button.drink-btn, button.nochmal-btn {
+  background: var(--primary);
+  color: var(--btn-ink);
+  text-shadow: none;
+  box-shadow: inset 0 3px 0 var(--primary-hi), inset 0 -4px 0 var(--primary-lo), 0 3px 0 var(--outline);
+}
+/* Gefahr: hell mit rotem Rahmen – fällt auf, schreit aber nicht */
+button.btn-danger {
+  background: var(--paper-light);
+  color: var(--danger-ink);
+  text-shadow: none;
+  border-color: var(--danger-line);
+  box-shadow: inset 0 -3px 0 #efd2b4, 0 3px 0 #5e1810;
+}
+button:disabled { opacity: 0.45; filter: grayscale(0.4); cursor: default; }
+/* Außerhalb der Spiele: jeder Knopf mindestens --tap hoch (Spiel-Screens behalten ihre eigenen Maße) */
+:where(html:not(.in-game) #app) button { min-height: var(--tap); }
+/* Andere helle Füllungen (Bereit, Würfeln, aktiver Reiter …) und die kontrastärmsten Spielknöpfe (weiß auf Orange/Grün, < 3:1): dunkle Schrift */
+.mode-tab.active, .vote-toggle.on, .date-btn, .big-btn.roll, button.fork-btn.long, .big-btn.duel-share, button.hocke-btn, .it-ready, .it-go, .wu-ready, .wu-go,
+.big-btn.drink, .big-btn.sun, .big-btn.task, .big-btn.grab, .fk-turn, button.report { color: var(--btn-ink); text-shadow: none; }
+.big-btn.fail { color: var(--btn-light); text-shadow: 1px 1px 0 var(--wood-darker); }
 
 .team-badge { text-align: center; padding: 6px; color: var(--ink); border: 3px solid var(--wood-darker); }
 .team-A { background: var(--sun); }
@@ -210,6 +257,7 @@ button:disabled { opacity: 0.45; filter: grayscale(0.4); }
 .menu { display: flex; flex-direction: column; gap: 10px; }
 .btn-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .btn-row button { padding: 14px 4px; font-size: 9px; }
+.btn-row.lb-vip { grid-template-columns: 1fr 1fr; }
 
 .stats { display: flex; justify-content: space-between; padding: 8px 12px; background: var(--paper-light); border: 3px solid var(--wood-dark); }
 
@@ -247,7 +295,7 @@ button.report { background: #f0973a; }
 .role-btn { min-height: 64px; width: 100%; }
 .dead-banner { background: #5f574f; color: #f4efe2; padding: 8px; text-align: center; border: 3px solid var(--outline); }
 
-/* VIP-„Abbrechen“: klein oben rechts, raus aus der Daumenzone (nicht mehr unter TIPPEN/Wischfläche) */
+/* VIP-„Abbrechen“ oben rechts. Im Spiel als Geist: klein, durchsichtig, raus aus der Daumenzone (nicht unter TIPPEN/Wischfläche) */
 .abort {
   position: fixed; top: calc(6px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); z-index: 30;
   margin: 0; padding: 4px 8px; font-size: 7px;
@@ -255,6 +303,13 @@ button.report { background: #f0973a; }
   border: 2px solid var(--paper-dark); box-shadow: none;
 }
 #app:has(> .abort) { padding-top: 34px; }
+/* Außerhalb des Spiels (Brett, Regelkarte, Ergebnis): deutlicher Gefahr-Knopf an derselben Stelle, 44 px hoch */
+:where(html:not(.in-game)) .abort {
+  min-height: 44px; padding: 0 12px; font-size: 9px;
+  background: var(--paper-light); color: var(--danger-ink); border: 3px solid var(--danger-line); box-shadow: 0 3px 0 #5e1810;
+}
+:where(html:not(.in-game)) .abort::before { content: '✕ '; }
+:where(html:not(.in-game)) #app:has(> .abort) { padding-top: 58px; }
 
 /* ---------------------------------------------------------------- Date Night */
 .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -294,7 +349,6 @@ canvas.wheel { width: 100%; max-width: 320px; align-self: center; image-renderin
 .big-btn.grab { min-height: 16vh; background: #46b04a; box-shadow: inset 0 4px 0 #7fd47f, inset 0 -6px 0 #2f7d32, 0 3px 0 var(--outline); }
 canvas.sky { width: 100%; image-rendering: auto; border: 3px solid var(--wood-darker); touch-action: none; aspect-ratio: 3 / 2; }
 .mode-tabs.three { grid-template-columns: 1fr 1fr 1fr; }
-.drink-btn { background: #f0973a; box-shadow: inset 0 3px 0 #ffb867, inset 0 -4px 0 #c06a1f, 0 3px 0 var(--outline); }
 .bot-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .q-kind .mode-tab { font-size: 8px; padding: 8px 2px; }
 .card-big { font-size: 40px; text-align: center; color: var(--red); background: var(--paper-light); border: 3px solid var(--wood-darker); padding: 18px; margin: 0 auto; min-width: 120px; }
@@ -1391,7 +1445,7 @@ textarea.sp-input {
 .pl-state { font-size: 8px; color: var(--ink-soft); }
 .pl-row.offline .pl-state { color: var(--red); }
 .pl-tag { font-size: 7px; color: var(--red); font-weight: normal; }
-button.pl-kick { padding: 6px 6px; font-size: 7px; white-space: nowrap; }
+button.pl-kick { padding: 6px 8px; font-size: 8px; white-space: nowrap; min-height: 44px; }
 .pl-fab {
   /* oben rechts direkt links neben „Abbrechen“ (gleiche Höhe) – in dem Streifen, den #app/.lx-head dafür freihalten */
   position: fixed; top: calc(var(--pl-top-off, 0px) + 6px + env(safe-area-inset-top, 0px)); right: calc(96px + env(safe-area-inset-right, 0px)); z-index: 30;
@@ -1405,8 +1459,18 @@ body:has(#app .pcq) .pl-fab { right: auto; left: calc(50% + 48px); top: calc(var
 body:has(#app .k3) .pl-fab { right: auto; left: calc(50% + 50px); top: calc(var(--pl-top-off, 0px) + 6px + env(safe-area-inset-top, 0px)); }
 :where(html.land) body:has(#app .k3:not(.k3-nosplit)) .pl-fab { top: calc(var(--pl-top-off, 0px) + 13px + env(safe-area-inset-top, 0px)); left: calc(50% - 181px); transform: translateX(-100%); }
 :where(html:not(.land)) body:has(#app .k3) .pl-fab { top: calc(var(--pl-top-off, 0px) + 46%); }
-.pl-sheet { position: fixed; inset: 0; z-index: 9; background: rgba(45, 27, 18, 0.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
-.pl-sheet .panel { width: 100%; max-width: 420px; max-height: 85vh; overflow: auto; }
+.pl-sheet { position: fixed; inset: 0; z-index: 35; background: rgba(45, 27, 18, 0.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.pl-sheet .panel { width: 100%; max-width: 420px; max-height: 85vh; overflow: auto; padding-bottom: 0; }
+.pl-sheet button { min-height: var(--tap); }
+/* „Schließen“ bleibt unten sichtbar, auch wenn die Liste scrollt */
+.pl-sheet [data-act=close] { position: sticky; bottom: 0; margin: 4px -12px 0; box-shadow: 0 -6px 0 var(--paper-light), inset 0 3px 0 #f3dcaa, inset 0 -3px 0 #cfae6f; }
+/* Außerhalb des Spiels: „n offline“ links oben, so groß wie „✕ Abbrechen“ (rechts oben) – das VIP-Menü „⋯“ sitzt dazwischen */
+:where(html:not(.in-game)) .pl-fab {
+  right: auto; left: calc(8px + env(safe-area-inset-left, 0px)); min-height: 44px; padding: 0 12px; font-size: 9px;
+  border-width: 3px; box-shadow: 0 3px 0 #5e1810;
+}
+/* Regelkarte quer: links oben steht der Titel → „n offline“ direkt links neben „✕ Abbrechen“ über der BEREIT-Spalte */
+:where(html.land-short:not(.in-game)) body:has(#app .it) .pl-fab { left: auto; right: calc(142px + env(safe-area-inset-right, 0px)); }
 /* ---------------------------------------------------------------- Grill-Chaos (quer: Stick · Bestellungen/„Du trägst“ · NEHMEN/AKTION) */
 .lx.gr-lx { --lx-l: 36%; --lx-r: 28%; }
 .gr-coop { background: #f0973a; color: #fff4d6; text-shadow: 1px 1px 0 var(--wood-darker); }
@@ -1777,7 +1841,7 @@ button.wr-win-liebe { background: #e46e98; box-shadow: inset 0 3px 0 #f59ab9, in
 .tile-wrap { position: relative; display: flex; }
 .tile-wrap > .arcade-tile { flex: 1; min-width: 0; }
 button.fav-star {
-  position: absolute; top: 0; left: 0; z-index: 1; width: 34px; height: 34px; padding: 0;
+  position: absolute; top: 0; left: 0; z-index: 1; width: 44px; height: 40px; min-height: 0; padding: 0 6px 4px 0;
   font-size: 18px; line-height: 1; font-family: system-ui, sans-serif; color: var(--wood-dark); text-shadow: none;
   background: transparent; border: none; box-shadow: none;
 }
@@ -1915,7 +1979,7 @@ button.fav-star:active { transform: scale(1.2); box-shadow: none; }
 
 /* ---------------------------------------------------------------- Nochmal + Leaderboard des Abends */
 .nochmal-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
-button.nochmal-btn { font-size: 13px; padding: 18px 12px; line-height: 1.6; background: #f0973a; box-shadow: inset 0 3px 0 #ffb867, inset 0 -4px 0 #c06a1f, 0 3px 0 var(--outline); }
+button.nochmal-btn { font-size: 13px; padding: 18px 12px; line-height: 1.6; }
 button.nochmal-btn small { font-size: 8px; opacity: 0.9; }
 button.nochmal-other { font-size: 12px; padding: 16px 12px; }
 .wait-vip { color: var(--ink); line-height: 1.8; }
@@ -2022,17 +2086,23 @@ button.hocke-btn.pressed, button.hocke-btn:active {
   opacity: 0.8;
 }
 .vm-tab:active { transform: translateX(-50%) translateY(1px); }
-.vm-tab.open { opacity: 1; background: var(--gold); }
-.vm-sheet { position: fixed; inset: 0; z-index: 9; background: rgba(45, 27, 18, 0.35); }
+.vm-tab.open { opacity: 1; background: var(--gold); z-index: 36; }
+.vm-sheet { position: fixed; inset: 0; z-index: 35; background: rgba(45, 27, 18, 0.45); }
 .vm-panel {
   position: absolute; top: calc(26px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
   width: min(320px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 8px; padding: 10px;
   background: var(--paper-light); border: 3px solid var(--wood-darker); box-shadow: 0 4px 0 var(--outline);
 }
 .vm-title { font-size: 8px; color: var(--ink-soft); text-align: center; }
-.vm-panel button { margin: 0; font-size: 9px; line-height: 1.5; }
-.vm-skip { background: #f0973a; }
-.vm-panel .vm-abort { color: var(--red); }
+.vm-panel button { margin: 0; font-size: 9px; line-height: 1.5; min-height: var(--tap); }
+/* Außerhalb des Spiels (Spielbrett): richtiger Knopf in der Reihe „n offline“ · ⋯ · „✕ Abbrechen“, gleiche Höhe */
+:where(html:not(.in-game)) .vm-tab {
+  top: calc(6px + env(safe-area-inset-top, 0px)); width: 56px; height: 44px; opacity: 1;
+  font: bold 24px/1 system-ui, sans-serif; padding-bottom: 6px;
+  background: var(--paper-light); border: 3px solid var(--wood-dark); border-radius: 0; box-shadow: 0 3px 0 var(--wood-darker);
+}
+:where(html:not(.in-game)) .vm-tab.open { background: var(--gold); }
+:where(html:not(.in-game)) .vm-panel { top: calc(60px + env(safe-area-inset-top, 0px)); }
 
 /* ---------------------------------------------------------------- Kofferpacken (nutzt die Wackelturm-Knöpfe, quer) */
 .koffer-fill { align-self: stretch; display: flex; flex-direction: column; gap: 4px; }
@@ -2067,6 +2137,9 @@ button.hocke-btn.pressed, button.hocke-btn:active {
 
 .or-pseudo { display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .or-pseudo small { font-size: 7px; line-height: 1.5; text-transform: none; color: #cfc1a8; }
+/* Knöpfe im Dreh-Overlay („Trotzdem so“, „Trotzdem spielen“): voll groß, Unterzeile lesbar auf dem hellen Knopf */
+.orient button { min-height: var(--tap); }
+button.or-pseudo small { color: var(--ink); }
 .orient.late .or-pseudo { animation: oc-in 0.3s ease-out; }
 
 /* Pseudo-Quer (orientation.ts): iPhone mit Ausrichtungssperre – die ganze Seite liegt um 90° gedreht im Hochformat.
@@ -2087,7 +2160,7 @@ html.pseudo-land .lx, html.pseudo-land .it {
 }
 html.pseudo-land .orient-card { top: 8px; }
 .orient-card.oc-tap { pointer-events: auto; }
-.oc-unpseudo { display: block; margin: 6px 0 0; padding: 4px 6px; font-size: 7px; line-height: 1.4; color: #fff4d6; background: rgba(255, 244, 214, 0.15); border: 2px solid #cfc1a8; box-shadow: none; text-shadow: none; }
+.oc-unpseudo { display: block; min-height: 40px; margin: 6px 0 0; padding: 4px 8px; font-size: 7px; line-height: 1.4; color: #fff4d6; background: rgba(255, 244, 214, 0.15); border: 2px solid #cfc1a8; box-shadow: none; text-shadow: none; }
 
 /* Ansage-Karte vor jedem Spiel (nicht blockierend) */
 .orient-card {
@@ -2114,7 +2187,10 @@ html.pseudo-land .orient-card { top: 8px; }
 /* Nicht-Quer-Screens (Ansagen, Ergebnis …) quer etwas dichter, damit weniger gescrollt wird */
 /* war: @media (orientation: landscape) and (max-height: 500px) – jetzt Klasse von orientation.ts (gilt auch bei Pseudo-Quer) */
 :where(html.land-short) #app { gap: 8px; padding: 10px 14px; }
-:where(html.land-short) #app:has(> .abort) { padding-top: 30px; }
+:where(html.land-short.in-game) #app:has(> .abort) { padding-top: 30px; }
+:where(html.land-short:not(.in-game)) #app:has(> .abort) { padding-top: 56px; }
+/* Regelkarte quer (intro.ts): BEREIT-Spalte rutscht unter den größeren „✕ Abbrechen“ */
+html.land-short:not(.in-game) #app:has(> .abort) .it-foot { padding-top: 52px; }
 :where(html.land-short) h1 { font-size: 14px; }
 
 /* ================================================================ Gemeinsames Querlayout `.lx`
@@ -2272,7 +2348,8 @@ button.spec-emote canvas.spec-fried { display: block; width: 1.2em; height: 1.2e
 .shop-list { display: flex; flex-direction: column; gap: 8px; }
 button.shop-item { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; text-align: left; padding: 10px 12px; }
 button.shop-item small { grid-column: 1; font-size: 7px; line-height: 1.5; opacity: 0.9; }
-button.shop-item span { grid-row: 1 / span 2; align-self: center; color: var(--sun); }
+button.shop-item b { grid-column: 1; }
+button.shop-item span { grid-column: 2; grid-row: 1 / span 2; align-self: center; white-space: nowrap; padding: 4px 6px 3px; color: var(--btn-ink); text-shadow: none; background: var(--sun); border: 2px solid var(--outline); }
 button.fork-btn { display: flex; flex-direction: column; gap: 6px; padding: 16px 12px; text-align: left; line-height: 1.4; }
 button.fork-btn.long { background: #e46e98; box-shadow: inset 0 3px 0 #f59ab9, inset 0 -4px 0 #b0306a, 0 3px 0 var(--outline); }
 button.fork-btn small { font-size: 7px; opacity: 0.9; }
@@ -2294,7 +2371,8 @@ button.rl-opt small { font-size: 7px; opacity: 0.9; }
 button.rl-opt .rl-insp { opacity: 0.7; }
 button.rl-opt .rl-kurz { color: #c8f5a0; opacity: 1; }
 button.rl-opt .rl-meta { opacity: 0.75; }
-button.rl-opt.mine { background: #e46e98; box-shadow: inset 0 3px 0 #f59ab9, inset 0 -4px 0 #b0306a, 0 0 0 3px var(--sun), 0 3px 0 var(--outline); }
+button.rl-opt.mine { background: #e46e98; color: var(--btn-ink); text-shadow: none; box-shadow: inset 0 3px 0 #f59ab9, inset 0 -4px 0 #b0306a, 0 0 0 3px var(--sun), 0 3px 0 var(--outline); }
+button.rl-opt.mine .rl-kurz { color: #1f5a22; }
 button.rl-opt .rl-count { position: absolute; top: -6px; right: -6px; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 11px; background: var(--sun); color: var(--ink); border: 2px solid var(--outline); font-size: 10px; line-height: 18px; text-align: center; }
 button.rl-opt .rl-count.hidden { display: none; }
 button.rl-opt:disabled { opacity: 0.6; }
@@ -2306,7 +2384,7 @@ button.rl-opt:disabled { opacity: 0.6; }
 .party-set .ps-label { margin: 6px 0 0; font-size: 9px; }
 .pool-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .pool-chips button { font-size: 8px; padding: 9px 4px; line-height: 1.5; }
-.pool-chips button.active { background: #e46e98; box-shadow: inset 0 3px 0 #f59ab9, inset 0 -4px 0 #b0306a, 0 3px 0 var(--outline); }
+.pool-chips button.active { background: #e46e98; color: var(--btn-ink); text-shadow: none; box-shadow: inset 0 3px 0 #f59ab9, inset 0 -4px 0 #b0306a, 0 3px 0 var(--outline); }
 .pool-chips button small { display: block; font-size: 6px; opacity: 0.85; }
 .pool-hint { font-size: 7px; line-height: 1.6; margin: 0; opacity: 0.85; }
 .party-set .btn-row.two { grid-template-columns: 1fr 1fr; }
