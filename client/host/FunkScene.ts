@@ -2,9 +2,7 @@ import Phaser from 'phaser';
 import type { FunkState, GameState, Team } from '../../shared/types';
 import { TEAM_INFO, WORLD } from '../../shared/flunky';
 import { FUNK_ZONES, funkOther } from '../../shared/funk';
-import { C } from '../art/palette';
-import { Pix, rng, shade } from '../art/pix';
-import { paintSky } from '../art/ground';
+import { DISP, EYE, MAST_LIGHT, MUG_STEAM, RADIO, RADIO_LAMPS, RX_PILOT, SCOPE, SCOPE_LAMP, SMETER, STARS, TUBES, WIN, X0, X1, paintFunkbude, paintRadio, vx } from '../art/funkbude';
 import { bus, getState, playerById } from './store';
 import { figure } from './textures';
 import { pcol } from './playerColor';
@@ -13,22 +11,15 @@ import { Juice } from './juice';
 import { sfx } from './sfx';
 import { say, spokenName } from './speech';
 
-/** Radio-Gehäuse (Welt-Koordinaten) */
-const RADIO = { x: 30, y: 40, w: 420, h: 168 };
-/** Skalenfenster: 0 → X0, 100 → X1 */
-const WIN = { x: 56, y: 70, w: 368, h: 54 };
-const X0 = 64;
-const X1 = 416;
-const vx = (v: number) => X0 + (Math.max(0, Math.min(100, v)) / 100) * (X1 - X0);
-/** Anzeige-Fenster in der Mitte unter der Skala */
-const DISP = { x: 158, y: 134, w: 164, h: 62 };
 const ZONE_COL: Record<number, number> = { 2: 0xf0b13a, 3: 0xf0973a, 4: 0xe0503f };
 const AMBER = '#ffcf5a';
 
 /**
- * Funkfrequenz am TV: ein großes Holzradio mit Frequenzskala zwischen zwei Polen.
+ * Funkfrequenz am TV: ein großes Röhrenradio in der Funkerbude unterm Dach, bei Nacht (Kulisse: `client/art/funkbude.ts`).
  * Der rote Zeiger zeigt live den Mittelwert der Team-Regler (kleine Marken = einzelne Regler),
- * in der Auflösung klappen die Zielzonen 2/3/4 auf. Unten stehen beide Teams am Tisch.
+ * in der Auflösung klappen die Zielzonen 2/3/4 auf. Unten stehen beide Teams vor der Werkbank.
+ * Ambient: Sterne funkeln im Dachfenster, Mastlicht blinkt, Röhren glimmen, Oszilloskop, Magisches Auge und S-Meter
+ * zeigen die „Signalstärke“ (Rauschen beim Überlegen, Welle beim Drehen, voller Ausschlag bei Treffern).
  */
 export class FunkScene extends Phaser.Scene {
   private layer!: Phaser.GameObjects.Container;
@@ -50,6 +41,16 @@ export class FunkScene extends Phaser.Scene {
   private zoneOpen = 0;
   private zoneTween: Phaser.Tweens.Tween | null = null;
   private lastBets = 0;
+  /** Funkerbude: Sterne, Mastlicht, Röhren, Oszilloskop, Dampf (hinter dem Radio) */
+  private ambG!: Phaser.GameObjects.Graphics;
+  /** Armaturen am Radio: Magisches Auge, S-Meter, Kontrolllämpchen */
+  private dashG!: Phaser.GameObjects.Graphics;
+  /** Signalstärke 0 … 1 für Auge, S-Meter und Oszilloskop (weich nachgezogen) */
+  private signal = 0.2;
+  /** Röhren glühen nach einem Treffer kurz auf (klingt ab) */
+  private flare = 0;
+  /** Aussetzer nach einem Fehlschuss: Lämpchen und Röhren flackern (klingt ab) */
+  private dim = 0;
 
   constructor() {
     super('funk');
@@ -66,9 +67,14 @@ export class FunkScene extends Phaser.Scene {
     this.zoneLabels = [];
     this.lastBets = 0;
     this.total = 1;
+    this.signal = 0.2;
+    this.flare = 0;
+    this.dim = 0;
 
-    background(this, 'funk', WORLD.W, WORLD.H, paintRoom);
-    this.add.image(RADIO.x, RADIO.y, ensureTex(this, 'funk_radio', radioPix)).setOrigin(0, 0).setDepth(-500);
+    background(this, 'funk', WORLD.W, WORLD.H, paintFunkbude);
+    this.ambG = this.add.graphics().setDepth(-900);
+    this.add.image(RADIO.x, RADIO.y, ensureTex(this, 'funk_radio', paintRadio)).setOrigin(0, 0).setDepth(-500);
+    this.dashG = this.add.graphics().setDepth(-480);
 
     this.zoneG = this.add.graphics().setDepth(-400);
     this.noiseG = this.add.graphics().setDepth(-390);
@@ -118,6 +124,7 @@ export class FunkScene extends Phaser.Scene {
     this.drawNeedle(f);
     this.drawZones(f);
     this.drawNoise(f);
+    this.drawAmbient(f, dt);
 
     // Zeitleiste unter dem Kopf
     this.timerBar.clear();
@@ -182,6 +189,113 @@ export class FunkScene extends Phaser.Scene {
       const x = WIN.x + Math.random() * WIN.w;
       const y = WIN.y + Math.random() * WIN.h;
       g.fillStyle(Math.random() < 0.5 ? 0x3d2414 : 0xffffff, 0.35).fillRect(x, y, Math.random() < 0.3 ? 3 : 1, 1);
+    }
+  }
+
+  /**
+   * Die Funkerbude lebt: Sterne funkeln, das Mastlicht blinkt, Röhren glimmen, Kaffee dampft. Magisches Auge, S-Meter
+   * und Oszilloskop zeigen die Signalstärke – Rauschen beim Überlegen, eine Welle beim Drehen (Frequenz folgt dem Zeiger),
+   * in der Auflösung erst nach dem Aufklappen der Zonen: voller Ausschlag bei Treffern, Aussetzer bei „Rauschen“.
+   */
+  private drawAmbient(f: FunkState, dt: number) {
+    const t = performance.now() / 1000;
+    const open = f.sub === 'reveal' && this.zoneOpen >= 1;
+    const pts = f.reveal?.points ?? 0;
+    let goal: number;
+    if (f.sub === 'intro' || f.sub === 'clue') goal = 0.1 + Math.random() * 0.2;
+    else if (f.sub === 'tune' || f.sub === 'bet') goal = 0.45 + 0.1 * Math.sin(t * 1.3) + (Math.random() - 0.5) * 0.12;
+    else if (f.sub === 'reveal') goal = open ? (pts ? 0.45 + pts * 0.14 : 0.03) : 0.2 + Math.random() * 0.6;
+    else goal = 0.85 + 0.12 * Math.sin(t * 4);
+    this.signal += (goal - this.signal) * Math.min(1, dt * 6);
+    this.flare = Math.max(0, this.flare - dt * 0.6);
+    this.dim = Math.max(0, this.dim - dt * 0.9);
+    const s = Math.max(0, Math.min(1, this.signal));
+    const flick = this.dim > 0 && Math.random() < this.dim * 0.7;
+
+    const g = this.ambG.clear();
+    for (const st of STARS) {
+      const a = 0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(t * st.sp + st.ph), 2);
+      g.fillStyle(st.big ? 0xfff4d6 : 0xc8d8ff, a).fillRect(st.x, st.y, 1, 1);
+      if (st.big && a > 0.85) g.fillStyle(0xfff4d6, (a - 0.85) * 4).fillRect(st.x - 1, st.y, 3, 1).fillRect(st.x, st.y - 1, 1, 3);
+    }
+    if (t % 1.6 < 0.4) {
+      g.fillStyle(0xff3a2a, 0.3).fillRect(MAST_LIGHT.x - 3, MAST_LIGHT.y - 2, 6, 6);
+      g.fillStyle(0xff6a4a).fillRect(MAST_LIGHT.x - 1, MAST_LIGHT.y, 2, 2);
+    }
+    const tubeK = flick ? 0.12 : 0.7 + 0.12 * Math.sin(t * 5.3) + Math.random() * 0.08 + this.flare;
+    for (const tb of TUBES) {
+      g.fillStyle(0xff8a2a, Math.min(0.5, 0.16 * tubeK)).fillRect(tb.x - 5, tb.y - 7, 10, 13);
+      g.fillStyle(0xffa040, Math.min(0.8, 0.3 * tubeK)).fillRect(tb.x - 2, tb.y - 4, 4, 8);
+      g.fillStyle(0xffd080, Math.min(1, 0.7 * tubeK)).fillRect(tb.x, tb.y - 3, 1, 5);
+    }
+    if (!flick && Math.sin(t * 0.9) > -0.97) {
+      g.fillStyle(0x5aff7a, 0.25).fillRect(RX_PILOT.x - 3, RX_PILOT.y - 3, 6, 6);
+      g.fillStyle(0x7aff94).fillRect(RX_PILOT.x - 1, RX_PILOT.y - 1, 2, 2);
+    }
+    this.drawScope(g, f, t, s, open, pts);
+    g.fillStyle(0x6aff96, 0.35 + 0.3 * Math.sin(t * 2)).fillRect(SCOPE_LAMP.x - 1, SCOPE_LAMP.y - 1, 3, 3);
+    for (let i = 0; i < 3; i++) {
+      const ph = (t * 0.3 + i / 3) % 1;
+      const x = Math.round(MUG_STEAM.x + Math.sin(ph * 7 + i * 2.1) * 2);
+      const y = Math.round(MUG_STEAM.y - ph * 18);
+      g.fillStyle(0xe8e0d0, 0.32 * (1 - ph) * Math.min(1, ph * 5)).fillRect(x, y, 1, 2);
+    }
+
+    // Magisches Auge: grüner Fächer, der dunkle Spalt oben schließt sich bei starkem Signal
+    const d = this.dashG.clear();
+    const gap = (1 - s) * 1.3 + 0.1;
+    const eyeK = flick ? 0.35 : 1;
+    for (let y = EYE.y - EYE.r; y < EYE.y + EYE.r; y++) {
+      for (let x = EYE.x - EYE.r; x < EYE.x + EYE.r; x++) {
+        const dx = x + 0.5 - EYE.x;
+        const dy = y + 0.5 - EYE.y;
+        const rr = Math.hypot(dx, dy);
+        if (rr > EYE.r - 0.4 || rr < 1.6) continue;
+        if (Math.abs(Math.atan2(dx, -dy)) < gap) continue;
+        d.fillStyle(rr > EYE.r - 1.8 ? 0x9affb8 : 0x3fd878, (rr > EYE.r - 1.8 ? 0.95 : 0.8) * eyeK).fillRect(x, y, 1, 1);
+      }
+    }
+    // S-Meter-Zeiger
+    const ang = ((-50 + s * 100 + (Math.random() - 0.5) * 4) * Math.PI) / 180;
+    for (let k = 1; k <= SMETER.len; k++) {
+      d.fillStyle(k > SMETER.len - 3 ? 0xa8342a : 0x2d1b12).fillRect(Math.round(SMETER.px + Math.sin(ang) * k - 0.5), Math.round(SMETER.py - 1 - Math.cos(ang) * k), 1, 1);
+    }
+    // Kontrolllämpchen: AN immer, RX beim Empfangen (Drehen, Wetten, Auflösung), TX blinkt, solange der Funker überlegt
+    const lamp = (L: { x: number; y: number }, col: number) => {
+      d.fillStyle(col, 0.22).fillRect(L.x - 4, L.y - 4, 8, 8);
+      d.fillStyle(col).fillRect(L.x - 2, L.y - 1, 4, 2).fillRect(L.x - 1, L.y - 2, 2, 4);
+      d.fillStyle(0xffffff, 0.8).fillRect(L.x - 1, L.y - 1, 1, 1);
+    };
+    const party = f.sub === 'over';
+    if (!flick && (!party || t % 0.6 < 0.3)) lamp(RADIO_LAMPS.an, 0x6aff7a);
+    if (!flick && (f.sub === 'tune' || f.sub === 'bet' || f.sub === 'reveal' || (party && (t + 0.2) % 0.6 < 0.3))) lamp(RADIO_LAMPS.rx, 0xffb040);
+    if (((f.sub === 'intro' || f.sub === 'clue') && t % 0.5 < 0.25) || (party && (t + 0.4) % 0.6 < 0.3)) lamp(RADIO_LAMPS.tx, 0xff4a3a);
+  }
+
+  /** Spur auf dem Oszilloskop: Rauschen, Welle (Frequenz folgt dem Zeiger), Trommelwirbel, Herzschlag am Ende */
+  private drawScope(g: Phaser.GameObjects.Graphics, f: FunkState, t: number, s: number, open: boolean, pts: number) {
+    const { x, y, w, h } = SCOPE;
+    const mid = y + Math.floor(h / 2);
+    let prev = -1;
+    for (let i = 0; i < w; i++) {
+      let v: number;
+      if (f.sub === 'intro' || f.sub === 'clue') v = (Math.random() - 0.5) * h * 0.8;
+      else if (f.sub === 'reveal' && !open) v = Math.sin(i * 1.4 + t * 30) * 5 * Math.random();
+      else if (f.sub === 'reveal' && !pts) v = (Math.random() - 0.5) * 4;
+      else if (f.sub === 'over') {
+        const k = (i + Math.floor(t * 14)) % 16;
+        v = k === 6 ? -6 : k === 7 ? 4 : k === 8 ? -2 : 0;
+      } else {
+        const cyc = 0.8 + this.shown / 30 + (f.sub === 'reveal' ? pts * 0.5 : 0);
+        v = Math.sin((i / w) * Math.PI * 2 * cyc - t * 6) * (2 + s * 4) + (Math.random() - 0.5) * (1 - s) * 2;
+      }
+      const py = Math.round(Math.max(y, Math.min(y + h - 1, mid + v)));
+      const a = prev < 0 ? py : prev;
+      const top = Math.min(a, py);
+      const bot = Math.max(a, py);
+      g.fillStyle(0x7dffa0, 0.25).fillRect(x + i, Math.max(y, top - 1), 1, Math.min(y + h, bot + 2) - Math.max(y, top - 1));
+      g.fillStyle(0xb8ffcc).fillRect(x + i, top, 1, bot - top + 1);
+      prev = py;
     }
   }
 
@@ -274,6 +388,8 @@ export class FunkScene extends Phaser.Scene {
       onComplete: () => {
         this.zoneOpen = 1;
         const x = vx(r.dial);
+        if (r.points > 0) this.flare = 0.4 + r.points * 0.2;
+        else this.dim = 1;
         if (r.points > 0) {
           sfx(r.points === 4 ? 'fanfare' : 'win', { x });
           sfx('cheer', { vol: 0.5, delay: 0.2 });
@@ -340,8 +456,10 @@ export class FunkScene extends Phaser.Scene {
     const L = this.layer;
     const cx = DISP.x + DISP.w / 2;
     const name = tagName(playerById(f.funker)?.name ?? '?');
-    const line = (y: number, s: string, size: 8 | 16 = 8, color = AMBER) => {
-      const t = txt(this, cx, y, s, { size, color, shadow: false, wrap: DISP.w - 10 });
+    // Ohne `wrap` bleibt jede Zeile eine Zeile und wird lieber verkleinert, statt unten aus der Anzeige zu laufen
+    // (z. B. „RAUSCHEN ...“ oder lange Namen); nur der getippte Hinweis darf umbrechen
+    const line = (y: number, s: string, size: 8 | 16 = 8, color = AMBER, wrap = false) => {
+      const t = txt(this, cx, y, s, { size, color, shadow: false, wrap: wrap ? DISP.w - 10 : undefined });
       fitText(t, DISP.w - 8, 0.6);
       L.add(t);
       return t;
@@ -364,7 +482,7 @@ export class FunkScene extends Phaser.Scene {
         line(DISP.y + 6, `${name} funkt:`, 8, TEAM_INFO[f.active].color);
         if (f.clue) {
           const c = `„${f.clue}“`;
-          line(DISP.y + (c.length <= 10 ? 22 : 20), c, c.length <= 10 ? 16 : 8, '#fff4d6');
+          line(DISP.y + (c.length <= 10 ? 22 : 20), c, c.length <= 10 ? 16 : 8, '#fff4d6', c.length > 10);
         } else line(DISP.y + 22, '(Hinweis laut\ngesagt)', 8, '#e6c88a');
         line(DISP.y + 48, f.sub === 'tune' ? (f.captain ? `Kapitän: ${tagName(playerById(f.captain)?.name ?? '?')}` : 'Dreht am Regler!') : 'TIPP STEHT!', 8, f.sub === 'bet' ? '#ff8a7a' : AMBER);
         break;
@@ -461,101 +579,4 @@ export class FunkScene extends Phaser.Scene {
       });
     }
   }
-}
-
-// ---------------------------------------------------------------- Pixel-Art
-
-/** Abendliches Wohnzimmer im Ferienhaus: Tapete, Fenster mit Meer, Holztisch */
-function paintRoom(p: Pix) {
-  const r = rng(31);
-  p.rect(0, 0, WORLD.W, WORLD.H, '#3a2a4a');
-  for (let x = 0; x < WORLD.W; x += 16) p.rect(x, 0, 8, 212, '#42304f');
-  for (let i = 0; i < 160; i++) p.px(r() * WORLD.W, r() * 212, '#4d3a5c');
-  // Fenster links und rechts mit Abendhimmel und Meer
-  for (const wx of [0, 452]) {
-    p.rect(wx - 2, 46, 32, 110, C.woodDarker);
-    paintSky(p, wx, 48, 28, 70, ['#f6b26b', '#d96a86', '#8e5a9e']);
-    p.rect(wx, 118, 28, 36, '#2b6ba6');
-    for (let j = 0; j < 6; j++) p.hline(wx + 2 + (j * 5) % 18, 122 + j * 5, 8, '#4aa2dc');
-    p.vline(wx + 14, 48, 106, C.woodDarker);
-  }
-  // Antenne (hinter dem Radio)
-  for (let i = 0; i < 46; i++) {
-    p.rect(388 + i * 0.9, 42 - i * 0.8, 2, 2, i % 6 < 3 ? '#cfcbc1' : '#a7a39a');
-  }
-  p.disc(430, 6, 3, '#e0503f');
-  // Tisch
-  p.rect(0, 206, WORLD.W, 64, C.woodDark);
-  p.rect(0, 206, WORLD.W, 3, C.woodLight);
-  for (let i = 0; i < 40; i++) p.hline(r() * WORLD.W, 212 + r() * 56, 10 + r() * 30, C.woodDarker);
-  p.rect(0, 209, WORLD.W, 2, C.wood);
-  // Schatten unter dem Radio
-  p.rect(RADIO.x + 8, 206, RADIO.w - 16, 4, shade(C.woodDark, 0.6));
-}
-
-/** Holzradio mit Messingrahmen, Skala, Lautsprechern und zwei Drehknöpfen (lokale Koordinaten) */
-function radioPix(): Pix {
-  const W = RADIO.w;
-  const H = RADIO.h;
-  const p = new Pix(W, H);
-  const r = rng(77);
-  // Gehäuse mit abgerundeten Ecken
-  p.rect(6, 0, W - 12, H, C.outline);
-  p.rect(0, 6, W, H - 12, C.outline);
-  p.rect(2, 2, W - 4, H - 4, C.outline);
-  p.rect(6, 2, W - 12, H - 4, '#9a5a2c');
-  p.rect(2, 6, W - 4, H - 12, '#9a5a2c');
-  p.rect(4, 4, W - 8, H - 8, '#9a5a2c');
-  for (let i = 0; i < 70; i++) p.hline(6 + r() * (W - 40), 6 + r() * (H - 12), 8 + r() * 30, r() < 0.5 ? '#8a4f26' : '#a8683a');
-  p.hline(8, 4, W - 16, '#c98a4a');
-  p.hline(8, H - 5, W - 16, '#6a3a1a');
-  // Pol-Plakette oben
-  p.rect(20, 5, W - 40, 22, '#2a1a12');
-  p.rect(21, 6, W - 42, 1, '#5e3518');
-  // Messingrahmen + Skalenfenster
-  const wx = WIN.x - RADIO.x;
-  const wy = WIN.y - RADIO.y;
-  p.rect(wx - 4, wy - 4, WIN.w + 8, WIN.h + 8, '#6e5320');
-  p.rect(wx - 3, wy - 3, WIN.w + 6, WIN.h + 6, '#d9b45a');
-  p.rect(wx - 1, wy - 1, WIN.w + 2, WIN.h + 2, '#6e5320');
-  p.rect(wx, wy, WIN.w, WIN.h, '#f6e7b8');
-  p.rect(wx, wy, WIN.w, 2, '#fff6dc');
-  p.rect(wx, wy + WIN.h - 6, WIN.w, 6, '#ead398');
-  // Skalenstriche oben und unten, große alle 10
-  for (let v = 0; v <= 100; v += 2) {
-    const x = Math.round(vx(v)) - RADIO.x;
-    const len = v % 10 === 0 ? 10 : v % 5 === 0 ? 6 : 3;
-    const col = v % 10 === 0 ? '#3d2414' : '#7a5a3a';
-    p.vline(x, wy + 2, len, col);
-    p.vline(x, wy + WIN.h - 2 - len, len, col);
-  }
-  // Mittelstreifen der Skala
-  p.hline(vx(0) - RADIO.x, wy + WIN.h / 2, vx(100) - vx(0) + 1, '#d3ad6c');
-  // Lautsprecher links/rechts
-  const grille = (gx: number) => {
-    p.rect(gx, 108, 80, 52, '#2d1b12');
-    p.rect(gx + 2, 110, 76, 48, '#6e4a2c');
-    for (let y = 112; y < 157; y += 4) for (let x = gx + 4; x < gx + 77; x += 4) p.rect(x, y, 2, 2, '#4a2f1c');
-  };
-  grille(12);
-  grille(W - 92);
-  // Anzeige in der Mitte
-  const dx = DISP.x - RADIO.x;
-  const dy = DISP.y - RADIO.y;
-  p.rect(dx - 3, dy - 3, DISP.w + 6, DISP.h + 6, '#6e5320');
-  p.rect(dx - 2, dy - 2, DISP.w + 4, DISP.h + 4, '#d9b45a');
-  p.rect(dx, dy, DISP.w, DISP.h, '#1e1410');
-  for (let y = dy; y < dy + DISP.h; y += 3) p.hline(dx, y, DISP.w, '#251a14');
-  // Drehknöpfe
-  for (const kx of [106, W - 106]) {
-    p.disc(kx, 124, 12, '#2d1b12');
-    p.disc(kx, 124, 10, '#cfcbc1');
-    p.disc(kx, 123, 8, '#e8e4da');
-    for (let a = 0; a < 12; a++) p.px(kx + Math.cos((a / 12) * Math.PI * 2) * 9, 124 + Math.sin((a / 12) * Math.PI * 2) * 9, '#7f7b73');
-    p.rect(kx - 1, 114, 2, 6, '#a8342a');
-  }
-  // Füße
-  p.rect(30, H - 3, 30, 3, '#2d1b12');
-  p.rect(W - 60, H - 3, 30, 3, '#2d1b12');
-  return p;
 }
