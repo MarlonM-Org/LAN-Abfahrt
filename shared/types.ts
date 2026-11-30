@@ -24,6 +24,7 @@ import type { UbootPrivate, UbootState } from './uboot';
 import type { AuktionPrivate, AuktionState } from './auktion';
 import type { DracheState } from './drache';
 import type { StirnPrivate, StirnState } from './stirn';
+import type { GcPrivate, GcState } from './geheimcode';
 
 export interface Look {
   skin: number;
@@ -114,7 +115,8 @@ export type MiniKind =
   | 'uboot'
   | 'auktion'
   | 'drache'
-  | 'stirn';
+  | 'stirn'
+  | 'geheimcode';
 
 export type GameMode = 'party' | 'date' | 'drink' | 'arcade' | 'turnier';
 
@@ -2383,7 +2385,8 @@ export type MiniSnapshot =
   | { kind: 'uboot'; state: UbootState }
   | { kind: 'auktion'; state: AuktionState }
   | { kind: 'drache'; state: DracheState }
-  | { kind: 'stirn'; state: StirnState };
+  | { kind: 'stirn'; state: StirnState }
+  | { kind: 'geheimcode'; state: GcState };
 
 /**
  * Selten wechselnde Daten (Spielerliste, Leaderboards, Beitritts-Link, Zähler).
@@ -2581,6 +2584,7 @@ export type PrivateState =
   | { kind: 'uboot'; state: UbootPrivate }
   | { kind: 'auktion'; state: AuktionPrivate }
   | { kind: 'stirn'; state: StirnPrivate }
+  | { kind: 'geheimcode'; state: GcPrivate }
   | { kind: 'board'; state: BoardPrivate }
   | null;
 

@@ -236,6 +236,8 @@ export function defaultSongForScene(scene: string): string {
     case 'stillepost':
     // Band: nur bei der Instrument-Wahl – im Song spielt die Szene selbst (Hintergrundmusik geduckt)
     case 'band':
+    // Geheimcode: lange Beratungen am Kartentisch – ruhiger Loop statt „Vollgas“ (Krimi hat schon 7 Szenen)
+    case 'geheimcode':
       return 'strandpromenade';
     case 'sprint': case 'tidy': case 'kurve': case 'koffer': case 'umzug': case 'pixel': case 'schaetz':
       return 'pixel-arcade';

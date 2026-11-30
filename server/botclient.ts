@@ -64,6 +64,7 @@ import { sektBot } from './sektbot';
 import { bandBot } from './bandbot';
 import { rhythmusBot } from './rhythmusbot';
 import { malerBot } from './malerbot';
+import { geheimcodeBot } from './geheimcodebot';
 import { kopfBot } from './kopfbot';
 import { ubootBot } from './ubootbot';
 import { auktionBot } from './auktionbot';
@@ -1515,6 +1516,7 @@ export class Bot {
     if (m.kind === 'maler') malerBot(this, m.state);
     if (m.kind === 'auktion') auktionBot(this, m.state);
     if (m.kind === 'stirn') stirnBot(this, m.state, !!me?.isVip);
+    if (m.kind === 'geheimcode') geheimcodeBot(this, m.state);
 
     if (m.kind === 'murder') {
       const ms = m.state;

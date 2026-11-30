@@ -110,6 +110,7 @@ import { MaexGame } from './maexchen';
 import { WerwarsGame } from './werwars';
 import { MalerGame } from './maler';
 import { StirnGame } from './stirn';
+import { GeheimcodeGame } from './geheimcode';
 import { KickList, OFFLINE_REMOVE_MS } from './players';
 import { EmoteFeed } from './spectator';
 import { FxLog } from './fx';
@@ -1239,6 +1240,8 @@ export class Room {
         return new DracheGame(ids, ctx);
       case 'stirn':
         return new StirnGame(ids, ctx);
+      case 'geheimcode':
+        return new GeheimcodeGame(ids, ctx);
     }
   }
 
