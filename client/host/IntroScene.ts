@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import type { GameState, IntroState, MiniKind, MiniTeams, Team } from '../../shared/types';
 import { TEAM_INFO, WORLD } from '../../shared/flunky';
 import { MINI_HOWTO, MINI_INFO, ORIENT_TEXT, miniInspired, teamHandicap } from '../../shared/games';
+import { howToPlan } from '../../shared/howto';
+import { HowToImage, controlRows, pictoRow } from './howto';
 import { playerColor } from '../../shared/players';
 import { paintWoodFloor } from '../art/ground';
 import { bus, getState, isAtLaptop, playerById } from './store';
@@ -15,9 +17,9 @@ import { setScene } from './music';
 
 /**
  * Regelkarte vor einem Minispiel ohne Aufwärmrunde (Raum-Phase `intro`; Spiele aus `WARMUP_KINDS` zeigen statt dessen
- * ihre echte Szene + WarmupScene): Icon, Titel, „à la …“, Ziel-Satz, bis zu 3 Steuer-Zeilen aus `MINI_HOWTO`
- * (eine Zeile pro Bedienung, passt sich der Länge an), Haltung des Handys, darunter alle Mitspieler mit Häkchen
- * „bereit“ (wer noch fehlt: „...“).
+ * ihre echte Szene + WarmupScene): Icon, Titel, „à la …“, Ziel als Piktogramme + ein Satz, darunter die
+ * Handy-Silhouette des Spiels mit Daumen-Animation (shared/howto.ts) neben den Steuer-Zeilen aus `MINI_HOWTO`,
+ * Haltung des Handys, darunter alle Mitspieler mit Häkchen „bereit“ (wer noch fehlt: „...“).
  * Kein Countdown: Das Spiel startet erst, wenn alle bereit sind – oder der VIP („▶ Jetzt starten“) bzw. der Laptop
  * (Enter) es erzwingt. Oben rechts „BEREIT x/y“, unter der Karte „Warte auf …“ mit Namen.
  */
@@ -33,6 +35,8 @@ export class IntroScene extends Phaser.Scene {
   private status!: Phaser.GameObjects.Text;
   private figs = new Map<string, { fig: Phaser.GameObjects.Container; check: Phaser.GameObjects.Graphics; wait: Phaser.GameObjects.Text; ready: boolean }>();
   private crowdKey = '';
+  /** Handy-Silhouette der aktuellen Karte (eigene Textur + Update-Takt → beim Neuaufbau/Beenden abräumen) */
+  private howto: HowToImage | null = null;
 
   constructor() {
     super('intro');
@@ -43,18 +47,23 @@ export class IntroScene extends Phaser.Scene {
     this.teams = null;
     this.crowdKey = '';
     this.figs = new Map();
+    this.howto = null;
     this.juice = new Juice(this);
     background(this, 'intro_wood', WORLD.W, WORLD.H, (p) => paintWoodFloor(p, 0, 0, WORLD.W, WORLD.H, 23));
     this.add.rectangle(0, 0, WORLD.W, WORLD.H, 0x1a1008, 0.35).setOrigin(0).setDepth(-900);
     this.card = this.add.container(0, 0);
     this.crowd = this.add.container(0, 0);
     this.count = ink(this, 452, 14, '', { origin: [1, 0] }).setDepth(10);
-    this.hint = ink(this, WORLD.W / 2, 166, '', { color: '#7a5a3a' }).setDepth(10);
+    this.hint = ink(this, 452, 166, '', { color: '#7a5a3a', origin: [1, 0] }).setDepth(10);
     this.status = txt(this, WORLD.W / 2, 186, '', { color: '#ffd25e' }).setDepth(10);
 
     const onState = (s: GameState) => this.render(s);
     bus.on('state', onState);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => bus.off('state', onState));
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      bus.off('state', onState);
+      this.howto?.destroy();
+      this.howto = null;
+    });
     const s = getState();
     if (s) this.render(s);
   }
@@ -72,8 +81,14 @@ export class IntroScene extends Phaser.Scene {
     this.renderCrowd(it);
   }
 
-  /** Statische Regelkarte: Titel, Ziel, Steuer-Zeilen, Haltung */
+  /**
+   * Regelkarte: Titel (+ „à la …“), Ziel als Piktogramme + ein Satz, darunter die Handy-Silhouette mit Daumen-Animation
+   * (`HowToImage`, shared/howto.ts) und daneben die Steuer-Zeilen – die Zeile des laufenden Schritts leuchtet.
+   * Unten links die Haltung, rechts wie man sofort startet.
+   */
   private buildCard(kind: MiniKind, short: boolean, teams: MiniTeams | null) {
+    this.howto?.destroy();
+    this.howto = null;
     this.card.removeAll(true);
     const info = MINI_INFO[kind];
     const how = MINI_HOWTO[kind];
@@ -91,44 +106,51 @@ export class IntroScene extends Phaser.Scene {
     const c = this.card;
     c.add(panel(this, 12, 6, 456, 176));
     c.add(ink(this, 28, 14, teams ? `~ Regelkarte · ${teams.label.toUpperCase()} ~` : '~ Regelkarte ~', { color: RED_INK, origin: [0, 0] }));
-    const title = ink(this, WORLD.W / 2, 26, `${info.icon} ${info.title}`, { size: 16 });
-    fitText(title, 420, 0.6);
+    const title = ink(this, WORLD.W / 2, 25, `${info.icon} ${info.title}`, { size: 16 });
+    fitText(title, 300, 0.6);
     c.add(title);
-    let y = 46;
+    let y = 43;
     const insp = miniInspired(kind);
     if (insp) {
-      c.add(ink(this, WORLD.W / 2, y, insp, { color: '#7a5a3a' }));
-      y += 12;
+      c.add(ink(this, WORLD.W / 2, y, insp, { color: '#7a5a3a' }).setScale(0.75));
+      y += 9;
     }
-    const goal = ink(this, WORLD.W / 2, y + 2, how.goal, { wrap: 420 });
-    // Sehr lange Ziel-Sätze (Balance Board, Verräter) kleiner statt über die Steuer-Zeilen hinaus
-    if (goal.height > 40) goal.setScale(Math.max(0.75, 40 / goal.height));
-    c.add(goal);
-    y = goal.y + goal.displayHeight + 6;
 
-    // Steuer-Zeilen: Icon + Text in einer dunklen Leiste, volle Breite – nichts läuft mehr über
-    const rows = how.controls.slice(0, 3);
-    const rh = rows.length > 2 && y > 100 ? 14 : y < 90 ? 18 : 16;
-    const rw = 380;
-    const rx = WORLD.W / 2 - rw / 2;
-    rows.forEach((ctl, i) => {
-      const ry = y + i * (rh + 3);
-      const bg = this.add.rectangle(rx, ry, rw, rh, 0x3b2a22).setOrigin(0, 0).setStrokeStyle(1, 0x8d5629);
-      const icon = txt(this, rx + 13, ry + rh / 2 + 1, ctl.icon, { size: 16, origin: [0.5, 0.5] }).setScale(rh > 14 ? 0.7 : 0.6);
-      const label = txt(this, rx + 28, ry + rh / 2 - 4, ctl.text, { origin: [0, 0] });
-      fitText(label, rw - 36, 0.7);
-      label.setY(ry + (rh - label.displayHeight) / 2 + 1);
-      for (const [j, o] of [bg, icon, label].entries()) {
-        o.setAlpha(0);
-        this.tweens.add({ targets: o, alpha: 1, duration: 250, delay: 150 + i * 120 + j * 10 });
-      }
-      c.add([bg, icon, label]);
+    // Ziel: Piktogramme + ein Satz (höchstens zwei Zeilen) in einer Reihe
+    const rowY = y + 12;
+    const goal = ink(this, 0, rowY, how?.goal ?? info.tagline, { wrap: 330, align: 'left', origin: [0, 0.5] });
+    const picto = pictoRow(this, kind, 0, rowY);
+    const total = picto.width + 12 + goal.width;
+    const gx = Math.round(WORLD.W / 2 - total / 2);
+    for (const o of picto.objs) (o as unknown as Phaser.GameObjects.Components.Transform).x += gx;
+    goal.setX(gx + picto.width + 12);
+    c.add([...picto.objs, goal]);
+
+    // Silhouette + Steuer-Zeilen
+    const zoneY = rowY + Math.max(11, goal.height / 2) + 5;
+    const zoneH = 160 - zoneY;
+    const plan = howToPlan(kind);
+    const maxW = plan.device === 'board' ? 150 : plan.land ? 190 : 110;
+    const ctrls = controlRows(this, kind, 0, zoneY, 250, zoneH);
+    const howto = new HowToImage(this, kind, 0, zoneY, maxW, zoneH, (st) => ctrls.setStep(st));
+    this.howto = howto;
+    const groupW = howto.width + (ctrls.width ? 14 + ctrls.width : 0);
+    const px = Math.round(WORLD.W / 2 - groupW / 2);
+    howto.image.setPosition(px, zoneY + Math.round((zoneH - howto.height) / 2));
+    for (const o of ctrls.objs) (o as unknown as Phaser.GameObjects.Components.Transform).x += px + howto.width + 14;
+    c.add([howto.image, ...ctrls.objs]);
+    ctrls.objs.forEach((o, i) => {
+      const g = o as unknown as Phaser.GameObjects.Components.Alpha;
+      const a = g.alpha;
+      g.setAlpha(0);
+      this.tweens.add({ targets: o, alpha: a, duration: 250, delay: 150 + Math.floor(i / 3) * 120 });
     });
-    // Haltung des Handys (Quer-Spiele grün), darunter der Start-Hinweis (this.hint, außerhalb des Containers)
-    y += rows.length * (rh + 3) + 1;
+
+    // Unten: Haltung links (quer = grün), Start-Hinweis rechts (this.hint, außerhalb des Containers)
     const orient = info.orientation;
-    c.add(ink(this, WORLD.W / 2, y, ORIENT_TEXT[orient], { color: orient === 'landscape' ? GREEN_INK : INK }));
-    this.hint.setY(Math.min(170, y + 12));
+    const ot = ink(this, 28, 166, ORIENT_TEXT[orient], { color: orient === 'landscape' ? GREEN_INK : INK, origin: [0, 0] });
+    fitText(ot, 190, 0.7);
+    c.add(ot);
 
     c.setScale(0.6).setAlpha(0);
     c.setPosition(WORLD.W * 0.2, 270 * 0.2);
@@ -225,7 +247,7 @@ export class IntroScene extends Phaser.Scene {
       if (this.status.width > 466) this.status.setText(`Warte auf ${list}`);
     }
     fitText(this.status, 466, 0.75);
-    this.hint.setText(isAtLaptop() ? 'Sofort starten: VIP-Handy oder Enter am Laptop' : 'Sofort starten: „Jetzt starten“ am VIP-Handy');
-    fitText(this.hint, 430);
+    this.hint.setText(isAtLaptop() ? 'Sofort los: VIP-Handy / Enter' : 'Sofort los: VIP-Handy');
+    fitText(this.hint, 200, 0.7);
   }
 }

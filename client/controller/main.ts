@@ -66,6 +66,7 @@ import { initVipMenu } from './vipMenu';
 import { onRotate, syncOrientation } from './orientation';
 import { attachSpectator } from './spectator';
 import { initZoomGuard, setInGame } from './zoom';
+import { initButtonHaptics } from './haptic';
 import { pickFunk } from './screens/funk';
 import { pickKugel, pickSkisprung, pickTeppich } from './screens/balance';
 import { pickBand } from './screens/band';
@@ -73,6 +74,7 @@ import { remapSnapshotColors } from '../../shared/farbsicht';
 import { syncPhoneColorMode } from './farbsicht';
 
 initZoomGuard();
+initButtonHaptics();
 
 let screenKey = '';
 let updater: (() => void) | null = null;
