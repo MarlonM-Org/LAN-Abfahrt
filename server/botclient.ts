@@ -64,6 +64,7 @@ import { sektBot } from './sektbot';
 import { bandBot } from './bandbot';
 import { rhythmusBot } from './rhythmusbot';
 import { malerBot } from './malerbot';
+import { geheimcodeBot } from './geheimcodebot';
 import { kopfBot } from './kopfbot';
 import { ubootBot } from './ubootbot';
 import { type BotSkill, asBotSkill } from '../shared/players';
@@ -1426,6 +1427,7 @@ export class Bot {
     if (m.kind === 'maexchen') maexBot(this, m.state, () => (this.state?.mini?.kind === 'maexchen' ? this.state.mini.state : null));
     if (m.kind === 'werwars') werwarsBot(this, m.state, !!me?.isVip);
     if (m.kind === 'maler') malerBot(this, m.state);
+    if (m.kind === 'geheimcode') geheimcodeBot(this, m.state);
 
     if (m.kind === 'murder') {
       const ms = m.state;

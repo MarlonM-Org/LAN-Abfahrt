@@ -21,6 +21,7 @@ import type { UmzugState } from './umzug';
 import type { SektState } from './sekt';
 import type { MalerPrivate, MalerState } from './maler';
 import type { UbootPrivate, UbootState } from './uboot';
+import type { GcPrivate, GcState } from './geheimcode';
 
 export interface Look {
   skin: number;
@@ -106,6 +107,7 @@ export type MiniKind =
   | 'kugel'
   | 'band'
   | 'maler'
+  | 'geheimcode'
   | 'uboot';
 
 export type GameMode = 'party' | 'date' | 'drink' | 'arcade' | 'turnier';
@@ -2335,6 +2337,7 @@ export type MiniSnapshot =
   | { kind: 'kugel'; state: KugelState }
   | { kind: 'band'; state: BandState }
   | { kind: 'maler'; state: MalerState }
+  | { kind: 'geheimcode'; state: GcState }
   | { kind: 'uboot'; state: UbootState };
 
 /**
@@ -2527,6 +2530,7 @@ export type PrivateState =
   | { kind: 'lexikon'; state: LexPrivate }
   | { kind: 'hilo'; state: import('./busfahrer').BusPrivate }
   | { kind: 'uboot'; state: UbootPrivate }
+  | { kind: 'geheimcode'; state: GcPrivate }
   | { kind: 'board'; state: BoardPrivate }
   | null;
 

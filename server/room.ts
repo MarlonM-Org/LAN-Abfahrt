@@ -102,6 +102,7 @@ import { liederTon } from './liederton';
 import { MaexGame } from './maexchen';
 import { WerwarsGame } from './werwars';
 import { MalerGame } from './maler';
+import { GeheimcodeGame } from './geheimcode';
 import { KickList, OFFLINE_REMOVE_MS } from './players';
 import { EmoteFeed } from './spectator';
 import { FxLog } from './fx';
@@ -1128,6 +1129,8 @@ export class Room {
         return new MalerGame(ids, ctx);
       case 'uboot':
         return new UbootGame(ids, ctx);
+      case 'geheimcode':
+        return new GeheimcodeGame(ids, ctx);
     }
   }
 

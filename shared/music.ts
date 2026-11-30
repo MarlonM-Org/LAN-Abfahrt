@@ -205,6 +205,8 @@ export function defaultSongForScene(scene: string): string {
       return 'bar';
     case 'geist': case 'fangen': case 'werwolf': case 'wolfrunde':
       return 'spooky';
+    // Geheimcode: Agenten über dem Kartentisch – Krimi-Spannung statt „Vollgas“ beim Grübeln
+    case 'geheimcode':
     // U-Boot-Jagd: Schleichfahrt im Dunkeln – leise Spannung statt Arena-Krach
     case 'murder': case 'ttt': case 'tourist': case 'verstecken': case 'suess': case 'spion': case 'uboot':
       return 'krimi';

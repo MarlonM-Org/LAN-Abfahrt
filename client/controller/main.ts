@@ -59,6 +59,7 @@ import { pickWolfrunde } from './screens/wolfrunde';
 import { pickWerwars } from './screens/werwars';
 import { pickMaler } from './screens/maler';
 import { pickUboot } from './screens/uboot';
+import { pickGeheimcode } from './screens/geheimcode';
 import { pickIntro } from './screens/intro';
 import { WARM_PREFIX, pickWarmup, syncWarmup } from './warmup';
 import { buildKicked, initVipPlayersButton } from './players';
@@ -439,6 +440,8 @@ function pickMini(m: MiniSnapshot, vip: boolean): Screen {
       return pickMaler(m.state);
     case 'uboot':
       return pickUboot(m.state);
+    case 'geheimcode':
+      return pickGeheimcode(m.state);
   }
   return outdatedScreen();
 }
