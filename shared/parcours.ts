@@ -3,7 +3,7 @@
  * Wird vom Server (Physik), von den Bots und vom TV (Zeichnen) benutzt.
  */
 
-import { PLAYER_COLORS } from './players';
+import { PLAYER_COLOR_NUMS } from './players';
 
 export type PartType = 'platform' | 'plank' | 'spring' | 'urchin' | 'cannon' | 'fan' | 'ice' | 'bomb' | 'mover';
 
@@ -75,8 +75,8 @@ export const PARCOURS = {
   GHOST_SPEED: 150,
   GRID: 4,
   BOMB_R: 24,
-  /** Spielerfarben (bis 12) – Index = Spielerfarbe des Abends (`PLAYER_COLORS`) */
-  COLORS: PLAYER_COLORS.map((c) => parseInt(c.hex.slice(1), 16)),
+  /** Spielerfarben (bis 12) – Index = Spielerfarbe des Abends; folgt am TV/Handy dem Farbsicht-Modus */
+  COLORS: PLAYER_COLOR_NUMS,
   MAX_RUNNERS: 12,
 };
 

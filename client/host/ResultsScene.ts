@@ -7,6 +7,7 @@ import * as O from '../art/objects';
 import { paintGrass, paintPath } from '../art/ground';
 import { bus, getState, playerById } from './store';
 import { ensurePortrait, figure } from './textures';
+import { addSymbol } from './farbsicht';
 import { GREEN_INK, INK, PLACE_COLORS, RED_INK, background, ensureTex, ink, nameTag, panel, prop, txt } from './ui';
 import { drawSessionBoard, seriesTitle } from './sessionBoard';
 import { Juice } from './juice';
@@ -322,6 +323,7 @@ export class ResultsScene extends Phaser.Scene {
       const color = r.hearts !== undefined ? '#3d2414' : PLACE_COLORS[Math.min(row.place - 1, PLACE_COLORS.length - 1)];
       if (r.hearts === undefined) rc.add(ink(this, x + 14, ry + 6, `${row.place}.`, { origin: [0, 0], color }));
       if (p) rc.add(this.add.image(x + 44, ry + rowH - 3, ensurePortrait(this, p.look)).setOrigin(0.5, 1));
+      addSymbol(rc, this, row.playerId, x + 52, ry + rowH - 6);
       rc.add(ink(this, x + 58, ry + 6, p?.name ?? '?', { origin: [0, 0], color }));
       rc.add(ink(this, x + 156, ry + 6, row.detail.slice(0, r.hearts !== undefined ? 24 : 16), { origin: [0, 0], color: '#7a5a3a' }));
       let gain: { t: Phaser.GameObjects.Text; n: number; fmt: (v: number) => string } | null = null;

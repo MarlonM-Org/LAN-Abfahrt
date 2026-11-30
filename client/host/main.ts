@@ -76,6 +76,8 @@ import { MalerScene } from './MalerScene';
 import { UbootScene } from './UbootScene';
 import { installBalanceBoard } from './balanceBoard';
 import { hdFactor, installHd } from './hd';
+import { remapSnapshotColors } from '../../shared/farbsicht';
+import { initFarbsichtTv, syncTvColorMode } from './farbsicht';
 
 const SCENE_KEYS = ['lobby', 'board', 'intro', 'results', 'flunky', 'wwe', 'sprint', 'murder', 'story', 'descent', 'rhythm', 'wrap', 'stars', 'nhie', 'hilo', 'bomb', 'kingscup', 'sup', 'tidy', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'ttt', 'verstecken', 'parcours', 'kart', 'turm', 'igel', 'smash', 'stillepost', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'kopfball', 'kopfkorb', 'tourist', 'sprueche', 'werwolf', 'wolfrunde', 'pixel', 'bogen', 'darts', 'golf', 'autoball', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'werwars', 'maexchen', 'schaetz', 'lexikon', 'lieder', 'funk', 'skisprung', 'teppich', 'kugel', 'maler', 'band', 'uboot'];
 
@@ -158,9 +160,19 @@ async function start() {
       installBalanceBoard(socket);
     }
   });
+  // Farbsicht-Modus (VIP/Laptop): Anzeige umstellen, bevor Szenen Farben lesen – ein Wechsel startet die Szene neu
+  initFarbsichtTv(() => game.canvas);
+  let metaSeen = false;
   // meta (selten) + state (laufend) → ein GameState für Szenen und Panels
-  socket.on('meta', (m: GameMeta) => show(mergeMeta(m)));
-  socket.on('state', (l: GameLive) => show(mergeLive(l)));
+  socket.on('meta', (m: GameMeta) => {
+    if (syncTvColorMode(m.colorMode, { announce: metaSeen })) currentInst = Number.NaN;
+    metaSeen = true;
+    show(mergeMeta(m));
+  });
+  socket.on('state', (l: GameLive) => {
+    remapSnapshotColors(l.mini);
+    show(mergeLive(l));
+  });
   function show(s: GameState | null) {
     if (!s) return;
     const key = sceneKey(s);

@@ -5,7 +5,9 @@
  */
 import type { KickResponse, PlayerPublic } from '../../shared/types';
 import { offlineLabel } from '../../shared/players';
+import { activeColorMode } from '../../shared/farbsicht';
 import { avatarCanvas, el, escapeHtml, me, q, socket, store, toast } from './core';
+import { swatchHtml } from './farbsicht';
 
 /** Wann die letzte Spielerliste (`meta`) ankam – damit „offline seit X min“ ohne neue Liste weiterzählt */
 let stateAt = performance.now();
@@ -35,7 +37,7 @@ function fillList(list: HTMLElement, players: PlayerPublic[], kickable: (p: Play
     const row = el(`<div class="pl-row${p.connected ? '' : ' offline'}"><div class="pl-av"></div><div class="pl-info"><span class="pl-name"></span><span class="pl-state"></span></div></div>`)
       .firstElementChild as HTMLElement;
     q(row, '.pl-av').append(avatarCanvas(2, p.look));
-    q(row, '.pl-name').innerHTML = `${escapeHtml(p.name)}${p.isVip ? ' <b class="pl-tag">VIP</b>' : ''}${p.id === store.playerId ? ' <b class="pl-tag">du</b>' : ''}`;
+    q(row, '.pl-name').innerHTML = `${swatchHtml(p.color)}${escapeHtml(p.name)}${p.isVip ? ' <b class="pl-tag">VIP</b>' : ''}${p.id === store.playerId ? ' <b class="pl-tag">du</b>' : ''}`;
     q(row, '.pl-state').textContent = statusText(p);
     if (kickable(p)) {
       const b = el(`<button class="secondary small pl-kick">✕ entfernen</button>`).firstElementChild as HTMLButtonElement;
@@ -47,7 +49,7 @@ function fillList(list: HTMLElement, players: PlayerPublic[], kickable: (p: Play
 }
 
 const listKey = (players: PlayerPublic[], vip: boolean) =>
-  `${vip}|${players.map((p) => `${p.id}${p.name}${p.connected}${p.isVip}${p.connected ? '' : statusText(p)}`).join('|')}`;
+  `${vip}|${activeColorMode()}|${players.map((p) => `${p.id}${p.name}${p.connected}${p.isVip}${p.connected ? '' : statusText(p)}`).join('|')}`;
 
 /**
  * Spielerliste für die Lobby. Gibt Element + Updater zurück; die Liste wird nur neu gebaut,

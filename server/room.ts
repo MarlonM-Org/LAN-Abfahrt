@@ -23,6 +23,8 @@ import type {
 } from '../shared/types';
 import { sanitizeLook } from '../shared/avatar';
 import { type BotSkill, asBotSkill, freePlayerColor } from '../shared/players';
+import { COLOR_MODES, COLOR_MODE_INFO, type ColorMode, asColorMode } from '../shared/farbsicht';
+import { ladeFarbsicht, speichereFarbsicht } from './farbsicht';
 import { DEFAULT_NHIE, DEFAULT_QUESTIONS, DRINK_KINDS, MINI_INFO, PARTY_ROUND_OPTIONS, groupPlaces, isWarmupKind, placeCoins, teamLabel } from '../shared/games';
 import { BombGame, NhieGame } from './drinkgames';
 import { BusfahrerGame } from './busfahrer';
@@ -170,7 +172,7 @@ function practiceOut(snap: MiniSnapshot, humans: string[]): boolean {
   });
 }
 
-export type HostCommand = 'abort' | 'continue' | 'removeBots' | 'again' | 'menu' | 'resetSession' | 'board' | 'skip';
+export type HostCommand = 'abort' | 'continue' | 'removeBots' | 'again' | 'menu' | 'resetSession' | 'board' | 'skip' | 'colorMode';
 
 interface Player extends PlayerPublic {
   socketId: string | null;
@@ -223,6 +225,8 @@ export class Room {
   private bots: Bot[] = [];
   /** Stärke der Lobby-Bots (VIP schaltet um) */
   private botSkill: BotSkill = 'normal';
+  /** Farbsicht-Modus des TVs (VIP/Laptop) – nur Anzeige, gespeichert in data/farbsicht.json */
+  private colorMode: ColorMode = ladeFarbsicht();
   /** Ewige Tabelle (data/arcade.json) */
   private leaderboard = new Leaderboard();
   /** Bestleistungen der Board-Spiele (Weite, Zeiten) über alle Abende */
@@ -478,6 +482,12 @@ export class Room {
       this.botSkill = asBotSkill(v);
       for (const b of this.bots) b.setSkill(this.botSkill);
       this.changed();
+    });
+
+    // Farbsicht-Modus des TVs (gilt für alle, Handys folgen, wenn sie nichts Eigenes gewählt haben) – jederzeit
+    socket.on('vip:colorMode', (v: unknown) => {
+      if (!isVip()) return;
+      this.setColorMode(asColorMode(v));
     });
 
     // Ewige Tabelle (alle Abende) löschen
@@ -1336,6 +1346,11 @@ export class Room {
       this.changed();
       return { ok: true, msg: this.showBoard ? 'Leaderboard des Abends' : 'Lobby' };
     }
+    if (cmd === 'colorMode') {
+      const next = COLOR_MODES[(COLOR_MODES.indexOf(this.colorMode) + 1) % COLOR_MODES.length];
+      this.setColorMode(next);
+      return { ok: true, msg: `Farbsicht: ${COLOR_MODE_INFO[next].label}` };
+    }
     if (cmd === 'removeBots') {
       if (this.phase !== 'lobby') return { ok: false, msg: 'Bots nur in der Lobby entfernen (erst abbrechen).' };
       if (!this.bots.length) return { ok: false, msg: 'Keine Bots da.' };
@@ -1870,6 +1885,13 @@ export class Room {
     return [...this.players.values()].map(({ id, name, look, connected, removed, isBot }) => ({ id, name, look, connected, removed, isBot }));
   }
 
+  private setColorMode(mode: ColorMode) {
+    if (mode === this.colorMode) return;
+    this.colorMode = mode;
+    speichereFarbsicht(mode);
+    this.changed();
+  }
+
   /** Selten wechselnde Daten – gehen als `meta` nur bei Änderung raus. */
   private meta(now = Date.now()): GameMeta {
     return {
@@ -1891,6 +1913,7 @@ export class Room {
       customNhieCount: this.nhie.all.length,
       botCount: this.bots.length,
       botSkill: this.botSkill,
+      colorMode: this.colorMode,
       leaderboard: this.leaderboard.list,
       customQuestionCount: this.questions.all.length,
       customPostCount: this.posts.all.length,

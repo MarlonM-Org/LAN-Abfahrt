@@ -9,6 +9,7 @@ import { bus, getState, playerById } from './store';
 import { avatarSprite, ensureAvatarSheet, ensureFigurePortrait, ensureFigureSheet, ensurePortrait, playAvatar, swapSheet } from './textures';
 import { type MoveScene, charMoveSound, drawBeam, drawCharMove, drawGadget } from './smashMoves';
 import { pcol } from './playerColor';
+import { addSymbol } from './farbsicht';
 import { ensureTex, txt } from './ui';
 import { Juice } from './juice';
 import { SnapBuffer, lerp, lerpJump } from './interp';
@@ -165,6 +166,7 @@ export class SmashScene extends Phaser.Scene {
     const swoosh = this.add.graphics();
     const tag = txt(this, 0, -SMASH.H - 18, (pl?.name ?? '?').replace(/^Bot\s+/, '').slice(0, 5), { color: hex(color) });
     root.add([img, held, prop, swoosh, shield, tag]);
+    addSymbol(root, this, id, -tag.width / 2 - 5, tag.y + 4);
     this.actL.add(root);
     f = { root, img, shield, prop, held, tag, swoosh, x: 0, y: 0, atkSeq: -1, atkAt: 0, atkAnim: '', spin: 0, trailAt: 0, color, visible: false, char: 'self', charging: false, releaseAt: 0, load: 0, loadAt: 0, atkPow: 0 };
     this.figs.set(id, f);
@@ -207,6 +209,7 @@ export class SmashScene extends Phaser.Scene {
       const ptKey = this.portraitKey(id, st.fighters[id]?.char, color);
       const portrait = ptKey ? this.add.image(4, 4, ptKey).setOrigin(0, 0) : null;
       if (portrait) root.add(portrait);
+      addSymbol(root, this, id, 19, 17);
       // Schmale Karten (viele Spieler): kein Name, die Leben stehen neben dem Porträt
       const narrow = cw < 84;
       if (!narrow) {

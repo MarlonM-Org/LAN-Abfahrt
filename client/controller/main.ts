@@ -69,6 +69,8 @@ import { initZoomGuard, setInGame } from './zoom';
 import { pickFunk } from './screens/funk';
 import { pickKugel, pickSkisprung, pickTeppich } from './screens/balance';
 import { pickBand } from './screens/band';
+import { remapSnapshotColors } from '../../shared/farbsicht';
+import { syncPhoneColorMode } from './farbsicht';
 
 initZoomGuard();
 
@@ -177,11 +179,18 @@ let meta: GameMeta | null = null;
 let live: GameLive | null = null;
 socket.on('meta', (m: GameMeta) => {
   meta = m;
+  syncPhoneColorMode(m.colorMode);
   if (live) onState({ ...m, ...live });
 });
 socket.on('state', (l: GameLive) => {
+  remapSnapshotColors(l.mini);
   live = l;
   if (meta) onState({ ...meta, ...l });
+});
+// Farbsicht gewechselt (TV-Modus oder eigene Wahl): Screen in den neuen Farben neu bauen
+window.addEventListener('farbsicht', () => {
+  screenKey = '';
+  render();
 });
 
 function onState(s: GameState) {

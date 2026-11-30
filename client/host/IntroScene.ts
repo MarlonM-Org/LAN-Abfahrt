@@ -7,6 +7,7 @@ import { paintWoodFloor } from '../art/ground';
 import { bus, getState, isAtLaptop, playerById } from './store';
 import { GREEN_INK, INK, RED_INK, background, fitText, ink, panel, txt } from './ui';
 import { figure } from './textures';
+import { addSymbol } from './farbsicht';
 import { Juice } from './juice';
 import { sfx } from './sfx';
 import { say, spokenName } from './speech';
@@ -185,6 +186,7 @@ export class IntroScene extends Phaser.Scene {
         const fig = figure(this, p.look, x, feet, 1);
         const name = txt(this, x, feet + 1, p.name, teams ? { color: playerColor(p.color).hex } : {});
         if (name.width > slot.step - 4) name.setScale((slot.step - 4) / name.width);
+        addSymbol(this.crowd, this, id, x - name.displayWidth / 2 - 5, feet + 5);
         const check = this.add.graphics();
         check.fillStyle(0x2f7d32).fillCircle(x + 9, feet - 26, 6).lineStyle(2, 0xffffff);
         check.lineBetween(x + 6, feet - 26, x + 8, feet - 23).lineBetween(x + 8, feet - 23, x + 12, feet - 29);

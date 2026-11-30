@@ -1,0 +1,149 @@
+/**
+ * Farbsicht-Modus am Handy: folgt dem TV (`GameMeta.colorMode`, VIP/Laptop) oder einer eigenen Wahl nur für dieses
+ * Handy (localStorage). Die Spielerfarben rechnet `applyColorMode()` aus `shared/farbsicht.ts` um – der Server bleibt
+ * unberührt. Dazu das Einstellungs-Panel für die Lobby (jeder: eigenes Handy, VIP zusätzlich: TV für alle) und
+ * `symbolHtml()` für Listen (Farbe nie allein).
+ */
+import { COLOR_MODES, COLOR_MODE_INFO, type ColorMode, PLAYER_SYMBOLS, activeColorMode, applyColorMode, asColorMode, symbolSvg, symbolsOn } from '../../shared/farbsicht';
+import { playerColor } from '../../shared/players';
+import { app, el, me, q, socket } from './core';
+
+const LS_KEY = 'lanabfahrt.farbsicht';
+type Pref = 'tv' | ColorMode;
+
+function readPref(): Pref {
+  try {
+    const v = localStorage.getItem(LS_KEY);
+    return v === 'tv' || v === null ? 'tv' : asColorMode(v);
+  } catch {
+    return 'tv';
+  }
+}
+function writePref(v: Pref) {
+  try {
+    localStorage.setItem(LS_KEY, v);
+  } catch {
+    /* privater Modus – gilt dann bis zum Neuladen */
+  }
+}
+
+let pref: Pref = readPref();
+let tvMode: ColorMode = 'normal';
+
+const CSS = `
+.psym { display: inline-block; vertical-align: -2px; flex: none; }
+.me-color .psym { margin-right: 4px; vertical-align: -3px; }
+.fs-panel .fs-tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.fs-panel .fs-tabs button { padding: 9px 2px; font-size: 8px; line-height: 1.4; }
+.fs-panel .fs-tabs button.active { background: #e46e98; box-shadow: inset 0 3px 0 #f59ab9, inset 0 -4px 0 #b0306a, 0 3px 0 var(--outline); }
+.fs-panel .fs-tabs button.active::before { content: '✓ '; }
+.fs-panel .fs-note { font-size: 8px; line-height: 1.6; color: var(--ink-soft); margin: 2px 0 8px; text-align: left; }
+.fs-panel .fs-preview { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 4px; margin-top: 4px; }
+.fs-panel .fs-chip { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 6px; line-height: 1.2; color: var(--ink); text-align: center; word-break: break-word; }
+.fs-panel .fs-sw { width: 30px; height: 30px; display: grid; place-items: center; border: 2px solid var(--outline); border-radius: 6px; }
+.pl-sym { display: inline-grid; place-items: center; width: 18px; height: 18px; border: 2px solid var(--outline); border-radius: 4px; margin-right: 6px; vertical-align: middle; }
+`;
+let styled = false;
+function ensureStyle() {
+  if (styled) return;
+  styled = true;
+  const st = document.createElement('style');
+  st.textContent = CSS;
+  document.head.append(st);
+}
+
+/** Wirksamer Modus dieses Handys */
+const wanted = (): ColorMode => (pref === 'tv' ? tvMode : pref);
+
+/** Nach jedem `meta`: TV-Modus merken, Anzeige umstellen – true, wenn sich die Farben geändert haben */
+export function syncPhoneColorMode(fromTv: unknown): boolean {
+  tvMode = asColorMode(fromTv);
+  return applyWanted();
+}
+
+function applyWanted(): boolean {
+  ensureStyle();
+  const changed = applyColorMode(wanted());
+  if (changed) {
+    const m = me();
+    if (m) app.style.setProperty('--me-color', playerColor(m.color).hex);
+    window.dispatchEvent(new Event('farbsicht'));
+  }
+  return changed;
+}
+
+/**
+ * Spieler-Symbol als kleines Inline-SVG (leer ohne Farbsicht-Modus, außer `always`): in der Spielerfarbe – oder mit
+ * `onColor` für Flächen, die schon die Spielerfarbe haben („Du bist ROT“), in deren Schriftfarbe.
+ */
+export function symbolHtml(colorIndex: number, opts: { size?: number; always?: boolean; onColor?: boolean } = {}): string {
+  if (!opts.always && !symbolsOn()) return '';
+  const c = playerColor(colorIndex);
+  const fill = opts.onColor ? c.ink : c.hex;
+  const stroke = opts.onColor ? c.hex : '#2d1b12';
+  return symbolSvg(c.index, { size: opts.size ?? 14, fill, stroke, title: `${PLAYER_SYMBOLS[c.index].name}, ${c.name}` });
+}
+
+/** Farbfeld mit Symbol für Spielerlisten (nur im Farbsicht-Modus) */
+export function swatchHtml(colorIndex: number): string {
+  if (!symbolsOn()) return '';
+  const c = playerColor(colorIndex);
+  return `<span class="pl-sym" style="background:${c.hex}">${symbolSvg(c.index, { size: 12, fill: c.ink, stroke: c.ink === '#2d1b12' ? '#fff4d6' : '#2d1b12' })}</span>`;
+}
+
+/**
+ * Lobby-Panel „Farbsicht“: eigenes Handy (Wie TV / Modi) und – für den VIP – der Modus des Fernsehers für alle.
+ * Gibt Element + Updater zurück (Knöpfe bleiben bestehen, nur die Markierung wandert).
+ */
+export function farbsichtPanel(vip: boolean) {
+  ensureStyle();
+  const root = el(`
+    <div class="panel fs-panel">
+      <p class="label-left">Farbsicht</p>
+      <div class="fs-tv${vip ? '' : ' hidden'}">
+        <p class="fs-note">Fernseher (gilt für alle): andere Spielerfarben + Symbole</p>
+        <div class="fs-tabs fs-tvtabs"></div>
+      </div>
+      <p class="fs-note">Nur dein Handy:</p>
+      <div class="fs-tabs fs-mytabs"></div>
+      <div class="fs-preview"></div>
+    </div>
+  `).firstElementChild as HTMLElement;
+  const label = (m: ColorMode) => (m === 'normal' ? 'Normal' : COLOR_MODE_INFO[m].short);
+  const tvBtns = new Map<ColorMode, HTMLButtonElement>();
+  if (vip) {
+    for (const m of COLOR_MODES) {
+      const b = el(`<button class="secondary small">${label(m)}</button>`).firstElementChild as HTMLButtonElement;
+      b.addEventListener('click', () => socket.emit('vip:colorMode', m));
+      tvBtns.set(m, b);
+      q(root, '.fs-tvtabs').append(b);
+    }
+  }
+  const myBtns = new Map<Pref, HTMLButtonElement>();
+  for (const m of ['tv', ...COLOR_MODES] as Pref[]) {
+    const b = el(`<button class="secondary small">${m === 'tv' ? 'Wie TV' : label(m)}</button>`).firstElementChild as HTMLButtonElement;
+    b.addEventListener('click', () => {
+      pref = m;
+      writePref(m);
+      applyWanted();
+      update();
+    });
+    myBtns.set(m, b);
+    q(root, '.fs-mytabs').append(b);
+  }
+  const preview = q(root, '.fs-preview');
+  let shown = '';
+  const update = () => {
+    for (const [m, b] of tvBtns) b.classList.toggle('active', m === tvMode);
+    for (const [m, b] of myBtns) b.classList.toggle('active', m === pref);
+    const key = `${activeColorMode()}`;
+    if (key === shown) return;
+    shown = key;
+    preview.innerHTML = PLAYER_SYMBOLS.map((_, i) => {
+      const c = playerColor(i);
+      return `<div class="fs-chip"><span class="fs-sw" style="background:${c.hex}">${symbolSvg(i, { size: 18, fill: c.ink, stroke: c.ink === '#2d1b12' ? '#fff4d6' : '#2d1b12' })}</span>${c.name}</div>`;
+    }).join('');
+  };
+  update();
+  return { root, update };
+}

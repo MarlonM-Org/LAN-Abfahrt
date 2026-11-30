@@ -7,6 +7,8 @@ import Phaser from 'phaser';
 import type { SessionState } from '../../shared/types';
 import { MINI_INFO } from '../../shared/games';
 import { ensurePortrait } from './textures';
+import { colorIndexOf, symbolImage } from './farbsicht';
+import { symbolsOn } from '../../shared/farbsicht';
 import { GREEN_INK, INK, RED_INK, ink, panel } from './ui';
 
 const SOFT = '#7a5a3a';
@@ -74,6 +76,8 @@ export function drawSessionBoard(scene: Phaser.Scene, layer: Phaser.GameObjects.
     if (rowH < 14) portrait.setScale(rowH / 14);
     if (gone) portrait.setAlpha(0.45);
     objs.push(portrait);
+    const ci = symbolsOn() && !gone ? colorIndexOf(r.id) : -1;
+    if (ci >= 0) objs.push(symbolImage(scene, ci, x + 77, ry + Math.min(rowH, 14) - 4, Math.min(7, rowH / 2)));
     const tag = gone ? ' (off)' : '';
     const maxName = withSeries ? 9 : 12;
     objs.push(ink(scene, x + 82, ry, `${r.name.slice(0, maxName)}${tag}`, { origin: [0, 0], color }));
