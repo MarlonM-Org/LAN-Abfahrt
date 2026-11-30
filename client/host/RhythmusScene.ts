@@ -172,7 +172,7 @@ export class RhythmScene extends Phaser.Scene {
       const now = performance.now() - toLocalPerf(r.startAt);
       if (now < r.duration - 500) {
         this.player?.stop();
-        this.player = spieleSong(synth, this.uhr!, this.out!, rhSong(), r.startAt);
+        this.player = spieleSong(synth, this.uhr!, this.out!, rhSong(r.song), r.startAt);
         if (this.player) this.songSeq = r.playSeq;
         duckMusic(true);
       }
@@ -215,7 +215,7 @@ export class RhythmScene extends Phaser.Scene {
 
   /** Bahnen + Sitzplätze (ändert sich nur mit Modus/Spielern) */
   private layout(r: RhythmState) {
-    const key = JSON.stringify([r.wettkampf, r.order]);
+    const key = JSON.stringify([r.wettkampf, r.order, r.song]);
     if (key === this.layoutKey) return;
     this.layoutKey = key;
     for (const s of this.seats.values()) s.destroy();
@@ -227,7 +227,7 @@ export class RhythmScene extends Phaser.Scene {
     for (const t of this.pctTexts.values()) t.destroy();
     this.pctTexts.clear();
     this.highways = [];
-    const song = rhSong();
+    const song = rhSong(r.song);
     if (!r.wettkampf) {
       // Story: das Paar sitzt auf den Steinen, die Bahnen am Rand
       r.order.forEach((id, i) => {
@@ -285,6 +285,7 @@ export class RhythmScene extends Phaser.Scene {
       this.hud.add(ink(this, WORLD.W / 2, 50, 'Tippt am Handy im Takt zum Klick\n(oder zum Blitz hier).', { wrap: 330 }));
       const v = r.versatzQuelle === 'keiner' ? 'Ton-Versatz: noch nicht gemessen' : `Ton-Versatz: ${r.versatz} ms (${r.versatzQuelle === 'gemessen' ? 'gerade gemessen' : 'gespeichert'})`;
       this.hud.add(ink(this, WORLD.W / 2, 104, v, { color: r.versatzQuelle === 'keiner' ? RED_INK : PINK_INK }));
+      if (r.wettkampf) this.hud.add(txt(this, WORLD.W / 2, 4, `Song: ${r.songTitle}`, { color: '#ffd2e4' }));
       // Wer ist wie weit?
       const cw = 84;
       r.order.forEach((id, i) => {
@@ -308,7 +309,7 @@ export class RhythmScene extends Phaser.Scene {
       this.hud.add(panel(this, 130, 36, 220, 30));
       this.hud.add(ink(this, WORLD.W / 2, 42, 'Sympathie', { color: PINK_INK }));
     }
-    if (r.sub === 'play' && r.wettkampf) this.hud.add(txt(this, WORLD.W / 2, 4, 'DAS ERSTE GESPRÄCH', { color: '#ffd2e4' }));
+    if (r.sub === 'play' && r.wettkampf) this.hud.add(txt(this, WORLD.W / 2, 4, r.songTitle.toUpperCase(), { color: '#ffd2e4' }));
     if (r.sub === 'over') {
       const best = Math.max(...r.order.map((id) => this.quote(r, id)));
       this.info.setText(r.wettkampf ? `Vorbei! Beste Trefferquote: ${best} %` : r.sympathy > 70 ? 'Da hat es gefunkt!' : 'Schön war’s trotzdem.');
@@ -358,7 +359,7 @@ export class RhythmScene extends Phaser.Scene {
     }
     if (r.sub === 'ready') return this.drawSoundcheck(r);
     const now = r.startAt ? performance.now() - toLocalPerf(r.startAt) : -1e9;
-    const beat = rhBeatMs(rhSong());
+    const beat = rhBeatMs(rhSong(r.song));
     // Einzähler
     if (r.sub === 'play' && now < 0 && now > -RH.COUNT_IN * beat - 200) this.bigText.setText(String(Math.min(RH.COUNT_IN, Math.ceil(-now / beat))));
     else this.bigText.setText('');
@@ -390,7 +391,7 @@ export class RhythmScene extends Phaser.Scene {
     g.fillStyle(0x161c33, 0.78).fillRect(hw.x - 2, hw.y0 - 2, hw.w + 4, span + 14);
     for (let l = 0; l < lanes; l++) g.fillStyle(l % 2 ? 0x222b4c : 0x1d2544, 0.9).fillRect(hw.x + l * lw, hw.y0, lw, span + 10);
     // Taktlinien
-    const beat = rhBeatMs(rhSong());
+    const beat = rhBeatMs(rhSong(r.song));
     const first = Math.floor((now - 200) / beat);
     for (let b = first; b < first + Math.ceil(RH.FALL_MS / beat) + 2; b++) {
       const y = yOf(b * beat);

@@ -2,7 +2,8 @@
  * Das erste Gespräch (`rhythm`): Rhythmusspiel à la Klavier-Kacheln. Hier liegt alles, was Server, TV, Handy und
  * Bots gleich sehen müssen – rein, ohne DOM/Node, getestet in `scripts/test-rhythmus.ts`:
  *
- * - der Song (Song-Format v2, eigens komponiert, 100 BPM, gerade Achtel ohne Swing),
+ * - die Songs (Song-Format v2, eigens komponiert, gerade Achtel ohne Swing): „Das erste Gespräch“ (Story und
+ *   Wettkampf) und „Sternschnuppen“ (nur Wettkampf, mit vielen langen Tönen zum Halten),
  * - die Notenspuren: jede Note ist ein Melodieton des Songs, ihre Zeit kommt exakt aus dem Sechzehntel-Raster
  *   (`rhStepTime`), die Spur (4 Tasten) aus der Tonhöhe – höher = weiter rechts, wie am Klavier,
  * - Halte-Noten: lange Melodietöne werden zu Balken – Anschlag wie jede Kachel, dazu das Loslassen am Ende
@@ -75,6 +76,7 @@ export const RH = {
 };
 
 export const RH_SONG_ID = 'erstes-gespraech';
+export const RH_SONG_STERNE = 'sternschnuppen';
 
 export const RHYTHM_TOPICS = ['Musik?', 'Reisen!', 'Haha!', 'Echt?!', 'Ich auch!', 'Lieblingsessen?', 'Peinlich ...', 'Träume', 'Kino?', 'Hund oder Katze?', 'Sterne!', 'Und du?'];
 
@@ -136,10 +138,68 @@ function gespraechSong(): Song {
   return s;
 }
 
-let songCache: Song | null = null;
-/** Der Song des Spiels (TV spielt genau diesen, Spuren kommen aus ihm) */
-export function rhSong(): Song {
-  return (songCache ??= gespraechSong());
+/**
+ * „Sternschnuppen“ – D-Dur, 96 BPM, 24 Takte (60 s), ruhiger als das Gespräch und zum Halten gemacht: fast jede
+ * Zwei-Takt-Phrase endet auf einem langen Ton (zwei bis drei Schläge), dazwischen Achtel, Synkopen, kurze Läufe und
+ * eine Moll-Wendung. Nur im Wettkampf (die Story spielt immer „Das erste Gespräch“).
+ */
+function sternschnuppenSong(): Song {
+  const s = emptySong(RH_SONG_STERNE, 'Sternschnuppen');
+  s.author = 'LAN-Abfahrt';
+  s.style = 'romantisch';
+  s.bpm = 96;
+  s.swing = 0;
+  s.key = { root: 2, minor: false };
+  const lead = cat(
+    // 1–4: Viertel und lange Töne
+    mel('D5:4 F#5:4 A5:8 | G5:4 F#5:4 E5:8 | F#5:4 D5:4 B4:4 D5:4 | E5:12 .:4'),
+    // 5–8: Achtel
+    mel('A5:2 F#5:2 D5:2 F#5:2 A5:4 B5:4 | C#6:2 B5:2 A5:2 G5:2 E5:8 | F#5:2 G5:2 A5:2 F#5:2 D5:2 E5:2 F#5:4 | G5:8 .:2 B4:2 D5:2 E5:2'),
+    // 9–12: Synkopen (der hohe Ton auf der „und“ klingt über den Schlag)
+    mel('F#5:2 A5:4 F#5:2 A5:2 D6:6 | .:2 C#6:4 B5:2 A5:8 | D6:2 B5:4 F#5:2 B5:2 D6:4 C#6:2 | .:2 B5:4 A5:2 G5:4 .:4'),
+    // 13–16: kurze Läufe
+    mel('D6:4 C#6 B5 A5:2 F#5:4 A5 B5 C#6 D6 | E6:8 C#6:2 A5:2 E5:4 | F#5:2 G5 A5 B5:4 A5 B5 C#6 D6 B5:4 | G5 A5 B5:2 D6:12'),
+    // 17–20: Moll-Wendung, alles gemischt
+    mel('E5:2 G5:2 B5:3 A5 G5:4 E5:4 | D5:2 G5:2 B5:2 D6:2 B5:8 | C#6:2 A5:2 E5:2 A5 B5 C#6:4 E6:4 | E6:12 .:4'),
+    // 21–24: Schluss
+    mel('D6:4 A5:4 F#5:4 A5:4 | G5:4 E5:4 D5:4 B4:4 | C#5:4 E5:4 A5:8 | D6:12 .:4'),
+  );
+  const prog = `${rep(['D|A|Bm|G', 4])}|Em|G|A|A|D|G|A|D`;
+  const bars = prog.split('|');
+  const calm = 'R - - - - - - - 5 - - - - - - -';
+  const walk = 'R - - - R - - - 5 - - - R - - -';
+  const bassPats: string[] = bars.map((_, b) => (b < 4 || b >= 20 ? calm : walk));
+  bassPats[23] = 'R - - - - - - - - - - - . . . .';
+  const bass = chords(prog, N('D2'), bassPats);
+  const harmony = chords(prog, N('F#3'), bars.map((_, b) => (b >= 4 && b < 20 ? 'R35 - - - - - - - 35O - - - - - - -' : 'R35 - - - - - - - - - - - - - - -')));
+  s.bars = lead.bars;
+  s.lead = { wave: 'triangle', volume: 0.12, env: 'pluck', notes: lead.notes };
+  s.bass = { wave: 'triangle', volume: 0.14, env: 'pluck', notes: bass.notes };
+  s.harmony = { wave: 'pulse12', volume: 0.026, env: 'hold', notes: harmony.notes };
+  const K = 'x.......x.......';
+  const S = '....x.......x...';
+  const SF = '....x.......x.xx';
+  const H8 = 'x.x.x.x.x.x.x.x.';
+  const H4 = 'x...x...x...x...';
+  s.drums = {
+    volume: 0.7,
+    kick: hits(rep([K, 23], ['x...............', 1])),
+    snare: hits(rep(['................', 4], [S, 3], [SF, 1], [S, 7], [SF, 1], [S, 3], [SF, 1], [S, 3], ['................', 1])),
+    hat: hits(rep([H4, 4], [H8, 19], ['x...............', 1])),
+  };
+  return s;
+}
+
+const SONGS: Record<string, () => Song> = { [RH_SONG_ID]: gespraechSong, [RH_SONG_STERNE]: sternschnuppenSong };
+/** Alle Songs fürs Gespräch: die Story spielt immer den ersten, der Wettkampf wechselt reihum */
+export const RH_SONGS = Object.keys(SONGS);
+const songCache = new Map<string, Song>();
+/** Ein Song des Spiels (TV spielt genau diesen, Spuren kommen aus ihm); unbekannte ID → „Das erste Gespräch“ */
+export function rhSong(id: string = RH_SONG_ID): Song {
+  const key = SONGS[id] ? id : RH_SONG_ID;
+  let s = songCache.get(key);
+  if (!s) songCache.set(key, (s = SONGS[key]()));
+  return s;
 }
 
 // ------------------------------------------------------------------ Zeit
@@ -456,6 +516,9 @@ export interface RhythmState {
   sub: 'ready' | 'play' | 'over';
   /** Wettkampf (nicht in der Story): alle dieselbe Spur, Gewinner nach Trefferquote. Sonst gemeinsam (Herzen) */
   wettkampf: boolean;
+  /** Song-ID (`rhSong(song)` – jedes Gerät rechnet die Spuren daraus) und Titel */
+  song: string;
+  songTitle: string;
   bpm: number;
   /** Soundcheck: Serverzeit eines Klicks, Abstand der Klicks (ms) */
   kalAt: number;

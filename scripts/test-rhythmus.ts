@@ -17,9 +17,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  RH, type RhNote, type RhythmState, endeAt, feinAbgleich, haltenVorbei, halteListe, imTakt, kalAuswerten, kalPhase, loslassenWerten, markAt, raumVersatz,
-  rhBeatMs, rhSong, rhSongMs, rhStepMs, rhStepTime, rhWertungen, rhythmusNoten, rhythmusPhrasen, tippWerten, trefferQuote, verpassteNoten,
+  RH, RH_SONGS, RH_SONG_ID, type RhNote, type RhythmState, endeAt, feinAbgleich, haltenVorbei, halteListe, imTakt, kalAuswerten, kalPhase, loslassenWerten,
+  markAt, raumVersatz, rhBeatMs, rhSong, rhSongMs, rhStepMs, rhStepTime, rhWertungen, rhythmusNoten, rhythmusPhrasen, tippWerten, trefferQuote, verpassteNoten,
 } from '../shared/rhythmus';
+import type { Song } from '../shared/music';
 import type { GameState } from '../shared/types';
 import { UHR, Uhrabgleich } from '../shared/zeitabgleich';
 import { renderSong } from './musicRender';
@@ -124,50 +125,41 @@ ok(`kaum gleiche Taste im Sechzehntel-Abstand (${quickSame})`, quickSame <= 2);
 // ---------------------------------------------------------------- Halte-Noten
 console.log('Halte-Noten');
 /** Längster Melodieton, der an diesem Schritt beginnt (Sechzehntel) – wie die Spur ihn sieht (höchster Ton) */
-const tonAt = (step: number) => {
-  const ns = song.lead.notes.filter((n) => n.step === step);
+const tonAt = (sg: Song, step: number) => {
+  const ns = sg.lead.notes.filter((n) => n.step === step);
   return ns.length ? ns.reduce((a, b) => (b.midi > a.midi ? b : a)).len : 0;
 };
-const leadSorted = [...leadSteps].sort((x, y) => x - y);
-function halteCheck(name: string, c: RhNote[], wettkampf: boolean) {
+function halteCheck(sg: Song, name: string, c: RhNote[], wettkampf: boolean) {
+  const steps = new Set(sg.lead.notes.map((n) => n.step));
+  const sorted = [...steps].sort((x, y) => x - y);
+  const sm = rhStepMs(sg);
   const hs = halteListe(c);
   ok(`${name}: Halte-Noten durchnummeriert, Wertungen = Noten + Halte-Noten`, hs.every((n, k) => n.h === k) && rhWertungen(c) === c.length + hs.length);
   ok(
     `${name}: nur auf langen Melodietönen (ab 2 Schlägen${wettkampf ? ', oder 1 Schlag mit Pause danach' : ''})`,
     hs.every((n) => {
       const i = c.indexOf(n);
-      const ton = tonAt(n.step);
-      const next = c[i + 1]?.step ?? song.bars * 16;
-      return leadSteps.has(n.step) && (ton >= RH.HOLD_STEPS || (wettkampf && ton >= RH.HOLD_STEPS_W && next >= n.step + ton + RH.HOLD_PAUSE_STEPS));
+      const ton = tonAt(sg, n.step);
+      const next = c[i + 1]?.step ?? sg.bars * 16;
+      return steps.has(n.step) && (ton >= RH.HOLD_STEPS || (wettkampf && ton >= RH.HOLD_STEPS_W && next >= n.step + ton + RH.HOLD_PAUSE_STEPS));
     }),
   );
-  ok(`${name}: Anfang und Ende exakt auf dem Sechzehntel-Raster`, hs.every((n) => Number.isInteger(n.endStep) && n.t === Math.round(rhStepTime(song, n.step)) && n.t + n.len! === Math.round(rhStepTime(song, n.endStep!))));
+  ok(`${name}: Anfang und Ende exakt auf dem Sechzehntel-Raster`, hs.every((n) => Number.isInteger(n.endStep) && n.t === Math.round(rhStepTime(sg, n.step)) && n.t + n.len! === Math.round(rhStepTime(sg, n.endStep!))));
   ok(
     `${name}: halten 1 Schlag bis 1 Takt (${Math.min(...hs.map((n) => n.len!))}–${Math.max(...hs.map((n) => n.len!))} ms)`,
-    hs.every((n) => n.len! >= RH.HOLD_MIN_STEPS * stepMs - 1 && n.len! <= RH.HOLD_MAX_STEPS * stepMs + 1),
+    hs.every((n) => n.len! >= RH.HOLD_MIN_STEPS * sm - 1 && n.len! <= RH.HOLD_MAX_STEPS * sm + 1),
   );
-  ok(`${name}: der Ton klingt bis zum Loslassen (Ende ≤ Tonende)`, hs.every((n) => n.endStep! <= n.step + tonAt(n.step)));
-  ok(`${name}: beim Halten setzt kein anderer Melodieton ein`, hs.every((n) => !leadSorted.some((st) => st > n.step && st < n.endStep!)));
+  ok(`${name}: der Ton klingt bis zum Loslassen (Ende ≤ Tonende)`, hs.every((n) => n.endStep! <= n.step + tonAt(sg, n.step)));
+  ok(`${name}: beim Halten setzt kein anderer Melodieton ein`, hs.every((n) => !sorted.some((st) => st > n.step && st < n.endStep!)));
   ok(`${name}: mindestens eine Achtel Luft bis zur nächsten eigenen Note`, hs.every((n) => {
     const next = c[c.indexOf(n) + 1];
     return !next || next.step - n.endStep! >= RH.HOLD_PAUSE_STEPS;
   }));
   return hs;
 }
-const holdsW = halteCheck('Wettkampf', chart, true);
-const longTones = song.lead.notes.filter((n) => n.len >= RH.HOLD_STEPS && leadSteps.has(n.step) && tonAt(n.step) === n.len).length;
-ok(`Wettkampf: ${holdsW.length} Halte-Noten, moderat (≤ 15 % von ${chart.length} Noten), jeder Ton ab 2 Schlägen dabei (${longTones})`, holdsW.length >= longTones && holdsW.length >= 6 && holdsW.length <= chart.length * 0.15);
-{
-  const order = ['A', 'B'];
-  const ha = halteCheck('Story A', rhythmusNoten(order, 'A', false), false);
-  const hb = halteCheck('Story B', rhythmusNoten(order, 'B', false), false);
-  ok(`Story sparsamer: A ${ha.length}, B ${hb.length} Halte-Noten (Wettkampf ${holdsW.length})`, ha.length >= 2 && hb.length >= 2 && ha.length < holdsW.length && hb.length < holdsW.length);
-  const solo = halteListe(rhythmusNoten(['A'], 'A', false));
-  ok(`Story allein: nur Töne ab 2 Schlägen (${solo.length})`, solo.length === longTones);
-}
-// Hörbar: der Ton klingt beim Halten noch (Mitte des Haltens), und kein neuer Melodie-Einsatz stört
-{
-  const r = renderSong(song, 22050);
+/** Gerenderter Melodiekanal: setzt an jeder Notenzeit ein Ton ein, klingt er in der Mitte jeder Halte-Note noch? */
+function hoerbar(sg: Song, c: RhNote[]) {
+  const r = renderSong(sg, 22050);
   const lead = r.channels.lead;
   const rms = (a: number, b: number) => {
     let s = 0;
@@ -176,12 +168,48 @@ ok(`Wettkampf: ${holdsW.length} Halte-Noten, moderat (≤ 15 % von ${chart.lengt
     for (let i = i0; i < i1; i++) s += lead[i] * lead[i];
     return Math.sqrt(s / Math.max(1, i1 - i0));
   };
-  const klingt = holdsW.filter((n) => {
-    const t = n.t / 1000;
+  const einsatz = c.filter((n) => rms(n.t / 1000 + 0.003, n.t / 1000 + 0.03) > 1.3 * rms(n.t / 1000 - 0.03, n.t / 1000 - 0.003)).length;
+  const hs = halteListe(c);
+  const klingt = hs.filter((n) => {
     const mid = (n.t + n.len! / 2) / 1000;
-    return rms(mid - 0.01, mid + 0.01) > 0.02 * rms(t + 0.003, t + 0.03);
+    return rms(mid - 0.01, mid + 0.01) > 0.02 * rms(n.t / 1000 + 0.003, n.t / 1000 + 0.03);
   }).length;
-  ok(`gerenderter Ton: klingt in der Mitte von ${klingt}/${holdsW.length} Halte-Noten noch`, klingt === holdsW.length);
+  let peak = 0;
+  for (const v of r.mix) peak = Math.max(peak, Math.abs(v));
+  return { einsatz, klingt, holds: hs.length, peak };
+}
+const holdsW = halteCheck(song, 'Wettkampf', chart, true);
+const longTones = (sg: Song) => sg.lead.notes.filter((n) => n.len >= RH.HOLD_STEPS && tonAt(sg, n.step) === n.len).length;
+ok(`Wettkampf: ${holdsW.length} Halte-Noten, moderat (≤ 15 % von ${chart.length} Noten), jeder Ton ab 2 Schlägen dabei (${longTones(song)})`, holdsW.length >= longTones(song) && holdsW.length >= 6 && holdsW.length <= chart.length * 0.15);
+{
+  const order = ['A', 'B'];
+  const ha = halteCheck(song, 'Story A', rhythmusNoten(order, 'A', false), false);
+  const hb = halteCheck(song, 'Story B', rhythmusNoten(order, 'B', false), false);
+  ok(`Story sparsamer: A ${ha.length}, B ${hb.length} Halte-Noten (Wettkampf ${holdsW.length})`, ha.length >= 2 && hb.length >= 2 && ha.length < holdsW.length && hb.length < holdsW.length);
+  const solo = halteListe(rhythmusNoten(['A'], 'A', false));
+  ok(`Story allein: nur Töne ab 2 Schlägen (${solo.length})`, solo.length === longTones(song));
+}
+{
+  const h = hoerbar(song, chart);
+  ok(`gerenderter Ton: klingt in der Mitte von ${h.klingt}/${h.holds} Halte-Noten noch`, h.klingt === h.holds);
+}
+
+// ---------------------------------------------------------------- Weitere Songs (nur Wettkampf)
+console.log('Weitere Songs');
+ok(`Songs: ${RH_SONGS.join(', ')} – der erste ist das Gespräch der Story`, RH_SONGS.length >= 2 && RH_SONGS[0] === RH_SONG_ID && rhSong('gibts-nicht') === song);
+for (const id of RH_SONGS.slice(1)) {
+  const sg = rhSong(id);
+  const sm = rhStepMs(sg);
+  const c = rhythmusNoten(['a', 'b'], 'a', true, sg);
+  const steps = new Set(sg.lead.notes.map((n) => n.step));
+  const name = `„${sg.title}“`;
+  ok(`${name}: ${sg.bpm} BPM, ${sg.bars} Takte, ${(rhSongMs(sg) / 1000).toFixed(1)} s, ohne Swing`, sg.id === id && sg.swing === 0 && rhSongMs(sg) >= 50_000 && rhSongMs(sg) <= 70_000);
+  ok(`${name}: jeder Melodieton eine Note (${c.length}), sortiert, Zeit exakt aus dem Raster`, c.length === steps.size && c.every((n, i) => steps.has(n.step) && n.t === Math.round(rhStepTime(sg, n.step)) && (i === 0 || n.t > c[i - 1].t)));
+  ok(`${name}: Tasten 0–3, alle benutzt; kleinster Abstand ≥ eine Sechzehntel`, [0, 1, 2, 3].every((l) => c.some((n) => n.lane === l)) && c.slice(1).every((n, i) => n.t - c[i].t >= Math.floor(sm)));
+  const hs = halteCheck(sg, `${name} Wettkampf`, c, true);
+  ok(`${name}: zum Halten gemacht – ${hs.length} Halte-Noten (mehr als im Gespräch: ${holdsW.length}), höchstens 15 %`, hs.length > holdsW.length && hs.length <= c.length * 0.15 && hs.length >= longTones(sg));
+  const h = hoerbar(sg, c);
+  ok(`${name}: gerenderter Ton setzt an ${h.einsatz}/${c.length} Notenzeiten ein, klingt in ${h.klingt}/${h.holds} Halte-Noten, Spitze ${h.peak.toFixed(2)}`, h.einsatz >= c.length * 0.97 && h.klingt === h.holds && h.peak < 1 && h.peak > 0.1);
 }
 
 // ---------------------------------------------------------------- Wertung
@@ -443,7 +471,7 @@ const stateOf = (g: InstanceType<typeof RhythmGame>) => (g.snapshot() as { state
   // Song: Ana präzise (±20 ms), Ben schlampig (±70 ms, manchmal falsche Taste oder zu früh losgelassen), Cem spielt
   // nur die erste Hälfte, seine Tipps und sein Loslassen kommen 300 ms später an (WLAN)
   const V = s.versatz;
-  const notes = rhythmusNoten(s.order, 'Ana', true);
+  const notes = rhythmusNoten(s.order, 'Ana', true, rhSong(s.song));
   const plan: { at: number; id: string; l: number; t: number; los?: number }[] = [];
   notes.forEach((n, i) => {
     const err = (sd: number) => Math.max(-250, Math.min(250, g() * sd));
@@ -539,7 +567,7 @@ const stateOf = (g: InstanceType<typeof RhythmGame>) => (g.snapshot() as { state
   const V = s.versatz;
   const plan = ['Mara', 'Bot']
     .flatMap((id) =>
-      rhythmusNoten(s.order, id, false).flatMap((n, i) => [
+      rhythmusNoten(s.order, id, false, rhSong(s.song)).flatMap((n, i) => [
         { id, n, i, los: false, at: s.startAt + V + n.t + 10 },
         ...(n.len ? [{ id, n, i, los: true, at: s.startAt + V + n.t + n.len + 20 }] : []),
       ]),
@@ -569,7 +597,7 @@ const stateOf = (g: InstanceType<typeof RhythmGame>) => (g.snapshot() as { state
   for (const id of ids) game.input(id, 'ready', {});
   let s = stateOf(game);
   const V = s.versatz;
-  const notes = rhythmusNoten(s.order, 'Ana', true);
+  const notes = rhythmusNoten(s.order, 'Ana', true, rhSong(s.song));
   const hs = halteListe(notes);
   const plan: { at: number; id: string; i: number; t: number; los: boolean }[] = [];
   notes.forEach((n, i) => {
@@ -596,7 +624,7 @@ const stateOf = (g: InstanceType<typeof RhythmGame>) => (g.snapshot() as { state
   clock.advanceTo(s.startAt + s.duration + RH.END_MS + RH.NET_GRACE_MS + 100);
   s = stateOf(game);
   const P = s.players;
-  const voll = hs.reduce((sum, n) => sum + loslassenWerten(song, n, n.t + n.len!).ticks, 0);
+  const voll = hs.reduce((sum, n) => sum + loslassenWerten(rhSong(s.song), n, n.t + n.len!).ticks, 0);
   eq('Ana: alles perfekt gehalten', P.Ana.ends, 'p'.repeat(hs.length));
   eq(`Ana: Serie = Noten + Loslassen + gehaltene Achtel (${notes.length} + ${hs.length} + ${voll})`, P.Ana.best, notes.length + hs.length + voll);
   ok(`Dora: nie losgelassen → zu lang, halbe Wertung (${P.Dora.ends}, Teilpunkte ${P.Dora.teil})`, P.Dora.ends === 'l'.repeat(hs.length) && Math.abs(P.Dora.teil - hs.length * RH.TEIL_LANG) < 1e-9 && P.Dora.halt === -1);
@@ -645,7 +673,7 @@ const stateOf = (g: InstanceType<typeof RhythmGame>) => (g.snapshot() as { state
     await flush();
   }
   const s = stateOf(game);
-  const notes = rhythmusNoten(s.order, 'Profi', true);
+  const notes = rhythmusNoten(s.order, 'Profi', true, rhSong(s.song));
   const hs = halteListe(notes);
   const total = rhWertungen(notes);
   const q = (id: string) => trefferQuote(s.players[id].perfect, s.players[id].good, total, s.players[id].teil);
@@ -657,6 +685,26 @@ const stateOf = (g: InstanceType<typeof RhythmGame>) => (g.snapshot() as { state
   ok(`normaler Bot hält die meisten Halte-Noten (${gehalten('Normal')}/${hs.length})`, gehalten('Normal') >= hs.length * 0.5 && los.Normal > 0);
   ok(`Bot-Stärken in der richtigen Reihenfolge (Profi ${q('Profi')}, Normal ${q('Normal')} > Leicht ${q('Leicht')})`, q('Profi') > q('Leicht') && q('Normal') > q('Leicht'));
   game.dispose();
+}
+
+{
+  // Songs: Story immer das Gespräch, Wettkampf reihum („Nochmal“ = nächster Song), RHYTHMUS_SONG erzwingt einen
+  console.log('Songwahl');
+  const songOf = (mode: 'arcade' | 'date', ids = ['A', 'B']) => {
+    const g = new RhythmGame(ids, makeCtx(mode).ctx);
+    const s = stateOf(g);
+    g.dispose();
+    return s;
+  };
+  const folge = [songOf('arcade'), songOf('arcade'), songOf('arcade')].map((s) => s.song);
+  ok(`Wettkampf: Songs reihum ohne Wiederholung (${folge.join(' → ')})`, folge.every((id, i) => i === 0 || id === RH_SONGS[(RH_SONGS.indexOf(folge[i - 1]) + 1) % RH_SONGS.length]) && folge[0] !== folge[1]);
+  const story = songOf('date');
+  ok('Story: immer „Das erste Gespräch“, Titel im Zustand', story.song === RH_SONG_ID && story.songTitle === 'Das erste Gespräch' && story.bpm === rhSong().bpm);
+  const st2 = songOf('arcade');
+  ok(`Titel, Tempo und Länge kommen aus dem gewählten Song (${st2.songTitle}, ${st2.bpm} BPM)`, st2.songTitle === rhSong(st2.song).title && st2.bpm === rhSong(st2.song).bpm && st2.duration === Math.round(rhSongMs(rhSong(st2.song))));
+  process.env.RHYTHMUS_SONG = RH_SONGS[1];
+  ok(`RHYTHMUS_SONG=${RH_SONGS[1]} erzwingt den Song`, songOf('arcade').song === RH_SONGS[1] && songOf('arcade').song === RH_SONGS[1]);
+  delete process.env.RHYTHMUS_SONG;
 }
 
 eq('markAt liest die Zeichen', [markAt('.xgp', 0), markAt('.xgp', 1), markAt('.xgp', 2), markAt('.xgp', 3)], [0, 1, 2, 3]);

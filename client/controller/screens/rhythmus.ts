@@ -138,7 +138,7 @@ const ENDE_TEXT: Record<RhEnde, [string, string]> = {
 
 function buildPlay(s: RhythmState) {
   const id = store.playerId!;
-  const song = rhSong();
+  const song = rhSong(s.song);
   const chart = rhythmusNoten(s.order, id, s.wettkampf, song);
   const lanes = RH.LANES;
   const beat = rhBeatMs(song);
@@ -539,7 +539,7 @@ function buildPlay(s: RhythmState) {
     // Kopfzeile: Gespräch / Serie / Trefferquote (vom Server)
     if (cur) {
       const ph = cur.phrases.find((p) => now >= p.from && now < p.to);
-      if (cur.wettkampf) talk.textContent = now < 0 ? 'Gleich geht’s los …' : '💬 Wer trifft am besten?';
+      if (cur.wettkampf) talk.textContent = now < 0 ? `♪ ${cur.songTitle}` : '💬 Wer trifft am besten?';
       else if (now < 0) talk.textContent = 'Gleich geht’s los …';
       else if (ph) talk.textContent = ph.speaker === id ? `Du redest: „${ph.topic}“` : `${nameOf(ph.speaker)} redet – nick mit!`;
       else talk.textContent = '';

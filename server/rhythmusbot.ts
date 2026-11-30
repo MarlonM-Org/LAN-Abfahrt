@@ -40,7 +40,7 @@ export function rhythmusBot(bot: RhythmusBotHost, st: RhythmState, noise: number
 
   if (st.sub === 'play' && st.startAt && !mem.has(`play-${st.startAt}`)) {
     mem.add(`play-${st.startAt}`);
-    const chart = rhythmusNoten(st.order, bot.id, st.wettkampf, rhSong());
+    const chart = rhythmusNoten(st.order, bot.id, st.wettkampf, rhSong(st.song));
     const startAt = st.startAt;
     const V = st.versatz;
     // Persönlichkeit: Streuung (Profi ≈ 12 ms, normal ≈ 38 ms, leicht ≈ 70 ms), eigene Verzögerung, Patzer-Rate

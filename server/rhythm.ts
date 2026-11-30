@@ -1,6 +1,7 @@
+import type { Song } from '../shared/music';
 import type { MiniSnapshot, SkipInfo } from '../shared/types';
 import {
-  RH, RHYTHM_TOPICS, type RhEnde, type RhMark, type RhNote, type RhythmPlayer, type RhythmState, MARK_CHARS, endeMark, haltenVorbei, halteListe, imTakt,
+  RH, RHYTHM_TOPICS, RH_SONGS, RH_SONG_ID, type RhEnde, type RhMark, type RhNote, type RhythmPlayer, type RhythmState, MARK_CHARS, endeMark, haltenVorbei, halteListe, imTakt,
   kalAuswerten, kalPhase, loslassenWerten, raumVersatz, rhBeatMs, rhSong, rhSongMs, rhWertungen, rhythmusNoten, rhythmusPhrasen, tippWerten, trefferQuote,
   verpassteNoten, wettkampfWert,
 } from '../shared/rhythmus';
@@ -9,6 +10,17 @@ import { ladeVersatz, speichereVersatz } from './rhythmusVersatz';
 
 /** Warten auf „Bereit“: `null` = kein Limit – der VIP/Laptop kann starten */
 export const RHYTHM_READY_MS: number | null = null;
+
+let songZaehler = 0;
+/**
+ * Song für den nächsten Wettkampf: reihum durch `RH_SONGS` (der erste des Abends ist „Das erste Gespräch“, „Nochmal“
+ * spielt den nächsten). `RHYTHMUS_SONG=<id>` erzwingt einen Song (zum Testen).
+ */
+export function naechsterSong(): string {
+  const fest = process.env.RHYTHMUS_SONG;
+  if (fest && RH_SONGS.includes(fest)) return fest;
+  return RH_SONGS[songZaehler++ % RH_SONGS.length];
+}
 
 const leer = (chart: RhNote[]): RhythmPlayer => ({
   ready: false,
@@ -45,7 +57,7 @@ const leer = (chart: RhNote[]): RhythmPlayer => ({
 export class RhythmGame implements MiniGame {
   readonly kind = 'rhythm' as const;
   private state: RhythmState;
-  private song = rhSong();
+  private song: Song;
   private timers = new Timers();
   private charts = new Map<string, RhNote[]>();
   private marks = new Map<string, Uint8Array>();
@@ -62,6 +74,8 @@ export class RhythmGame implements MiniGame {
     private ctx: MiniCtx,
   ) {
     const wettkampf = ctx.mode !== 'date';
+    // Story: immer „Das erste Gespräch“; Wettkampf: Songs reihum
+    this.song = rhSong(wettkampf ? naechsterSong() : RH_SONG_ID);
     const order = [...ids];
     const stored = ladeVersatz();
     const topics = shuffle(RHYTHM_TOPICS);
@@ -74,6 +88,8 @@ export class RhythmGame implements MiniGame {
     this.state = {
       sub: 'ready',
       wettkampf,
+      song: this.song.id,
+      songTitle: this.song.title,
       bpm: this.song.bpm,
       kalAt: Date.now() + 600,
       kalBeat: RH.KAL_BEAT_MS,
