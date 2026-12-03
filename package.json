@@ -52,6 +52,7 @@
     "test:bombe": "tsx scripts/test-bombe.ts",
     "test:brett": "tsx scripts/test-brett.ts",
     "test:kartoffel": "tsx scripts/test-kartoffel.ts",
+    "test:kletter": "tsx scripts/test-kletter.ts",
     "test:netz": "tsx scripts/test-netz.ts",
     "test:avatar": "tsx scripts/test-avatar.ts"
   },

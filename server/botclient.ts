@@ -75,8 +75,9 @@ import { stirnBot } from './stirnbot';
 import { entschaerferBot } from './entschaerferbot';
 import { blitzBot } from './blitzbot';
 import { kartoffelBot } from './kartoffelbot';
+import { type KletterBotHost, kletterBot } from './kletterbot';
 import { type BotSkill, asBotSkill } from '../shared/players';
-import { LOBBY_CABINET_X, LOBBY_ROUTES, type LobbyDriver, POSE, lobbyDrive, lobbyDriver, lobbySurfaceAt } from '../shared/lobby';
+import { LOBBY, LOBBY_ROUTES, type LobbyDriver, POSE, layersMeet, lobbyDrive, lobbyDriver, lobbyPlat, lobbySurfaceAt } from '../shared/lobby';
 import { deltaMemo, restoreLive, syncThrottle } from '../shared/netdelta';
 
 export interface BotOptions {
@@ -143,6 +144,8 @@ export class Bot {
   phasesSeen = new Set<string>();
   /** Aufräumen: welche Sache der Bot gerade zum Korb schiebt */
   private tidyMem: TidyBotMem = { target: null };
+  /** Gipfelsturm: fester Wirt fürs Bot-Gedächtnis (`server/kletterbot.ts`) */
+  private klHost: KletterBotHost | null = null;
 
   leader: boolean;
   private human = HUMAN.normal;
@@ -207,11 +210,11 @@ export class Bot {
   /** Geisterjagd: Gedächtnis gegen Festhängen an Möbeln */
   private gj = { px: 0, py: 0, checkAt: 0, jitterUntil: 0, jx: 0, jy: 0 };
   /**
-   * Lobby-Halle (Jump'n'Run): was der Bot gerade tut (schlendern, herumhüpfen, Parkour, wieder runter), bis wann,
-   * Eingabeplan für den Parkour, was er zuletzt am Stick/Sprung gesendet hat, schneller Takt während Sprüngen
+   * Lobby am Turm (Jump'n'Run): was der Bot gerade tut (schlendern, herumhüpfen, Turm, jemanden boxen, wieder runter),
+   * bis wann, Eingabeplan für den Turm, was er zuletzt am Stick/Sprung gesendet hat, schneller Takt während Sprüngen
    */
   private lw = {
-    mode: 'idle' as 'idle' | 'walk' | 'hop' | 'park' | 'down',
+    mode: 'idle' as 'idle' | 'walk' | 'hop' | 'park' | 'down' | 'fight',
     next: 0,
     target: 0,
     until: 0,
@@ -221,6 +224,9 @@ export class Bot {
     /** Erst ab dann wieder runter (oben kurz jubeln) */
     downAt: 0,
     drive: null as LobbyDriver | null,
+    /** Boxen: wen, wann zuletzt geschlagen */
+    victim: '',
+    punchAt: 0,
     sent: '0,0',
     sentAt: 0,
     jump: false,
@@ -627,6 +633,41 @@ export class Bot {
     return HUMAN_KINDS.has(this.state?.mini?.kind ?? '') ? (this.human.lag[0] + this.human.lag[1]) / 2 : 0;
   }
 
+  /** Reaktionszeit (von–bis, ms) in Action-Spielen – sonst 0 */
+  lag(): [number, number] {
+    return HUMAN_KINDS.has(this.state?.mini?.kind ?? '') ? [this.human.lag[0], this.human.lag[1]] : [0, 0];
+  }
+
+  now() {
+    return Date.now();
+  }
+
+  /**
+   * Wie `send()`, liefert aber die geplante Ankunftszeit (lokale Uhr) – null, wenn der Druck „verpasst“ wurde.
+   * Damit lassen sich Loslassen/Hechtsprung in festem Abstand zum Druck nachschicken (`sendAt`).
+   */
+  sendTimed(action: string, payload?: unknown): number | null {
+    const h = this.human;
+    const now = Date.now();
+    if (!h.lag[1] || !HUMAN_KINDS.has(this.state?.mini?.kind ?? '')) {
+      this.socket.emit('mini:input', { action, payload });
+      return now;
+    }
+    const pl = payload as Record<string, unknown> | undefined;
+    const isObj = !!pl && typeof pl === 'object' && !Array.isArray(pl);
+    const press = !isObj || pl.down === true;
+    if (MISSABLE.has(action) && press && Math.random() < h.miss) return null;
+    this.sendAt = Math.max(now + rand(h.lag[0], h.lag[1]), this.sendAt);
+    const at = this.sendAt;
+    setTimeout(() => this.socket.connected && this.socket.emit('mini:input', { action, payload }), at - now);
+    return at;
+  }
+
+  /** Genau zur lokalen Zeit `at` senden (ohne Reaktionszeit, ohne Zittern) */
+  sendAtTime(action: string, payload: unknown, at: number) {
+    setTimeout(() => this.socket.connected && this.socket.emit('mini:input', { action, payload }), Math.max(0, at - Date.now()));
+  }
+
   send(action: string, payload?: unknown) {
     const h = this.human;
     if (!h.lag[1] || !HUMAN_KINDS.has(this.state?.mini?.kind ?? '')) {
@@ -837,10 +878,10 @@ export class Bot {
   }
 
   /**
-   * Lobby-Halle (Arcade, Jump'n'Run): ab und zu zu einem Automaten schlendern (dort zählt das als Stimme, wenn „Alle
-   * dürfen wählen“ an ist), ein Stück über den Boden, ein paar Hüpfer – oder den Parkour zum Pokal versuchen (Stufe für
-   * Stufe, mit dem Aufzug oder mit ganz gehaltenen Sprüngen; die Haltezeit streut, also fällt er auch mal herunter).
-   * Danach wieder runter auf den Boden. Eingaben wie ein Mensch: Stick + SPRUNG halten/loslassen.
+   * Lobby am Turm (Arcade, Jump'n'Run): ein Stück über den Boden schlendern, ein paar Hüpfer, ab und zu jemandem in der
+   * Nähe eine verpassen – oder den Turm hinauf (ganzer Weg mit Leiter, Ranke, Floß und Schleim oder die Abkürzung über
+   * den Schleimblock unten; die Haltezeit streut, also fällt er auch mal herunter). Oben kurz jubeln, dann wieder
+   * hinunter auf den Boden. Eingaben wie ein Mensch: Stick + SPRUNG halten/loslassen + SCHLAG.
    */
   private lobbyStroll(s: GameState) {
     const L = this.lw;
@@ -853,41 +894,56 @@ export class Bot {
       Object.assign(L, { mode: 'idle', next: 0, drive: null, sent: '0,0', jump: false, fast: null });
       return;
     }
-    // Serverzeit grob mitführen (für Aufzug und Haltezeiten zwischen zwei Ständen)
+    // Serverzeit grob mitführen (für das Floß und Haltezeiten zwischen zwei Ständen)
     if (walk.t !== L.stateT) {
       L.stateT = walk.t;
       L.stateAt = now;
     }
     const t = walk.t + (now - L.stateAt);
-    const air = me[5] === POSE.Air;
-    const on = air ? null : lobbySurfaceAt(me[0], me[1], t);
+    const climb = me[5] === POSE.Climb;
+    const on = climb ? null : lobbySurfaceAt(me[0], me[1], walk.t, me[3]);
+    const air = !climb && !on;
     let sx = 0;
     let sy = 0;
     let jump = false;
+    // Jemand auf derselben Fläche in der Nähe (zum Boxen)
+    const near = (range: number) => {
+      let best: { id: string; dx: number } | null = null;
+      for (const [id, f] of Object.entries(walk.figs)) {
+        if (id === this.id || !layersMeet(me[3], f[3]) || Math.abs(f[1] - me[1]) > 6) continue;
+        const dx = f[0] - me[0];
+        if (Math.abs(dx) <= range && (!best || Math.abs(dx) < Math.abs(best.dx))) best = { id, dx };
+      }
+      return best;
+    };
+    const punch = () => {
+      L.punchAt = now;
+      this.socket.emit('lobby:punch');
+    };
     if (!L.next) L.next = now + rand(2500, 9000);
     if (L.mode === 'idle' && now >= L.next) {
       const r = Math.random();
-      if (on !== 'floor' && on !== 'lift' && !air) {
+      const foe = on === 'floor' ? near(80) : null;
+      if (on !== 'floor' && !air) {
         L.mode = 'down';
         L.downAt = 0;
-      } else if (r < 0.5) {
+      } else if (foe && r < 0.2) {
+        L.mode = 'fight';
+        L.victim = foe.id;
+      } else if (r < 0.45) {
         L.mode = 'walk';
-        L.target = LOBBY_CABINET_X[Math.floor(Math.random() * LOBBY_CABINET_X.length)] + rand(-6, 6);
-      } else if (r < 0.65) {
-        L.mode = 'walk';
-        L.target = rand(170, 430);
-      } else if (r < 0.8) {
+        L.target = rand(60, 440);
+      } else if (r < 0.62) {
         L.mode = 'hop';
         L.hops = 2 + Math.floor(Math.random() * 3);
         L.target = Math.random() < 0.5 ? -1 : 1;
       } else {
-        // Parkour: Stufe für Stufe, Aufzug oder Abkürzung – Haltezeiten streuen (mal zu kurz → runtergefallen)
+        // Turm: ganzer Weg oder Abkürzung über den Schleim – Haltezeiten streuen (mal zu kurz → runtergefallen)
         L.mode = 'park';
-        const pick = Math.random();
-        const route = pick < 0.5 ? LOBBY_ROUTES.standard : pick < 0.8 ? LOBBY_ROUTES.aufzug : LOBBY_ROUTES.kurz;
-        L.drive = lobbyDriver(route.map((st) => (st.hold ? { ...st, hold: Math.round(st.hold * rand(0.65, 1.3)) } : st)));
+        const route = Math.random() < 0.6 ? LOBBY_ROUTES.standard : LOBBY_ROUTES.schleim;
+        L.drive = lobbyDriver(route.map((st) => (st.hold ? { ...st, hold: Math.round(st.hold * rand(0.8, 1.25)) } : st)));
       }
-      L.until = now + (L.mode === 'park' ? 30000 : 8000);
+      L.until = now + (L.mode === 'park' ? 60000 : 8000);
     }
     if (L.mode !== 'idle' && L.mode !== 'down' && now > L.until) {
       L.mode = 'down';
@@ -895,7 +951,7 @@ export class Bot {
     }
     if (L.mode === 'walk') {
       const dx = L.target - me[0];
-      if (on !== 'floor' && on !== 'lift' && !air) {
+      if (on !== 'floor' && !air) {
         L.mode = 'down';
         L.downAt = 0;
       } else if (Math.abs(dx) < 1.5) this.lobbyRest(now);
@@ -910,14 +966,29 @@ export class Bot {
         }
       }
       jump = now - L.hopAt < L.hopHold;
+    } else if (L.mode === 'fight') {
+      // Hingehen, umdrehen, zuschlagen (ein- bis zweimal), dann Ruhe
+      const f = walk.figs[L.victim];
+      const dx = f ? f[0] - me[0] : 0;
+      if (!f || Math.abs(dx) > 120 || on !== 'floor') this.lobbyRest(now);
+      else if (Math.abs(dx) > 10) sx = Math.sign(dx) * 0.8;
+      else if (me[2] !== Math.sign(dx) && Math.abs(dx) > 1) sx = Math.sign(dx) * 0.3;
+      else if (now - L.punchAt > LOBBY.PUNCH_CD + rand(100, 600)) {
+        punch();
+        if (Math.random() < 0.5) this.lobbyRest(now);
+      }
     } else if (L.mode === 'park' && L.drive) {
-      const c = lobbyDrive(L.drive, { x: me[0], y: me[1], air }, t);
+      const c = lobbyDrive(L.drive, { x: me[0], y: me[1], z: me[3], air, climb, at: walk.t }, t);
       sx = c.sx;
+      sy = c.sy;
       jump = c.jump;
+      // Steht jemand im Weg (vorn, gleiche Fläche): ab und zu eine verpassen
+      const foe = !air && !climb ? near(LOBBY.PUNCH_REACH - 2) : null;
+      if (foe && Math.sign(foe.dx) === me[2] && now - L.punchAt > 4000 && Math.random() < 0.05) punch();
       if (L.drive.done) {
         // Oben: kurz jubeln lassen, dann wieder runter
         L.mode = 'down';
-        L.until = now + 12000;
+        L.until = now + 20000;
         L.downAt = now + rand(1500, 3500);
       } else if (L.drive.failed) {
         L.mode = on === 'floor' ? 'idle' : 'down';
@@ -925,13 +996,16 @@ export class Bot {
         L.downAt = 0;
       }
     } else if (L.mode === 'down' && now >= L.downAt) {
-      // Wieder auf den Boden: vom Schild rechts runterlaufen, durch dünne Plattformen fallen, vom Lautsprecher springen
+      // Wieder auf den Boden: durch Bretter fallen, von Blöcken zur näheren Kante laufen (von der Spitze nach rechts)
+      const p = on && on !== 'floor' && on !== 'floss' ? lobbyPlat(on) : undefined;
       if (on === 'floor') this.lobbyRest(now);
-      else if (on === 'sign' || on === 'box' || !on) sx = 1;
-      else sy = 1;
+      else if (climb) sy = 1;
+      else if (on === 'floss' || p?.thin) sy = 1;
+      else if (p) sx = p.id === 'spitze' || me[0] - p.x0 > p.x1 - me[0] ? 1 : -1;
+      else sx = me[2];
     }
-    // Während Sprüngen und Parkour schneller nachdenken (Haltezeiten), sonst reicht der normale Takt
-    const busy = L.mode === 'park' || L.mode === 'hop' || L.mode === 'down';
+    // Während Sprüngen und auf dem Turm schneller nachdenken (Haltezeiten), sonst reicht der normale Takt
+    const busy = L.mode === 'park' || L.mode === 'hop' || L.mode === 'down' || L.mode === 'fight';
     if (busy && !L.fast) L.fast = setInterval(() => this.state && this.lobbyStroll(this.state), 40);
     if (!busy && L.fast) {
       clearInterval(L.fast);
@@ -1710,6 +1784,12 @@ export class Bot {
     if (m.kind === 'entschaerfer') entschaerferBot(this, m.state);
     if (m.kind === 'blitz') blitzBot(this, m.state, this.human.miss);
     if (m.kind === 'kartoffel') kartoffelBot(this, m.state, this.human);
+    if (m.kind === 'kletter') {
+      // Fester Wirt (das Bot-Gedächtnis hängt daran)
+      this.klHost ??= { id: this.id, send: (a, p) => this.send(a, p), sendTimed: (a, p) => this.sendTimed(a, p), sendAt: (a, p, at) => this.sendAtTime(a, p, at), lag: () => this.lag(), now: () => Date.now() };
+      this.klHost.id = this.id;
+      kletterBot(this.klHost, m.state);
+    }
 
     if (m.kind === 'murder') {
       const ms = m.state;

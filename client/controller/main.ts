@@ -67,6 +67,7 @@ import { pickGeheimcode } from './screens/geheimcode';
 import { pickEntschaerfer } from './screens/entschaerfer';
 import { pickBlitz } from './screens/blitz';
 import { pickKartoffel } from './screens/kartoffel';
+import { pickKletter } from './screens/kletter';
 import { pickIntro } from './screens/intro';
 import { WARM_PREFIX, pickWarmup, syncWarmup } from './warmup';
 import { buildKicked, initVipPlayersButton } from './players';
@@ -311,8 +312,8 @@ function pickScreen(): Screen {
       // Erster Beitritt dieses Handys: erst die kurze Handy-Übung (onboarding.ts), sonst das Lobby-Menü
       const ob = onboardingScreen();
       if (ob) return ob;
-      // Arcade: Reiter „🕹️ Laufen“ – eigene Figur in der Halle am TV (vor einem Automaten stehen = Stimme)
-      if (lobbyTab(vip) === 'walk') return [`lobby-walk-${vip}`, () => buildLobbyWalk(vip, render)];
+      // Arcade: Reiter „🕹️ Laufen“ – eigene Figur am Block-Turm auf dem TV (Stick, SPRUNG, SCHLAG)
+      if (lobbyTab(vip) === 'walk') return ['lobby-walk', () => buildLobbyWalk(render)];
       return [`lobby-${vip}-${s.mode}-${s.mode === 'arcade' && s.arcadeVote ? 'vote' : ''}`, () => buildLobby(vip, () => ((store.editing = true), render()), render)];
     case 'board':
       return s.board ? withPrefix('b', pickBoard(s.board)) : ['wait', message('Warte ...')];
@@ -487,6 +488,8 @@ function pickMini(m: PhoneMiniSnapshot, vip: boolean): Screen {
       return pickBlitz(m.state);
     case 'kartoffel':
       return pickKartoffel(m.state);
+    case 'kletter':
+      return pickKletter(m.state);
   }
   return outdatedScreen();
 }

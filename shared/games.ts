@@ -104,6 +104,7 @@ export const MINI_INFO: Record<MiniKind, MiniInfo> = {
   entschaerfer: { title: 'Bombenentschärfer', icon: '🧨', inspiredBy: 'Keep Talking and Nobody Explodes', tagline: 'Einer hat die Bombe, die anderen das Handbuch – redet miteinander!', minPlayers: 2, orientation: 'portrait' },
   blitz: { title: 'Blitz-Chaos', icon: '⚡', inspiredBy: 'WarioWare', tagline: '5-Sekunden-Spiele am Handy, alle gleichzeitig – 3 Leben!', minPlayers: 2, orientation: 'portrait' },
   // ab 3: zu zweit wäre es nur Hin und Her; ab 7 Lebenden kreisen zwei Kartoffeln
+  kletter: { title: 'Gipfelsturm', icon: '🧗', inspiredBy: 'Fall Guys', tagline: 'Alle zugleich den Turm hoch – mit Hechtsprung nach vorn!', minPlayers: 2, orientation: 'landscape' },
   kartoffel: { title: 'Heiße Kartoffel', icon: '🥔', tagline: 'Wisch sie weiter, bevor sie platzt – wer verbrennt sich die Finger?', minPlayers: 3, orientation: 'portrait' },
 };
 
@@ -216,6 +217,7 @@ export const MINI_HOWTO: Record<MiniKind, HowTo> = {
   band: { goal: 'Jedes Handy ein Instrument: Noten im Takt tippen – die Band groovt!', picto: ['🎸', '🥁', '🎶'], controls: [{ icon: '🎸', text: 'Instrument wählen (★ = leicht)' }, { icon: '👆', text: 'Tippen, wenn die Note ankommt' }, { icon: '✋', text: 'Lange Noten gedrückt halten', kind: 'hold' }] },
   maler: { goal: 'Einer malt ein geheimes Wort live – wer’s zuerst errät, kassiert!', picto: ['✏️', '🤔', '💡'], controls: [{ icon: '✏️', text: 'Dran? Wort wählen und malen' }, { icon: '⌨️', text: 'Sonst: Tipp eintippen, Enter' }, { icon: '💡', text: 'Mit der Zeit kommen Buchstaben' }] },
   uboot: { goal: 'Unsichtbar unter Wasser: lauschen, orten und per Torpedo versenken!', picto: ['⚓', '📡', '💥'], controls: [{ icon: '🕹️', text: 'Stick: Kurs, schnell = laut' }, { icon: '🎯', text: 'TORPEDO: geradeaus (Stick ±35°)' }, { icon: '📡', text: 'PING: ortet alle, verrät dich' }] },
+  kletter: { goal: 'Alle zugleich den Turm hoch – wer zuerst oben ist, gewinnt!', picto: ['🧗', '🚩', '🏆'], controls: [{ icon: '🕹️', text: 'Stick: laufen, Leiter klettern' }, { icon: '⤴️', text: 'SPRUNG: halten = höher' }, { icon: '🤸', text: 'SPRUNG in der Luft: Hechtsprung', kind: 'tap', keys: ['SPRUNG'] }] },
   kartoffel: { goal: 'Kartoffel weiterwischen – wer sie beim Knall hält, verbrennt sich!', picto: ['🥔', '💥', '🏆'], controls: [{ icon: '👆', text: 'Wisch links/rechts: weitergeben', kind: 'swipe' }, { icon: '↗️', text: 'Schräg hoch: Bogen über einen', kind: 'swipe' }, { icon: '💨', text: 'Glüht sie? Erst 3× tippen', kind: 'tap' }] },
   blitz: { goal: 'Befehl lesen, sofort loslegen – wer 3 Leben verliert, ist raus!', picto: ['⚡', '❤️', '🏆'], controls: [{ icon: '👆', text: 'Tippen, wischen, halten …', kind: 'tap' }, { icon: '📳', text: 'Schütteln & kippen (Sensor)', kind: 'shake' }, { icon: '💔', text: 'Daneben = 1 Leben weg', kind: 'info' }] },
   auktion: { goal: 'Trödel verdeckt ersteigern – am Ende zählt der echte Wert!', picto: ['🤫', '🔨', '💰'], controls: [{ icon: '🤫', text: 'Geheimer Hinweis am Handy' }, { icon: '🔢', text: 'Gebot eintippen – Höchster zahlt' }, { icon: '🍽️', text: 'Serie: 3 Teile = +45 €' }] },
@@ -233,7 +235,7 @@ export const MINI_HOWTO: Record<MiniKind, HowTo> = {
  * (oder VIP/Laptop starten), beginnt das echte Spiel frisch mit Countdown.
  * Nicht hier: rundenbasierte, Quiz-, Abstimmungs-, Geheimrollen- und Balance-Board-Spiele.
  */
-export const WARMUP_KINDS: MiniKind[] = ['arena', 'sumo', 'kart', 'smash', 'autoball', 'kurve', 'bogen', 'zauber', 'wackel', 'tidy', 'suess', 'umzug', 'grill', 'koffer', 'turm', 'sprint', 'kopfball', 'kopfkorb', 'uboot', 'drache', 'blitz', 'kartoffel'];
+export const WARMUP_KINDS: MiniKind[] = ['arena', 'sumo', 'kart', 'smash', 'autoball', 'kurve', 'bogen', 'zauber', 'wackel', 'tidy', 'suess', 'umzug', 'grill', 'koffer', 'turm', 'sprint', 'kopfball', 'kopfkorb', 'uboot', 'drache', 'blitz', 'kartoffel', 'kletter'];
 export const isWarmupKind = (kind: MiniKind) => WARMUP_KINDS.includes(kind);
 
 /** Minispiele im Trinkspiel-Modus */
@@ -243,7 +245,7 @@ export const DRINK_KINDS: MiniKind[] = ['wwe', 'nhie', 'hilo', 'bomb', 'kingscup
 export const fitsPlayers = (kind: MiniKind, n: number) => n >= MINI_INFO[kind].minPlayers && n <= (MINI_INFO[kind].maxPlayers ?? Infinity);
 
 /** Minispiele, die im Party-Modus vorkommen */
-export const PARTY_KINDS: MiniKind[] = ['flunky', 'sprint', 'descent', 'wrap', 'sup', 'tidy', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'murder', 'ttt', 'verstecken', 'parcours', 'kart', 'turm', 'igel', 'smash', 'stillepost', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'kopfball', 'kopfkorb', 'tourist', 'sprueche', 'werwolf', 'wolfrunde', 'pixel', 'bogen', 'darts', 'golf', 'autoball', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'maler', 'band', 'uboot', 'auktion', 'drache', 'stirn', 'geheimcode', 'entschaerfer', 'blitz', 'kartoffel'];
+export const PARTY_KINDS: MiniKind[] = ['flunky', 'sprint', 'descent', 'wrap', 'sup', 'tidy', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'murder', 'ttt', 'verstecken', 'parcours', 'kart', 'turm', 'igel', 'smash', 'stillepost', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'kopfball', 'kopfkorb', 'tourist', 'sprueche', 'werwolf', 'wolfrunde', 'pixel', 'bogen', 'darts', 'golf', 'autoball', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'maler', 'band', 'uboot', 'auktion', 'drache', 'stirn', 'geheimcode', 'entschaerfer', 'blitz', 'kartoffel', 'kletter'];
 /** Versteckte-Rollen-Spiele: eines davon ist das Finale im Party-Modus */
 export const FINALE_KINDS: MiniKind[] = ['murder', 'ttt'];
 /**
@@ -251,7 +253,7 @@ export const FINALE_KINDS: MiniKind[] = ['murder', 'ttt'];
  * Ohne Waschbär-Bande (igel)/Turm (zu lang) und ohne Date-Night-Kapitel (Abstieg, Wraps). Lange Spiele (`MINI_LENGTH`)
  * zieht das Brett nur mit der VIP-Option „Lange Spiele“.
  */
-export const BOARD_KINDS: MiniKind[] = ['flunky', 'sprint', 'sup', 'tidy', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'parcours', 'kart', 'smash', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'bogen', 'darts', 'golf', 'autoball', 'kopfball', 'kopfkorb', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'schaetz', 'lexikon', 'uboot', 'drache', 'entschaerfer', 'blitz', 'kartoffel'];
+export const BOARD_KINDS: MiniKind[] = ['flunky', 'sprint', 'sup', 'tidy', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'parcours', 'kart', 'smash', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'bogen', 'darts', 'golf', 'autoball', 'kopfball', 'kopfkorb', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'schaetz', 'lexikon', 'uboot', 'drache', 'entschaerfer', 'blitz', 'kartoffel', 'kletter'];
 
 export type MiniLength = 'kurz' | 'mittel' | 'lang';
 /**
@@ -363,6 +365,8 @@ export const MINI_LENGTH: Record<MiniKind, MiniLength> = {
   // Countdown 3 s + je Runde Wurf aus dem Feuer 1,6 s + Lunte 4,5–14 s + BUMM 2,4 s; 3 Leben bis 5 Spieler, 2 ab 6, ab 7
   // Lebenden zwei Kartoffeln → Bot-Simulation (npm run test:kartoffel): 3 Spieler ≈ 2 min, 5 ≈ 3 min, 8 ≈ 3 min, 12 ≈ 4 min
   kartoffel: 'mittel',
+  // Countdown 3 s + höchstens 2:30 (der Erste oben: noch 30 s) + Jubel 4 s ≈ 2–3 min
+  kletter: 'mittel',
 };
 /** Minispiele der Date Night */
 export const DATE_KINDS: MiniKind[] = ['descent', 'rhythm', 'wrap', 'stars'];
@@ -507,6 +511,8 @@ export const KURZFORM: Partial<Record<MiniKind, { desc: string; min: number }>> 
   golf: { desc: '3 Löcher', min: 3.5 },
   // Einzähler + höchstens 8 s Schütteln + Weite + Siegerehrung ≈ 25 s
   sekt: { desc: 'Blitz-Spiel: 1 Durchgang', min: 0.5 },
+  // Countdown 3 s + höchstens 90 s (halbe Strecke ab dem mittleren Fähnchen) + Jubel 4 s
+  kletter: { desc: 'Halbe Strecke, 90 Sekunden', min: 1.75 },
 };
 
 /** Geschätzte Minuten pro Längen-Kategorie (`MINI_LENGTH`) – fürs Zeitbudget der Kurzparty */
@@ -1072,15 +1078,15 @@ export const arcadePoints = (place: number, n: number) => placeScale(place, n);
 export const ARCADE_COOP_POINTS = 7;
 
 /** Wort für ein Spiel einer Serie („Kart-Rennen · Rennen 3“) */
-const SERIES_WORD: Partial<Record<MiniKind, string>> = { kart: 'Rennen', sup: 'Rennen', sprint: 'Lauf', parcours: 'Lauf', golf: 'Turnier', bowling: 'Spiel', darts: 'Spiel' };
+const SERIES_WORD: Partial<Record<MiniKind, string>> = { kart: 'Rennen', sup: 'Rennen', sprint: 'Lauf', parcours: 'Lauf', kletter: 'Lauf', golf: 'Turnier', bowling: 'Spiel', darts: 'Spiel' };
 export const seriesLabel = (kind: MiniKind, round: number) => `${SERIES_WORD[kind] ?? 'Runde'} ${round}`;
 
 /** Zufallsauswahl im Arcade-Modus (ohne reine Trinkspiele und ohne Date-Night-Kapitel) */
-export const ARCADE_RANDOM: MiniKind[] = ['flunky', 'sprint', 'sup', 'tidy', 'murder', 'wwe', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'ttt', 'verstecken', 'parcours', 'kart', 'turm', 'igel', 'smash', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'bogen', 'darts', 'golf', 'autoball', 'kopfball', 'kopfkorb', 'pixel', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'maler', 'band', 'uboot', 'auktion', 'drache', 'stirn', 'geheimcode', 'entschaerfer', 'blitz', 'kartoffel'];
+export const ARCADE_RANDOM: MiniKind[] = ['flunky', 'sprint', 'sup', 'tidy', 'murder', 'wwe', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'ttt', 'verstecken', 'parcours', 'kart', 'turm', 'igel', 'smash', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'bogen', 'darts', 'golf', 'autoball', 'kopfball', 'kopfkorb', 'pixel', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'maler', 'band', 'uboot', 'auktion', 'drache', 'stirn', 'geheimcode', 'entschaerfer', 'blitz', 'kartoffel', 'kletter'];
 
 /** Alle Spiele, nach Kategorie sortiert (für das Arcade-Menü) */
 export const ARCADE_GROUPS: { title: string; kinds: MiniKind[] }[] = [
-  { title: 'Action', kinds: ['flunky', 'sprint', 'descent', 'wrap', 'sup', 'tidy', 'kurve', 'arena', 'kart', 'smash', 'parcours', 'sumo', 'bogen', 'autoball', 'kopfball', 'kopfkorb', 'zauber', 'suess', 'wackel', 'uboot', 'drache', 'blitz'] },
+  { title: 'Action', kinds: ['flunky', 'sprint', 'descent', 'wrap', 'sup', 'tidy', 'kurve', 'arena', 'kart', 'smash', 'parcours', 'kletter', 'sumo', 'bogen', 'autoball', 'kopfball', 'kopfkorb', 'zauber', 'suess', 'wackel', 'uboot', 'drache', 'blitz'] },
   { title: 'Zielen & Werfen', kinds: ['bowling', 'sekt', 'boule', 'darts', 'golf', 'enten', 'wpistole', 'angeln', 'igel', 'turm', 'koffer'] },
   { title: 'Gemeinsam', kinds: ['rhythm', 'stars', 'flieger', 'grill', 'umzug', 'band', 'entschaerfer'] },
   { title: 'Geheime Rollen', kinds: ['murder', 'ttt', 'verstecken', 'fangen', 'geist', 'spion', 'tourist', 'werwolf', 'wolfrunde'] },

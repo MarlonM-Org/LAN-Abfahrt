@@ -84,7 +84,7 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 {
   console.log('\nKurzparty, Kurzformen, Pools – Grundlagen');
   eq('Kurzparty: 3 Runden, 45 min', [KURZPARTY.ROUNDS, KURZPARTY.BUDGET_MIN], [3, 45]);
-  eq('Kurzformen: Wackelturm, Waschbär-Bande, Kofferpacken, Minigolf, Sektkorken', Object.keys(KURZFORM).sort(), ['golf', 'igel', 'koffer', 'sekt', 'turm']);
+  eq('Kurzformen: Wackelturm, Waschbär-Bande, Kofferpacken, Minigolf, Sektkorken, Gipfelsturm', Object.keys(KURZFORM).sort(), ['golf', 'igel', 'kletter', 'koffer', 'sekt', 'turm']);
   for (const [k, v] of Object.entries(KURZFORM)) {
     ok(`Kurzform ${k}: Text da, höchstens „mittel“ lang (${v!.min} min)`, !!v!.desc && v!.min > 0 && v!.min <= LENGTH_MIN.mittel);
   }
