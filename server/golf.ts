@@ -1,5 +1,5 @@
 import type { GolfBallPub, GolfFx, GolfFxKind, GolfState, MiniSnapshot, SkipInfo } from '../shared/types';
-import { GOLF, GOLF_HOLES, type GolfBody, golfFreeSpot, golfIdealPutt, golfOnTee, golfPowerToSpeed, golfSkipScore, golfStep, golfWalls } from '../shared/golf';
+import { GOLF, GOLF_HOLES, type GolfBody, golfFreeSpot, golfIdealPutt, golfOnTee, golfShotSpeed, golfSkipScore, golfStep, golfWalls } from '../shared/golf';
 import { playerColor } from '../shared/players';
 import { type MiniCtx, type MiniGame, Timers, asRecord, endsIn, groupByScore, shuffle, waitLabel } from './minigame';
 import { FxWindow } from './fxwindow';
@@ -385,7 +385,8 @@ export class GolfGame implements MiniGame {
   private putt(id: string, angle: number, power: number) {
     const b = this.balls[id];
     if (!b || b.done || b.moving || b.wait > 0) return;
-    const v = golfPowerToSpeed(power);
+    // aus dem Sand nur `SAND_SHOT` des Tempos
+    const v = golfShotSpeed(GOLF_HOLES[this.hole], b, power);
     b.strokes += 1;
     b.sx = b.x;
     b.sy = b.y;

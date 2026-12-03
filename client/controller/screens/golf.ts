@@ -1,5 +1,5 @@
 import type { GolfBallPub, GolfState } from '../../../shared/types';
-import { GOLF, type GolfHole, golfAimHit, golfBounds, golfHole, golfIdealPutt, golfOnTee, moverSeg, spinnerBlades } from '../../../shared/golf';
+import { GOLF, type GolfHole, golfAimHit, golfBounds, golfHole, golfIdealPutt, golfOnTee, inSand, moverSeg, spinnerBlades } from '../../../shared/golf';
 import { type Screen, app, el, escapeHtml, me, message, nameOf, q, send, socket, store, timerText, toast } from '../core';
 import { type MotionSample, enableMotion, motionSupport, onMotion } from '../motion';
 import { PUTT_SCALE, dragToPutt, swingToPutt } from '../golfPutt';
@@ -776,6 +776,8 @@ function buildPlay(hole: number) {
     } else {
       m = 'Dein Schlag!';
       st = others.length ? `Alle putten gleichzeitig – ${namesList(others)} auch.` : 'Nur noch du auf diesem Loch.';
+      // Im Sand: der Schlag hat nur gut die Hälfte Tempo (GOLF.SAND_SHOT) – kräftiger ziehen
+      if (inSand(h, b.x, b.y)) st = `🏖️ Im Sand: ${Math.round(GOLF.SAND_SHOT * 100)} % Kraft – fester schlagen! ${st}`;
       ht =
         mode === 'motion'
           ? '🎯 Ziel antippen · 📱 Knopf halten, pendeln, loslassen'

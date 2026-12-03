@@ -266,10 +266,13 @@ export class AutoballScene extends Phaser.Scene {
       v.y = lerpJump(ca.y, car.y, f, 60);
       v.a = lerpAngle(ca.a, car.a, f);
       v.body.setRotation(v.a + (car.d ? car.d * 0.35 : 0));
-      // Stick-Richtung (absolute Lenkung): Pfeil, solange das Auto noch dorthin eindreht
-      const off = car.s === null ? 0 : Math.abs(Phaser.Math.Angle.Wrap(car.s - v.a));
-      v.aim.setVisible(live && off > 0.35);
-      if (car.s !== null && off > 0.35) v.aim.setPosition(Math.cos(car.s) * 13, Math.sin(car.s) * 13).setRotation(car.s);
+      // Lenkeinschlag (relativ zum Auto): kleiner Pfeil vorn, schräg in die Kurve – zeigt, wohin gerade gelenkt wird
+      const turn = car.s ?? 0;
+      v.aim.setVisible(live && Math.abs(turn) > 0.35);
+      if (Math.abs(turn) > 0.35) {
+        const ta = v.a + turn * 0.8;
+        v.aim.setPosition(Math.cos(ta) * 13, Math.sin(ta) * 13).setRotation(ta);
+      }
       v.root.setPosition(v.x, v.y).setDepth(10 + v.y);
       if (live && now - v.lastPuff > 70) {
         v.lastPuff = now;
