@@ -171,13 +171,22 @@ const heights = [0, 80, 140, 200, 400].map((ms) => LOBBY.FLOOR_Y - jump('a', ms)
 yes('Tipp ≈ 24 px hoch (reicht für eine Stufe à 20 px)', heights[0] > 21 && heights[0] < 27, heights[0].toFixed(1));
 yes('Länger halten = höher (variable Sprunghöhe)', heights.every((h, i) => i === 0 || h >= heights[i - 1] - 0.01) && heights[2] > heights[0] + 5, heights.map((h) => h.toFixed(1)).join(' / '));
 yes('Ganz gehalten ≈ 43 px (überspringt eine Stufe)', heights[4] > 40.5 && heights[4] < 46, heights[4].toFixed(1));
+
 eq('Nach jedem Sprung wieder auf dem Boden, Sprung-Zähler zählt', [info('a').ground, fig('a')[4]], ['floor', 5]);
+{
+  hall.place('a', 185, plat('roof0').y, 'roof0');
+  const top = jump('a', 400);
+  yes('Decke: auch ganz oben bleibt der Kopf im Bild', top - LOBBY.FIG_H >= LOBBY.CEIL_Y - 0.01, (top - LOBBY.FIG_H).toFixed(1));
+  hall.place('a', 300, LOBBY.FLOOR_Y, 'floor');
+  run(200);
+}
+const j0 = fig('a')[4] - 5;
 hall.jump('a', true, now);
 run(LOBBY.TICK_MS);
 eq('In der Luft: Pose „Luft“', fig('a')[5], POSE.Air);
 hall.jump('a', true, now + 30);
 run(200);
-eq('Gedrückt halten springt nicht nochmal (neuer Druck nötig)', fig('a')[4], 6);
+eq('Gedrückt halten springt nicht nochmal (neuer Druck nötig)', fig('a')[4] - j0, 6);
 hall.jump('a', false, now);
 run(800);
 // Sprung-Puffer: kurz vor der Landung gedrückt → springt bei der Landung
@@ -196,17 +205,17 @@ for (let t = 0; t < 1000 && !landedAt; t += 10) {
   }
 }
 run(150);
-eq('Sprung-Puffer: kurz vor der Landung gedrückt → springt gleich wieder', [fig('a')[4], fig('a')[5]], [8, POSE.Air]);
+eq('Sprung-Puffer: kurz vor der Landung gedrückt → springt gleich wieder', [fig('a')[4] - j0, fig('a')[5]], [8, POSE.Air]);
 run(1200);
 // Stick hoch springt auch
 hall.input('a', 0, -1, now);
 run(LOBBY.TICK_MS * 2);
-eq('Stick hoch = Sprung', [fig('a')[4], fig('a')[5]], [9, POSE.Air]);
+eq('Stick hoch = Sprung', [fig('a')[4] - j0, fig('a')[5]], [9, POSE.Air]);
 hall.input('a', 0, 0, now);
 run(1000);
 hall.input('a', 0.9, -0.3, now);
 run(LOBBY.TICK_MS * 2);
-eq('Schräg laufen (Stick leicht hoch) springt nicht', fig('a')[4], 9);
+eq('Schräg laufen (Stick leicht hoch) springt nicht', fig('a')[4] - j0, 9);
 hall.input('a', 0, 0, now);
 run(300);
 
@@ -281,6 +290,12 @@ run(1200, () => {
 });
 yes('Auf einen Kopf gefallen → federt hoch (zählt als Sprung; wer oben bleibt, federt weiter)', bounced && fig('b')[4] >= jb + 1, `Sprünge ${fig('b')[4]}`);
 eq('… der untere bleibt stehen', [info('a').y, info('a').ground], [LOBBY.FLOOR_Y, 'floor']);
+eq('… und man rutscht vom Kopf herunter (kein Dauer-Federn)', [info('b').ground, Math.abs(info('b').x - info('a').x) > LOBBY.HEAD_DX], ['floor', true]);
+// Neben dem Schild auf einen Kopf gefallen: der Schubs geht weg vom Schild
+hall.place('a', LOBBY_SIGN.x1 + 9, LOBBY.FLOOR_Y, 'floor');
+hall.place('b', LOBBY_SIGN.x1 + LOBBY.HALF_W + 0.5, 84, null);
+run(1500);
+eq('Am Schild auf einen Kopf gefallen: Schubs zur freien Seite, danach am Boden', [info('b').ground, info('b').x > info('a').x], ['floor', true]);
 hall.place('a', 413, LOBBY.FLOOR_Y, 'floor');
 hall.place('b', 415, 84, null);
 hall.jump('b', true, now);
@@ -615,6 +630,11 @@ async function join(name: string, playerId?: string): Promise<Client> {
   c.id = await new Promise<string>((ok) => s.on('connect', () => s.emit('player:join', { name, playerId }, (r: { playerId: string }) => ok(r.playerId))));
   return c;
 }
+/** Warten, bis `cond` gilt (höchstens `ms`) – Stände kommen übers Netz, der Rechner kann ausgelastet sein */
+async function until(cond: () => boolean, ms = 2500) {
+  const end = Date.now() + ms;
+  while (!cond() && Date.now() < end) await sleep(30);
+}
 const anna = await join('Anna');
 const ben = await join('Ben');
 const cleo = await join('Cleo');
@@ -640,19 +660,23 @@ const benStart = figOf(anna, ben.id)!;
 const cab = LOBBY_CABINET_X.reduce((best, x, i) => (Math.abs(x - benStart[0]) < Math.abs(LOBBY_CABINET_X[best] - benStart[0]) ? i : best), 0);
 anna.s.emit('vip:arcadeVote', true);
 await steer(ben, LOBBY_CABINET_X[cab]);
-await sleep(LOBBY.DWELL_MS + 200);
+await sleep(LOBBY.DWELL_MS);
+await until(() => figOf(anna, ben.id)?.[3] === cab && !!anna.live?.arcadeVote?.votes[ben.id]);
 const kind = anna.live?.lobby?.cabs[cab];
 eq('Raum: Ben steht vor dem Automaten → Stimme für dessen Spiel', [figOf(anna, ben.id)?.[3], anna.live?.arcadeVote?.votes[ben.id]], [cab, kind]);
 await steer(ben, LOBBY_CABINET_X[cab] + 28);
+await until(() => !anna.live?.arcadeVote?.votes[ben.id]);
 eq('Raum: weggegangen → Stimme weg', anna.live?.arcadeVote?.votes[ben.id] ?? null, null);
 await steer(ben, LOBBY_CABINET_X[cab]);
-await sleep(LOBBY.DWELL_MS + 200);
+await sleep(LOBBY.DWELL_MS);
+await until(() => !!anna.live?.arcadeVote?.votes[ben.id]);
 eq('Raum: wieder hin → Stimme wieder da', anna.live?.arcadeVote?.votes[ben.id], anna.live?.lobby?.cabs[cab]);
 ben.s.emit('lobby:jump', true);
-await sleep(120);
+await until(() => figOf(anna, ben.id)?.[5] === POSE.Air, 1000);
 eq('Raum: SPRUNG kommt am TV an (Zähler, Pose Luft)', [figOf(anna, ben.id)?.[4], figOf(anna, ben.id)?.[5]], [1, POSE.Air]);
 ben.s.emit('lobby:jump', false);
-await sleep(700);
+await sleep(300);
+await until(() => figOf(anna, ben.id)?.[5] === POSE.Stand);
 eq('Raum: gelandet, Stimme ist geblieben (Hüpfer auf der Stelle)', [figOf(anna, ben.id)?.[5], anna.live?.arcadeVote?.votes[ben.id]], [POSE.Stand, anna.live?.lobby?.cabs[cab]]);
 // Takt nur bei Bewegung
 await sleep(400);
@@ -668,11 +692,12 @@ yes('Raum: steht alles, kommt (fast) kein Stand – läuft jemand, ~20 pro Sekun
 await steer(ben, LOBBY_CABINET_X[cab]);
 await sleep(LOBBY.DWELL_MS + 200);
 ben.s.disconnect();
-await sleep(300);
+await until(() => !anna.live?.arcadeVote?.votes[ben.id] && figOf(anna, ben.id)?.[3] === -1);
 eq('Raum: Ben offline → Stimme weg, Figur steht grau da', [anna.live?.arcadeVote?.votes[ben.id] ?? null, figOf(anna, ben.id)?.[3]], [null, -1]);
 const ben2 = await join('Ben', ben.id);
 eq('Raum: Ben ist zurück (gleiche ID)', ben2.id, ben.id);
-await sleep(LOBBY.DWELL_MS + 300);
+await sleep(LOBBY.DWELL_MS);
+await until(() => !!anna.live?.arcadeVote?.votes[ben.id]);
 eq('Raum: … steht noch vor dem Automaten → Stimme wieder da', anna.live?.arcadeVote?.votes[ben.id], anna.live?.lobby?.cabs[cab]);
 
 // Parkour über das Netz (Cleo, wie ein Handy mit 20-Hz-Ständen)
@@ -720,7 +745,7 @@ await sleep(150);
 eq('Raum: Party-Modus → kein Laufen, Automaten blättern weiter', [anna.live?.lobby?.walk ?? null, anna.live?.lobby?.cabs.length], [null, 6]);
 anna.s.emit('vip:mode', 'arcade');
 anna.s.emit('vip:arcadeVote', true);
-await sleep(LOBBY.TICK_MS * 4);
+await until(() => !!anna.live?.arcadeVote?.votes[ben.id]);
 eq('Raum: zurück in Arcade, Ben steht noch da → Stimme neu', anna.live?.arcadeVote?.votes[ben.id], anna.live?.lobby?.cabs[cab]);
 eq('Raum: Rekord des Abends bleibt über den Moduswechsel', anna.live?.lobby?.walk?.best?.name, 'Cleo');
 ben2.s.emit('vip:start', { mode: 'top' });

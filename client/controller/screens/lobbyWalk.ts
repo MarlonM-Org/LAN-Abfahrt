@@ -156,7 +156,8 @@ export function buildLobbyWalk(vip: boolean, onTab: () => void) {
   let runSince = 0;
   let goalSeen = -1;
   let finished = false;
-  let myGoal: { ms: number; rec: boolean; until: number } | null = null;
+  /** Eigene Zeit im Ziel – steht da, bis man wieder auf dem Boden ist */
+  let myGoal: { ms: number; rec: boolean } | null = null;
   /** Spiel des Automaten, vor dem ich stehe (oder null) */
   const myCab = (): MiniKind | null => {
     const h = store.state?.lobby;
@@ -188,7 +189,7 @@ export function buildLobbyWalk(vip: boolean, onTab: () => void) {
       else s = vip ? '▶ Starten?' : 'Der VIP sieht dich hier 👀';
       return [`${info.icon} ${info.title}`, s];
     }
-    if (myGoal && performance.now() < myGoal.until) return [`🏆 ${lobbyTime(myGoal.ms)}${myGoal.rec ? ' NEU!' : ''}`, best];
+    if (myGoal) return [`🏆 ${lobbyTime(myGoal.ms)}${myGoal.rec ? ' NEU!' : ''}`, best];
     if (runSince) return [`⏱ ${lobbyTime(performance.now() - runSince)}`, best];
     return ['🕹️ Lauf zu einem Automaten', votesOn ? 'Davorstehen = Stimme' : vip ? 'Davorstehen, dann ▶ Starten' : '🏆 Oben wartet der Pokal'];
   };
@@ -203,7 +204,7 @@ export function buildLobbyWalk(vip: boolean, onTab: () => void) {
   };
   /** Laufende Uhr: alle 100 ms neu schreiben */
   function tickClock() {
-    if (runSince || myGoal) showStatus();
+    if (runSince) showStatus();
   }
 
   return () => {
@@ -259,7 +260,7 @@ export function buildLobbyWalk(vip: boolean, onTab: () => void) {
     else if (g && g.n > goalSeen) {
       goalSeen = g.n;
       if (g.id === store.playerId) {
-        myGoal = { ms: g.ms, rec: g.rec, until: performance.now() + 5000 };
+        myGoal = { ms: g.ms, rec: g.rec };
         runSince = 0;
         finished = true;
         haptic('win');
@@ -269,6 +270,7 @@ export function buildLobbyWalk(vip: boolean, onTab: () => void) {
     if (onFloor) {
       runSince = 0;
       finished = false;
+      myGoal = null;
     } else if (mine && !runSince && !finished) runSince = performance.now();
 
     // Vor einem Automaten angekommen: kurz vibrieren

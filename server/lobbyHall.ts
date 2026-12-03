@@ -51,6 +51,8 @@ interface Walker {
   y: number;
   vx: number;
   vy: number;
+  /** Seitlicher Schubs vom Kopf-Hopser (klingt ab) – so rutscht man vom Kopf herunter statt ewig zu federn */
+  kx: number;
   ground: Ground | null;
   face: 1 | -1;
   /** Stick (−1 … 1) und wann er zuletzt kam; hoch/runter über der Schwelle */
@@ -270,6 +272,7 @@ export class LobbyHall {
           y: s.y,
           vx: 0,
           vy: 0,
+          kx: 0,
           ground: 'floor',
           face: 1,
           sx: 0,
@@ -390,7 +393,7 @@ export class LobbyHall {
     if (!w) return;
     w.x = x;
     w.y = y;
-    w.vx = w.vy = 0;
+    w.vx = w.vy = w.kx = 0;
     w.ground = ground;
     w.moved = true;
     w.runStart = ground === 'floor' ? null : w.runStart;
@@ -552,12 +555,13 @@ export class LobbyHall {
 
       // Waagerecht: Wände und feste Teile
       const prevX = w.x;
-      w.x = clamp(w.x + w.vx * dt, LOBBY.X_MIN, LOBBY.X_MAX);
-      if (w.x === LOBBY.X_MIN || w.x === LOBBY.X_MAX) w.vx = 0;
+      w.x = clamp(w.x + (w.vx + w.kx) * dt, LOBBY.X_MIN, LOBBY.X_MAX);
+      w.kx = Math.abs(w.kx) < 2 ? 0 : w.kx * Math.exp(-LOBBY.KICK_DECAY * dt);
+      if (w.x === LOBBY.X_MIN || w.x === LOBBY.X_MAX) w.vx = w.kx = 0;
       for (const s of SOLIDS) {
         if (!inSolid(w.x, w.y, s)) continue;
         w.x = prevX <= (s.x0 + s.x1) / 2 ? s.x0 - LOBBY.HALF_W - EPS : s.x1 + LOBBY.HALF_W + EPS;
-        w.vx = 0;
+        w.vx = w.kx = 0;
       }
 
       // Noch auf der Fläche? (Kante → fallen, kurz noch springen)
@@ -575,6 +579,12 @@ export class LobbyHall {
         const prevY = w.y;
         w.y += w.vy * dt;
         if (w.vy < 0) {
+          // Oben aus dem Bild geht es nicht: Kopf stößt an die Decke
+          if (w.y - LOBBY.FIG_H < LOBBY.CEIL_Y) {
+            w.y = LOBBY.CEIL_Y + LOBBY.FIG_H;
+            w.vy = 0;
+            w.jumping = false;
+          }
           for (const s of SOLIDS) {
             const bottom = s.y + s.h;
             if (w.x + LOBBY.HALF_W > s.x0 && w.x - LOBBY.HALF_W < s.x1 && prevY - LOBBY.FIG_H >= bottom - EPS && w.y - LOBBY.FIG_H < bottom) {
@@ -597,8 +607,15 @@ export class LobbyHall {
           if (w.online) for (const h of heads) if (h.id !== id && Math.abs(h.x - w.x) < LOBBY.HEAD_DX) cand(h.top, null, h.id);
           const hit = best as { y: number; g: Ground | null; head?: string } | null;
           if (hit?.head) {
-            // Kopf-Hopser: hoch federn (mit gehaltenem Sprung höher), zählt wie ein Sprung
+            // Kopf-Hopser: hoch federn (mit gehaltenem Sprung höher), zählt wie ein Sprung – und ein Stück zur Seite
+            const below = heads.find((h) => h.id === hit.head)!;
+            let dir = Math.abs(w.x - below.x) > 0.5 ? Math.sign(w.x - below.x) : id < hit.head ? -1 : 1;
+            // Auf dieser Seite Wand oder Schild im Weg (auf Höhe des Hopsers)? Dann zur anderen Seite
+            const ax = w.x + dir * 14;
+            const ay = hit.y - 25;
+            if (ax < LOBBY.X_MIN || ax > LOBBY.X_MAX || SOLIDS.some((s) => inSolid(ax, ay, s))) dir = -dir;
             w.y = hit.y;
+            w.kx = dir * LOBBY.KICK_V;
             w.vy = -(held ? LOBBY.BOUNCE_HOLD_V : LOBBY.BOUNCE_V);
             w.jumping = held;
             w.jumpAt = t;
@@ -607,6 +624,7 @@ export class LobbyHall {
           } else if (hit) {
             w.y = hit.y;
             w.vy = 0;
+            w.kx = 0;
             w.jumping = false;
             this.setGround(w, hit.g, t);
           }

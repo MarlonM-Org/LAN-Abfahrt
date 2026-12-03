@@ -36,6 +36,8 @@ export const LOBBY = {
   FIG_H: 27,
   HALF_W: 5,
   FOOT: 3,
+  /** Decke: der Kopf bleibt im Bild (oberer Rand der Welt) */
+  CEIL_Y: 0,
   /** Landen verzeiht so viel: wer die Oberkante gerade knapp verpasst hat, wird noch hochgesetzt */
   LAND_TOL: 2,
   /** Laufen (px/s, Beschleunigung am Boden / in der Luft) */
@@ -55,8 +57,10 @@ export const LOBBY = {
   /** Auf einen Kopf gefallen: federt hoch (mit gehaltenem SPRUNG höher) */
   BOUNCE_V: 210,
   BOUNCE_HOLD_V: 285,
-  /** Kopf-Treffer waagerecht (Abstand der Mitten) */
+  /** Kopf-Treffer waagerecht (Abstand der Mitten); dabei ein Schubs zur Seite (px/s, klingt mit 1/s ab → ≈ 15 px) */
   HEAD_DX: 9,
+  KICK_V: 70,
+  KICK_DECAY: 4,
   /** Stick: so weit nach oben = springen, nach unten = durch dünne Plattformen fallen */
   STICK_JUMP: 0.6,
   STICK_DROP: 0.6,

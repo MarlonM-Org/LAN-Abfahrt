@@ -217,6 +217,7 @@ export class Bot {
     until: 0,
     hops: 0,
     hopAt: 0,
+    hopHold: 0,
     /** Erst ab dann wieder runter (oben kurz jubeln) */
     downAt: 0,
     drive: null as LobbyDriver | null,
@@ -903,9 +904,12 @@ export class Bot {
       sx = L.target * 0.5;
       if (!air && now - L.hopAt > 350) {
         if (L.hops-- <= 0) this.lobbyRest(now);
-        else L.hopAt = now;
+        else {
+          L.hopAt = now;
+          L.hopHold = rand(60, 260);
+        }
       }
-      jump = now - L.hopAt < rand(60, 220);
+      jump = now - L.hopAt < L.hopHold;
     } else if (L.mode === 'park' && L.drive) {
       const c = lobbyDrive(L.drive, { x: me[0], y: me[1], air }, t);
       sx = c.sx;
@@ -923,9 +927,8 @@ export class Bot {
     } else if (L.mode === 'down' && now >= L.downAt) {
       // Wieder auf den Boden: vom Schild rechts runterlaufen, durch dünne Plattformen fallen, vom Lautsprecher springen
       if (on === 'floor') this.lobbyRest(now);
-      else if (on === 'sign') sx = 1;
-      else if (on === 'box') sx = 1;
-      else if (on) sy = 1;
+      else if (on === 'sign' || on === 'box' || !on) sx = 1;
+      else sy = 1;
     }
     // Während Sprüngen und Parkour schneller nachdenken (Haltezeiten), sonst reicht der normale Takt
     const busy = L.mode === 'park' || L.mode === 'hop' || L.mode === 'down';

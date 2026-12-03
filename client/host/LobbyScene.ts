@@ -499,10 +499,10 @@ export class LobbyScene extends Phaser.Scene {
     this.juice.burst(G.x, G.y - 10, 'confetti', g.rec ? 40 : 22);
     this.juice.burst(G.x, G.y - 8, 'spark', 8);
     this.hallSfx('goal', g.rec ? 'fanfare' : 'win', 400, { vol: g.rec ? 0.45 : 0.3, x: G.x });
+    // Zeit neben dem Pokal (auf der Seite der Figur), nicht über dem goldenen Pokal
     const w = this.walkers.get(g.id);
-    const x = w?.x ?? G.x;
-    const y = (w?.y ?? G.y) - LOBBY.FIG_H - 10;
-    this.juice.float(x, Math.max(10, y), lobbyTime(g.ms), g.rec ? GOLD_INK : LIGHT);
+    const side = (w?.x ?? G.x) < G.x ? -1 : 1;
+    this.juice.float(G.x + side * 34, G.y - 20, lobbyTime(g.ms), g.rec ? GOLD_INK : LIGHT);
     if (this.trophy) {
       this.tweens.killTweensOf(this.trophy);
       this.trophy.setScale(1);
