@@ -1,48 +1,49 @@
 import { ARCADE_KINDS, fitsPlayers } from '../shared/games';
 import {
+  LAYER,
   LOBBY,
-  LOBBY_CABINET_X,
   LOBBY_GOAL,
-  LOBBY_LIFT,
+  LOBBY_LADDERS,
   LOBBY_PLATS,
+  LOBBY_RAFT,
   type LobbyFig,
   type LobbyGoalEvent,
   type LobbyHallState,
+  type LobbyLadder,
+  type LobbyLayer,
   type LobbyPlat,
   type LobbyPose,
   type LobbyRecord,
   POSE,
-  lobbyLiftY,
+  layersMeet,
+  lobbyRaftX,
   lobbySlots,
-  lobbyZone,
 } from '../shared/lobby';
 import type { MiniKind } from '../shared/types';
 import { eveningKey } from './profiles';
 
 /**
- * Lobby-Halle auf dem Server (Phase `lobby`): welche Spiele die sechs Automaten zeigen, wo das Rampenlicht steht –
- * und im Arcade-Modus das kleine Jump'n'Run mit den Figuren (Seitenansicht, Geometrie in `shared/lobby.ts`).
+ * Lobby auf dem Server (Phase `lobby`): welche Spiele die Automaten der klassischen Halle zeigen (Party, Turnier,
+ * Leaderboard …) – und im Arcade-Modus das Jump'n'Run am Block-Turm (Geometrie in `shared/lobby.ts`).
  *
- * - Automaten: blättern durch die Spiele (getestete zuerst, nur passende zur Spielerzahl), hier auf dem Server, weil
- *   „vor dem Automaten stehen“ eine Stimme für genau dieses Spiel ist. Vor einem besetzten Automaten blättert nichts;
- *   🪙 schaltet ihn auf das nächste Spiel.
- * - Figuren: Stick links/rechts = laufen, SPRUNG (oder Stick hoch) = springen – länger halten = höher, Stick runter =
- *   durch dünne Plattformen fallen. Schwerkraft, Plattformen, Aufzug, festes Schild (Kopf stößt an), wer auf einem Kopf
- *   landet, federt hoch. Auf derselben Fläche schieben sich Figuren sanft auseinander. Fester Physik-Schritt
- *   (`STEP_MS`), der Raum ruft `step` in seinem 20-Hz-Takt. Wer noch nichts gedrückt hat, steht in der Startreihe.
- * - Parkour: Absprung vom Boden startet die Uhr, wieder auf dem Boden = von vorn, Pokal auf dem Schild berührt = Zeit
+ * - Figuren: Stick links/rechts = laufen (Halbstufen läuft man hinauf), SPRUNG (oder Stick hoch) = springen – länger
+ *   halten = höher, Stick runter = durch Bretter fallen. An Leiter/Ranke: Stick hoch/runter = klettern, SPRUNG = abspringen,
+ *   Stick zur Seite = loslassen. Schleimblock: SPRUNG schleudert hoch, schneller Fall federt zurück. Floß fährt mit.
+ *   Jede Figur hat eine Ebene (vorn/hinten/beides, die des letzten Teils): gelandet wird nur auf passenden Teilen.
+ * - SCHLAG: kurzer Faustschlag nach vorn – wer in Reichweite auf derselben Ebene steht, fliegt ein Stück weg (kann von
+ *   der Kante fallen), taumelt kurz und ist danach eine Weile geschützt. Kopf-Hopser wie gehabt.
+ * - Parkour: Absprung vom Boden startet die Uhr, wieder auf dem Boden = von vorn, Pokal auf der Spitze berührt = Zeit
  *   + Jubel-Pose; der Rekord des Abends gilt nur für Menschen (Bots nur mit `countBots`).
- * - Stimmen: wer `DWELL_MS` auf dem Boden vor einem Automaten steht, wünscht sich dessen Spiel (nur bei „Alle dürfen
- *   wählen“ und nur, wenn es zur Spielerzahl passt); weggehen, wegspringen oder Verbindung weg nimmt die Stimme zurück
- *   (ein Hüpfer auf der Stelle nicht). Eine Stimme aus der Liste am Handy hat Vorrang, bis man den Automaten verlässt.
+ * - Fester Physik-Schritt (`STEP_MS`), der Raum ruft `step` in seinem 20-Hz-Takt; gesendet wird nur, wenn sich etwas
+ *   sichtbar ändert. Wer noch nichts gedrückt hat, steht in der Startreihe unten am Turm.
  *
- * Reine Logik ohne Sockets/Timer – der Raum ruft `sync`/`step`/`rotate`/`applyVotes` in seinem Lobby-Takt.
+ * Reine Logik ohne Sockets/Timer – der Raum ruft `sync`/`step`/`rotate` in seinem Lobby-Takt.
  */
 
-const CABS = LOBBY_CABINET_X.length;
+const CABS = 6;
 
-/** Worauf eine Figur steht */
-type Ground = 'floor' | 'lift' | LobbyPlat['id'];
+/** Worauf eine Figur steht: Boden, Floß oder ein Teil (ID) */
+type Ground = string;
 
 interface Walker {
   name: string;
@@ -51,9 +52,11 @@ interface Walker {
   y: number;
   vx: number;
   vy: number;
-  /** Seitlicher Schubs vom Kopf-Hopser (klingt ab) – so rutscht man vom Kopf herunter statt ewig zu federn */
+  /** Seitlicher Schubs (Kopf-Hopser, Schlag; klingt ab) */
   kx: number;
   ground: Ground | null;
+  /** Ebene: die des letzten Teils bzw. der Leiter */
+  z: LobbyLayer;
   face: 1 | -1;
   /** Stick (−1 … 1) und wann er zuletzt kam; hoch/runter über der Schwelle */
   sx: number;
@@ -64,8 +67,9 @@ interface Walker {
   /** SPRUNG-Knopf gehalten (seit) */
   btn: boolean;
   btnAt: number;
-  /** Gedrückt, aber noch nicht gesprungen (Sprung-Puffer, Zeit des Drucks; 0 = nichts) */
+  /** Gedrückt, aber noch nicht gesprungen (Sprung-Puffer, Zeit des Drucks; 0 = nichts) – vom Knopf oder vom Stick */
   queued: number;
+  queuedBtn: boolean;
   /** Steigt gerade aus einem Sprung (früh losgelassen → bremsen, einmal) */
   jumping: boolean;
   jumpAt: number;
@@ -75,25 +79,24 @@ interface Walker {
   /** Durch diese Plattform fällt man gerade (bis `dropUntil`) */
   dropId: Ground | null;
   dropUntil: number;
-  /** Hat seit Lobby-Beginn Stick/Sprung benutzt (sonst: Startreihe, keine Stimme) */
+  /** Leiter, an der man gerade hängt; bis wann man nach dem Loslassen nicht wieder zupackt */
+  climb: LobbyLadder | null;
+  regrabUntil: number;
+  /** Hat seit Lobby-Beginn Stick/Sprung benutzt (sonst: Startreihe) */
   moved: boolean;
   home: { x: number; y: number };
-  /** Automaten-Zone gerade jetzt + seit wann; `at` erst nach DWELL_MS */
-  zone: number;
-  zoneSince: number;
-  at: number;
-  /** Vom Boden abgesprungen: vor welchem Automaten, wann (Hüpfer auf der Stelle behält die Stimme) */
-  takeoffZone: number;
-  airSince: number;
   jumps: number;
   cheerUntil: number;
+  /** Schlag: wieder bereit ab, Pose bis, Zähler; getroffen: taumelt bis, geschützt bis, Zähler */
+  punchReady: number;
+  punchUntil: number;
+  punches: number;
+  stunUntil: number;
+  guardUntil: number;
+  hits: number;
   /** Parkour-Uhr: Absprung vom Boden (null = keine Runde, z. B. schon im Ziel oder nie abgesprungen) */
   runStart: number | null;
-  switchAt: number;
   online: boolean;
-  /** Stimmen-Buchhaltung: zuletzt verarbeiteter Wunsch (undefined = noch offen, erneut versuchen) und selbst gesetzte Stimme */
-  seen: MiniKind | null | undefined;
-  voted: MiniKind | null;
 }
 
 export interface HallPlayer {
@@ -118,10 +121,14 @@ export interface WalkerInfo {
   y: number;
   vx: number;
   vy: number;
+  kx: number;
   ground: Ground | null;
-  at: number;
+  z: LobbyLayer;
+  climb: string | null;
   pose: LobbyPose;
   jumps: number;
+  punches: number;
+  hits: number;
   running: boolean;
 }
 
@@ -135,6 +142,8 @@ const EPS = 0.01;
 const footOver = (x: number, x0: number, x1: number) => x >= x0 - LOBBY.FOOT && x <= x1 + LOBBY.FOOT;
 /** Körper (Füße x, y) überlappt ein festes Teil */
 const inSolid = (x: number, y: number, s: LobbyPlat) => x + LOBBY.HALF_W > s.x0 && x - LOBBY.HALF_W < s.x1 && y - EPS > s.y && y - LOBBY.FIG_H < s.y + s.h;
+/** Ebene einer Fläche */
+const layerOf = (g: Ground): LobbyLayer => (g === 'floor' ? LAYER.Both : g === 'floss' ? LOBBY_RAFT.z : (PLAT.get(g)?.z ?? LAYER.Both));
 
 export class LobbyHall {
   cabs: MiniKind[] = [];
@@ -159,7 +168,7 @@ export class LobbyHall {
     for (let i = 0; i < CABS; i++) this.cabs.push(this.nextKind());
   }
 
-  // ---------------------------------------------------------------- Automaten
+  // ---------------------------------------------------------------- Automaten (klassische Halle)
 
   /** Spiele-Reihenfolge: getestete zuerst, dann der Rest (je gemischt) – nur, was zur Spielerzahl passt */
   private refill() {
@@ -195,12 +204,6 @@ export class LobbyHall {
     return this.pool[0] ?? 'sprint';
   }
 
-  /** Steht (verbunden) jemand vor diesem Automaten? Dann blättert er nicht weiter. */
-  occupied(cab: number): boolean {
-    for (const w of this.walkers.values()) if (w.online && (w.zone === cab || w.at === cab)) return true;
-    return false;
-  }
-
   private moveSpot(cab: number, now: number, hold = false) {
     this.spot = cab;
     this.spotSeq++;
@@ -208,49 +211,37 @@ export class LobbyHall {
     if (hold) this.holdUntil = now + LOBBY.SPOT_MS * 1.5;
   }
 
-  /** Rampenlicht weiter (alle `SPOT_MS`): ein freier Automat blättert dabei zum nächsten Spiel. true = geändert */
+  /** Rampenlicht weiter (alle `SPOT_MS`): der Automat blättert dabei zum nächsten Spiel. true = geändert */
   rotate(now: number): boolean {
     if (now < this.holdUntil || now - this.spotAt < LOBBY.SPOT_MS) return false;
     const next = (this.spot + 1) % CABS;
-    if (!this.occupied(next)) this.cabs[next] = this.nextKind();
+    this.cabs[next] = this.nextKind();
     this.moveSpot(next, now);
     return true;
   }
 
-  /**
-   * Stimme aus der Liste am Handy: Rampenlicht auf das Spiel – läuft es auf keinem Automaten, schaltet der nächste
-   * freie darauf um (besetzte bleiben, wie sie sind).
-   */
+  /** Turm aktiv (keine Automaten zu sehen): Rampenlicht steht – nach dem Wechsel in die Halle geht es erst nach `SPOT_MS` weiter */
+  holdSpot(now: number) {
+    this.spotAt = Math.max(this.spotAt, now);
+  }
+
+  /** Stimme aus der Liste am Handy: Rampenlicht auf das Spiel – läuft es auf keinem Automaten, schaltet der nächste darauf um */
   feature(kind: MiniKind, now: number) {
     let cab = this.cabs.indexOf(kind);
     if (cab < 0) {
-      for (let i = 1; i <= CABS && cab < 0; i++) {
-        const c = (this.spot + i + CABS) % CABS;
-        if (!this.occupied(c)) cab = c;
-      }
-      if (cab < 0) return;
+      cab = (this.spot + 1 + CABS) % CABS;
       this.cabs[cab] = kind;
     }
     this.moveSpot(cab, now, true);
   }
 
-  /** 🪙 am Handy: der Automat, vor dem man steht, zeigt das nächste Spiel. true = umgeschaltet */
-  switchCab(id: string, now: number): boolean {
-    const w = this.walkers.get(id);
-    if (!w || !w.online || w.at < 0 || now - w.switchAt < LOBBY.SWITCH_MS) return false;
-    w.switchAt = now;
-    this.cabs[w.at] = this.nextKind();
-    this.moveSpot(w.at, now, true);
-    return true;
-  }
-
   // ---------------------------------------------------------------- Figuren
 
   /**
-   * Spielerliste abgleichen (Reihenfolge = Startreihe): Neue stehen sofort auf ihrem Platz, Gegangene verschwinden,
-   * Offline-Spieler bleiben stehen (grau), ohne Stick und ohne Automat. true = Figuren-Liste/Status geändert.
+   * Spielerliste abgleichen (Reihenfolge = Startreihe): Neue stehen sofort auf ihrem Platz unten am Turm, Gegangene
+   * verschwinden, Offline-Spieler bleiben stehen (grau), ohne Stick. true = Figuren-Liste/Status geändert.
    */
-  sync(players: HallPlayer[], now: number): boolean {
+  sync(players: HallPlayer[]): boolean {
     let changed = false;
     const ids = new Set(players.map((p) => p.id));
     for (const id of [...this.walkers.keys()]) {
@@ -274,6 +265,7 @@ export class LobbyHall {
           vy: 0,
           kx: 0,
           ground: 'floor',
+          z: LAYER.Both,
           face: 1,
           sx: 0,
           sy: 0,
@@ -283,26 +275,27 @@ export class LobbyHall {
           btn: false,
           btnAt: 0,
           queued: 0,
+          queuedBtn: false,
           jumping: false,
           jumpAt: 0,
           cutDone: true,
           coyoteUntil: 0,
           dropId: null,
           dropUntil: 0,
+          climb: null,
+          regrabUntil: 0,
           moved: false,
           home: s,
-          zone: -1,
-          zoneSince: now,
-          at: -1,
-          takeoffZone: -1,
-          airSince: 0,
           jumps: 0,
           cheerUntil: 0,
+          punchReady: 0,
+          punchUntil: 0,
+          punches: 0,
+          stunUntil: 0,
+          guardUntil: 0,
+          hits: 0,
           runStart: null,
-          switchAt: -Infinity,
           online: p.connected,
-          seen: undefined,
-          voted: null,
         };
         this.walkers.set(p.id, w);
         changed = true;
@@ -327,7 +320,7 @@ export class LobbyHall {
     w.queued = 0;
   }
 
-  /** Stick vom Handy (−1 … 1, Betrag höchstens 1): links/rechts laufen, hoch = springen, runter = durchfallen. true = angenommen */
+  /** Stick vom Handy (−1 … 1, Betrag höchstens 1): laufen, hoch = springen/klettern, runter = durchfallen/hinunter. true = angenommen */
   input(id: string, x: unknown, y: unknown, now: number): boolean {
     const w = this.walkers.get(id);
     if (!w || !w.online) return false;
@@ -344,7 +337,10 @@ export class LobbyHall {
     if (m > 0) w.moved = true;
     // Hoch/runter nur, wenn der Stick deutlich mehr senkrecht als waagerecht steht (schräg laufen springt nicht)
     const up = sy < -LOBBY.STICK_JUMP && -sy >= Math.abs(sx) * 0.7;
-    if (up && !w.stickUp) w.queued = now;
+    if (up && !w.stickUp) {
+      w.queued = now;
+      w.queuedBtn = false;
+    }
     w.stickUp = up;
     w.stickDown = sy > LOBBY.STICK_DROP && sy >= Math.abs(sx) * 0.7;
     return true;
@@ -355,7 +351,10 @@ export class LobbyHall {
     const w = this.walkers.get(id);
     if (!w || !w.online) return false;
     if (down) {
-      if (!w.btn) w.queued = now;
+      if (!w.btn) {
+        w.queued = now;
+        w.queuedBtn = true;
+      }
       w.btn = true;
       w.btnAt = now;
       w.moved = true;
@@ -370,9 +369,47 @@ export class LobbyHall {
     return ok;
   }
 
-  /** Automat, vor dem der Spieler (nach `DWELL_MS`) steht – −1 = keiner */
-  atOf(id: string): number {
-    return this.walkers.get(id)?.at ?? -1;
+  /**
+   * SCHLAG: Faustschlag in Blickrichtung (nicht beim Klettern, nicht beim Taumeln, höchstens alle `PUNCH_CD`). Trifft
+   * jede Figur auf derselben Ebene, deren Körper vor der Faust in Reichweite ist und die gerade nicht geschützt ist.
+   * true = geschlagen (auch ins Leere).
+   */
+  punch(id: string, now: number): boolean {
+    const w = this.walkers.get(id);
+    if (!w || !w.online || w.climb || now < w.punchReady || now < w.stunUntil) return false;
+    w.punchReady = now + LOBBY.PUNCH_CD;
+    w.punchUntil = now + LOBBY.PUNCH_MS;
+    w.punches++;
+    w.moved = true;
+    for (const [oid, o] of this.walkers) {
+      if (oid === id || !o.online || now < o.guardUntil || !layersMeet(w.z, o.z)) continue;
+      const ahead = (o.x - w.x) * w.face;
+      if (ahead < -2 || ahead > LOBBY.PUNCH_REACH) continue;
+      const overlap = Math.min(w.y, o.y) - Math.max(w.y - LOBBY.FIG_H, o.y - LOBBY.FIG_H);
+      if (overlap < LOBBY.PUNCH_VSPAN) continue;
+      this.knock(o, w.face, now);
+    }
+    return true;
+  }
+
+  /** Getroffen: wegfliegen (auch von der Leiter), kurz taumeln, danach eine Weile geschützt */
+  private knock(o: Walker, dir: 1 | -1, now: number) {
+    if (o.climb) {
+      o.climb = null;
+      o.regrabUntil = now + LOBBY.REGRAB_MS;
+    }
+    o.kx = dir * LOBBY.PUNCH_KX;
+    o.vx = 0;
+    o.vy = Math.min(o.vy, -LOBBY.PUNCH_VY);
+    if (o.ground) this.setGround(o, null, now);
+    o.coyoteUntil = 0;
+    o.queued = 0;
+    o.jumping = false;
+    o.cutDone = true;
+    o.stunUntil = now + LOBBY.STUN_MS;
+    o.guardUntil = now + LOBBY.GUARD_MS;
+    o.face = dir === 1 ? -1 : 1;
+    o.hits++;
   }
 
   /** Position (Tests, Bots im Prozess) */
@@ -384,17 +421,35 @@ export class LobbyHall {
   /** Ganzer Zustand einer Figur (Tests) */
   info(id: string): WalkerInfo | null {
     const w = this.walkers.get(id);
-    return w ? { x: w.x, y: w.y, vx: w.vx, vy: w.vy, ground: w.ground, at: w.at, pose: this.poseOf(w), jumps: w.jumps, running: w.runStart !== null } : null;
+    return w
+      ? {
+          x: w.x,
+          y: w.y,
+          vx: w.vx,
+          vy: w.vy,
+          kx: w.kx,
+          ground: w.ground,
+          z: w.z,
+          climb: w.climb?.id ?? null,
+          pose: this.poseOf(w),
+          jumps: w.jumps,
+          punches: w.punches,
+          hits: w.hits,
+          running: w.runStart !== null,
+        }
+      : null;
   }
 
   /** Figur an eine Stelle setzen (nur Tests) */
-  place(id: string, x: number, y: number, ground: Ground | null) {
+  place(id: string, x: number, y: number, ground: Ground | null, z?: LobbyLayer) {
     const w = this.walkers.get(id);
     if (!w) return;
     w.x = x;
     w.y = y;
     w.vx = w.vy = w.kx = 0;
     w.ground = ground;
+    w.z = z ?? (ground ? layerOf(ground) : w.z);
+    w.climb = null;
     w.moved = true;
     w.runStart = ground === 'floor' ? null : w.runStart;
   }
@@ -405,13 +460,8 @@ export class LobbyHall {
     return this.best ? { id: this.best.id, name: this.best.name, ms: this.best.ms } : null;
   }
 
-  /**
-   * Lobby verlassen (Spiel startet): Figuren weg – zurück in der Lobby stehen alle wieder in der Startreihe. Stimmen,
-   * die nur vom Davorstehen kamen, nimmt `votes` mit (sonst blieben sie nach einer abgebrochenen Regelkarte stehen).
-   * Rekord und letztes Ziel-Ereignis bleiben (Rekord des Abends).
-   */
-  reset(votes?: Map<string, MiniKind> | null) {
-    for (const [id, w] of this.walkers) if (w.voted && votes?.get(id) === w.voted) votes.delete(id);
+  /** Lobby verlassen (Spiel startet): Figuren weg – zurück in der Lobby stehen alle wieder unten am Turm. Rekord bleibt. */
+  reset() {
     this.walkers.clear();
     this.simT = 0;
   }
@@ -419,39 +469,42 @@ export class LobbyHall {
   /** Höhe der Fläche, auf der man steht (null = nicht mehr darüber) */
   private surfaceY(g: Ground, x: number, t: number): number | null {
     if (g === 'floor') return LOBBY.FLOOR_Y;
-    if (g === 'lift') return footOver(x, LOBBY_LIFT.x0, LOBBY_LIFT.x1) ? lobbyLiftY(t) : null;
-    const p = PLAT.get(g)!;
-    return footOver(x, p.x0, p.x1) ? p.y : null;
+    if (g === 'floss') {
+      const rx = lobbyRaftX(t);
+      return footOver(x, rx, rx + LOBBY_RAFT.w) ? LOBBY_RAFT.y : null;
+    }
+    const p = PLAT.get(g);
+    return p && footOver(x, p.x0, p.x1) ? p.y : null;
   }
 
   private poseOf(w: Walker): LobbyPose {
+    const t = this.simT;
+    if (w.stunUntil > t) return POSE.Hurt;
+    if (w.punchUntil > t) return POSE.Punch;
+    if (w.climb) return POSE.Climb;
     if (!w.ground) return POSE.Air;
-    if (w.cheerUntil > this.simT) return POSE.Cheer;
+    if (w.cheerUntil > t) return POSE.Cheer;
     return Math.abs(w.vx) > 6 ? POSE.Walk : POSE.Stand;
   }
 
-  /** Steht auf `g` → Uhr/Zone nachführen (Boden = Runde vorbei, Plattform = keine Stimme) */
+  /** Steht auf `g` → Ebene und Uhr nachführen (Boden = Runde vorbei) */
   private setGround(w: Walker, g: Ground | null, t: number) {
     const was = w.ground;
     w.ground = g;
+    if (g) w.z = layerOf(g);
     if (g === was) return;
-    if (was === 'floor' && g !== 'floor') {
-      // Vom Boden weg: Parkour-Uhr läuft, Hüpfer auf der Stelle behält die Stimme
-      w.runStart = t;
-      w.takeoffZone = w.zone;
-      w.airSince = t;
-    }
+    // Vom Boden weg: Parkour-Uhr läuft
+    if (was === 'floor' && g !== 'floor') w.runStart = t;
     if (g === 'floor') w.runStart = null;
-    if (g && g !== 'floor') w.takeoffZone = -1;
   }
 
   /**
    * Ein Takt (`TICK_MS`): so viele feste Physik-Schritte, wie Zeit vergangen ist. true = sichtbar etwas geändert
-   * (Position, Pose, Automat, Sprung) → Zustand senden; steht alles still, sendet der Raum nichts.
+   * (Position, Pose, Ebene, Sprung, Schlag) → Zustand senden; steht alles still, sendet der Raum nichts.
    */
   step(now: number): boolean {
     const list = [...this.walkers.entries()];
-    const sig = (w: Walker) => `${r1(w.x)},${r1(w.y)},${w.face},${w.at},${w.jumps},${this.poseOf(w)}`;
+    const sig = (w: Walker) => `${r1(w.x)},${r1(w.y)},${w.face},${w.z},${w.jumps},${this.poseOf(w)},${w.punches},${w.hits}`;
     const before = new Map(list.map(([id, w]) => [id, sig(w)]));
     if (!this.simT || now - this.simT > 500) this.simT = now - LOBBY.TICK_MS;
     let goal = false;
@@ -460,41 +513,87 @@ export class LobbyHall {
       goal = this.physics(list, this.simT) || goal;
     }
     let changed = goal;
-    for (const [id, w] of list) {
-      // Vor welchem Automaten? Erst gedrückt haben, dann kurz stehen bleiben
-      const zone = this.zoneOf(w, now);
-      if (zone !== w.zone) {
-        w.zone = zone;
-        w.zoneSince = now;
-      }
-      const at = zone >= 0 && now - w.zoneSince >= LOBBY.DWELL_MS ? zone : -1;
-      if (at !== w.at) {
-        w.at = at;
-        // Neu angekommen: Rampenlicht dorthin (Schild mit dem Titel)
-        if (at >= 0) this.moveSpot(at, now, true);
-      }
-      if (before.get(id) !== sig(w)) changed = true;
-    }
+    for (const [id, w] of list) if (before.get(id) !== sig(w)) changed = true;
     return changed;
   }
 
-  /** Automaten-Zone: auf dem Boden davor – oder mitten in einem Hüpfer, der dort abgesprungen ist */
-  private zoneOf(w: Walker, now: number): number {
-    if (!w.online || !w.moved) return -1;
-    const z = lobbyZone(w.x);
-    if (w.ground === 'floor') return z;
-    if (!w.ground && w.takeoffZone >= 0 && z === w.takeoffZone && now - w.airSince < LOBBY.AIR_KEEP_MS) return z;
-    return -1;
+  /** Leiter, an der man jetzt zupacken kann (Stick hoch: davor/darunter in der Luft oder unten; Stick runter: oben drauf) */
+  private ladderFor(w: Walker, up: boolean, t: number): LobbyLadder | null {
+    if (t < w.regrabUntil) return null;
+    for (const L of LOBBY_LADDERS) {
+      if (Math.abs(w.x - L.x) > LOBBY.LADDER_DX) continue;
+      if (up && layersMeet(w.z, L.z) && w.y > L.top + 0.5 && w.y <= L.bottom + 0.5) return L;
+      // Oben stehen und hinunter: geht immer (das Teil oben ist der Ausstieg der Leiter)
+      if (!up && w.ground && Math.abs(w.y - L.top) < 0.6) return L;
+    }
+    return null;
+  }
+
+  /** Teil (oder Boden), auf dem man an dieser Stelle in dieser Höhe stehen kann (Ausstieg einer Leiter) */
+  private standAt(x: number, y: number): Ground | null {
+    let best: LobbyPlat | null = null;
+    for (const p of LOBBY_PLATS) if (Math.abs(p.y - y) < 0.6 && footOver(x, p.x0, p.x1) && (!best || Math.abs(x - (p.x0 + p.x1) / 2) < Math.abs(x - (best.x0 + best.x1) / 2))) best = p;
+    if (best) return best.id;
+    return Math.abs(y - LOBBY.FLOOR_Y) < 0.6 ? 'floor' : null;
+  }
+
+  /** Klettern: hoch/runter mit dem Stick, oben/unten aussteigen, SPRUNG = abspringen, Stick zur Seite = loslassen */
+  private climbStep(w: Walker, L: LobbyLadder, t: number, dt: number) {
+    const ok = w.online && t >= w.stunUntil;
+    w.vx = w.kx = 0;
+    w.x += clamp(L.x - w.x, -LOBBY.CLIMB_SNAP * dt, LOBBY.CLIMB_SNAP * dt);
+    if (ok && w.queued && w.queuedBtn) {
+      // Abspringen: zur Seite des Sticks (sonst in Blickrichtung ein Stück)
+      w.climb = null;
+      w.regrabUntil = t + LOBBY.REGRAB_MS;
+      w.vy = -LOBBY.LADDER_JUMP_V;
+      w.vx = (Math.abs(w.sx) > 0.2 ? Math.sign(w.sx) : 0) * LOBBY.RUN;
+      if (w.vx) w.face = w.vx > 0 ? 1 : -1;
+      w.jumping = true;
+      w.jumpAt = t;
+      w.cutDone = false;
+      w.queued = 0;
+      w.jumps++;
+      return;
+    }
+    if (w.queued && !w.queuedBtn) w.queued = 0;
+    if (ok && Math.abs(w.sx) > 0.7 && Math.abs(w.sy) < 0.35) {
+      // Loslassen und zur Seite fallen
+      w.climb = null;
+      w.regrabUntil = t + LOBBY.REGRAB_MS;
+      w.vx = Math.sign(w.sx) * LOBBY.RUN * 0.5;
+      w.face = w.sx > 0 ? 1 : -1;
+      w.vy = 0;
+      return;
+    }
+    const dir = ok ? (w.sy < -0.35 ? -1 : w.sy > 0.35 ? 1 : 0) : 0;
+    w.vy = dir * LOBBY.CLIMB_V;
+    w.y += w.vy * dt;
+    if (w.y <= L.top) {
+      w.y = L.top;
+      const g = this.standAt(w.x, L.top);
+      if (g) {
+        w.climb = null;
+        w.vy = 0;
+        this.setGround(w, g, t);
+      }
+    } else if (w.y >= L.bottom) {
+      w.y = L.bottom;
+      const g = this.standAt(w.x, L.bottom);
+      w.climb = null;
+      w.vy = 0;
+      if (g) this.setGround(w, g, t);
+    }
   }
 
   /** Ein fester Physik-Schritt für alle Figuren. true = jemand hat das Ziel erreicht */
   private physics(list: [string, Walker][], t: number): boolean {
     const dt = LOBBY.STEP_MS / 1000;
-    const liftPrev = lobbyLiftY(t - LOBBY.STEP_MS);
-    const liftNow = lobbyLiftY(t);
+    const raftPrev = lobbyRaftX(t - LOBBY.STEP_MS);
+    const raftNow = lobbyRaftX(t);
     let goal = false;
     // Kopf-Oberkanten vor der Bewegung (auf Köpfen landen)
-    const heads = list.filter(([, o]) => o.online).map(([id, o]) => ({ id, x: o.x, top: o.y - LOBBY.FIG_H }));
+    const heads = list.filter(([, o]) => o.online && !o.climb).map(([id, o]) => ({ id, x: o.x, top: o.y - LOBBY.FIG_H, z: o.z }));
 
     for (const [id, w] of list) {
       // Eingaben ohne Nachschub vergessen (Handy weggelegt, WLAN weg)
@@ -504,21 +603,34 @@ export class LobbyHall {
       }
       if (w.btn && t - w.btnAt > LOBBY.JUMP_STALE_MS) w.btn = false;
       if (w.queued && t - w.queued > LOBBY.BUFFER_MS) w.queued = 0;
+      const ok = w.online && t >= w.stunUntil;
 
-      // Aufzug: mitfahren bzw. von unten aufgesammelt werden
-      if (w.ground === 'lift') {
-        if (footOver(w.x, LOBBY_LIFT.x0, LOBBY_LIFT.x1)) w.y = liftNow;
-      } else if (w.vy >= 0 && liftNow < liftPrev && footOver(w.x, LOBBY_LIFT.x0, LOBBY_LIFT.x1) && w.y <= liftPrev + EPS && w.y >= liftNow - EPS) {
-        w.y = liftNow;
-        w.vy = 0;
-        this.setGround(w, 'lift', t);
+      // Floß: Mitfahrer fahren mit
+      if (w.ground === 'floss') w.x += raftNow - raftPrev;
+
+      // Leiter: zupacken (Stick hoch davor, Stick runter oben drauf) bzw. klettern
+      if (!w.climb && ok && w.moved && (w.stickUp || w.stickDown)) {
+        const L = this.ladderFor(w, w.stickUp, t);
+        if (L) {
+          w.climb = L;
+          w.z = L.z === LAYER.Both ? w.z : L.z;
+          if (w.ground) this.setGround(w, null, t);
+          if (w.stickDown) w.y = L.top + 0.5;
+          w.vy = 0;
+          w.jumping = false;
+          if (!w.queuedBtn) w.queued = 0;
+        }
+      }
+      if (w.climb) {
+        this.climbStep(w, w.climb, t, dt);
+        if (w.climb) continue;
       }
 
-      // Laufen: Stick bzw. (Startreihe) zurück an den eigenen Platz
+      // Laufen: Stick bzw. (Startreihe) zurück an den eigenen Platz; beim Taumeln nichts
       let target = 0;
-      if (w.online && w.moved) {
+      if (ok && w.moved) {
         if (Math.abs(w.sx) > 0.2) target = Math.sign(w.sx) * LOBBY.RUN * Math.min(1, Math.abs(w.sx) * 1.25);
-      } else if (w.online && w.ground === 'floor') {
+      } else if (ok && w.ground === 'floor') {
         const dx = w.home.x - w.x;
         if (Math.abs(dx) > 0.6) target = Math.sign(dx) * Math.min(LOBBY.RUN * LOBBY.STROLL, Math.abs(dx) / dt);
       }
@@ -527,10 +639,11 @@ export class LobbyHall {
       else if (w.vx > target) w.vx = Math.max(target, w.vx - acc * dt);
       if (Math.abs(target) > 1) w.face = target > 0 ? 1 : -1;
 
-      // Springen (Puffer + Coyote-Zeit); früh losgelassen → einmal bremsen
-      const held = w.online && (w.btn || w.stickUp);
-      if (w.queued && w.online && (w.ground || t < w.coyoteUntil)) {
-        w.vy = -LOBBY.JUMP_V;
+      // Springen (Puffer + Coyote-Zeit; auf dem Schleim schleudert es); früh losgelassen → einmal bremsen
+      const held = ok && (w.btn || w.stickUp);
+      if (w.queued && ok && (w.ground || t < w.coyoteUntil)) {
+        const slime = !!w.ground && PLAT.get(w.ground)?.mat === 'schleim';
+        w.vy = -(slime ? LOBBY.SLIME_JUMP_V : LOBBY.JUMP_V);
         this.setGround(w, null, t);
         w.jumping = true;
         w.jumpAt = t;
@@ -545,35 +658,41 @@ export class LobbyHall {
       }
       if (w.vy >= 0) w.jumping = false;
 
-      // Stick runter auf einer dünnen Plattform: durchfallen
-      if (w.online && w.stickDown && w.ground && w.ground !== 'floor' && !PLAT.get(w.ground as LobbyPlat['id'])?.solid) {
+      // Stick runter auf einem Brett: durchfallen
+      if (ok && w.stickDown && w.ground && w.ground !== 'floor' && (w.ground === 'floss' || PLAT.get(w.ground)?.thin)) {
         w.dropId = w.ground;
         w.dropUntil = t + LOBBY.DROP_MS;
         this.setGround(w, null, t);
         w.vy = Math.max(w.vy, 20);
       }
 
-      // Waagerecht: Wände und feste Teile
+      // Waagerecht: Wände und feste Teile der eigenen Ebene
       const prevX = w.x;
       w.x = clamp(w.x + (w.vx + w.kx) * dt, LOBBY.X_MIN, LOBBY.X_MAX);
       w.kx = Math.abs(w.kx) < 2 ? 0 : w.kx * Math.exp(-LOBBY.KICK_DECAY * dt);
       if (w.x === LOBBY.X_MIN || w.x === LOBBY.X_MAX) w.vx = w.kx = 0;
       for (const s of SOLIDS) {
-        if (!inSolid(w.x, w.y, s)) continue;
+        if (!layersMeet(w.z, s.z) || !inSolid(w.x, w.y, s)) continue;
         w.x = prevX <= (s.x0 + s.x1) / 2 ? s.x0 - LOBBY.HALF_W - EPS : s.x1 + LOBBY.HALF_W + EPS;
         w.vx = w.kx = 0;
       }
 
-      // Noch auf der Fläche? (Kante → fallen, kurz noch springen)
+      // Noch auf der Fläche? Halbstufe voraus → hinauf; Kante → fallen (kurz noch springen)
       if (w.ground) {
-        const sy = this.surfaceY(w.ground, w.x, t);
-        if (sy === null) {
-          this.setGround(w, null, t);
-          w.coyoteUntil = t + LOBBY.COYOTE_MS;
-        } else w.y = sy;
+        const up = w.moved && w.vx !== 0 ? this.stepUp(w, prevX) : null;
+        if (up) {
+          w.y = PLAT.get(up)!.y;
+          this.setGround(w, up, t);
+        } else {
+          const sy = this.surfaceY(w.ground, w.x, t);
+          if (sy === null) {
+            this.setGround(w, null, t);
+            w.coyoteUntil = t + LOBBY.COYOTE_MS;
+          } else w.y = sy;
+        }
       }
 
-      // Senkrecht: Schwerkraft, Kopf anstoßen, landen (zuerst erreichte Fläche), auf Köpfen federn
+      // Senkrecht: Schwerkraft, Kopf anstoßen, landen (zuerst erreichte Fläche der eigenen Ebene), auf Köpfen federn
       if (!w.ground) {
         w.vy = Math.min(LOBBY.MAX_FALL, w.vy + LOBBY.GRAVITY * dt);
         const prevY = w.y;
@@ -587,7 +706,7 @@ export class LobbyHall {
           }
           for (const s of SOLIDS) {
             const bottom = s.y + s.h;
-            if (w.x + LOBBY.HALF_W > s.x0 && w.x - LOBBY.HALF_W < s.x1 && prevY - LOBBY.FIG_H >= bottom - EPS && w.y - LOBBY.FIG_H < bottom) {
+            if (layersMeet(w.z, s.z) && w.x + LOBBY.HALF_W > s.x0 && w.x - LOBBY.HALF_W < s.x1 && prevY - LOBBY.FIG_H >= bottom - EPS && w.y - LOBBY.FIG_H < bottom) {
               w.y = bottom + LOBBY.FIG_H;
               w.vy = 0;
               w.jumping = false;
@@ -600,23 +719,31 @@ export class LobbyHall {
             if (prevY <= top + (head ? EPS : LOBBY.LAND_TOL) && w.y >= top && (!best || top < best.y)) best = { y: top, g, head };
           };
           cand(LOBBY.FLOOR_Y, 'floor');
-          for (const p of LOBBY_PLATS) if (p.id !== dropping && footOver(w.x, p.x0, p.x1)) cand(p.y, p.id);
-          if (dropping !== 'lift' && footOver(w.x, LOBBY_LIFT.x0, LOBBY_LIFT.x1) && prevY <= Math.max(liftPrev, liftNow) + EPS && w.y >= liftNow) {
-            if (!best || liftNow < (best as { y: number }).y) best = { y: liftNow, g: 'lift' };
-          }
-          if (w.online) for (const h of heads) if (h.id !== id && Math.abs(h.x - w.x) < LOBBY.HEAD_DX) cand(h.top, null, h.id);
+          for (const p of LOBBY_PLATS) if (p.id !== dropping && layersMeet(w.z, p.z) && footOver(w.x, p.x0, p.x1)) cand(p.y, p.id);
+          if (dropping !== 'floss' && layersMeet(w.z, LOBBY_RAFT.z) && footOver(w.x, raftNow, raftNow + LOBBY_RAFT.w)) cand(LOBBY_RAFT.y, 'floss');
+          if (w.online) for (const h of heads) if (h.id !== id && layersMeet(w.z, h.z) && Math.abs(h.x - w.x) < LOBBY.HEAD_DX) cand(h.top, null, h.id);
           const hit = best as { y: number; g: Ground | null; head?: string } | null;
           if (hit?.head) {
             // Kopf-Hopser: hoch federn (mit gehaltenem Sprung höher), zählt wie ein Sprung – und ein Stück zur Seite
             const below = heads.find((h) => h.id === hit.head)!;
             let dir = Math.abs(w.x - below.x) > 0.5 ? Math.sign(w.x - below.x) : id < hit.head ? -1 : 1;
-            // Auf dieser Seite Wand oder Schild im Weg (auf Höhe des Hopsers)? Dann zur anderen Seite
+            // Auf dieser Seite Wand oder festes Teil im Weg (auf Höhe des Hopsers)? Dann zur anderen Seite
             const ax = w.x + dir * 14;
             const ay = hit.y - 25;
-            if (ax < LOBBY.X_MIN || ax > LOBBY.X_MAX || SOLIDS.some((s) => inSolid(ax, ay, s))) dir = -dir;
+            if (ax < LOBBY.X_MIN || ax > LOBBY.X_MAX || SOLIDS.some((s) => layersMeet(w.z, s.z) && inSolid(ax, ay, s))) dir = -dir;
             w.y = hit.y;
             w.kx = dir * LOBBY.KICK_V;
             w.vy = -(held ? LOBBY.BOUNCE_HOLD_V : LOBBY.BOUNCE_V);
+            w.jumping = held;
+            w.jumpAt = t;
+            w.cutDone = !held;
+            w.jumps++;
+          } else if (hit && hit.g && PLAT.get(hit.g)?.mat === 'schleim' && w.vy >= LOBBY.SLIME_MIN_VY) {
+            // Schleim: schneller Fall federt zurück (jedes Mal etwas weniger; gehalten so hoch wie ein Schleim-Sprung)
+            w.y = hit.y;
+            w.z = layerOf(hit.g);
+            w.vy = -(held ? LOBBY.SLIME_JUMP_V : Math.min(LOBBY.SLIME_BOUNCE_V, w.vy * 0.8));
+            w.kx = 0;
             w.jumping = held;
             w.jumpAt = t;
             w.cutDone = !held;
@@ -631,40 +758,49 @@ export class LobbyHall {
         }
       }
 
-      // Ziel: Pokal berührt (nur mit laufender Runde, also seit dem Absprung am Boden)
+      // Ziel: Pokal von oben berührt (nur mit laufender Runde, also seit dem Absprung am Boden; nicht von vorn – die
+      // Spitze liegt hinten auf dem Turm, wer vorn hochspringt, springt vor dem Turm vorbei)
       const G = LOBBY_GOAL;
-      if (w.runStart !== null && w.online && Math.abs(w.x - G.x) < G.w / 2 + LOBBY.HALF_W && w.y > G.y - G.h && w.y - LOBBY.FIG_H < G.y) {
+      if (w.runStart !== null && w.online && w.z !== LAYER.Front && Math.abs(w.x - G.x) < G.w / 2 + LOBBY.HALF_W && w.y <= G.y + 0.5 && w.y > G.y - G.h) {
         this.finish(id, w, t);
         goal = true;
       }
     }
 
-    // Sanft auseinander: verbundene Figuren, die auf derselben Fläche stehen. Wer gerade läuft, geht einfach vorbei
-    // (in der Seitenansicht gibt es kein Ausweichen nach hinten) – und wer vor einem Automaten steht, bleibt davor.
+    // Sanft auseinander: verbundene Figuren, die auf derselben Fläche stehen. Wer gerade läuft (auch zurück an den
+    // Platz in der Startreihe), geht einfach vorbei.
     const maxPush = LOBBY.PUSH_V * dt;
-    const walking = (w: Walker) => w.moved && Math.abs(w.sx) > 0.2;
-    const bodies = list.filter(([, w]) => w.online && w.ground && !walking(w));
+    const walking = (w: Walker) => (w.moved && Math.abs(w.sx) > 0.2) || Math.abs(w.vx) > 5;
+    const bodies = list.filter(([, w]) => w.online && w.ground && !walking(w) && t >= w.stunUntil);
     for (let i = 0; i < bodies.length; i++) {
       for (let j = i + 1; j < bodies.length; j++) {
         const [ida, a] = bodies[i];
         const [idb, b] = bodies[j];
-        if (a.ground !== b.ground) continue;
+        // (Startreihe und Gelaufene schieben sich nicht: wer auf einem fremden Startplatz steht, bleibt dort)
+        if (a.ground !== b.ground || a.moved !== b.moved) continue;
         const dx = b.x - a.x;
         if (Math.abs(dx) >= LOBBY.PUSH_DX) continue;
         const dir = Math.abs(dx) > 0.01 ? Math.sign(dx) : ida < idb ? 1 : -1;
         const push = Math.min(maxPush, (LOBBY.PUSH_DX - Math.abs(dx)) / 2);
         a.x = clamp(a.x - dir * push, LOBBY.X_MIN, LOBBY.X_MAX);
         b.x = clamp(b.x + dir * push, LOBBY.X_MIN, LOBBY.X_MAX);
-        for (const w of [a, b]) {
-          for (const s of SOLIDS) if (inSolid(w.x, w.y, s)) w.x = w.x < (s.x0 + s.x1) / 2 ? s.x0 - LOBBY.HALF_W - EPS : s.x1 + LOBBY.HALF_W + EPS;
-          if (w.ground === 'floor' && w.zone >= 0) {
-            const cx = LOBBY_CABINET_X[w.zone];
-            w.x = clamp(w.x, cx - LOBBY.ZONE_DX + 0.5, cx + LOBBY.ZONE_DX - 0.5);
-          }
-        }
+        for (const w of [a, b]) for (const s of SOLIDS) if (layersMeet(w.z, s.z) && inSolid(w.x, w.y, s)) w.x = w.x < (s.x0 + s.x1) / 2 ? s.x0 - LOBBY.HALF_W - EPS : s.x1 + LOBBY.HALF_W + EPS;
       }
     }
     return goal;
+  }
+
+  /**
+   * Halbstufe voraus: ein Teil der eigenen Ebene, das in Laufrichtung gerade unter die Füße kommt und höchstens
+   * `STEP_UP` höher liegt → man läuft hinauf (Bretter-Treppe). Nicht, wenn man schon darunter stand.
+   */
+  private stepUp(w: Walker, prevX: number): Ground | null {
+    for (const p of LOBBY_PLATS) {
+      const rise = w.y - p.y;
+      if (rise <= 0.5 || rise > LOBBY.STEP_UP || !layersMeet(w.z, p.z) || p.solid) continue;
+      if (footOver(w.x, p.x0, p.x1) && !footOver(prevX, p.x0, p.x1)) return p.id;
+    }
+    return null;
   }
 
   /** Pokal erreicht: Zeit, ggf. Rekord des Abends, Jubel-Pose; die Runde ist damit vorbei (neue erst nach dem Boden) */
@@ -679,59 +815,13 @@ export class LobbyHall {
     this.goal = { n: (this.goal?.n ?? 0) + 1, id, name: w.name, ms, rec, t };
   }
 
-  // ---------------------------------------------------------------- Stimmen
-
-  /**
-   * Stimmen aus dem Laufen übernehmen (`votes` = Abstimmung des Raums, null = „Alle dürfen wählen“ aus):
-   * angekommen → Stimme für den Automaten (wenn passend), weggegangen/offline → eigene Stimme zurück.
-   * Läuft jeden Takt; true = Stimmen geändert.
-   */
-  applyVotes(votes: Map<string, MiniKind> | null, fits: (k: MiniKind) => boolean): boolean {
-    let changed = false;
-    for (const [id, w] of this.walkers) {
-      const want = w.online && w.at >= 0 ? this.cabs[w.at] : null;
-      if (want === w.seen) continue;
-      if (w.voted && votes?.get(id) === w.voted) {
-        votes.delete(id);
-        changed = true;
-      }
-      w.voted = null;
-      w.seen = want;
-      if (!want) continue;
-      if (votes && fits(want)) {
-        if (votes.get(id) !== want) {
-          votes.set(id, want);
-          changed = true;
-        }
-        w.voted = want;
-      } else w.seen = undefined; // Abstimmung aus / passt (noch) nicht → nächsten Takt erneut versuchen
-    }
-    return changed;
-  }
-
-  /** Stimme aus der Liste: hat Vorrang – der Automat, vor dem man gerade steht, überschreibt sie nicht */
-  noteListVote(id: string) {
-    const w = this.walkers.get(id);
-    if (!w) return;
-    w.seen = w.online && w.at >= 0 ? this.cabs[w.at] : null;
-    w.voted = null;
-  }
-
-  /** Abstimmung aus bzw. geleert: Buchhaltung vergessen – wer noch vor einem Automaten steht, stimmt beim nächsten Öffnen neu */
-  forgetVotes() {
-    for (const w of this.walkers.values()) {
-      w.seen = undefined;
-      w.voted = null;
-    }
-  }
-
   // ---------------------------------------------------------------- Snapshot
 
   snapshot(walk: boolean): LobbyHallState {
     let figs: Record<string, LobbyFig> | null = null;
     if (walk) {
       figs = {};
-      for (const [id, w] of this.walkers) figs[id] = [r1(w.x), r1(w.y), w.face, w.at, w.jumps, this.poseOf(w)];
+      for (const [id, w] of this.walkers) figs[id] = [r1(w.x), r1(w.y), w.face, w.z, w.jumps, this.poseOf(w), w.punches, w.hits];
     }
     return {
       cabs: [...this.cabs],
