@@ -879,6 +879,37 @@ export function kopfMarker(): Pix {
   return p;
 }
 
+/** K.O.: Stern, der über dem Kopf kreist */
+export function kopfStar(): Pix {
+  const p = new Pix(9, 9);
+  p.map(1, 1, [
+    '...y...',
+    '..yYy..',
+    'yyyYyyy',
+    '.yYYYy.',
+    '..yyy..',
+    '.yy.yy.',
+    '.y...y.',
+  ], { y: '#ffd25e', Y: '#fff4b0' });
+  p.outline(C.outline);
+  return p;
+}
+
+/** Vorstufe (der nächste Tritt sitzt): Schweißtropfen an der Stirn */
+export function kopfSweat(): Pix {
+  const p = new Pix(6, 8);
+  p.map(1, 1, [
+    '.b..',
+    '.b..',
+    'bwb.',
+    'bbb.',
+    'bbb.',
+    '.b..',
+  ], { b: '#7cc8ff', w: '#e8f6ff' });
+  p.outline('#1d4f7a');
+  return p;
+}
+
 // ================================================================= Bewegliche Teile (Szene)
 
 /** Hochbahn: zwei Wagen, silbern mit orangem Streifen, erleuchtete Fenster. Fährt nach rechts (Szene spiegelt). */

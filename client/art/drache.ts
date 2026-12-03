@@ -431,6 +431,105 @@ export function drDrum(): Pix {
   return p;
 }
 
+/** Außenradius der großen Takt-Trommel von oben (Textur `DR_TAKT_SIZE` × `DR_TAKT_SIZE`) – hier trifft der Ring */
+export const DR_TAKT_R = 22;
+export const DR_TAKT_SIZE = 2 * DR_TAKT_R + 2;
+
+/**
+ * Große Takt-Trommel von oben (TV, oben mittig – wie die Trommel am Handy): roter Lackrand mit Goldnieten,
+ * Fell mit Mittelring. `lit` = Fell im Schlag (hell, Mittelring golden) – die Szene blendet es über die normale.
+ */
+export function drDrumTop(lit: boolean): Pix {
+  const S = DR_TAKT_SIZE;
+  const c = S / 2;
+  const R = DR_TAKT_R;
+  const p = new Pix(S, S);
+  p.disc(c, c, R, '#7a1e1a');
+  p.disc(c, c, R - 1.5, lit ? '#e8453c' : '#b8322a');
+  // Glanz oben links auf dem Lackrand
+  for (let a = 200; a <= 290; a += 4) {
+    const r = (a * Math.PI) / 180;
+    p.px(c + Math.cos(r) * (R - 1.2), c + Math.sin(r) * (R - 1.2), lit ? '#ff8a6a' : '#d8584a');
+  }
+  const skinR = R - 5.5;
+  p.disc(c, c, skinR + 1, '#5a1612');
+  p.disc(c, c, skinR, lit ? '#fffbea' : '#ecd9a8');
+  // Schatten unten rechts im Fell, Glanz oben links
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const dx = x + 0.5 - c;
+      const dy = y + 0.5 - c;
+      const d = Math.hypot(dx, dy);
+      if (d > skinR || d < skinR - 2.5) continue;
+      if (dx + dy > 6) p.px(x, y, lit ? '#ffe9a8' : '#d9c08a');
+      else if (dx + dy < -9) p.px(x, y, lit ? '#ffffff' : '#fbf0d0');
+    }
+  }
+  // Mittelring (Ziel-Mitte)
+  for (let k = 0; k < 40; k++) {
+    const r = (k / 40) * Math.PI * 2;
+    p.px(c + Math.cos(r) * 6.5, c + Math.sin(r) * 6.5, lit ? C.gold : '#d9c08a');
+  }
+  p.disc(c, c, 2, lit ? '#e8453c' : '#c8302a');
+  // Nieten
+  for (let k = 0; k < 14; k++) {
+    const r = (k / 14) * Math.PI * 2 + 0.1;
+    const x = Math.round(c + Math.cos(r) * (R - 3.2) - 1);
+    const y = Math.round(c + Math.sin(r) * (R - 3.2) - 1);
+    p.rect(x, y, 2, 2, C.gold).px(x, y, '#fff1b0');
+  }
+  p.outline(OUT);
+  return p;
+}
+
+/** Erhobene Hand (RUHE – nicht paddeln) für das Trommelfell, 16 × 18 */
+export function drHand(): Pix {
+  const p = new Pix(16, 18);
+  const skin = '#fff4d6';
+  const sh = '#e3cfa2';
+  // Finger (Mittelfinger am längsten), Lücken werden zur Kontur
+  p.rect(4, 2, 2, 7, skin);
+  p.rect(7, 1, 2, 8, skin);
+  p.rect(10, 2, 2, 7, skin);
+  p.rect(13, 4, 2, 6, skin);
+  // Daumen
+  p.rect(1, 7, 2, 4, skin);
+  p.rect(2, 10, 2, 3, skin);
+  // Handfläche + Gelenk
+  p.rect(4, 9, 11, 6, skin);
+  p.rect(3, 11, 1, 3, skin);
+  p.vline(14, 9, 6, sh);
+  p.hline(5, 14, 9, sh);
+  p.rect(6, 15, 7, 2, '#7fd4ff');
+  p.outline(OUT);
+  return p;
+}
+
+/** Kleine Symbole für das Kommando unter der Takt-Trommel: Blitz (SPURT), Zielflagge (ENDSPURT), Hand (RUHE) */
+export function drCmdIcon(k: 'spurt' | 'end' | 'ruhe'): Pix {
+  if (k === 'spurt') {
+    const p = new Pix(8, 11);
+    p.map(1, 0, ['..###', '.###.', '.##..', '#####', '..##.', '.##..', '.#...', '#....'], { '#': '#fff1b0' });
+    p.px(3, 3, C.gold).px(3, 4, C.gold).px(4, 4, C.gold).px(3, 5, C.gold);
+    p.outline(OUT);
+    return p;
+  }
+  if (k === 'end') {
+    const p = new Pix(10, 11);
+    p.vline(1, 1, 9, '#d7d0b4');
+    for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) p.rect(2 + x * 2, 1 + y * 2, 2, 2, (x + y) % 2 ? '#1c1226' : '#fdf7ea');
+    p.outline(OUT);
+    return p;
+  }
+  const p = new Pix(9, 10);
+  const skin = '#fff4d6';
+  p.rect(2, 1, 1, 4, skin).rect(4, 0, 1, 5, skin).rect(6, 1, 1, 4, skin);
+  p.rect(0, 4, 1, 2, skin);
+  p.rect(1, 4, 7, 4, skin);
+  p.outline(OUT);
+  return p;
+}
+
 /**
  * Trommler (sitzt am Bug, blickt zu den Paddlern = nach links), 16 × 22.
  * `pose` 0 = Schlag (Stöcke unten auf dem Fell), 1 = ausholen (Stöcke oben), 2 = RUHE (Hände hoch, Handflächen)

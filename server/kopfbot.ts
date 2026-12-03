@@ -5,6 +5,8 @@
  * Fuß liegt (Fußball) bzw. in Wurfweite ist (Korb – aus der eigenen Hälfte nur manchmal, sonst erst näher ran).
  * Liegt der Ball hinter ihm, läuft er zurück und hüpft drüber. Mit Mitspielern geht nur der Nächste zum Ball,
  * einer bleibt hinten vor dem eigenen Tor bzw. Korb. Eingaben als Zustand (`pad`), Knöpfe nur kurz gedrückt.
+ * Kopfball-Duell: Steht ein Gegner vor dem Fuß und der Ball ist nicht in Schussweite, tritt er ab und zu zu (eher im
+ * Zweikampf nah am Ball) – Ballspiel geht vor. Im K.O. lässt er alles los.
  * In der Aufwärmrunde steht er still (der Bot-Client ruft das nur in Phase `mini` auf).
  */
 import type { GameState, Team } from '../shared/types';
@@ -26,6 +28,10 @@ interface Mem {
   slop: number;
   /** wie gern aus der Ferne geworfen wird (Korb) */
   greed: number;
+  /** wie gern ein Gegner vor dem Fuß getreten wird (Fußball, je Entscheidung) */
+  mean: number;
+  /** nächster absichtlicher Tritt frühestens */
+  trittAt: number;
   field: KbField | null;
   key: string;
 }
@@ -33,10 +39,12 @@ interface Mem {
 const mems = new WeakMap<KopfBotHost, Mem>();
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+/** Pause nach einem absichtlichen Tritt (ms) – kurz genug, dass ein K.O. (3 in 6 s) im Zweikampf möglich ist */
+const TRITT_PAUSE: [number, number] = [1200, 3200];
 
 export function kopfBot(bot: KopfBotHost, st: KbState) {
   let mem = mems.get(bot);
-  if (!mem) mems.set(bot, (mem = { nextAt: 0, x: 0, jump: false, kick: false, slop: rand(-3, 3), greed: rand(0.05, 0.3), field: null, key: '' }));
+  if (!mem) mems.set(bot, (mem = { nextAt: 0, x: 0, jump: false, kick: false, slop: rand(-3, 3), greed: rand(0.05, 0.3), mean: rand(0.04, 0.09), trittAt: 0, field: null, key: '' }));
   const me = st.players[bot.id];
   const send = (x: number, jump: boolean, kick: boolean) => {
     const xr = Math.round(x * 100) / 100;
@@ -46,7 +54,7 @@ export function kopfBot(bot: KopfBotHost, st: KbState) {
     mem!.kick = kick;
     bot.send('pad', { x: xr, y: 0, jump, kick });
   };
-  if (!me || me.out || st.sub === 'over') {
+  if (!me || me.out || me.ko || st.sub === 'over') {
     send(0, false, false);
     return;
   }
@@ -130,6 +138,24 @@ export function kopfBot(bot: KopfBotHost, st: KbState) {
       // Nah am Korb immer werfen, von weit weg nur manchmal (sonst erst hinlaufen)
       if (reach && (dist < f.w * 0.35 || Math.random() < mem.greed)) kick = true;
       if (reach && !kick) target = me.x + d * 40;
+    }
+    // Treten: Gegner vor dem Fuß (wie der Server prüft), Ball nicht in Schussweite – im Zweikampf am Ball öfter,
+    // danach eine Weile nicht (sonst treten volle Teams nur noch)
+    if (st.mode === 'fuss' && !kick && now >= mem.trittAt) {
+      for (const q of Object.values(st.players)) {
+        if (q.t === team || q.out || q.off || q.ko || q.inv) continue;
+        const qf = (q.x - me.x) * d;
+        const qu = me.y - q.y;
+        if (qf < KB.TRITT_FWD[0] + 2 || qf > KB.TRITT_FWD[1] - 4 || qu < KB.TRITT_UP[0] + 4 || qu > KB.TRITT_UP[1] - 4) continue;
+        const duel = Math.abs(q.x - b.x) < 60;
+        // Der nächste Tritt sitzt (K.O.): lieber zutreten; volle Teams treten seltener (im Gewühl trifft man eh oft)
+        const k = q.kc === KB.KO_HITS - 1 ? 2 : 1;
+        if (Math.random() < (mem.mean * k * (duel ? 1 : 0.3)) / mates.length) {
+          kick = true;
+          mem.trittAt = now + rand(TRITT_PAUSE[0], TRITT_PAUSE[1]) * mates.length;
+        }
+        break;
+      }
     }
   }
 
