@@ -76,7 +76,7 @@ import { entschaerferBot } from './entschaerferbot';
 import { blitzBot } from './blitzbot';
 import { kartoffelBot } from './kartoffelbot';
 import { type BotSkill, asBotSkill } from '../shared/players';
-import { LOBBY, LOBBY_CABINET_X } from '../shared/lobby';
+import { LOBBY_CABINET_X, LOBBY_ROUTES, type LobbyDriver, POSE, lobbyDrive, lobbyDriver, lobbySurfaceAt } from '../shared/lobby';
 import { deltaMemo, restoreLive, syncThrottle } from '../shared/netdelta';
 
 export interface BotOptions {
@@ -206,8 +206,28 @@ export class Bot {
   private quipDone = new Set<string>();
   /** Geisterjagd: Gedächtnis gegen Festhängen an Möbeln */
   private gj = { px: 0, py: 0, checkAt: 0, jitterUntil: 0, jx: 0, jy: 0 };
-  /** Lobby-Halle: wohin der Bot gerade schlendert, wann er wieder losgeht, was er zuletzt am Stick gesendet hat */
-  private lw = { next: 0, target: null as { x: number; y: number } | null, until: 0, sent: '0,0', sentAt: 0 };
+  /**
+   * Lobby-Halle (Jump'n'Run): was der Bot gerade tut (schlendern, herumhüpfen, Parkour, wieder runter), bis wann,
+   * Eingabeplan für den Parkour, was er zuletzt am Stick/Sprung gesendet hat, schneller Takt während Sprüngen
+   */
+  private lw = {
+    mode: 'idle' as 'idle' | 'walk' | 'hop' | 'park' | 'down',
+    next: 0,
+    target: 0,
+    until: 0,
+    hops: 0,
+    hopAt: 0,
+    hopHold: 0,
+    /** Erst ab dann wieder runter (oben kurz jubeln) */
+    downAt: 0,
+    drive: null as LobbyDriver | null,
+    sent: '0,0',
+    sentAt: 0,
+    jump: false,
+    fast: null as ReturnType<typeof setInterval> | null,
+    stateT: 0,
+    stateAt: 0,
+  };
 
   constructor(
     public name: string,
@@ -594,6 +614,7 @@ export class Bot {
 
   stop() {
     clearInterval(this.timer);
+    if (this.lw.fast) clearInterval(this.lw.fast);
     this.socket.disconnect();
   }
 
@@ -816,50 +837,124 @@ export class Bot {
   }
 
   /**
-   * Lobby-Halle (Arcade): ab und zu zu einem Automaten schlendern (dort zählt das als Stimme, wenn „Alle dürfen wählen“
-   * an ist) oder ein Stück durch den Gang – mit dem Stick wie ein Mensch, manchmal ein Hüpfer bei der Ankunft.
+   * Lobby-Halle (Arcade, Jump'n'Run): ab und zu zu einem Automaten schlendern (dort zählt das als Stimme, wenn „Alle
+   * dürfen wählen“ an ist), ein Stück über den Boden, ein paar Hüpfer – oder den Parkour zum Pokal versuchen (Stufe für
+   * Stufe, mit dem Aufzug oder mit ganz gehaltenen Sprüngen; die Haltezeit streut, also fällt er auch mal herunter).
+   * Danach wieder runter auf den Boden. Eingaben wie ein Mensch: Stick + SPRUNG halten/loslassen.
    */
   private lobbyStroll(s: GameState) {
-    const me = s.phase === 'lobby' ? s.lobby?.walk?.figs[this.id] : undefined;
+    const L = this.lw;
+    const walk = s.phase === 'lobby' ? s.lobby?.walk : undefined;
+    const me = walk?.figs[this.id];
     const now = Date.now();
-    if (!me) {
-      this.lw.target = null;
-      this.lw.next = 0;
-      this.lw.sent = '0,0';
+    if (!me || !walk) {
+      if (L.jump) this.socket.emit('lobby:jump', false);
+      if (L.fast) clearInterval(L.fast);
+      Object.assign(L, { mode: 'idle', next: 0, drive: null, sent: '0,0', jump: false, fast: null });
       return;
     }
-    if (!this.lw.next) this.lw.next = now + rand(2500, 9000);
-    if (!this.lw.target) {
-      if (now < this.lw.next) return;
-      const cab = LOBBY_CABINET_X[Math.floor(Math.random() * LOBBY_CABINET_X.length)];
-      this.lw.target =
-        Math.random() < 0.7
-          ? { x: cab + rand(-6, 6), y: LOBBY.Y_MIN + rand(0, 3) }
-          : { x: rand(LOBBY.X_MIN + 6, LOBBY.X_MAX - 6), y: rand(LOBBY.ZONE_Y + 3, LOBBY.Y_MAX) };
-      this.lw.until = now + 7000;
+    // Serverzeit grob mitführen (für Aufzug und Haltezeiten zwischen zwei Ständen)
+    if (walk.t !== L.stateT) {
+      L.stateT = walk.t;
+      L.stateAt = now;
     }
-    const dx = this.lw.target.x - me[0];
-    const dy = this.lw.target.y - me[1];
-    let x = 0;
-    let y = 0;
-    if (Math.hypot(dx, dy) < 1.5 || now > this.lw.until) {
-      this.lw.target = null;
-      this.lw.next = now + rand(6000, 18000);
-      if (Math.random() < 0.3) this.socket.emit('lobby:hop');
-    } else {
-      const sx = dx / 25;
-      const sy = dy / 6;
-      const m = Math.max(1, Math.hypot(sx, sy));
-      x = Math.round((sx / m) * 10) / 10;
-      y = Math.round((sy / m) * 10) / 10;
+    const t = walk.t + (now - L.stateAt);
+    const air = me[5] === POSE.Air;
+    const on = air ? null : lobbySurfaceAt(me[0], me[1], t);
+    let sx = 0;
+    let sy = 0;
+    let jump = false;
+    if (!L.next) L.next = now + rand(2500, 9000);
+    if (L.mode === 'idle' && now >= L.next) {
+      const r = Math.random();
+      if (on !== 'floor' && on !== 'lift' && !air) {
+        L.mode = 'down';
+        L.downAt = 0;
+      } else if (r < 0.5) {
+        L.mode = 'walk';
+        L.target = LOBBY_CABINET_X[Math.floor(Math.random() * LOBBY_CABINET_X.length)] + rand(-6, 6);
+      } else if (r < 0.65) {
+        L.mode = 'walk';
+        L.target = rand(170, 430);
+      } else if (r < 0.8) {
+        L.mode = 'hop';
+        L.hops = 2 + Math.floor(Math.random() * 3);
+        L.target = Math.random() < 0.5 ? -1 : 1;
+      } else {
+        // Parkour: Stufe für Stufe, Aufzug oder Abkürzung – Haltezeiten streuen (mal zu kurz → runtergefallen)
+        L.mode = 'park';
+        const pick = Math.random();
+        const route = pick < 0.5 ? LOBBY_ROUTES.standard : pick < 0.8 ? LOBBY_ROUTES.aufzug : LOBBY_ROUTES.kurz;
+        L.drive = lobbyDriver(route.map((st) => (st.hold ? { ...st, hold: Math.round(st.hold * rand(0.65, 1.3)) } : st)));
+      }
+      L.until = now + (L.mode === 'park' ? 30000 : 8000);
     }
-    const key = `${x},${y}`;
+    if (L.mode !== 'idle' && L.mode !== 'down' && now > L.until) {
+      L.mode = 'down';
+      L.downAt = 0;
+    }
+    if (L.mode === 'walk') {
+      const dx = L.target - me[0];
+      if (on !== 'floor' && on !== 'lift' && !air) {
+        L.mode = 'down';
+        L.downAt = 0;
+      } else if (Math.abs(dx) < 1.5) this.lobbyRest(now);
+      else sx = Math.sign(dx) * Math.max(0.3, Math.min(1, Math.abs(dx) / 20));
+    } else if (L.mode === 'hop') {
+      sx = L.target * 0.5;
+      if (!air && now - L.hopAt > 350) {
+        if (L.hops-- <= 0) this.lobbyRest(now);
+        else {
+          L.hopAt = now;
+          L.hopHold = rand(60, 260);
+        }
+      }
+      jump = now - L.hopAt < L.hopHold;
+    } else if (L.mode === 'park' && L.drive) {
+      const c = lobbyDrive(L.drive, { x: me[0], y: me[1], air }, t);
+      sx = c.sx;
+      jump = c.jump;
+      if (L.drive.done) {
+        // Oben: kurz jubeln lassen, dann wieder runter
+        L.mode = 'down';
+        L.until = now + 12000;
+        L.downAt = now + rand(1500, 3500);
+      } else if (L.drive.failed) {
+        L.mode = on === 'floor' ? 'idle' : 'down';
+        L.next = now + rand(2000, 6000);
+        L.downAt = 0;
+      }
+    } else if (L.mode === 'down' && now >= L.downAt) {
+      // Wieder auf den Boden: vom Schild rechts runterlaufen, durch dünne Plattformen fallen, vom Lautsprecher springen
+      if (on === 'floor') this.lobbyRest(now);
+      else if (on === 'sign' || on === 'box' || !on) sx = 1;
+      else sy = 1;
+    }
+    // Während Sprüngen und Parkour schneller nachdenken (Haltezeiten), sonst reicht der normale Takt
+    const busy = L.mode === 'park' || L.mode === 'hop' || L.mode === 'down';
+    if (busy && !L.fast) L.fast = setInterval(() => this.state && this.lobbyStroll(this.state), 40);
+    if (!busy && L.fast) {
+      clearInterval(L.fast);
+      L.fast = null;
+    }
+    if (jump !== L.jump) {
+      L.jump = jump;
+      this.socket.emit('lobby:jump', jump);
+    }
+    const key = `${Math.round(sx * 10) / 10},${sy}`;
     // Wie der Stick am Handy: Änderungen sofort, beim Halten alle 250 ms erneut
-    if (key !== this.lw.sent || ((x || y) && now - this.lw.sentAt > 250)) {
-      this.lw.sent = key;
-      this.lw.sentAt = now;
-      this.socket.emit('lobby:move', { x, y });
+    if (key !== L.sent || ((sx || sy) && now - L.sentAt > 250)) {
+      L.sent = key;
+      L.sentAt = now;
+      this.socket.emit('lobby:move', { x: Math.round(sx * 10) / 10, y: sy });
     }
+  }
+
+  /** Lobby: Pause bis zur nächsten Aktion */
+  private lobbyRest(now: number) {
+    this.lw.mode = 'idle';
+    this.lw.drive = null;
+    this.lw.next = now + rand(5000, 16000);
   }
 
   react(s: GameState) {
@@ -3794,6 +3889,11 @@ interface AfbBotMemory {
   px: number;
   py: number;
   pt: number;
+  /** Letzte Ausrichtung und Drehtempo der Schnauze (rad/s) – zum Vorhalten beim Lenken */
+  pa: number;
+  spin: number;
+  /** Gewählte Drehrichtung, solange das Ziel (fast) hinter dem Auto liegt (Wende im Bogen statt Zucken) */
+  turnDir: number;
   speed: number;
   stuckSince: number;
   reverseUntil: number;
@@ -3810,12 +3910,12 @@ const afbWrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
  * Auto-Fußball-Bot: fährt zu einem Punkt hinter dem Ball (auf der Linie Ball → gegnerisches Tor)
  * und schiebt dann durch. Steht er vor dem Ball, fährt er außen herum. Pro Team verteidigt ein Bot
  * (der dem eigenen Tor am nächsten ist), sobald der Ball in der eigenen Hälfte ist; weitere Bots
- * halten Abstand und warten auf Abpraller. Gelenkt wird wie am Handy absolut: der Stick zeigt
- * (in TV-Richtung) aufs Ziel, der Server dreht das Auto dorthin – auch beim Rückwärtsfahren.
+ * halten Abstand und warten auf Abpraller. Gelenkt wird wie am Handy relativ zum Auto: Einschlag aus der
+ * Abweichung zwischen Schnauze und Ziel, beim Rückwärtsfahren gespiegelt (Kart-Lenkung wie beim echten Auto).
  */
 function afbBot(bot: Bot, st: AfbState) {
   let mem = afbBotMem.get(bot);
-  if (!mem) afbBotMem.set(bot, (mem = { nextAt: 0, px: 0, py: 0, pt: 0, speed: 0, stuckSince: 0, reverseUntil: 0, slop: rand(-0.12, 0.12), idle: true }));
+  if (!mem) afbBotMem.set(bot, (mem = { nextAt: 0, px: 0, py: 0, pt: 0, pa: 0, spin: 0, turnDir: 0, speed: 0, stuckSince: 0, reverseUntil: 0, slop: rand(-0.12, 0.12), idle: true }));
   const me = st.cars[bot.id];
   if (!me) return;
   if (st.sub === 'over') {
@@ -3827,8 +3927,17 @@ function afbBot(bot: Bot, st: AfbState) {
   }
   const now = Date.now();
   if (now < mem.nextAt) return;
-  mem.nextAt = now + rand(80, 130);
-  if (mem.pt) mem.speed = (Math.hypot(me.x - mem.px, me.y - mem.py) / Math.max(1, now - mem.pt)) * 1000;
+  // Lenkt selbst relativ zum Auto – dafür etwas öfter nachsteuern als früher (Server lenkte für den Bot)
+  mem.nextAt = now + rand(50, 80);
+  // Tempo und ob es gerade rückwärts geht (Bewegung gegen die Schnauze) – fürs Spiegeln der Lenkung
+  let backwards = false;
+  if (mem.pt) {
+    mem.speed = (Math.hypot(me.x - mem.px, me.y - mem.py) / Math.max(1, now - mem.pt)) * 1000;
+    backwards = (me.x - mem.px) * Math.cos(me.a) + (me.y - mem.py) * Math.sin(me.a) < -0.3;
+    // Drehtempo der Schnauze (rad/s) – zum Vorhalten, damit die Lenkung nicht übers Ziel hinausschaukelt
+    mem.spin = (afbWrap(me.a - mem.pa) / Math.max(1, now - mem.pt)) * 1000;
+  }
+  mem.pa = me.a;
   mem.px = me.x;
   mem.py = me.y;
   mem.pt = now;
@@ -3905,7 +4014,7 @@ function afbBot(bot: Bot, st: AfbState) {
   const dy = ty - me.y;
   const dist = Math.hypot(dx, dy);
   const diff = afbWrap(Math.atan2(dy, dx) - me.a);
-  // Stick zeigt aufs Ziel (mit etwas eigener Ungenauigkeit); der Server lenkt, auch rückwärts, mit der Schnauze dorthin
+  // Ziel-Richtung (mit etwas eigener Ungenauigkeit) – daraus unten der Einschlag relativ zum Auto
   let aim: number | null = Math.atan2(dy, dx) + mem.slop;
   let gas = true;
   let brake = false;
@@ -3937,9 +4046,22 @@ function afbBot(bot: Bot, st: AfbState) {
     }
   } else mem.stuckSince = 0;
   mem.idle = false;
-  const sx = aim === null ? 0 : Math.round(Math.cos(aim) * 100) / 100;
-  const sy = aim === null ? 0 : Math.round(Math.sin(aim) * 100) / 100;
-  bot.send('steer', { x: sx, y: sy, gas, brake, boost });
+  // Einschlag: Abweichung Schnauze → Ziel, ab 0,4 rad voll; rückwärts dreht das Auto andersherum (echtes Auto)
+  let steer = 0;
+  if (aim !== null) {
+    // Vorhalten: wohin die Schnauze bis zum nächsten Nachsteuern ohnehin weiterdreht
+    const off = afbWrap(aim - me.a - mem.spin * 0.12);
+    if (Math.abs(off) > 2.6) {
+      // Ziel (fast) genau hinten: einmal gewählte Drehrichtung halten (frisch: zur Feldmitte) → Wende im Bogen
+      if (!mem.turnDir) mem.turnDir = Math.cos(me.a) * (AFB_CY - me.y) - Math.sin(me.a) * (AFB_CX - me.x) >= 0 ? 1 : -1;
+      steer = mem.turnDir;
+    } else {
+      mem.turnDir = Math.abs(off) > 0.15 ? Math.sign(off) : 0;
+      steer = Math.max(-1, Math.min(1, off / 0.5));
+    }
+  } else mem.turnDir = 0;
+  if (backwards && brake) steer = -steer;
+  bot.send('steer', { x: Math.round(steer * 100) / 100, y: 0, gas, brake, boost });
 }
 
 // ------------------------------------------------------------------ Kings Cup

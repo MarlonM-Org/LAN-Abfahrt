@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-03T16:56:28.259Z",
+  "updated": "2026-12-03T21:45:46.427Z",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
@@ -52,6 +52,21 @@
     }
   ],
   "done": [
+    {
+      "title": "Lobby-Jump’n’Run: Arcade-Halle in Seitenansicht mit Schwerkraft, SPRUNG (halten = höher), Plattformen, Aufzug und Parkour aufs Neon-Schild zum Pokal, Konfetti + Rekord des Abends; Abstimmen am Boden vor dem Automaten; nach jedem Spiel wieder im Laufen",
+      "pr": 137,
+      "date": "2026-12-03"
+    },
+    {
+      "title": "Auto-Fußball: Lenkung relativ zum Auto wie im Kart (Stick ◀ ▶ aus Fahrersicht statt Richtung auf dem TV)",
+      "pr": 137,
+      "date": "2026-12-03"
+    },
+    {
+      "title": "Minigolf: Sand hält zurück (stärkere Bremse, Schlag aus dem Sand nur 70 % Tempo) und Pfeilfelder schieben wirklich (stärker als die Rollbremse)",
+      "pr": 137,
+      "date": "2026-12-03"
+    },
     {
       "title": "Drachenboot: Takt groß am TV – Trommel oben mittig, Ring trifft genau zum Schlag (wie am Handy), SPURT/RUHE/ENDSPURT sichtbar, Punkte je Paddler",
       "pr": 136,
@@ -855,7 +870,7 @@
     },
     "autoball": {
       "status": "umgesetzt",
-      "notes": "Marlon (29.11.): „Weird, dass der Stick sich bewegt – sollte fix sein und sich nicht entlang der linken Bildschirmhälfte ziehen lassen“ → Stick wandert nicht mehr mit, in allen Spielen (#127) · vorher: Joystick absolut statt Links/Rechts aus Autosicht, Hüpfer weg, große Knöpfe rechts; Kippen-Steuerung entfällt hier (#99) · vorher: Tor-Wiederholung, Tick 30 Hz (#83)"
+      "notes": "„Lenken muss relativ zum Auto sein – rechts lenken von meiner Guckposition im Auto aus, nicht nach rechts auf dem Bildschirm“ (03.12.) → Lenk-Stick nur links/rechts wie im Kart, Pfeil am Auto zeigt den Einschlag, Bremse + kräftig lenken = Drift, Bots lenken selbst relativ · vorher: Marlon (29.11.): „Weird, dass der Stick sich bewegt – sollte fix sein und sich nicht entlang der linken Bildschirmhälfte ziehen lassen“ → Stick wandert nicht mehr mit, in allen Spielen (#127) · vorher: Joystick absolut statt Links/Rechts aus Autosicht, Hüpfer weg, große Knöpfe rechts; Kippen-Steuerung entfällt hier (#99) · vorher: Tor-Wiederholung, Tick 30 Hz (#83)"
     },
     "sumo": {
       "status": "umgesetzt",
@@ -883,7 +898,7 @@
     },
     "golf": {
       "status": "umgesetzt",
-      "notes": "Quer, Ball-Kollision (angestoßen eingelocht zählt), VIP „Nächstes Loch“ (Schläge + 2, mind. Par + 1, max. 7), Sensor-Knopf mit iPhone-Erlaubnis; „Du spielst gar nicht“ vermutlich: Server puttete schon nach ~5 s Handy-weg für dich → jetzt 20 s + Hinweis (#104)"
+      "notes": "„Der Sand hält einen nicht genug zurück, man kommt zu leicht raus. Und die Pfeile nach rechts schieben gar nicht – das muss sein“ (03.12.) → Sand bremst stärker (800 statt 560) und Schläge aus dem Sand haben nur 70 % Tempo (Handy zeigt „🏖️ Im Sand“), Pfeilfelder stärker als die Rollbremse (Loch 3 nach rechts 45 → 190, Loch 5 nach unten 40 → 170) – schieben jetzt auch langsame Bälle · vorher: Quer, Ball-Kollision (angestoßen eingelocht zählt), VIP „Nächstes Loch“ (Schläge + 2, mind. Par + 1, max. 7), Sensor-Knopf mit iPhone-Erlaubnis; „Du spielst gar nicht“ vermutlich: Server puttete schon nach ~5 s Handy-weg für dich → jetzt 20 s + Hinweis (#104)"
     },
     "koffer": {
       "status": "umgesetzt",
@@ -1077,6 +1092,14 @@
     },
     {
       "title": "Stick soll in keinem Spiel mitwandern (Ring bleibt, wo der Daumen aufsetzt) (#127)",
+      "status": "umgesetzt"
+    },
+    {
+      "title": "Lobby: Mini-Jump’n’Run wie in einer Minecraft-Lobby – Seitenansicht mit Sprung, Parkour aufs Neon-Schild zum Pokal, Rekord des Abends (03.12.)",
+      "status": "umgesetzt"
+    },
+    {
+      "title": "Lobby: zwischen den Spielen laufen – nach dem Ergebnis landete der VIP im Reiter „Liste“ statt „Laufen“; jetzt geht es nach jedem Spiel für alle im Laufen weiter (03.12.)",
       "status": "umgesetzt"
     }
   ]

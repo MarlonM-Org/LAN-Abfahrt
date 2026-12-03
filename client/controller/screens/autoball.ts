@@ -7,8 +7,8 @@ import { haptic } from '../haptic';
 
 /**
  * Auto-Fußball am Handy (quer halten, gemeinsames Querlayout `.lx`):
- *   links  – normaler Joystick (`stickZone`) in TV-Richtung: Stick nach links = Auto fährt auf dem TV nach links,
- *            egal wie es gerade steht (es dreht im Bogen dorthin). Loslassen = Richtung halten.
+ *   links  – Lenk-Stick (`stickZone`, nur links/rechts) relativ zum Auto wie im Kart: rechts = aus Fahrersicht
+ *            rechts einlenken, egal wohin das Auto auf dem TV zeigt (Marlon 03.12.). Loslassen = geradeaus.
  *   Mitte  – Spielstand, Countdown, Hinweise
  *   rechts – BREMSE (hoch, links), BOOST oben + GAS unten (Daumen von GAS hochrutschen); man kann zwischen den
  *            Knöpfen rutschen, ohne abzusetzen.
@@ -41,7 +41,7 @@ function buildDrive(team: Team) {
         <span class="afb-dir grow">${dirText}</span>
         <span class="timer afb-clock">3:00</span>
       </div>
-      <div class="lx-left afb-stick"><span class="st-label">Stick = Richtung wie auf dem TV</span></div>
+      <div class="lx-left afb-stick"><span class="st-label">◀ ▶ lenken wie im Auto</span></div>
       <div class="lx-mid afb-mid">
         <div class="afb-score"><span class="sa">0</span><i>:</i><span class="sb">0</span></div>
         <div class="afb-center"></div>
@@ -58,7 +58,7 @@ function buildDrive(team: Team) {
   const lx = q(root, '.lx');
   lx.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  // ---- Eingaben: Stick (x/y in TV-Richtung) + Knöpfe, alles in einer Nachricht
+  // ---- Eingaben: Lenk-Stick (x = Einschlag relativ zum Auto) + Knöpfe, alles in einer Nachricht
   const inp = { x: 0, y: 0, gas: false, brake: false, boost: false };
   let lastSent = 0;
   const push = () => {
@@ -73,7 +73,7 @@ function buildDrive(team: Team) {
       inp.y = y;
       push();
     },
-    { radius: 52 },
+    { radius: 52, axis: 'x' },
   );
 
   // Rechts: GAS / BREMSE / BOOST mit Rüberrutschen (Knöpfe selbst ohne Pointer-Events, Treffer per Rechteck)
@@ -211,7 +211,7 @@ function buildDrive(team: Team) {
     const msg =
       st.sub === 'countdown'
         ? st.first
-          ? 'Stick zeigt die Richtung – wie auf dem TV. GAS halten = fahren!'
+          ? 'Lenken wie im Auto: ◀ ▶ aus Fahrersicht. GAS halten = fahren!'
           : 'GAS gedrückt halten – gleich geht’s los!'
         : st.sub === 'goal' && g
           ? g.own

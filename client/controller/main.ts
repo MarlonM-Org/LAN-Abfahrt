@@ -4,7 +4,7 @@ import { type Screen, LS, app, el, kartViewPref, me, message, send, socket, stor
 import { startTimeSync } from '../timesync';
 import { knownKind, watchServerVersion } from '../version';
 import { buildEdit, buildLobby } from './screens/lobby';
-import { buildLobbyWalk, lobbyTab } from './screens/lobbyWalk';
+import { buildLobbyWalk, lobbyTab, notePhase } from './screens/lobbyWalk';
 import { pickBoard } from './screens/board';
 import { pickResults } from './screens/results';
 import { pickFlunky } from './screens/flunky';
@@ -214,6 +214,8 @@ window.addEventListener('farbsicht', () => {
 function onState(s: PhoneGameState) {
   const prevKey = timerKey(store.state);
   store.state = s;
+  // Nach einem Spiel zurück in der Lobby: Reiter „Laufen“ (lobbyWalk.ts)
+  notePhase(s.phase);
   const key = timerKey(s);
   if (key !== prevKey && s.mini && 'endsIn' in s.mini.state) {
     store.endsAt = performance.now() + s.mini.state.endsIn;

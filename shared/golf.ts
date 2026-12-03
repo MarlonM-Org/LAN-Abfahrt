@@ -89,7 +89,14 @@ export const GOLF = {
   /** Rollreibung: konstante Bremsung + geschwindigkeitsabhängiger Anteil */
   MU: 95,
   K: 0.55,
-  MU_SAND: 560,
+  /**
+   * Sand bremst rollende Bälle stark (Marlon: „hält nicht genug zurück, man kommt zu leicht raus“ – vorher 560:
+   * ein voller Schlag rollte im Sand ≈ 150 px). Jetzt mit `SAND_SHOT`: voller Schlag ≈ 57 px, halbe Kraft ≈ 23 px –
+   * aus der Bunkermitte braucht man gut 2/3 Kraft.
+   */
+  MU_SAND: 800,
+  /** Schlag aus dem Sand: nur dieser Anteil des Tempos – rauskommen braucht Kraft */
+  SAND_SHOT: 0.7,
   /** maximale Rollweite (Kraft 100 %) auf ebener Bahn */
   MAX_DIST: 430,
   /** langsamer als das → fällt ins Loch */
@@ -209,7 +216,8 @@ export const GOLF_HOLES: GolfHole[] = [
       { x: 40, y: 232 },
     ],
     sand: [R(386, 182, 46, 50), R(304, 60, 30, 26)],
-    slopes: [{ ...R(300, 112, 132, 44), ax: 45, ay: 0 }],
+    // Pfeile müssen schieben: stärker als die Rollbremse MU (vorher 45 – da blieb ein langsamer Ball einfach liegen)
+    slopes: [{ ...R(300, 112, 132, 44), ax: 190, ay: 0 }],
     waypoints: [{ x: 360, y: 201 }],
     deco: [
       { kind: 'dino', x: 120, y: 122 },
@@ -248,7 +256,7 @@ export const GOLF_HOLES: GolfHole[] = [
     shape: rectPoly(40, 70, 400, 156),
     blocks: [rectPoly(236, 70, 8, 42), rectPoly(236, 188, 8, 38)],
     movers: [{ x: 240, y: 150, dx: 0, dy: 23, period: 3.2, len: 40, thick: 8, vertical: true }],
-    slopes: [{ ...R(276, 70, 92, 156), ax: 0, ay: 40 }],
+    slopes: [{ ...R(276, 70, 92, 156), ax: 0, ay: 170 }],
     waypoints: [{ x: 252, y: 150, pass: true }],
     deco: [
       { kind: 'dino', x: 110, y: 60 },
@@ -379,6 +387,8 @@ export function golfSpeedFor(dist: number): number {
 export const golfPowerToSpeed = (p: number) => golfSpeedFor(Math.max(0, Math.min(1, p)) * GOLF.MAX_DIST);
 /** Kraft, mit der der Ball nach `dist` px liegen bleibt (ebene Bahn) */
 export const golfPowerFor = (dist: number) => Math.max(0, Math.min(1, dist / GOLF.MAX_DIST));
+/** Anfangstempo eines Schlags von `from` – aus dem Sand nur `SAND_SHOT` davon (Server, Vorschau und Bots gleich) */
+export const golfShotSpeed = (h: GolfHole, from: Point, power: number) => golfPowerToSpeed(power) * (inSand(h, from.x, from.y) ? GOLF.SAND_SHOT : 1);
 
 export interface GolfBody {
   x: number;
@@ -757,13 +767,15 @@ export function golfIdealPutt(h: GolfHole, ball: Point): { angle: number; power:
   const { target, pass } = golfAimTarget(h, ball);
   const dist = Math.hypot(target.x - ball.x, target.y - ball.y);
   // aufs Loch: etwas drüber zielen (der Sog hilft), Durchgänge mit Schwung
-  const want = pass ? dist + golfRollDist(185) : target === h.cup ? dist + 8 : dist;
+  let want = pass ? dist + golfRollDist(185) : target === h.cup ? dist + 8 : dist;
+  // Aus dem Sand: so viel mehr Kraft, dass das gedrosselte Tempo reicht (plus Zuschlag für die Sandbremse)
+  if (inSand(h, ball.x, ball.y)) want = golfRollDist(golfSpeedFor(want + 30) / GOLF.SAND_SHOT);
   return { angle: Math.atan2(target.y - ball.y, target.x - ball.x), power: golfPowerFor(want) };
 }
 
 /** Spielt einen Schlag komplett durch (für Bots): Endlage + ob eingelocht / ins Wasser */
 export function golfSimulate(h: GolfHole, from: Point, angle: number, power: number, t0: number, walls = golfWalls(h)): { x: number; y: number; holed: boolean; water: boolean; secs: number } {
-  const v = golfPowerToSpeed(power);
+  const v = golfShotSpeed(h, from, power);
   const b: GolfBody = { x: from.x, y: from.y, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v, tube: 0, tubeV: 0, tubeIdx: 0, lip: 0 };
   const dt = GOLF.TICK_S / GOLF.SUBSTEPS;
   const max = Math.round(GOLF.MAX_ROLL_S / dt);
