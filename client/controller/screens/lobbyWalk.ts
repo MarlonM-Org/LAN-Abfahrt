@@ -34,6 +34,19 @@ let chosen: LobbyTab | null = (() => {
 /** Laufen geht gerade: Arcade-Auswahl am TV (Arcade-Modus, kein Leaderboard groß) */
 export const walkAvailable = () => !!store.state?.lobby?.walk;
 
+/**
+ * Zurück aus einem Spiel (Regelkarte, Minispiel, Ergebnis …) in die Lobby: erst einmal laufen – auch der VIP, der das
+ * Spiel aus der Liste gestartet hat (Marlon 03.12.: „man kann nur ganz am Anfang laufen“). Die Liste ist einen Tipp weg.
+ */
+let wasAway = false;
+export function notePhase(phase: string | undefined) {
+  if (phase && phase !== 'lobby') wasAway = true;
+  else if (phase === 'lobby' && wasAway) {
+    wasAway = false;
+    chosen = 'walk';
+  }
+}
+
 /** Aktueller Reiter der Lobby (ohne Laufen immer die Liste) */
 export function lobbyTab(vip: boolean): LobbyTab {
   if (!walkAvailable()) return 'list';

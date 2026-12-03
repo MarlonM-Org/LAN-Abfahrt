@@ -1,20 +1,11 @@
 {
-  "updated": "2026-12-03T17:44:38.250Z",
+  "updated": "2026-12-03T21:44:41.808Z",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [
-    {
-      "type": "in Arbeit · Claude",
-      "kind": null,
-      "title": "Lobby: Mini-Jump’n’Run in der Arcade-Halle",
-      "detail": "Marlons Wunsch (03.12.): in der Lobby mit den Figuren herumhüpfen wie in einer Minecraft-Lobby – Seitenansicht mit Schwerkraft, Plattformen (Kisten, Automaten-Dächer, Neon-Schild), kleiner Parkour zum Ziel oben mit Rekord des Abends; Abstimmen weiter durch Stehen vor dem Automaten",
-      "branch": "claude/magical-faraday-f881v6",
-      "since": "2026-12-03"
-    }
-  ],
+  "inProgress": [],
   "queue": [
     {
       "area": "Spielbrett",
@@ -61,6 +52,11 @@
     }
   ],
   "done": [
+    {
+      "title": "Lobby-Jump’n’Run: Arcade-Halle in Seitenansicht mit Schwerkraft, SPRUNG (halten = höher), Plattformen, Aufzug und Parkour aufs Neon-Schild zum Pokal, Konfetti + Rekord des Abends; Abstimmen am Boden vor dem Automaten; nach jedem Spiel wieder im Laufen",
+      "pr": null,
+      "date": "2026-12-03"
+    },
     {
       "title": "Auto-Fußball: Lenkung relativ zum Auto wie im Kart (Stick ◀ ▶ aus Fahrersicht statt Richtung auf dem TV)",
       "pr": null,
@@ -1099,8 +1095,12 @@
       "status": "umgesetzt"
     },
     {
-      "title": "Lobby: Mini-Jump’n’Run wie in einer Minecraft-Lobby – mit den Figuren herumhüpfen, solange kein Spiel gewählt ist (03.12.)",
-      "status": "in Arbeit"
+      "title": "Lobby: Mini-Jump’n’Run wie in einer Minecraft-Lobby – Seitenansicht mit Sprung, Parkour aufs Neon-Schild zum Pokal, Rekord des Abends (03.12.)",
+      "status": "umgesetzt"
+    },
+    {
+      "title": "Lobby: zwischen den Spielen laufen – nach dem Ergebnis landete der VIP im Reiter „Liste“ statt „Laufen“; jetzt geht es nach jedem Spiel für alle im Laufen weiter (03.12.)",
+      "status": "umgesetzt"
     }
   ]
 }
