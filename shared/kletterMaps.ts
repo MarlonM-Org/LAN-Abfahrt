@@ -183,7 +183,7 @@ const eis = build({
     { x: 180, top: 598, bottom: 772 },
   ],
   rollers: [
-    { x: 436, y: 80, dir: -1, every: 6400, speed: 70, r: 6, look: 'snowball', until: 470 },
+    { x: 436, y: 80, dir: -1, every: 7000, speed: 70, r: 6, look: 'snowball', until: 290 },
     { x: 436, y: 652, dir: -1, every: 6400, ph: 0.5, speed: 64, r: 6, look: 'snowball', until: 960 },
   ],
   winds: [
@@ -255,7 +255,7 @@ const tempel = build({
     { x: 186, y: 96, len: 48, amp: 0.8, ms: 3000, ph: 0.15, r: 8, look: 'log' },
   ],
   rollers: [
-    { x: 240, y: 72, dir: 1, every: 6000, speed: 62, r: 6, look: 'stoneball', until: 460 },
+    { x: 240, y: 72, dir: 1, every: 7000, speed: 62, r: 6, look: 'stoneball', until: 250 },
     { x: 360, y: 526, dir: -1, every: 7000, ph: 0.3, speed: 58, r: 6, look: 'stoneball', until: 950 },
   ],
 });

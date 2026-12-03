@@ -12,10 +12,6 @@
  * Steuerung: Stick = laufen (und Leiter), SPRUNG gehalten = höher, zweiter Druck in der Luft = Hechtsprung nach vorn
  * (einmal pro Luftphase, wieder nach Landung, Trampolin oder Leiter).
  */
-import type { MiniKind } from './types';
-
-export const KLETTER_KIND: MiniKind = 'kletter';
-
 export const KL = {
   /** Breite des Turms (Füße bleiben in X_MIN … X_MAX), rechts daneben der Höhen-Streifen am TV */
   LEVEL_W: 446,
@@ -624,6 +620,12 @@ export const klMeters = (map: KlMap, y: number) => Math.max(0, Math.round((klFlo
 /** Gipfelhöhe (Ziel-Plattform) in Metern */
 export const klGoalIndex = (map: KlMap) => map.plats.findIndex((p) => p.goal);
 export const klTopMeters = (map: KlMap) => klMeters(map, map.plats[klGoalIndex(map)].y);
+/** Von welcher Seite kommt man oben an? (−1 = von links, die Figuren jubeln dann rechts; +1 = von rechts) */
+export function klGoalSide(map: KlMap): -1 | 1 {
+  const g = map.plats[klGoalIndex(map)];
+  const prev = map.plats[map.path[map.path.length - 2]];
+  return (prev.x0 + prev.x1) / 2 < (g.x0 + g.x1) / 2 ? -1 : 1;
+}
 
 /** Fähnchen (Plattform-Indizes) von unten nach oben – Index 0 ist der Startboden */
 export function klCheckpoints(map: KlMap): number[] {

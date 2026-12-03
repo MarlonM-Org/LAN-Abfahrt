@@ -9,8 +9,8 @@ import {
   type KlMap,
   type KletterState,
   klCheckpoints,
+  klGoalSide,
   klMap,
-  klMeters,
   klPendulumAt,
   klPlatOffset,
   klSweeperAngle,
@@ -199,7 +199,10 @@ export class KletterScene extends Phaser.Scene {
       this.flags.push({ img, cp: k, on: false });
     });
     const goal = map.plats.find((p) => p.goal)!;
-    keep(this.add.image(goal.x1 - 24, goal.y, ensureTex(this, `kl_goal_${map.id}`, () => A.klGoalPix(map))).setOrigin(0.5, 1).setDepth(44));
+    // Ziel-Bogen an der Kante, über die man ankommt – Richtkranz, Gipfelkreuz … am anderen Ende
+    const side = klGoalSide(map);
+    keep(this.add.image(side < 0 ? goal.x1 - 22 : goal.x0 + 22, goal.y, ensureTex(this, `kl_goal_${map.id}`, () => A.klGoalPix(map))).setOrigin(0.5, 1).setDepth(44));
+    keep(this.add.image(side < 0 ? goal.x0 + 16 : goal.x1 - 16, goal.y, ensureTex(this, 'kl_finish', A.klFinishPix)).setOrigin(0.5, 1).setDepth(43));
     // Pendel, Drehbalken
     map.pendulums.forEach((pd, i) => {
       this.bobs.push({ i, img: keep(this.add.image(pd.x, pd.y, ensureTex(this, `kl_bob_${pd.look}_${pd.r}`, () => A.klBobPix(pd.look, pd.r))).setDepth(80)) });
@@ -513,7 +516,7 @@ export class KletterScene extends Phaser.Scene {
       if (dives > g.dives) this.buf.after(st.t, () => this.onDive(x, y, face));
       if (bounces > g.bounces) this.buf.after(st.t, () => this.onBounce(x, y));
       if (hits > g.hits) this.buf.after(st.t, () => this.onHit(x, y));
-      if (cp > g.cp && pose !== KL_POSE.Respawn) this.buf.after(st.t, () => this.onCheckpoint(cp, id));
+      if (cp > g.cp && pose !== KL_POSE.Respawn) this.buf.after(st.t, () => this.onCheckpoint(cp));
       const wasAir = g.pose === KL_POSE.Up || g.pose === KL_POSE.Fall || g.pose === KL_POSE.Dive;
       if (wasAir && (pose === KL_POSE.Stand || pose === KL_POSE.Walk || pose === KL_POSE.Slide)) {
         const hard = g.pose === KL_POSE.Dive;
@@ -572,13 +575,13 @@ export class KletterScene extends Phaser.Scene {
       const w = st.done[0];
       const name = w ? (playerById(w[0])?.name ?? '') : '';
       this.banner.setText(w ? `🏆 ${tagName(name)}` : 'ZEIT UM!');
-      this.sub.setText(w ? `⏱ ${klTime(w[1])} · 🏁 ${st.done.length}/${Object.keys(st.figs).length}` : `⬆ ${this.bestLine(st, map)}`);
+      this.sub.setText(w ? `⏱ ${klTime(w[1])} · 🏁 ${st.done.length}/${Object.keys(st.figs).length}` : `⬆ ${this.bestLine(st)}`);
       sfx('whistle');
       if (!w) say('Zeit um!');
     }
   }
 
-  private bestLine(st: KletterState, map: KlMap) {
+  private bestLine(st: KletterState) {
     let best = '';
     let m = -1;
     for (const [id, fb] of Object.entries(st.figs)) {
@@ -587,7 +590,6 @@ export class KletterScene extends Phaser.Scene {
         best = playerById(id)?.name ?? '';
       }
     }
-    void map;
     return `${tagName(best)} · ${m} m`;
   }
 
@@ -622,31 +624,30 @@ export class KletterScene extends Phaser.Scene {
     this.juice.shake(1);
   }
 
-  private onCheckpoint(cp: number, id: string) {
+  private onCheckpoint(cp: number) {
     const fl = this.flags.find((f) => f.cp === cp);
     if (!fl) return;
     sfx('coin', { x: fl.img.x, vol: 0.5, pitch: 1 + cp * 0.05 });
     this.juice.burst(fl.img.x + 6, fl.img.y - 16, 'spark', 6);
-    void id;
   }
 
   private onFinish(st: KletterState, id: string, ms: number, place: number) {
     const map = this.map!;
     const goal = map.plats.find((p) => p.goal)!;
     const name = playerById(id)?.name ?? '';
-    this.juice.burst(goal.x1 - 24, goal.y - 30, 'confetti', place === 1 ? 40 : 16);
+    this.juice.burst(klGoalSide(map) < 0 ? goal.x0 + 16 : goal.x1 - 16, goal.y - 40, 'confetti', place === 1 ? 40 : 16);
     sfx(place === 1 ? 'fanfare' : 'goal', { vol: place === 1 ? 1 : 0.6 });
     if (place === 1) {
       sfx('cheer', { delay: 0.3 });
       this.juice.flash(0xffffff, 120, 0.6);
-      say(`${spokenName(name)} ist oben!${st.practice ? '' : ' Noch dreißig Sekunden!'}`, { interrupt: true });
+      const left = this.clock.remaining;
+      say(`${spokenName(name)} ist oben!${st.practice || left < KL.FINAL_MS - 2000 ? '' : ' Noch dreißig Sekunden!'}`, { interrupt: true });
     } else if (place <= 3) say(`Platz ${place}: ${spokenName(name)}!`, { rate: 1.2 });
     if (st.practice) return;
     this.tweens.killTweensOf([this.banner, this.sub]);
     this.banner.setAlpha(1).setText(place === 1 ? `🏆 ${tagName(name)}` : `🏁 ${place}. ${tagName(name)}`).setColor(place === 1 ? GOLD : '#fff4d6');
-    this.sub.setAlpha(1).setText(`⏱ ${klTime(ms)}${place === 1 ? ' · ⏳ 30 s' : ''}`);
+    this.sub.setAlpha(1).setText(`⏱ ${klTime(ms)}${place === 1 && this.clock.remaining >= KL.FINAL_MS - 2000 ? ' · ⏳ 30 s' : ''}`);
     this.tweens.add({ targets: this.banner, scale: { from: 1.5, to: 1 }, duration: 260, ease: 'Back.Out' });
     this.tweens.add({ targets: [this.banner, this.sub], alpha: 0, delay: 1800, duration: 300 });
-    void klMeters;
   }
 }

@@ -559,6 +559,24 @@ export function klGoalPix(map: KlMap): Pix {
   return p;
 }
 
+/** Ziel-Bogen: zwei Pfosten mit kariertem Band „ZIEL“ (32 × 46) */
+export function klFinishPix(): Pix {
+  const p = new Pix(32, 46);
+  p.rect(1, 6, 3, 40, '#5e3518').rect(28, 6, 3, 40, '#5e3518');
+  for (let y = 0; y < 3; y++) for (let x = 0; x < 16; x++) p.rect(x * 2, 4 + y * 2, 2, 2, (x + y) % 2 ? '#2d2d3a' : '#fdf7ea');
+  p.rect(0, 10, 32, 9, '#e04a3f');
+  // „ZIEL“ in 3×5-Pixeln
+  const glyph: Record<string, string[]> = {
+    Z: ['111', '001', '010', '100', '111'],
+    I: ['111', '010', '010', '010', '111'],
+    E: ['111', '100', '110', '100', '111'],
+    L: ['100', '100', '100', '100', '111'],
+  };
+  [...'ZIEL'].forEach((ch, i) => glyph[ch].forEach((row, y) => [...row].forEach((v, x) => v === '1' && p.px(8 + i * 4 + x, 12 + y, '#ffffff'))));
+  p.outline(O);
+  return p;
+}
+
 /** Wind-Pfeil (Vorwarnung): zeigt nach rechts, die Szene spiegelt ihn */
 export function klWindArrowPix(): Pix {
   const p = new Pix(22, 13);

@@ -15,6 +15,7 @@ import {
   isKlMap,
   klBody,
   klCheckpoints,
+  klGoalSide,
   klMap,
   klMeters,
   klPlatX,
@@ -68,6 +69,8 @@ interface Runner {
   ms: number;
   /** Aufwärmrunde: wann es nach dem Ziel wieder unten losgeht */
   againAt: number;
+  /** Im Ziel: Platz auf dem Siegerpodest (x), dorthin schlendert die Figur */
+  slotX: number;
   /** Eingefroren bis (Wiedereinstieg, blinkt) */
   frozenUntil: number;
   falls: number;
@@ -146,7 +149,7 @@ export class KletterGame implements MiniGame {
       const b = klBody(xs[i], start.y, this.cps[this.startCp]);
       b.face = xs[i] < 223 ? 1 : -1;
       this.runners.set(id, {
-        id, b, cp: this.startCp, best: klMeters(this.map, start.y), credit: start.y, place: 0, ms: 0, againAt: 0, frozenUntil: 0, falls: 0,
+        id, b, cp: this.startCp, best: klMeters(this.map, start.y), credit: start.y, place: 0, ms: 0, againAt: 0, slotX: 0, frozenUntil: 0, falls: 0,
         stickAt: 0, jumpAt: 0, off: false, gone: false, inbox: [],
       });
     });
@@ -180,7 +183,7 @@ export class KletterGame implements MiniGame {
     while (this.simT + KL.STEP_MS <= target) {
       this.simT += KL.STEP_MS;
       this.gt = Math.round(this.simT);
-      this.step(this.simT, now);
+      this.step(this.simT);
     }
     if (this.sub === 'countdown' && this.gt >= this.startGt) {
       this.sub = 'play';
@@ -234,7 +237,7 @@ export class KletterGame implements MiniGame {
   private gone = (i: number) => this.crumbles.get(i)?.state === 2;
 
   /** Ein fester Physik-Schritt (Spielzeit t) */
-  private step(t: number, now: number) {
+  private step(t: number) {
     const map = this.map;
     // Bröckel-Plattformen: wackeln → weg → wieder da
     for (const [i, c] of this.crumbles) {
@@ -261,7 +264,11 @@ export class KletterGame implements MiniGame {
       if (r.gone) continue;
       this.applyInputs(r, t);
       if (r.place) {
-        // Im Ziel: jubelt oben (Aufwärmrunde: danach wieder unten los)
+        // Im Ziel: zum eigenen Podestplatz schlendern und jubeln (Aufwärmrunde: danach wieder unten los)
+        const d = r.slotX - b.x;
+        b.vx = Math.abs(d) > 0.5 ? Math.sign(d) * 60 : 0;
+        if (b.vx) b.face = b.vx > 0 ? 1 : -1;
+        b.x += Math.sign(d) * Math.min(Math.abs(d), (60 * KL.STEP_MS) / 1000);
         if (this.ctx.practice && t >= r.againAt) this.backToStart(r);
         continue;
       }
@@ -283,7 +290,6 @@ export class KletterGame implements MiniGame {
       if (r.gone || r.place || t < r.frozenUntil) continue;
       if (r.b.y > bottom) this.respawn(r, t, r.b.ground < 0 && r.b.ladder < 0 && !r.off);
     }
-    void now;
   }
 
   /** Höhe/Fähnchen nachführen (Füße y im Stand) */
@@ -304,12 +310,18 @@ export class KletterGame implements MiniGame {
     this.release(r);
     if (this.ctx.practice) {
       r.place = 1;
+      r.slotX = b.x;
       r.againAt = t + KL.PRACTICE_GOAL_MS;
       return;
     }
     r.ms = Math.max(0, Math.round(t - this.startGt));
     this.done.push([r.id, r.ms]);
     r.place = this.done.length;
+    // Podest: der Erste ganz hinten (weg von der Kante, über die man ankommt), die nächsten daneben
+    const g = this.map.plats[this.goal];
+    const far = -klGoalSide(this.map);
+    const k = r.place - 1;
+    r.slotX = Math.max(g.x0 + 8, Math.min(g.x1 - 8, (g.x0 + g.x1) / 2 + far * ((g.x1 - g.x0) * 0.3 - (k % 9) * 11 - (k >= 9 ? 5 : 0))));
     // Endspurt: der Erste ist oben – höchstens noch FINAL_MS
     if (r.place === 1) {
       this.final = true;
@@ -500,7 +512,7 @@ export class KletterGame implements MiniGame {
     const subtitle = wr?.place
       ? `🏆 ${this.ctx.nameOf(w!)} · ⏱ ${klTime(wr.ms)} · ${this.map.name}`
       : w
-        ? `⬆ ${groups[0].length === 1 ? this.ctx.nameOf(w) : 'Gleichstand'} · ${wr?.best ?? 0} m · ${this.map.name}`
+        ? `${groups[0].length === 1 ? `🏆 ${this.ctx.nameOf(w)}` : '🤝 Gleichstand'} · ⬆ ${wr?.best ?? 0} m · ${this.map.name}`
         : this.map.name;
     this.ctx.finish({ groups, details, subtitle });
   }
@@ -540,7 +552,7 @@ export class KletterGame implements MiniGame {
 
   private poseOf(r: Runner, t: number): KlPose {
     const b = r.b;
-    if (r.place) return KL_POSE.Cheer;
+    if (r.place) return Math.abs(b.vx) > 1 ? KL_POSE.Walk : KL_POSE.Cheer;
     if (t < r.frozenUntil) return KL_POSE.Respawn;
     if (t < b.stunUntil) return KL_POSE.Hit;
     if (b.ladder >= 0) return KL_POSE.Climb;

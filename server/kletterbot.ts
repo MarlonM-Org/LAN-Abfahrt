@@ -7,7 +7,7 @@
  * über heranrollende Kugeln hüpft er. Wer schubst, kommt ihm in die Quere – dann fällt er eben mal und plant neu.
  * In der Aufwärmrunde steht er still (der Bot-Client ruft das nur in Phase `mini` auf).
  */
-import { KL, KL_POSE, type KletterState, type KlMap, klMap, klPlatUnder, klPlatX, klPlatY, klWindAt, klWindPhase } from '../shared/kletter';
+import { KL, KL_POSE, type KletterState, type KlMap, klMap, klPlatUnder, klWindAt, klWindPhase } from '../shared/kletter';
 import { type KlPlan, klNextPlan, klPlanHits, klPlatLeft, klSimJump } from '../shared/kletterPlan';
 
 export interface KletterBotHost {
@@ -318,13 +318,4 @@ function walkTo(bot: KletterBotHost, m: Mem, xt: number, x: number, lagMean: num
   let s = (want - belt) / (KL.RUN * 1.3);
   if (Math.abs(s) < 0.22) s = Math.abs(want - belt) < 12 ? 0 : 0.22 * Math.sign(s);
   stick(bot, m, clamp(s, -1, 1));
-}
-
-/** Für den Test-Läufer: Absprung-Plattform eines Plans (Hilfe für Meldungen) */
-export function kletterPlanText(map: KlMap, plan: KlPlan | null): string {
-  if (!plan) return 'kein Plan';
-  const a = map.plats[plan.from];
-  const b = map.plats[plan.to];
-  const [bx0, bx1] = klPlatX(b, 0);
-  return `${a.look}@${a.y} → ${b.look}@${klPlatY(b, 0)} (${bx0}–${bx1}) ${plan.kind} hold ${plan.hold} dive ${plan.dive}`;
 }
