@@ -311,8 +311,8 @@ function pickScreen(): Screen {
       // Erster Beitritt dieses Handys: erst die kurze Handy-Übung (onboarding.ts), sonst das Lobby-Menü
       const ob = onboardingScreen();
       if (ob) return ob;
-      // Arcade: Reiter „🕹️ Laufen“ – eigene Figur in der Halle am TV (vor einem Automaten stehen = Stimme)
-      if (lobbyTab(vip) === 'walk') return [`lobby-walk-${vip}`, () => buildLobbyWalk(vip, render)];
+      // Arcade: Reiter „🕹️ Laufen“ – eigene Figur am Block-Turm auf dem TV (Stick, SPRUNG, SCHLAG)
+      if (lobbyTab(vip) === 'walk') return ['lobby-walk', () => buildLobbyWalk(render)];
       return [`lobby-${vip}-${s.mode}-${s.mode === 'arcade' && s.arcadeVote ? 'vote' : ''}`, () => buildLobby(vip, () => ((store.editing = true), render()), render)];
     case 'board':
       return s.board ? withPrefix('b', pickBoard(s.board)) : ['wait', message('Warte ...')];

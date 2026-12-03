@@ -84,7 +84,7 @@ const px = (x: number) => ((x - MAP.x0) / (MAP.x1 - MAP.x0)) * 100;
 const py = (y: number) => ((y - MAP.y0) / (MAP.y1 - MAP.y0)) * 100;
 const box = (x0: number, y0: number, x1: number, y1: number) => `left:${px(x0)}%;top:${py(y0)}%;width:${px(x1) - px(x0)}%;height:${py(y1) - py(y0)}%`;
 
-export function buildLobbyWalk(_vip: boolean, onTab: () => void) {
+export function buildLobbyWalk(onTab: () => void) {
   const root = el(`
     <div class="lw">
       <div class="lw-map"><div class="lw-level"></div></div>
