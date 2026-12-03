@@ -1,11 +1,28 @@
 {
-  "updated": "2026-12-03T21:45:46.427Z",
+  "updated": "2026-12-03T21:47:24.568Z",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [],
+  "inProgress": [
+    {
+      "type": "in Arbeit · Claude",
+      "kind": null,
+      "title": "Neues Minispiel: Kletter-Parcours à la Fall Guys",
+      "detail": "Marlons Wunsch (03.12.): alle springen gleichzeitig einen Parcours hoch, mehrere coole Karten, Doppelsprung = Satz nach vorn",
+      "branch": "claude/magical-faraday-f881v6",
+      "since": "2026-12-03"
+    },
+    {
+      "type": "in Arbeit · Claude",
+      "kind": null,
+      "title": "Lobby: ganzer Bildschirm zum Hüpfen – Spiral-Turm, Leitern, Schlagen",
+      "detail": "Marlons Wunsch (03.12.): Spieleliste unten in der TV-Lobby weg (VIP wählt am Handy), feste Kamera, Turm im Minecraft-Look als Spirale mit verschiedenen Sprüngen und Leitern, man kann sich schlagen – Start-Lobby und Lobby zwischen den Spielen",
+      "branch": "claude/magical-faraday-f881v6",
+      "since": "2026-12-03"
+    }
+  ],
   "queue": [
     {
       "area": "Spielbrett",
