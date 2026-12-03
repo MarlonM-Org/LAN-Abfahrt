@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-03T21:44:41.808Z",
+  "updated": "2026-12-03T21:45:46.427Z",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
@@ -54,17 +54,17 @@
   "done": [
     {
       "title": "Lobby-Jump’n’Run: Arcade-Halle in Seitenansicht mit Schwerkraft, SPRUNG (halten = höher), Plattformen, Aufzug und Parkour aufs Neon-Schild zum Pokal, Konfetti + Rekord des Abends; Abstimmen am Boden vor dem Automaten; nach jedem Spiel wieder im Laufen",
-      "pr": null,
+      "pr": 137,
       "date": "2026-12-03"
     },
     {
       "title": "Auto-Fußball: Lenkung relativ zum Auto wie im Kart (Stick ◀ ▶ aus Fahrersicht statt Richtung auf dem TV)",
-      "pr": null,
+      "pr": 137,
       "date": "2026-12-03"
     },
     {
       "title": "Minigolf: Sand hält zurück (stärkere Bremse, Schlag aus dem Sand nur 70 % Tempo) und Pfeilfelder schieben wirklich (stärker als die Rollbremse)",
-      "pr": null,
+      "pr": 137,
       "date": "2026-12-03"
     },
     {
