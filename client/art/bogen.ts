@@ -28,15 +28,17 @@ export function arrowPix(bomb: boolean): Pix {
   return p;
 }
 
-/** Bogen (Mitte links, Sehne rechts) – 6 × 15, zeigt nach rechts */
+/** Bogen (Bauch rechts, Sehne links zur Figur) – 6 × 15, zeigt nach rechts */
 export function bowPix(): Pix {
   const p = new Pix(6, 15);
   for (let i = 0; i < 15; i++) {
     const t = (i - 7) / 7;
-    const x = Math.round(4 - (1 - t * t) * 3.2);
+    // Bauch zeigt in Schussrichtung (+x), Spitzen biegen sich zur Figur zurück
+    const x = Math.round((1 - t * t) * 3.2);
     p.rect(x, i, 2, 1, i % 4 === 0 ? C.woodDarker : C.wood);
   }
-  p.vline(5, 1, 13, '#f4efe2');
+  // Sehne innen, zur Figur hin
+  p.vline(0, 1, 13, '#f4efe2');
   return p;
 }
 
