@@ -53,6 +53,8 @@ const TITLES: TitleDef[] = [
   { id: 'laterne', type: 'last', title: 'Rote Laterne', icon: '🏮', mode: 'sum', min: 3, text: (n) => `${n}× Letzter` },
   // Heiße Kartoffel: wer sich am öftesten die Finger verbrannt hat
   { id: 'kartoffel', type: 'kartoffel', title: 'Verbrannte Finger', icon: '🥔', mode: 'sum', min: 3, text: (n) => `${n}× die Kartoffel gehalten` },
+  // Gipfelsturm: wer am öftesten unten aus dem Bild gefallen ist (vom Gummiband zurückgeholt zählt nicht)
+  { id: 'kletterfall', type: 'kletterfall', title: 'Absturz-König', icon: '⛑️', mode: 'sum', min: 4, text: (n) => `${n}× abgestürzt` },
 ];
 const TITLE_MAX = 5;
 const PER_PLAYER_MAX = 2;

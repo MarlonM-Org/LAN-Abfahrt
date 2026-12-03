@@ -274,7 +274,8 @@ export function defaultSongForScene(scene: string): string {
       return 'pixel-arcade';
     case 'grill':
       return 'action';
-    case 'flieger': case 'turm':
+    // Gipfelsturm (Kletter-Parcours): der Name sagt es schon
+    case 'flieger': case 'turm': case 'kletter':
       return 'gipfelsturm';
     // Trinkspiele (DRINK_KINDS) samt Mäxchen und Sprüche-Duell
     case 'wwe': case 'nhie': case 'hilo': case 'bomb': case 'kingscup': case 'maexchen': case 'sprueche':

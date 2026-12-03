@@ -75,6 +75,7 @@ import { stirnBot } from './stirnbot';
 import { entschaerferBot } from './entschaerferbot';
 import { blitzBot } from './blitzbot';
 import { kartoffelBot } from './kartoffelbot';
+import { type KletterBotHost, kletterBot } from './kletterbot';
 import { type BotSkill, asBotSkill } from '../shared/players';
 import { LOBBY_CABINET_X, LOBBY_ROUTES, type LobbyDriver, POSE, lobbyDrive, lobbyDriver, lobbySurfaceAt } from '../shared/lobby';
 import { deltaMemo, restoreLive, syncThrottle } from '../shared/netdelta';
@@ -143,6 +144,8 @@ export class Bot {
   phasesSeen = new Set<string>();
   /** Aufräumen: welche Sache der Bot gerade zum Korb schiebt */
   private tidyMem: TidyBotMem = { target: null };
+  /** Gipfelsturm: fester Wirt fürs Bot-Gedächtnis (`server/kletterbot.ts`) */
+  private klHost: KletterBotHost | null = null;
 
   leader: boolean;
   private human = HUMAN.normal;
@@ -625,6 +628,41 @@ export class Bot {
   /** Mittlere eigene Reaktionszeit (ms) in Action-Spielen – Bots planen so weit voraus wie ein Mensch, der die Kante kommen sieht */
   get reactMs() {
     return HUMAN_KINDS.has(this.state?.mini?.kind ?? '') ? (this.human.lag[0] + this.human.lag[1]) / 2 : 0;
+  }
+
+  /** Reaktionszeit (von–bis, ms) in Action-Spielen – sonst 0 */
+  lag(): [number, number] {
+    return HUMAN_KINDS.has(this.state?.mini?.kind ?? '') ? [this.human.lag[0], this.human.lag[1]] : [0, 0];
+  }
+
+  now() {
+    return Date.now();
+  }
+
+  /**
+   * Wie `send()`, liefert aber die geplante Ankunftszeit (lokale Uhr) – null, wenn der Druck „verpasst“ wurde.
+   * Damit lassen sich Loslassen/Hechtsprung in festem Abstand zum Druck nachschicken (`sendAt`).
+   */
+  sendTimed(action: string, payload?: unknown): number | null {
+    const h = this.human;
+    const now = Date.now();
+    if (!h.lag[1] || !HUMAN_KINDS.has(this.state?.mini?.kind ?? '')) {
+      this.socket.emit('mini:input', { action, payload });
+      return now;
+    }
+    const pl = payload as Record<string, unknown> | undefined;
+    const isObj = !!pl && typeof pl === 'object' && !Array.isArray(pl);
+    const press = !isObj || pl.down === true;
+    if (MISSABLE.has(action) && press && Math.random() < h.miss) return null;
+    this.sendAt = Math.max(now + rand(h.lag[0], h.lag[1]), this.sendAt);
+    const at = this.sendAt;
+    setTimeout(() => this.socket.connected && this.socket.emit('mini:input', { action, payload }), at - now);
+    return at;
+  }
+
+  /** Genau zur lokalen Zeit `at` senden (ohne Reaktionszeit, ohne Zittern) */
+  sendAtTime(action: string, payload: unknown, at: number) {
+    setTimeout(() => this.socket.connected && this.socket.emit('mini:input', { action, payload }), Math.max(0, at - Date.now()));
   }
 
   send(action: string, payload?: unknown) {
@@ -1710,6 +1748,12 @@ export class Bot {
     if (m.kind === 'entschaerfer') entschaerferBot(this, m.state);
     if (m.kind === 'blitz') blitzBot(this, m.state, this.human.miss);
     if (m.kind === 'kartoffel') kartoffelBot(this, m.state, this.human);
+    if (m.kind === 'kletter') {
+      // Fester Wirt (das Bot-Gedächtnis hängt daran)
+      this.klHost ??= { id: this.id, send: (a, p) => this.send(a, p), sendTimed: (a, p) => this.sendTimed(a, p), sendAt: (a, p, at) => this.sendAtTime(a, p, at), lag: () => this.lag(), now: () => Date.now() };
+      this.klHost.id = this.id;
+      kletterBot(this.klHost, m.state);
+    }
 
     if (m.kind === 'murder') {
       const ms = m.state;

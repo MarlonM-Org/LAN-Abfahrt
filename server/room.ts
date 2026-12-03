@@ -74,6 +74,7 @@ import { AuktionGame } from './auktion';
 import { DracheGame } from './drache';
 import { BlitzGame } from './blitz';
 import { KartoffelGame } from './kartoffel';
+import { KletterGame } from './kletter';
 import { type MiniCtx, type MiniGame, type MiniResult, type SnapOpts, PRACTICE_OUT_MS, asRecord, splitTeams } from './minigame';
 import { MurderGame } from './murder';
 import { QuestionStore } from './questions';
@@ -1325,6 +1326,8 @@ export class Room {
         return new BlitzGame(ids, ctx);
       case 'kartoffel':
         return new KartoffelGame(ids, ctx);
+      case 'kletter':
+        return new KletterGame(ids, ctx);
     }
   }
 

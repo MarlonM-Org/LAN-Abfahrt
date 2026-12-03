@@ -28,6 +28,7 @@ import type { GcPrivate, GcState } from './geheimcode';
 import type { EntPrivate, EntState } from './entschaerfer';
 import type { BlitzState } from './blitz';
 import type { KfState } from './kartoffel';
+import type { KletterPhone, KletterPrivate, KletterState } from './kletter';
 
 export interface Look {
   skin: number;
@@ -133,7 +134,8 @@ export type MiniKind =
   | 'geheimcode'
   | 'entschaerfer'
   | 'blitz'
-  | 'kartoffel';
+  | 'kartoffel'
+  | 'kletter';
 
 export type GameMode = 'party' | 'date' | 'drink' | 'arcade' | 'turnier';
 
@@ -2524,7 +2526,8 @@ export type MiniSnapshot =
   | { kind: 'geheimcode'; state: GcState }
   | { kind: 'entschaerfer'; state: EntState }
   | { kind: 'blitz'; state: BlitzState }
-  | { kind: 'kartoffel'; state: KfState };
+  | { kind: 'kartoffel'; state: KfState }
+  | { kind: 'kletter'; state: KletterState };
 
 // ------------------------------------------------------------------ Handy-Fassung (Lasttest-Ticket 3)
 
@@ -2536,13 +2539,14 @@ export type MiniSnapshot =
  * `PhoneGameState`), der Compiler merkt also, wenn ein Screen ein Feld liest, das nicht mehr mitkommt.
  */
 export type PhoneMiniSnapshot =
-  | Exclude<MiniSnapshot, { kind: 'arena' | 'smash' | 'igel' | 'suess' | 'wackel' | 'kart' }>
+  | Exclude<MiniSnapshot, { kind: 'arena' | 'smash' | 'igel' | 'suess' | 'wackel' | 'kart' | 'kletter' }>
   | { kind: 'arena'; state: ArenaPhone }
   | { kind: 'smash'; state: SmashPhone }
   | { kind: 'igel'; state: IgelPhone }
   | { kind: 'suess'; state: SuessPhone }
   | { kind: 'wackel'; state: WackelPhone }
-  | { kind: 'kart'; state: KartPhone };
+  | { kind: 'kart'; state: KartPhone }
+  | { kind: 'kletter'; state: KletterPhone };
 
 /** Bomben-Arena am Handy: Phase, Runde, Endspurt, Zuschauer-Leiste (ohne fremde Wetten) – kein Feld, keine Positionen */
 export type ArenaPhone = Pick<ArenaState, 'sub' | 'endsIn' | 'round' | 'winRounds' | 'floodActive' | 'roundWinner'> & {
@@ -2799,6 +2803,7 @@ export type PrivateState =
   | { kind: 'smash'; state: SmashPrivate }
   | { kind: 'suess'; state: SuessPrivate }
   | { kind: 'wackel'; state: WackelPrivate }
+  | { kind: 'kletter'; state: KletterPrivate }
   | { kind: 'board'; state: BoardPrivate }
   | null;
 

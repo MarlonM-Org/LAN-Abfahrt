@@ -28,6 +28,7 @@ import { KartGame } from '../server/kart';
 import { IgelGame } from '../server/igel';
 import { SmashGame } from '../server/smash';
 import { WackelGame } from '../server/wackel';
+import { KletterGame } from '../server/kletter';
 import { FX_WINDOW_MS, FxWindow } from '../server/fxwindow';
 import { FLOW_FULL_AFTER_MS, FLOW_WINDOW, StateFlow } from '../server/netflow';
 import { type MalerOp, type MalerPrivate, type MalerState, applyInkOp } from '../shared/maler';
@@ -350,6 +351,8 @@ const PHONE_KEYS: Record<string, string[]> = {
   wackel: ['sub', 'endsIn', 'round', 'winRounds', 'stage', 'sudden', 'wind', 'bridge', 'pick', 'choose', 'players', 'roundWinner'],
   // Kart: Verfolger-Ansicht + Vorhersage am Handy brauchen fast alles
   kart: ['sub', 'endsIn', 'closing', 'track', 'laps', 'splitOk', 't', 'karts', 'boxes', 'hazards', 'gulls', 'events'],
+  // Gipfelsturm: keine Positionen – nur Phase, Uhr, Karte, Ziel-Reihenfolge und Höhen (Zuschauer-Leiste)
+  kletter: ['sub', 'map', 'endsIn', 'final', 'practice', 'kurz', 'first', 'nDone', 'points'],
 };
 /** Was das eigene Handy per privateFor bekommt */
 const PRIV_KEYS: Record<string, string[]> = {
@@ -357,6 +360,7 @@ const PRIV_KEYS: Record<string, string[]> = {
   smash: ['anim', 'pct', 'stocks', 'shield', 'special', 'cd', 'cdMax', 'hold', 'state', 'kos', 'spec'],
   igel: ['weapon', 'fuse', 'ammo'],
   wackel: ['alive', 'wins', 'outs', 'cd', 'grab', 'stun', 'held', 'hits', 'duck', 'x', 'swept'],
+  kletter: ['m', 'best', 'top', 'place', 'done', 'ms', 'cp', 'cps', 'dive', 'stun', 'respawn', 'hits', 'falls'],
 };
 
 console.log('Handy-Fassung je Spiel (Felder vollständig, deutlich kleiner):');
@@ -370,6 +374,7 @@ console.log('Handy-Fassung je Spiel (Felder vollständig, deutlich kleiner):');
     suess: () => new SuessGame(ids.slice(0, n), fakeCtx()),
     wackel: () => new WackelGame(ids.slice(0, 8), fakeCtx(), { stage: 'zug' }),
     kart: () => new KartGame(ids.slice(0, n), fakeCtx()),
+    kletter: () => new KletterGame(ids.slice(0, n), fakeCtx(), 'kran'),
   };
   for (const [kind, mk] of Object.entries(make)) {
     const game = mk();
@@ -390,6 +395,7 @@ console.log('Handy-Fassung je Spiel (Felder vollständig, deutlich kleiner):');
     const want = kind === 'kart' ? 1 : kind === 'igel' ? 0.75 : 0.6;
     check(ratio < want, `${kind}: ${bytes(full)} → ${bytes(ph)} B (${Math.round((1 - ratio) * 100)} % kleiner)`);
     if (kind === 'kart') check(!('panes' in st) && !('finishOrder' in st), 'kart: ohne Splitscreen-Aufteilung und Zieleinlauf');
+    if (kind === 'kletter') check(!('figs' in st) && !('rollers' in st) && !('cam' in st), 'kletter: Handy ohne Figuren, Kugeln, Kamera (zeigt nur der TV)');
     if (PRIV_KEYS[kind]) {
       const pr = game.privateFor?.(ids[1]) as { kind: string; state: Record<string, unknown> } | null;
       const pm = PRIV_KEYS[kind].filter((k) => !pr || !(k in pr.state));

@@ -67,6 +67,7 @@ import { pickGeheimcode } from './screens/geheimcode';
 import { pickEntschaerfer } from './screens/entschaerfer';
 import { pickBlitz } from './screens/blitz';
 import { pickKartoffel } from './screens/kartoffel';
+import { pickKletter } from './screens/kletter';
 import { pickIntro } from './screens/intro';
 import { WARM_PREFIX, pickWarmup, syncWarmup } from './warmup';
 import { buildKicked, initVipPlayersButton } from './players';
@@ -487,6 +488,8 @@ function pickMini(m: PhoneMiniSnapshot, vip: boolean): Screen {
       return pickBlitz(m.state);
     case 'kartoffel':
       return pickKartoffel(m.state);
+    case 'kletter':
+      return pickKletter(m.state);
   }
   return outdatedScreen();
 }
