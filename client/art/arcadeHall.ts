@@ -132,68 +132,7 @@ export function qrKiosk(w: number, h: number): Pix {
   return p;
 }
 
-// ------------------------------------------------------------------ Parkour in der Lobby (Jump'n'Run, shared/lobby.ts)
-
-/** Lautsprecher-Box am Boden (fest): dunkles Gehäuse, zwei Membranen, Neonkante oben */
-export function hallSpeaker(w: number, h: number): Pix {
-  const p = new Pix(w, h);
-  p.rect(0, 0, w, h, HALL.cabDark);
-  p.rect(1, 1, w - 2, h - 2, HALL.cab);
-  p.hline(1, 1, w - 2, HALL.neonPurple).hline(1, 2, w - 2, shade(HALL.neonPurple, 0.6));
-  p.vline(1, 3, h - 4, HALL.cabLight);
-  const cx = Math.floor(w / 2);
-  p.disc(cx, 8, 4, HALL.outline).disc(cx, 8, 3, '#3a3456').disc(cx, 8, 1.4, HALL.metalDark);
-  if (h > 15) p.disc(cx, h - 5, 2.6, HALL.outline).disc(cx, h - 5, 1.6, '#3a3456');
-  p.px(cx - 1, 7, HALL.metal);
-  p.outline(HALL.outline);
-  return p;
-}
-
-/** Neonregal an der Wand (dünn): Metallbrett mit leuchtender Röhre darunter und zwei Winkeln */
-export function neonShelf(w: number, accent = HALL.neonCyan): Pix {
-  const p = new Pix(w, 10);
-  p.rect(0, 1, w, 3, HALL.metalDark).hline(0, 1, w, HALL.metal);
-  p.hline(2, 5, w - 4, accent).hline(2, 6, w - 4, shade(accent, 0.55));
-  p.rect(3, 4, 2, 5, HALL.metalDark).rect(w - 5, 4, 2, 5, HALL.metalDark);
-  p.outline(HALL.outline);
-  return p;
-}
-
-/** Schwebender Pixel-Baustein (dünn): bunte Steine mit Lichtkante */
-export function pixelBlock(w: number, h: number, seed = 3): Pix {
-  const p = new Pix(w, h);
-  const cols = [HALL.neonPink, HALL.neonYellow, HALL.neonGreen, HALL.neonCyan];
-  const r = rng(seed);
-  const cell = h;
-  for (let x = 0, i = 0; x < w; x += cell, i++) {
-    const c = cols[(i + Math.floor(r() * 2)) % cols.length];
-    const cw = Math.min(cell, w - x);
-    p.rect(x, 0, cw, h, shade(c, 0.75));
-    p.hline(x, 0, cw, shade(c, 1.3)).vline(x, 0, h, shade(c, 1.15));
-    p.hline(x, h - 1, cw, shade(c, 0.5)).vline(x + cw - 1, 1, h - 1, shade(c, 0.55));
-  }
-  p.outline(HALL.outline);
-  return p;
-}
-
-/** Aufzug-Plattform (dünn): Metall mit Warnstreifen */
-export function liftPlatform(w: number): Pix {
-  const p = new Pix(w, 6);
-  p.rect(0, 0, w, 5, HALL.metalDark).hline(0, 0, w, HALL.metal);
-  for (let x = 1; x < w - 1; x += 4) p.rect(x, 2, 2, 2, HALL.neonYellow);
-  p.outline(HALL.outline);
-  return p;
-}
-
-/** Schiene für den Aufzug (senkrecht an der Wand) */
-export function liftRail(h: number): Pix {
-  const p = new Pix(4, h);
-  p.rect(1, 0, 2, h, HALL.metalDark).vline(1, 0, h, HALL.metal);
-  for (let y = 3; y < h; y += 8) p.px(2, y, HALL.outline);
-  return p;
-}
-
-/** Pokal (Ziel des Parkours) – 14 × 16 */
+/** Pokal (Ziel des Turms in der Lobby) – 14 × 16 */
 export function hallTrophy(): Pix {
   const p = new Pix(14, 16);
   p.map(1, 1, [
