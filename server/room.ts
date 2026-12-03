@@ -310,8 +310,8 @@ export class Room {
   private skipSince = 0;
   /** Online-Adresse (Cloudflare-Tunnel), sobald bekannt – Handys bieten sie in der Lobby zum Teilen an */
   private onlineUrl: string | null = null;
-  /** Lobby-Halle: Spiele auf den Automaten, Rampenlicht und (Arcade) die frei laufenden Figuren – Stimme = davorstehen */
-  private hall = new LobbyHall({ reviewed: () => reviewedKinds() });
+  /** Lobby-Halle: Spiele auf den Automaten, Rampenlicht und (Arcade) das Jump'n'Run der Figuren – Stimme = davorstehen */
+  private hall = new LobbyHall({ reviewed: () => reviewedKinds(), countBots: !!process.env.RECORDS_INCLUDE_BOTS });
 
   constructor(
     private io: Server,
@@ -500,14 +500,18 @@ export class Room {
       this.changed();
     });
 
-    // Lobby-Halle (Arcade): eigene Figur mit dem Stick laufen lassen, hüpfen, Automaten umschalten (🪙)
+    // Lobby-Halle (Arcade): eigene Figur mit dem Stick laufen lassen, springen (gehalten = höher), Automaten umschalten (🪙)
     socket.on('lobby:move', (raw: unknown) => {
       if (!playerId || !this.walkActive()) return;
       const m = asRecord(raw);
       this.hall.input(playerId, m.x, m.y, Date.now());
     });
+    socket.on('lobby:jump', (down: unknown) => {
+      if (playerId && this.walkActive()) this.hall.jump(playerId, down === true, Date.now());
+    });
+    // Kurzer Sprung in einem Paket (ältere Handys)
     socket.on('lobby:hop', () => {
-      if (playerId && this.walkActive() && this.hall.hop(playerId, Date.now())) this.changed();
+      if (playerId && this.walkActive()) this.hall.hop(playerId, Date.now());
     });
     socket.on('lobby:switch', () => {
       if (playerId && this.walkActive() && this.hall.switchCab(playerId, Date.now())) this.changed();
@@ -869,9 +873,9 @@ export class Room {
     return top[Math.floor(Math.random() * top.length)];
   }
 
-  // ---------------------------------------------------------------- Lobby-Halle (frei laufende Figuren)
+  // ---------------------------------------------------------------- Lobby-Halle (Jump'n'Run der Figuren)
 
-  /** Laufen gibt es in der Arcade-Auswahl am TV: Lobby, Arcade-Modus, kein Leaderboard groß auf dem TV */
+  /** Laufen und Springen gibt es in der Arcade-Auswahl am TV: Lobby, Arcade-Modus, kein Leaderboard groß auf dem TV */
   private walkActive(): boolean {
     return this.phase === 'lobby' && this.mode === 'arcade' && !this.showBoard;
   }
@@ -891,7 +895,7 @@ export class Room {
     }
     this.hallLive = true;
     const now = Date.now();
-    const players = [...this.players.values()].filter((p) => !p.removed).map((p) => ({ id: p.id, connected: p.connected }));
+    const players = [...this.players.values()].filter((p) => !p.removed).map((p) => ({ id: p.id, connected: p.connected, name: p.name, bot: !!p.isBot }));
     let dirty = this.hall.sync(players, now);
     dirty = this.hall.rotate(now) || dirty;
     if (this.walkActive()) {
