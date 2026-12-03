@@ -1,28 +1,11 @@
 {
-  "updated": "2026-12-03T23:44:43.765Z",
+  "updated": "2026-12-03T23:47:57.124Z",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [
-    {
-      "type": "fertig · wartet auf Merge",
-      "kind": null,
-      "title": "Neues Minispiel: Gipfelsturm (Kletter-Parcours à la Fall Guys)",
-      "detail": "Fertig auf dem Branch: 4 Karten (Baustellen-Kran, Eis-Gipfel, Dschungel-Tempel, Wolken-Schloss), SPRUNG halten = höher, 2× = Hechtsprung nach vorn, Fähnchen als Wiedereinstieg, Kamera folgt der Spitze, Aufwärmrunde, Kurzform 90 s – wartet auf Marlons Merge",
-      "branch": "claude/magical-faraday-f881v6",
-      "since": "2026-12-03"
-    },
-    {
-      "type": "fertig · wartet auf Merge",
-      "kind": null,
-      "title": "Lobby: ganzer Bildschirm zum Hüpfen – Spiral-Turm, Leitern, Schlagen",
-      "detail": "Fertig auf dem Branch: Spieleliste und Automaten raus, feste Kamera, Steinturm in 2,5D mit Spiralweg vorn/hinten, Leiter, Ranke, Floß, Schleimblock, 👊 SCHLAG mit Rückstoß, QR klein oben rechts – wartet auf Marlons Merge",
-      "branch": "claude/magical-faraday-f881v6",
-      "since": "2026-12-03"
-    }
-  ],
+  "inProgress": [],
   "queue": [
     {
       "area": "Spielbrett",
@@ -69,6 +52,16 @@
     }
   ],
   "done": [
+    {
+      "title": "Lobby als Jump’n’Run am Block-Turm: Spieleliste und Automaten raus, feste Kamera, Spiralweg vorn/hinten um einen Steinturm mit Leiter, Ranke, Floß und Schleimblock, 👊 SCHLAG mit Rückstoß, QR klein oben rechts",
+      "pr": 138,
+      "date": "2026-12-03"
+    },
+    {
+      "title": "Neues Minispiel Gipfelsturm (à la Fall Guys): alle klettern gleichzeitig einen Turm hoch, SPRUNG halten = höher, 2× = Hechtsprung nach vorn, 4 Karten (Baustellen-Kran, Eis-Gipfel, Dschungel-Tempel, Wolken-Schloss), Fähnchen als Wiedereinstieg, Aufwärmrunde, Kurzform 90 s",
+      "pr": 138,
+      "date": "2026-12-03"
+    },
     {
       "title": "Lobby-Jump’n’Run: Arcade-Halle in Seitenansicht mit Schwerkraft, SPRUNG (halten = höher), Plattformen, Aufzug und Parkour aufs Neon-Schild zum Pokal, Konfetti + Rekord des Abends; Abstimmen am Boden vor dem Automaten; nach jedem Spiel wieder im Laufen",
       "pr": 137,
@@ -1121,7 +1114,7 @@
     },
     {
       "title": "Lobby: Spieleliste unten am TV ist im Weg (VIP wählt am Handy) – ganzer Bildschirm als Jump’n’Run mit fester Kamera, Spirale mit Leiter, schlagen (03.12.)",
-      "status": "in Arbeit"
+      "status": "umgesetzt"
     }
   ]
 }
