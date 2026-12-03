@@ -1,11 +1,20 @@
 {
-  "updated": "2026-12-03T16:56:28.259Z",
+  "updated": "2026-12-03T17:13:28.328Z",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [],
+  "inProgress": [
+    {
+      "type": "in Arbeit · Claude",
+      "kind": null,
+      "title": "Lobby: Mini-Jump’n’Run in der Arcade-Halle",
+      "detail": "Marlons Wunsch (03.12.): in der Lobby mit den Figuren herumhüpfen wie in einer Minecraft-Lobby – Seitenansicht mit Schwerkraft, Plattformen (Kisten, Automaten-Dächer, Neon-Schild), kleiner Parkour zum Ziel oben mit Rekord des Abends; Abstimmen weiter durch Stehen vor dem Automaten",
+      "branch": "claude/magical-faraday-f881v6",
+      "since": "2026-12-03"
+    }
+  ],
   "queue": [
     {
       "area": "Spielbrett",
@@ -1078,6 +1087,10 @@
     {
       "title": "Stick soll in keinem Spiel mitwandern (Ring bleibt, wo der Daumen aufsetzt) (#127)",
       "status": "umgesetzt"
+    },
+    {
+      "title": "Lobby: Mini-Jump’n’Run wie in einer Minecraft-Lobby – mit den Figuren herumhüpfen, solange kein Spiel gewählt ist (03.12.)",
+      "status": "in Arbeit"
     }
   ]
 }
