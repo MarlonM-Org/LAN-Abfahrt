@@ -17,9 +17,12 @@ import {
   golfPowerFor,
   golfPowerToSpeed,
   golfRollDist,
+  golfShotSpeed,
+  golfSimulate,
   golfSkipScore,
   golfStep,
   golfWalls,
+  inSand,
   onCourse,
 } from '../shared/golf';
 import { GolfGame } from '../server/golf';
@@ -319,6 +322,52 @@ const snap = (g: GolfGame) => g.snapshot().state as GolfState;
   check(st.balls.B.s === 0 && !st.balls.B.auto, 'kurz offline (5 s): kein Auto-Schlag');
   check(st.balls.C.s === 1 && st.balls.C.auto === 1, 'lange offline: Auto-Schlag (und das Handy erfährt es)');
   g.dispose();
+}
+
+// ---------------------------------------------------------------- Sand und Pfeile (Marlon 03.12.: Sand hält nicht genug zurück, Pfeile schieben nicht)
+{
+  const body = (x: number, y: number, vx = 0, vy = 0): GolfBody => ({ x, y, vx, vy, tube: 0, tubeIdx: 0, tubeV: 0, lip: 0 }) as GolfBody;
+  const roll = (hi: number, b: GolfBody, secs = 6) => {
+    const h = GOLF_HOLES[hi];
+    const w = golfWalls(h);
+    const x0 = b.x;
+    const y0 = b.y;
+    for (let t = 0; t < secs; t += 1 / 120) {
+      const ev = golfStep(b, h, w, t, 1 / 120);
+      if (ev.includes('stop') || ev.includes('hole') || ev.includes('water')) break;
+    }
+    return { dx: b.x - x0, dy: b.y - y0, still: Math.hypot(b.vx, b.vy) < GOLF.STOP_V };
+  };
+  // Jedes Pfeilfeld schiebt einen ruhenden Ball in Pfeilrichtung aus dem Feld heraus
+  let slopes = 0;
+  GOLF_HOLES.forEach((h, hi) => {
+    for (const sl of h.slopes) {
+      slopes++;
+      const a = Math.hypot(sl.ax, sl.ay);
+      check(a > GOLF.MU * 1.5, `Loch ${hi + 1}: Pfeilfeld stärker als die Rollbremse (${a} > ${GOLF.MU * 1.5})`);
+      const r = roll(hi, body(sl.x + sl.w / 2, sl.y + sl.h / 2));
+      const along = (r.dx * sl.ax + r.dy * sl.ay) / a;
+      check(along > Math.min(sl.w, sl.h) / 3, `Loch ${hi + 1}: ruhender Ball wird in Pfeilrichtung geschoben (${along.toFixed(0)} px)`);
+    }
+  });
+  check(slopes >= 3, `alle Pfeilfelder geprüft (${slopes})`);
+  // Sand: rollender Ball bleibt schnell stecken, Schlag aus dem Sand hat nur SAND_SHOT des Tempos
+  const hs = GOLF_HOLES.findIndex((h) => h.sand.length);
+  const h = GOLF_HOLES[hs];
+  const sd = h.sand[0];
+  const mid = { x: sd.x + sd.w / 2, y: sd.y + sd.h / 2 };
+  check(inSand(h, mid.x, mid.y), 'Sandmitte liegt im Sand');
+  const v300 = roll(hs, body(mid.x, mid.y, 300, 0));
+  const sandRoll = Math.hypot(v300.dx, v300.dy);
+  check(sandRoll < golfRollDist(300) / 4, `Sand bremst: 300 px/s rollen im Sand ${sandRoll.toFixed(0)} px statt ${golfRollDist(300).toFixed(0)} px auf dem Rasen`);
+  check(Math.abs(golfShotSpeed(h, mid, 0.6) - golfPowerToSpeed(0.6) * GOLF.SAND_SHOT) < 1e-9, `Schlag aus dem Sand: ${GOLF.SAND_SHOT * 100} % Tempo`);
+  check(golfShotSpeed(h, h.tee, 0.6) === golfPowerToSpeed(0.6), 'Schlag vom Rasen: volles Tempo');
+  // Rauskommen geht – mit der idealen (kräftigeren) Kraft, und ein halbherziger Schlag bleibt drin
+  const ideal = golfIdealPutt(h, mid);
+  const out = golfSimulate(h, mid, ideal.angle, ideal.power, 0);
+  check(!inSand(h, out.x, out.y) || out.holed, `Idealer Schlag aus dem Sand kommt raus (Kraft ${(ideal.power * 100).toFixed(0)} %)`);
+  const weak = golfSimulate(h, mid, ideal.angle, 0.12, 0);
+  check(inSand(h, weak.x, weak.y), 'Schwacher Schlag (12 %) bleibt im Sand stecken');
 }
 
 console.log(failed ? `\n${failed} Fehler` : '\nAlles ok');
