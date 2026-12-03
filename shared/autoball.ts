@@ -56,16 +56,13 @@ export const AFB = {
   BOOST_UNDERDOG: 1.6,
 
   /**
-   * Lenkung wie ein normaler Joystick (Richtung auf dem TV): Stick-Ausschlag unter STICK_DEAD = losgelassen
-   * (Auto hält seine Richtung). Das Auto dreht mit der Kart-Lenkung zur Stick-Richtung; ab STEER_SOFT (rad)
-   * Abweichung wird voll eingeschlagen, darunter weich ausgelenkt (kein Pendeln).
+   * Lenkung relativ zum Auto wie im Kart (Marlon 03.12.: „rechts lenken von meiner Guckposition im Auto aus“):
+   * Stick links/rechts = Einschlag −1…1, die Schnauze dreht aus Fahrersicht dorthin – egal, wohin das Auto auf
+   * dem TV gerade zeigt. Ausschlag unter STICK_DEAD = geradeaus.
    */
   STICK_DEAD: 0.15,
-  STEER_SOFT: 0.4,
-  /** Liegt die Stick-Richtung (fast) hinter dem Auto, bleibt die einmal gewählte Drehrichtung → Wende im Bogen */
-  AIM_BEHIND: 2.6,
-  /** BREMSE in voller Fahrt + Stick so weit (rad) neben der Fahrtrichtung = Drift-Wende */
-  DRIFT_AIM: 0.5,
+  /** BREMSE in voller Fahrt + so viel Einschlag = Drift (wie DRIFT im Kart), Mini-Turbo beim Loslassen */
+  DRIFT_STEER: 0.5,
 
   /** Torschütze: letzter Kontakt des eigenen Teams innerhalb dieser Zeit (sonst Eigentor) */
   SCORER_MS: 5000,
@@ -199,7 +196,7 @@ export interface AfbCar {
   d: number;
   /** Mini-Turbo geladen */
   ch: boolean;
-  /** Stick-Richtung (rad, TV-Koordinaten) – null = Stick losgelassen */
+  /** Lenkeinschlag −1…1 (rechts positiv, relativ zum Auto) – null = geradeaus */
   s: number | null;
   /** Tore / Ballkontakte */
   g: number;

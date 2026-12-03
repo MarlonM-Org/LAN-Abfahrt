@@ -3794,6 +3794,11 @@ interface AfbBotMemory {
   px: number;
   py: number;
   pt: number;
+  /** Letzte Ausrichtung und Drehtempo der Schnauze (rad/s) – zum Vorhalten beim Lenken */
+  pa: number;
+  spin: number;
+  /** Gewählte Drehrichtung, solange das Ziel (fast) hinter dem Auto liegt (Wende im Bogen statt Zucken) */
+  turnDir: number;
   speed: number;
   stuckSince: number;
   reverseUntil: number;
@@ -3810,12 +3815,12 @@ const afbWrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
  * Auto-Fußball-Bot: fährt zu einem Punkt hinter dem Ball (auf der Linie Ball → gegnerisches Tor)
  * und schiebt dann durch. Steht er vor dem Ball, fährt er außen herum. Pro Team verteidigt ein Bot
  * (der dem eigenen Tor am nächsten ist), sobald der Ball in der eigenen Hälfte ist; weitere Bots
- * halten Abstand und warten auf Abpraller. Gelenkt wird wie am Handy absolut: der Stick zeigt
- * (in TV-Richtung) aufs Ziel, der Server dreht das Auto dorthin – auch beim Rückwärtsfahren.
+ * halten Abstand und warten auf Abpraller. Gelenkt wird wie am Handy relativ zum Auto: Einschlag aus der
+ * Abweichung zwischen Schnauze und Ziel, beim Rückwärtsfahren gespiegelt (Kart-Lenkung wie beim echten Auto).
  */
 function afbBot(bot: Bot, st: AfbState) {
   let mem = afbBotMem.get(bot);
-  if (!mem) afbBotMem.set(bot, (mem = { nextAt: 0, px: 0, py: 0, pt: 0, speed: 0, stuckSince: 0, reverseUntil: 0, slop: rand(-0.12, 0.12), idle: true }));
+  if (!mem) afbBotMem.set(bot, (mem = { nextAt: 0, px: 0, py: 0, pt: 0, pa: 0, spin: 0, turnDir: 0, speed: 0, stuckSince: 0, reverseUntil: 0, slop: rand(-0.12, 0.12), idle: true }));
   const me = st.cars[bot.id];
   if (!me) return;
   if (st.sub === 'over') {
@@ -3827,8 +3832,17 @@ function afbBot(bot: Bot, st: AfbState) {
   }
   const now = Date.now();
   if (now < mem.nextAt) return;
-  mem.nextAt = now + rand(80, 130);
-  if (mem.pt) mem.speed = (Math.hypot(me.x - mem.px, me.y - mem.py) / Math.max(1, now - mem.pt)) * 1000;
+  // Lenkt selbst relativ zum Auto – dafür etwas öfter nachsteuern als früher (Server lenkte für den Bot)
+  mem.nextAt = now + rand(50, 80);
+  // Tempo und ob es gerade rückwärts geht (Bewegung gegen die Schnauze) – fürs Spiegeln der Lenkung
+  let backwards = false;
+  if (mem.pt) {
+    mem.speed = (Math.hypot(me.x - mem.px, me.y - mem.py) / Math.max(1, now - mem.pt)) * 1000;
+    backwards = (me.x - mem.px) * Math.cos(me.a) + (me.y - mem.py) * Math.sin(me.a) < -0.3;
+    // Drehtempo der Schnauze (rad/s) – zum Vorhalten, damit die Lenkung nicht übers Ziel hinausschaukelt
+    mem.spin = (afbWrap(me.a - mem.pa) / Math.max(1, now - mem.pt)) * 1000;
+  }
+  mem.pa = me.a;
   mem.px = me.x;
   mem.py = me.y;
   mem.pt = now;
@@ -3905,7 +3919,7 @@ function afbBot(bot: Bot, st: AfbState) {
   const dy = ty - me.y;
   const dist = Math.hypot(dx, dy);
   const diff = afbWrap(Math.atan2(dy, dx) - me.a);
-  // Stick zeigt aufs Ziel (mit etwas eigener Ungenauigkeit); der Server lenkt, auch rückwärts, mit der Schnauze dorthin
+  // Ziel-Richtung (mit etwas eigener Ungenauigkeit) – daraus unten der Einschlag relativ zum Auto
   let aim: number | null = Math.atan2(dy, dx) + mem.slop;
   let gas = true;
   let brake = false;
@@ -3937,9 +3951,22 @@ function afbBot(bot: Bot, st: AfbState) {
     }
   } else mem.stuckSince = 0;
   mem.idle = false;
-  const sx = aim === null ? 0 : Math.round(Math.cos(aim) * 100) / 100;
-  const sy = aim === null ? 0 : Math.round(Math.sin(aim) * 100) / 100;
-  bot.send('steer', { x: sx, y: sy, gas, brake, boost });
+  // Einschlag: Abweichung Schnauze → Ziel, ab 0,4 rad voll; rückwärts dreht das Auto andersherum (echtes Auto)
+  let steer = 0;
+  if (aim !== null) {
+    // Vorhalten: wohin die Schnauze bis zum nächsten Nachsteuern ohnehin weiterdreht
+    const off = afbWrap(aim - me.a - mem.spin * 0.12);
+    if (Math.abs(off) > 2.6) {
+      // Ziel (fast) genau hinten: einmal gewählte Drehrichtung halten (frisch: zur Feldmitte) → Wende im Bogen
+      if (!mem.turnDir) mem.turnDir = Math.cos(me.a) * (AFB_CY - me.y) - Math.sin(me.a) * (AFB_CX - me.x) >= 0 ? 1 : -1;
+      steer = mem.turnDir;
+    } else {
+      mem.turnDir = Math.abs(off) > 0.15 ? Math.sign(off) : 0;
+      steer = Math.max(-1, Math.min(1, off / 0.5));
+    }
+  } else mem.turnDir = 0;
+  if (backwards && brake) steer = -steer;
+  bot.send('steer', { x: Math.round(steer * 100) / 100, y: 0, gas, brake, boost });
 }
 
 // ------------------------------------------------------------------ Kings Cup

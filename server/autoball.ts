@@ -12,14 +12,14 @@ const other = (t: Team): Team => (t === 'A' ? 'B' : 'A');
 const MATCH_MS = Number(process.env.AFB_MATCH_MS) || AFB.MATCH_MS;
 
 interface Inp {
-  /** Stick-Richtung in TV-Koordinaten (rad), null = Stick losgelassen → Richtung halten */
-  aim: number | null;
+  /** Lenkeinschlag −1…1 relativ zum Auto (rechts positiv), 0 = geradeaus */
+  steer: number;
   gas: boolean;
   brake: boolean;
   boost: boolean;
 }
 
-const NO_INP = (): Inp => ({ aim: null, gas: false, brake: false, boost: false });
+const NO_INP = (): Inp => ({ steer: 0, gas: false, brake: false, boost: false });
 
 interface Car extends KartPhys {
   id: string;
@@ -30,7 +30,6 @@ interface Car extends KartPhys {
   tank: number;
   boosting: boolean;
   /** Gewählte Drehrichtung zur Stick-Richtung (±1, 0 = keine) – hält eine Wende hinter dem Auto stabil */
-  turnDir: number;
   goals: number;
   touches: number;
   /** Ballkontakt im letzten / aktuellen Teilschritt (Kontakte zählen nur beim Anfang einer Berührung) */
@@ -42,10 +41,9 @@ interface Car extends KartPhys {
 /**
  * Auto-Fußball (à la Rocket League, aber von oben): kleine Karts schieben einen großen Wasserball
  * ins gegnerische Tor. Fahrphysik = Kart-Rennen (`stepKart` ohne Strecke), dazu BOOST (Tank lädt
- * sich auf). Gelenkt wird absolut: der Stick zeigt die gewünschte Richtung auf dem TV, das Auto
- * dreht mit der normalen Kart-Lenkung dorthin (also im Bogen, auch bei einer Wende) – siehe `steerFor()`.
- * GAS fährt, BREMSE bremst bzw. fährt im Stand rückwärts (die Schnauze dreht dabei weiter zur
- * Stick-Richtung); BREMSE in voller Fahrt + Stick in eine neue Richtung = Drift-Wende mit Mini-Turbo.
+ * sich auf). Gelenkt wird relativ zum Auto wie im Kart: Stick rechts = aus Fahrersicht rechts einlenken,
+ * egal wohin das Auto auf dem TV zeigt (Marlon 03.12.) – siehe `steerFor()`. GAS fährt, BREMSE bremst bzw.
+ * fährt im Stand rückwärts (dann wie beim echten Auto); BREMSE in voller Fahrt + kräftig lenken = Drift mit Mini-Turbo.
  * Ball- und Bandenphysik laufen hier. 3 Minuten, bei Gleichstand Golden Goal (max. 1 Minute), danach Unentschieden.
  */
 export class AutoballGame implements MiniGame {
@@ -99,7 +97,6 @@ export class AutoballGame implements MiniGame {
         inp: NO_INP(),
         tank: AFB.BOOST_KICKOFF,
         boosting: false,
-        turnDir: 0,
         goals: 0,
         touches: 0,
         contactPrev: false,
@@ -129,7 +126,7 @@ export class AutoballGame implements MiniGame {
     this.teamTouch = { A: null, B: null };
     for (const c of this.cars.values()) {
       const k = afbKickoff(c.team, c.slot);
-      Object.assign(c, { x: k.x, y: k.y, angle: k.a, vx: 0, vy: 0, driftDir: 0, driftCharge: 0, boostMs: 0, boosting: false, turnDir: 0 });
+      Object.assign(c, { x: k.x, y: k.y, angle: k.a, vx: 0, vy: 0, driftDir: 0, driftCharge: 0, boostMs: 0, boosting: false });
       c.tank = Math.max(c.tank, AFB.BOOST_KICKOFF);
     }
   }
@@ -197,33 +194,17 @@ export class AutoballGame implements MiniGame {
   // ---------------------------------------------------------------- Physik
 
   /**
-   * Absolute Lenkung: aus der Stick-Richtung den Lenkeinschlag (−1…1) für `stepKart` machen und entscheiden,
-   * ob gedriftet wird. Liegt das Ziel hinter dem Auto, bleibt die einmal gewählte Drehrichtung (frisch: zur
-   * Feldmitte hin) – so fährt es eine Wende im Bogen statt hin und her zu zucken. Rückwärts lenkt `stepKart`
-   * andersherum, deshalb wird der Einschlag dann gespiegelt: die Schnauze dreht immer zur Stick-Richtung.
+   * Lenkung relativ zum Auto: der Stick-Ausschlag links/rechts ist der Einschlag für `stepKart` (wie im Kart-Rennen).
+   * BREMSE in voller Fahrt + kräftig lenken = Drift; sie hält, solange BREMSE gedrückt ist und in dieselbe Richtung
+   * gelenkt wird (Ende → Mini-Turbo, falls geladen).
    */
   private steerFor(c: Car): { steer: number; drift: boolean } {
-    const aim = c.inp.aim;
-    // Stick losgelassen: Richtung halten (eine Drift endet – mit Mini-Turbo, falls geladen)
-    if (aim === null) {
-      c.turnDir = 0;
-      return { steer: 0, drift: false };
-    }
-    let diff = wrapAngle(aim - c.angle);
-    if (Math.abs(diff) > AFB.AIM_BEHIND) {
-      if (!c.turnDir) {
-        const cross = Math.cos(c.angle) * (AFB_CY - c.y) - Math.sin(c.angle) * (AFB_CX - c.x);
-        c.turnDir = cross >= 0 ? 1 : -1;
-      }
-      diff = c.turnDir * Math.abs(diff);
-    } else c.turnDir = Math.abs(diff) > 0.15 ? Math.sign(diff) : 0;
+    const steer = c.inp.steer;
     const vf = c.vx * Math.cos(c.angle) + c.vy * Math.sin(c.angle);
-    // BREMSE in voller Fahrt + Stick deutlich neben der Fahrtrichtung = Drift-Wende; endet, sobald die Richtung erreicht ist
     const drift =
       c.inp.brake &&
-      (c.driftDir !== 0 ? Math.sign(diff) === c.driftDir && Math.abs(diff) > 0.12 : vf > KART.DRIFT_MIN_SPEED && Math.abs(diff) > AFB.DRIFT_AIM);
-    const steer = clamp(diff / AFB.STEER_SOFT, -1, 1);
-    return { steer: vf < -2 && !drift ? -steer : steer, drift };
+      (c.driftDir !== 0 ? Math.sign(steer) === c.driftDir && Math.abs(steer) > 0.2 : vf > KART.DRIFT_MIN_SPEED && Math.abs(steer) > AFB.DRIFT_STEER);
+    return { steer, drift };
   }
 
   private physics(now: number, dt: number) {
@@ -354,10 +335,9 @@ export class AutoballGame implements MiniGame {
     if (!c) return;
     const pl = asRecord(payload);
     if (action === 'steer') {
-      // { x, y: Stick in TV-Richtung (rechts/unten positiv), gas, brake, boost } – fehlende Knöpfe bleiben, wie sie sind
+      // { x: Stick links/rechts = Einschlag relativ zum Auto, gas, brake, boost } – y wird ignoriert, fehlende Knöpfe bleiben
       const x = clamp(Number(pl.x) || 0, -1, 1);
-      const y = clamp(Number(pl.y) || 0, -1, 1);
-      c.inp.aim = Math.hypot(x, y) >= AFB.STICK_DEAD ? Math.atan2(y, x) : null;
+      c.inp.steer = Math.abs(x) >= AFB.STICK_DEAD ? x : 0;
       if (typeof pl.gas === 'boolean') c.inp.gas = pl.gas;
       if (typeof pl.brake === 'boolean') c.inp.brake = pl.brake;
       if (typeof pl.boost === 'boolean') c.inp.boost = pl.boost;
@@ -411,7 +391,7 @@ export class AutoballGame implements MiniGame {
         bo: c.boostMs > 0,
         d: c.driftDir,
         ch: c.driftDir !== 0 && c.driftCharge >= KART.DRIFT_CHARGE_S,
-        s: c.inp.aim === null ? null : Math.round(c.inp.aim * 100) / 100,
+        s: c.inp.steer === 0 ? null : Math.round(c.inp.steer * 100) / 100,
         g: c.goals,
         k: c.touches,
       };
