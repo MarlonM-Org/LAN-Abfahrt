@@ -761,7 +761,8 @@ console.log('Im Raum: Flusskontrolle – gestaute Sockets bekommen danach nur de
   const p0 = guesser.n.private;
   for (let i = 0; i < 30; i++) {
     draw([{ t: 'a', p: [20 + i, 20 + (i % 7)] }]);
-    if (i % 6 === 0) game.input(guesser.id, 'guess', { round, text: `falsch${i}` });
+    // alle 700 ms: Timer feuern manchmal 1 ms zu früh, 6 × 100 ms läge dann unter dem Mindestabstand (MALER.GUESS_GAP_MS 600)
+    if (i % 7 === 0) game.input(guesser.id, 'guess', { round, text: `falsch${i}` });
     await sleepMs(100);
   }
   const qs = queued(guesser, 'state').length;

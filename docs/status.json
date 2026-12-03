@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-03T21:47:24.568Z",
+  "updated": "2026-12-03T23:44:43.765Z",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
@@ -7,18 +7,18 @@
   },
   "inProgress": [
     {
-      "type": "in Arbeit · Claude",
+      "type": "fertig · wartet auf Merge",
       "kind": null,
-      "title": "Neues Minispiel: Kletter-Parcours à la Fall Guys",
-      "detail": "Marlons Wunsch (03.12.): alle springen gleichzeitig einen Parcours hoch, mehrere coole Karten, Doppelsprung = Satz nach vorn",
+      "title": "Neues Minispiel: Gipfelsturm (Kletter-Parcours à la Fall Guys)",
+      "detail": "Fertig auf dem Branch: 4 Karten (Baustellen-Kran, Eis-Gipfel, Dschungel-Tempel, Wolken-Schloss), SPRUNG halten = höher, 2× = Hechtsprung nach vorn, Fähnchen als Wiedereinstieg, Kamera folgt der Spitze, Aufwärmrunde, Kurzform 90 s – wartet auf Marlons Merge",
       "branch": "claude/magical-faraday-f881v6",
       "since": "2026-12-03"
     },
     {
-      "type": "in Arbeit · Claude",
+      "type": "fertig · wartet auf Merge",
       "kind": null,
       "title": "Lobby: ganzer Bildschirm zum Hüpfen – Spiral-Turm, Leitern, Schlagen",
-      "detail": "Marlons Wunsch (03.12.): Spieleliste unten in der TV-Lobby weg (VIP wählt am Handy), feste Kamera, Turm im Minecraft-Look als Spirale mit verschiedenen Sprüngen und Leitern, man kann sich schlagen – Start-Lobby und Lobby zwischen den Spielen",
+      "detail": "Fertig auf dem Branch: Spieleliste und Automaten raus, feste Kamera, Steinturm in 2,5D mit Spiralweg vorn/hinten, Leiter, Ranke, Floß, Schleimblock, 👊 SCHLAG mit Rückstoß, QR klein oben rechts – wartet auf Marlons Merge",
       "branch": "claude/magical-faraday-f881v6",
       "since": "2026-12-03"
     }
@@ -1118,6 +1118,10 @@
     {
       "title": "Lobby: zwischen den Spielen laufen – nach dem Ergebnis landete der VIP im Reiter „Liste“ statt „Laufen“; jetzt geht es nach jedem Spiel für alle im Laufen weiter (03.12.)",
       "status": "umgesetzt"
+    },
+    {
+      "title": "Lobby: Spieleliste unten am TV ist im Weg (VIP wählt am Handy) – ganzer Bildschirm als Jump’n’Run mit fester Kamera, Spirale mit Leiter, schlagen (03.12.)",
+      "status": "in Arbeit"
     }
   ]
 }
