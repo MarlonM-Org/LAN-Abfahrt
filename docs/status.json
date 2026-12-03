@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30T22:02:11.304Z",
+  "updated": "2026-12-03T16:56:28.259Z",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
@@ -54,12 +54,12 @@
   "done": [
     {
       "title": "Drachenboot: Takt groß am TV – Trommel oben mittig, Ring trifft genau zum Schlag (wie am Handy), SPURT/RUHE/ENDSPURT sichtbar, Punkte je Paddler",
-      "pr": null,
+      "pr": 136,
       "date": "2026-11-30"
     },
     {
       "title": "Kopfball-Duell: Gegner treten (SCHUSS trifft Ball und Gegner vor dem Fuß) und nach 3 Tritten in 6 s kurz K.O. – Sternchen am TV, „💫 K.O.“ am Handy, danach kurz unverwundbar",
-      "pr": null,
+      "pr": 136,
       "date": "2026-11-30"
     },
     {
