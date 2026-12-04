@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-03T23:47:57.124Z",
+  "updated": "2026-12-04T10:54:45.307Z",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
@@ -52,6 +52,11 @@
     }
   ],
   "done": [
+    {
+      "title": "Bogen-Arena: Bogen richtig herum – Bauch in Schussrichtung, Sehne innen zur Figur",
+      "pr": 139,
+      "date": "2026-12-04"
+    },
     {
       "title": "Lobby als Jump’n’Run am Block-Turm: Spieleliste und Automaten raus, feste Kamera, Spiralweg vorn/hinten um einen Steinturm mit Leiter, Ranke, Floß und Schleimblock, 👊 SCHLAG mit Rückstoß, QR klein oben rechts",
       "pr": 138,
@@ -945,6 +950,10 @@
     "drache": {
       "status": "umgesetzt",
       "notes": "„Drachenboot ist cool – der Beat könnte auch auf dem Fernseher angezeigt werden, dann kann ich oben gucken“ (30.11.) → große Trommel oben mittig am TV: Ring läuft genau zum Schlag auf den Rand (wie am Handy), SPURT orange und schneller, RUHE mit Hand, Kommandos als Symbol unter der Trommel, je Paddler ein Punkt für die Bewertung"
+    },
+    "bogen": {
+      "status": "umgesetzt",
+      "notes": "„Die Bögen sind falsch rum – die Sehne muss innen zur Figur zeigen, nicht nach außen“ (03.12.) → Bogen-Grafik gespiegelt (Bauch in Schussrichtung, Sehne zur Figur), Bogen 2 px weiter vor die Figur, damit die Sehne am Körperrand statt übers Gesicht läuft (#139)"
     }
   },
   "general": [

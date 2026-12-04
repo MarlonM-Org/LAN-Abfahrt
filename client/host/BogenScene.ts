@@ -466,7 +466,8 @@ export class BogenScene extends Phaser.Scene {
       g.shots = p.shots;
     }
     const recoil = time - g.shotAt < 120 ? -2 : 0;
-    g.bow.setPosition(Math.round(Math.cos(rad) * (6 + recoil)), Math.round(-12 + Math.sin(rad) * (6 + recoil))).setRotation(rad);
+    // 8 px vor der Körpermitte: Sehne am Körperrand, Bauch zeigt nach außen
+    g.bow.setPosition(Math.round(Math.cos(rad) * (8 + recoil)), Math.round(-12 + Math.sin(rad) * (8 + recoil))).setRotation(rad);
     // Holzschild auf der Seite gegenüber dem Bogen
     g.shield.setVisible(p.shield).setPosition(Math.cos(rad) >= 0 ? -6 : 6, -10 + Math.round(Math.sin(time / 200)));
 
