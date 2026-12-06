@@ -104,6 +104,7 @@ export const MINI_INFO: Record<MiniKind, MiniInfo> = {
   entschaerfer: { title: 'Bombenentschärfer', icon: '🧨', inspiredBy: 'Keep Talking and Nobody Explodes', tagline: 'Einer hat die Bombe, die anderen das Handbuch – redet miteinander!', minPlayers: 2, orientation: 'portrait' },
   blitz: { title: 'Blitz-Chaos', icon: '⚡', inspiredBy: 'WarioWare', tagline: '5-Sekunden-Spiele am Handy, alle gleichzeitig – 3 Leben!', minPlayers: 2, orientation: 'portrait' },
   // ab 3: zu zweit wäre es nur Hin und Her; ab 7 Lebenden kreisen zwei Kartoffeln
+  werbinich: { title: 'Wer bin ich?', icon: '🤔', tagline: 'Alle sehen deine Figur – nur du nicht!', minPlayers: 2, orientation: 'portrait' },
   kletter: { title: 'Gipfelsturm', icon: '🧗', inspiredBy: 'Fall Guys', tagline: 'Alle zugleich den Turm hoch – mit Hechtsprung nach vorn!', minPlayers: 2, orientation: 'landscape' },
   kartoffel: { title: 'Heiße Kartoffel', icon: '🥔', tagline: 'Wisch sie weiter, bevor sie platzt – wer verbrennt sich die Finger?', minPlayers: 3, orientation: 'portrait' },
 };
@@ -217,6 +218,7 @@ export const MINI_HOWTO: Record<MiniKind, HowTo> = {
   band: { goal: 'Jedes Handy ein Instrument: Noten im Takt tippen – die Band groovt!', picto: ['🎸', '🥁', '🎶'], controls: [{ icon: '🎸', text: 'Instrument wählen (★ = leicht)' }, { icon: '👆', text: 'Tippen, wenn die Note ankommt' }, { icon: '✋', text: 'Lange Noten gedrückt halten', kind: 'hold' }] },
   maler: { goal: 'Einer malt ein geheimes Wort live – wer’s zuerst errät, kassiert!', picto: ['✏️', '🤔', '💡'], controls: [{ icon: '✏️', text: 'Dran? Wort wählen und malen' }, { icon: '⌨️', text: 'Sonst: Tipp eintippen, Enter' }, { icon: '💡', text: 'Mit der Zeit kommen Buchstaben' }] },
   uboot: { goal: 'Unsichtbar unter Wasser: lauschen, orten und per Torpedo versenken!', picto: ['⚓', '📡', '💥'], controls: [{ icon: '🕹️', text: 'Stick: Kurs, schnell = laut' }, { icon: '🎯', text: 'TORPEDO: geradeaus (Stick ±35°)' }, { icon: '📡', text: 'PING: ortet alle, verrät dich' }] },
+  werbinich: { goal: 'Alle sehen deine Figur, nur du nicht – frag dich mit Ja/Nein ran!', picto: ['🤔', '❓', '🎯'], controls: [{ icon: '❓', text: 'Ja/Nein-Fragen stellen', kind: 'say' }, { icon: '➡️', text: 'WEITER: bei Nein abgeben' }, { icon: '✅', text: 'ERRATEN: alle rufen Ja!' }] },
   kletter: { goal: 'Alle zugleich den Turm hoch – wer zuerst oben ist, gewinnt!', picto: ['🧗', '🚩', '🏆'], controls: [{ icon: '🕹️', text: 'Stick: laufen, Leiter klettern' }, { icon: '⤴️', text: 'SPRUNG: halten = höher' }, { icon: '🤸', text: 'SPRUNG in der Luft: Hechtsprung', kind: 'tap', keys: ['SPRUNG'] }] },
   kartoffel: { goal: 'Kartoffel weiterwischen – wer sie beim Knall hält, verbrennt sich!', picto: ['🥔', '💥', '🏆'], controls: [{ icon: '👆', text: 'Wisch links/rechts: weitergeben', kind: 'swipe' }, { icon: '↗️', text: 'Schräg hoch: Bogen über einen', kind: 'swipe' }, { icon: '💨', text: 'Glüht sie? Erst 3× tippen', kind: 'tap' }] },
   blitz: { goal: 'Befehl lesen, sofort loslegen – wer 3 Leben verliert, ist raus!', picto: ['⚡', '❤️', '🏆'], controls: [{ icon: '👆', text: 'Tippen, wischen, halten …', kind: 'tap' }, { icon: '📳', text: 'Schütteln & kippen (Sensor)', kind: 'shake' }, { icon: '💔', text: 'Daneben = 1 Leben weg', kind: 'info' }] },
@@ -367,6 +369,8 @@ export const MINI_LENGTH: Record<MiniKind, MiniLength> = {
   kartoffel: 'mittel',
   // Countdown 3 s + höchstens 2:30 (der Erste oben: noch 30 s) + Jubel 4 s ≈ 2–3 min
   kletter: 'mittel',
+  // offen: so lange, bis alle sich erraten haben – mit 4–6 Leuten meist 10–20 min
+  werbinich: 'lang',
 };
 /** Minispiele der Date Night */
 export const DATE_KINDS: MiniKind[] = ['descent', 'rhythm', 'wrap', 'stars'];
@@ -1082,7 +1086,7 @@ const SERIES_WORD: Partial<Record<MiniKind, string>> = { kart: 'Rennen', sup: 'R
 export const seriesLabel = (kind: MiniKind, round: number) => `${SERIES_WORD[kind] ?? 'Runde'} ${round}`;
 
 /** Zufallsauswahl im Arcade-Modus (ohne reine Trinkspiele und ohne Date-Night-Kapitel) */
-export const ARCADE_RANDOM: MiniKind[] = ['flunky', 'sprint', 'sup', 'tidy', 'murder', 'wwe', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'ttt', 'verstecken', 'parcours', 'kart', 'turm', 'igel', 'smash', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'bogen', 'darts', 'golf', 'autoball', 'kopfball', 'kopfkorb', 'pixel', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'maler', 'band', 'uboot', 'auktion', 'drache', 'stirn', 'geheimcode', 'entschaerfer', 'blitz', 'kartoffel', 'kletter'];
+export const ARCADE_RANDOM: MiniKind[] = ['flunky', 'sprint', 'sup', 'tidy', 'murder', 'wwe', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'ttt', 'verstecken', 'parcours', 'kart', 'turm', 'igel', 'smash', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'bogen', 'darts', 'golf', 'autoball', 'kopfball', 'kopfkorb', 'pixel', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'maler', 'band', 'uboot', 'auktion', 'drache', 'stirn', 'geheimcode', 'entschaerfer', 'blitz', 'kartoffel', 'kletter', 'werbinich'];
 
 /** Alle Spiele, nach Kategorie sortiert (für das Arcade-Menü) */
 export const ARCADE_GROUPS: { title: string; kinds: MiniKind[] }[] = [
@@ -1091,7 +1095,7 @@ export const ARCADE_GROUPS: { title: string; kinds: MiniKind[] }[] = [
   { title: 'Gemeinsam', kinds: ['rhythm', 'stars', 'flieger', 'grill', 'umzug', 'band', 'entschaerfer'] },
   { title: 'Geheime Rollen', kinds: ['murder', 'ttt', 'verstecken', 'fangen', 'geist', 'spion', 'tourist', 'werwolf', 'wolfrunde'] },
   { title: 'Balance Board', kinds: ['skisprung', 'teppich', 'kugel'] },
-  { title: 'Partyklassiker', kinds: ['wwe', 'nhie', 'hilo', 'bomb', 'kingscup', 'stillepost', 'sprueche', 'pixel', 'maler', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'auktion', 'stirn', 'geheimcode', 'kartoffel'] },
+  { title: 'Partyklassiker', kinds: ['wwe', 'nhie', 'hilo', 'bomb', 'kingscup', 'stillepost', 'sprueche', 'pixel', 'maler', 'werwars', 'maexchen', 'schaetz', 'funk', 'lexikon', 'auktion', 'stirn', 'geheimcode', 'kartoffel', 'werbinich'] },
 ];
 
 /**

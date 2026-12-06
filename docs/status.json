@@ -1,11 +1,20 @@
 {
-  "updated": "2026-12-04T10:54:45.307Z",
+  "updated": "2026-12-06T16:08:33.000Z",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [],
+  "inProgress": [
+    {
+      "type": "fertig · wartet auf Merge",
+      "kind": null,
+      "title": "Neues Minispiel: Wer bin ich? (Partyklassiker)",
+      "detail": "Fertig auf dem Branch: jeder sieht die Figuren der anderen am eigenen Handy, nur die eigene nicht; 602 Figuren aus 31 Welten (Filme, Animation, Serien, Cartoons & Games, Kindheit, Internet), VIP schaltet Welten an/aus und wählt den Tipp (Zufall oder mehrere Kategorien gemischt), reihum Ja/Nein-Fragen, ERRATEN/AUFLÖSEN/„Kennen wir nicht“, TV als Kork-Pinnwand – entstanden aus dem Wer-bin-ich-Artefakt, wartet auf Marlons Merge",
+      "branch": "claude/affectionate-galileo-pu7pq0",
+      "since": "2026-12-06"
+    }
+  ],
   "queue": [
     {
       "area": "Spielbrett",

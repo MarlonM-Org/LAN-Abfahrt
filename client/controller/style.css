@@ -2806,3 +2806,47 @@ body:has(#app .ent) {
 .stage-cards.grid2 .sc-row { grid-template-columns: 1fr 1fr; gap: 6px; }
 .stage-cards.grid2 .sc-card { padding: 3px 3px 4px; gap: 3px; font-size: 8px; min-height: var(--tap, 48px); }
 .stage-cards.grid2 .sc-card.long span { font-size: 7px; letter-spacing: 0; }
+
+/* ================================================================ Wer bin ich? (screens/werbinich.ts) */
+.wb-panel { gap: 10px; }
+.wb-panel h2 { text-align: left; }
+.wb-gh { font-size: 9px; font-weight: normal; color: var(--ink-soft); margin: 6px 0 0; text-align: left; }
+.wb-ghead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wb-ghead button.wb-all { font-size: 8px; padding: 6px 10px; }
+.wb-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+button.wb-chip { font-size: 8px; line-height: 1.5; padding: 9px 6px; display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left; }
+button.wb-chip small { font-size: 7px; opacity: 0.7; }
+button.wb-chip.on { background: var(--green); color: var(--btn-ink); border-color: #1f5a22; box-shadow: inset 0 3px 0 #7fd47f, inset 0 -4px 0 #2f7d32, 0 3px 0 var(--outline); }
+button.wb-chip.few:not(.on) { opacity: 0.55; }
+.wb-tipp-sum, .wb-go-sum { font-size: 8px; line-height: 1.7; }
+.wb-dock { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px 0 2px; background: var(--paper); }
+.wb-dock .wb-go { font-size: 13px; padding: 16px 8px; }
+.wb-unilist { font-size: 8px; line-height: 1.8; }
+.wb-dot { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border: 2px solid var(--outline); vertical-align: -1px; }
+.wb-play { display: flex; flex-direction: column; gap: 10px; }
+.wb-hint { display: flex; gap: 8px; align-items: center; padding: 8px 10px; background: #fff27a; border: 3px solid var(--outline); color: var(--ink); font-size: 10px; line-height: 1.6; transform: rotate(-0.6deg); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.2); }
+.wb-card { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 10px 12px; background: var(--paper-light); border: 3px solid var(--wood-dark); box-shadow: inset 0 0 0 2px var(--paper-dark); text-align: center; }
+.wb-card small { font-size: 8px; color: var(--ink-soft); letter-spacing: 1px; }
+.wb-card p { font-size: 8px; line-height: 1.7; }
+.wb-card.wb-mine { background: #ffe9a8; }
+.wb-big { font-size: 17px; line-height: 1.4; color: var(--red); font-weight: normal; word-break: break-word; }
+.wb-uni { font-size: 7px; color: var(--ink-soft); background: var(--paper-dark); padding: 3px 6px; }
+.wb-card button.wb-next { align-self: stretch; font-size: 13px; padding: 16px 8px; }
+.wb-row { display: flex; gap: 8px; align-self: stretch; }
+.wb-row > button { flex: 1; font-size: 9px; padding: 10px 6px; }
+button.wb-yes { background: var(--green); color: var(--btn-ink); text-shadow: none; border-color: #1f5a22; box-shadow: inset 0 3px 0 #7fd47f, inset 0 -4px 0 #2f7d32, 0 3px 0 var(--outline); }
+.wb-me { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 9px; color: var(--ink); }
+.wb-me:empty { display: none; }
+.wb-me b { font-weight: normal; color: var(--red); }
+.wb-me button { font-size: 8px; padding: 6px 8px; }
+.wb-list { display: flex; flex-direction: column; gap: 4px; }
+.wb-li { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr) auto auto; gap: 6px; align-items: center; padding: 6px 6px; background: var(--paper-light); border: 2px solid var(--paper-dark); font-size: 8px; line-height: 1.5; text-align: left; }
+.wb-li.now { border-color: var(--primary-lo); background: #ffe2b8; }
+.wb-li.done .wb-char { color: var(--green); }
+.wb-li.given .wb-char, .wb-li.open .wb-char { color: var(--ink-soft); }
+.wb-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); }
+.wb-char { font-weight: normal; color: var(--ink); word-break: break-word; }
+.wb-st { font-size: 8px; color: var(--ink-soft); }
+button.wb-swap { padding: 3px 5px; font-size: 9px; }
+.wb-end { gap: 10px; }
+.wb-hint-end { font-size: 8px; }

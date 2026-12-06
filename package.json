@@ -26,6 +26,7 @@
     "test:records": "tsx scripts/test-records.ts",
     "test:lieder": "tsx scripts/test-lieder.ts",
     "test:wolfrunde": "tsx scripts/test-wolfrunde.ts",
+    "test:werbinich": "tsx scripts/test-werbinich.ts",
     "test:band": "tsx scripts/test-band.ts",
     "test:maler": "tsx scripts/test-maler.ts",
     "test:lexikon": "tsx scripts/test-lexikon.ts",

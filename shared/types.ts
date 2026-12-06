@@ -6,6 +6,7 @@ import type { AfbState } from './autoball';
 import type { KbState } from './kopfball';
 import type { WolfPrivate, WolfState } from './werwolf';
 import type { WrPrivate, WrState } from './wolfrunde';
+import type { WbPrivate, WbState } from './werbinich';
 import type { LexPrivate, LexState } from './lexikon';
 import type { KingsState } from './kingscup';
 import type { WpistoleState } from './wpistole';
@@ -135,7 +136,8 @@ export type MiniKind =
   | 'entschaerfer'
   | 'blitz'
   | 'kartoffel'
-  | 'kletter';
+  | 'kletter'
+  | 'werbinich';
 
 export type GameMode = 'party' | 'date' | 'drink' | 'arcade' | 'turnier';
 
@@ -2527,7 +2529,8 @@ export type MiniSnapshot =
   | { kind: 'entschaerfer'; state: EntState }
   | { kind: 'blitz'; state: BlitzState }
   | { kind: 'kartoffel'; state: KfState }
-  | { kind: 'kletter'; state: KletterState };
+  | { kind: 'kletter'; state: KletterState }
+  | { kind: 'werbinich'; state: WbState };
 
 // ------------------------------------------------------------------ Handy-Fassung (Lasttest-Ticket 3)
 
@@ -2804,6 +2807,7 @@ export type PrivateState =
   | { kind: 'suess'; state: SuessPrivate }
   | { kind: 'wackel'; state: WackelPrivate }
   | { kind: 'kletter'; state: KletterPrivate }
+  | { kind: 'werbinich'; state: WbPrivate }
   | { kind: 'board'; state: BoardPrivate }
   | null;
 
