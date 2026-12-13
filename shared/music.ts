@@ -253,7 +253,7 @@ export function defaultSongForScene(scene: string): string {
     // Wer war's?/Montagsmaler: Party-Stil, aber nicht derselbe Loop wie Lobby und Spielbrett
     case 'werwars': case 'maler':
     // Stirnraten: Spieleabend-Wohnzimmer, Party-Stil
-    case 'stirn':
+    case 'stirn': case 'werbinich':
       return 'poolparty';
     // Flohmarkt-Auktion: lockerer Party-Groove auf dem Hinterhof (statt „Vollgas“ als Standard)
     case 'auktion':

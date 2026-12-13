@@ -72,6 +72,7 @@ import { ubootBot } from './ubootbot';
 import { auktionBot } from './auktionbot';
 import { dracheBot } from './drachebot';
 import { stirnBot } from './stirnbot';
+import { werbinichBot } from './werbinichbot';
 import { entschaerferBot } from './entschaerferbot';
 import { blitzBot } from './blitzbot';
 import { kartoffelBot } from './kartoffelbot';
@@ -1780,6 +1781,7 @@ export class Bot {
     if (m.kind === 'maler') malerBot(this, m.state);
     if (m.kind === 'auktion') auktionBot(this, m.state);
     if (m.kind === 'stirn') stirnBot(this, m.state, !!me?.isVip);
+    if (m.kind === 'werbinich') werbinichBot(this, m.state, !!me?.isVip);
     if (m.kind === 'geheimcode') geheimcodeBot(this, m.state);
     if (m.kind === 'entschaerfer') entschaerferBot(this, m.state);
     if (m.kind === 'blitz') blitzBot(this, m.state, this.human.miss);

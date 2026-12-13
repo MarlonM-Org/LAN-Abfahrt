@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-04T10:54:45.307Z",
+  "updated": "2026-12-13T15:03:05.000Z",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
@@ -52,6 +52,11 @@
     }
   ],
   "done": [
+    {
+      "title": "Neues Minispiel: Wer bin ich? – jeder sieht die Figuren der anderen am Handy, nur die eigene nicht; 602 Figuren aus 31 Welten, VIP wählt Welten und Tipp (Zufall oder mehrere Kategorien gemischt), TV als Kork-Pinnwand",
+      "pr": 140,
+      "date": "2026-12-13"
+    },
     {
       "title": "Bogen-Arena: Bogen richtig herum – Bauch in Schussrichtung, Sehne innen zur Figur",
       "pr": 139,
