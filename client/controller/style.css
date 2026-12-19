@@ -2863,3 +2863,18 @@ button.wb-swap { padding: 3px 5px; font-size: 9px; }
 .handy-rank .hr-place { min-width: 22px; text-align: right; }
 .handy-rank .hr-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .handy-rank .hr-detail { font-size: 8px; color: var(--ink-soft); white-space: nowrap; }
+/* Handy-Modus: Stand-Liste aller Spieler (client/controller/handy.ts) */
+.hs-panel { gap: 4px; text-align: left; padding: 8px 10px; }
+.hs-title { margin: 0; font-size: 8px; color: var(--ink-soft); }
+.hs-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.hs-list li { display: flex; align-items: center; gap: 6px; font-size: 9px; min-height: 16px; }
+.hs-list li.me .hs-name { font-weight: bold; color: var(--pink); }
+.hs-list li.out { opacity: 0.45; }
+.hs-list li.out .hs-name { text-decoration: line-through; }
+.hs-list li.active { background: var(--paper); }
+.hs-act { color: var(--pink); font-size: 8px; }
+.hs-dot { width: 12px; height: 12px; border: 2px solid var(--outline); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.hs-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hs-val { white-space: nowrap; }
+.hs-who { display: inline-flex; align-items: center; gap: 4px; }
+.hs-who.me { font-weight: bold; }
