@@ -1,6 +1,7 @@
 import { KF, KF_HEAT_NAMES, type KfPotato, type KfState, kfLeftDir, kfTarget } from '../../../shared/kartoffel';
 import { drawPotato } from '../../art/kartoffel';
-import { type Screen, app, colorOfId, el, escapeHtml, nameOf, q, send, store } from '../core';
+import { type Screen, app, colorOfId, el, escapeHtml, handyMode, nameOf, q, send, store, tvHint } from '../core';
+import { standingsPanel } from '../handy';
 import { haptic } from '../haptic';
 import { swatchHtml } from '../farbsicht';
 
@@ -21,14 +22,16 @@ export function pickKartoffel(s: KfState): Screen {
   ensureStyle();
   const id = store.playerId!;
   const me = s.players[id];
-  if (!me) return ['spectate', () => info('Du schaust zu', 'Die Kartoffel kreist – schau auf den Fernseher!')];
-  if (s.sub === 'over') return ['kf-over', buildOver];
-  if (!me.alive) return ['kf-out', buildOut];
+  // Handy-Modus (kein TV): Zuschauer und Verbrannte sehen den Sitzkreis am Handy – wer die Kartoffel hat, Leben, raus
+  const h = handyMode() ? '-h' : '';
+  if (!me) return [`spectate${h}`, () => withCircle(info('Du schaust zu', tvHint('Die Kartoffel kreist – schau auf den Fernseher!')))];
+  if (s.sub === 'over') return [`kf-over${h}`, buildOver];
+  if (!me.alive) return [`kf-out${h}`, () => withCircle(buildOut())];
   return ['kf-game', buildGame];
 }
 
 function info(title: string, sub: string) {
-  app.append(el(`<div class="center"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(sub)}</p></div>`));
+  app.append(el(`<div class="center"><h2>${escapeHtml(title)}</h2>${sub ? `<p>${escapeHtml(sub)}</p>` : ''}</div>`));
   return null;
 }
 
@@ -40,6 +43,31 @@ function buildOut() {
   return null;
 }
 
+/** Handy-Modus: Sitzkreis als Liste (Uhrzeigersinn) – 🥔 beim Halter, Leben, Verbrannte durchgestrichen */
+function withCircle(upd: (() => void) | null): (() => void) | null {
+  if (!handyMode()) return upd;
+  const stand = standingsPanel('🥔 Im Kreis');
+  app.append(stand.root);
+  const sync = () => {
+    const s = game();
+    if (!s) return;
+    const holders = new Set(s.potatoes.map((p) => p.holder));
+    stand.update(
+      s.order.map((id) => {
+        const p = s.players[id];
+        const hot = holders.has(id) && !!p?.alive && s.sub !== 'over';
+        const text = !p ? '' : !p.alive ? '💀' : `${hot ? '🥔 · ' : ''}❤️ ${p.lives}`;
+        return { id, text, out: !p?.alive, active: hot };
+      }),
+    );
+  };
+  sync();
+  return () => {
+    upd?.();
+    sync();
+  };
+}
+
 function buildOver() {
   const root = el(`<div class="center kf-outbox"><h2 class="kf-over-t"></h2><p class="kf-over-s"></p></div>`);
   app.append(root);
@@ -49,7 +77,7 @@ function buildOver() {
     const id = store.playerId!;
     const me = s.players[id];
     q(root, '.kf-over-t').textContent = s.winner === id ? '🥔 SIEG! 🥔' : me ? `Platz ${me.place ?? '?'}` : 'Vorbei!';
-    q(root, '.kf-over-s').textContent = s.winner ? (s.winner === id ? 'Nur du hast noch kühle Finger!' : `${nameOf(s.winner)} gewinnt!`) : 'Schau auf den Fernseher!';
+    q(root, '.kf-over-s').textContent = s.winner ? (s.winner === id ? 'Nur du hast noch kühle Finger!' : `${nameOf(s.winner)} gewinnt!`) : tvHint('Schau auf den Fernseher!', 'Gleich kommt das Ergebnis.');
   };
 }
 

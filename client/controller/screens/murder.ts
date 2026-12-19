@@ -1,11 +1,19 @@
 import type { MurderPrivate, MurderState } from '../../../shared/types';
 import { MURDER, ROOMS } from '../../../shared/games';
-import { type Screen, app, el, escapeHtml, message, nameOf, playerButtons, q, send, socket, store, tapButton, timerText } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, playerButtons, q, send, socket, store, tapButton, timerText } from '../core';
+import { haptic } from '../haptic';
+import { standingsPanel } from '../handy';
 
 const murder = () => (store.state?.mini?.kind === 'murder' ? store.state.mini.state : null);
 const priv = (): MurderPrivate | null => (store.priv?.kind === 'murder' ? store.priv.state : null);
 
 export function pickMurder(m: MurderState, vip: boolean): Screen {
+  // Handy-Modus (kein TV) baut andere Screens – Wechsel (TV kommt/geht) baut neu
+  const [key, build, orient] = pickInner(m, vip);
+  return handyMode() && !key.endsWith('-h') ? [`${key}-h`, build, orient] : [key, build, orient];
+}
+
+function pickInner(m: MurderState, vip: boolean): Screen {
   const p = priv();
   if (!p) return ['m-wait', message('Moment ...')];
   switch (m.sub) {
@@ -17,11 +25,14 @@ export function pickMurder(m: MurderState, vip: boolean): Screen {
       return [`m-meeting-${m.phaseNo}-${vip}`, () => buildMeeting(vip)];
     case 'vote':
       if (!p.alive) return [`m-vote-dead-${m.phaseNo}`, message('Abstimmung läuft', 'Tote stimmen nicht ab. Psst!')];
-      return p.myVote ? [`m-voted-${m.phaseNo}`, message('Abgestimmt!', 'Warte auf die anderen ...')] : [`m-vote-${m.phaseNo}`, buildVote];
+      if (p.myVote) return handyMode() ? [`m-voted-${m.phaseNo}-h`, buildVotedHandy] : [`m-voted-${m.phaseNo}`, message('Abgestimmt!', 'Warte auf die anderen ...')];
+      return [`m-vote-${m.phaseNo}`, buildVote];
     case 'ejected':
       return [`m-ejected-${m.phaseNo}`, () => buildEjected(m)];
     case 'over': {
       const won = (m.winner === 'murderer') === (p.role === 'murderer');
+      // Handy-Modus (kein TV): wer der Mörder war, steht sonst nur am TV – erst jetzt am Ende
+      if (handyMode()) return ['m-over-h', () => buildOverHandy(won, m)];
       return ['m-over', message(won ? 'GEWONNEN!' : 'VERLOREN!', m.winReason ?? '')];
     }
   }
@@ -77,12 +88,22 @@ function buildTasks() {
     <button class="danger hidden kill-btn"></button>
     <button class="report hidden report-btn">LEICHE MELDEN!</button>
     <div class="slot"></div>
+    <div class="m-scream hidden">😱 Ein Schrei!</div>
   `);
   const roomsEl = q(root, '.rooms');
+  // Handy-Modus (kein TV): wie viele in jedem Raum sind (ohne Namen – wie die Schatten auf dem TV-Grundriss)
+  const handy = handyMode();
+  const counts: HTMLElement[] = [];
   const roomBtns = ROOMS.map((r, i) => {
     const b = document.createElement('button');
     b.className = 'room-btn';
     b.textContent = r.name;
+    if (handy) {
+      const c = document.createElement('small');
+      c.className = 'm-count';
+      b.append(c);
+      counts.push(c);
+    }
     b.addEventListener('click', () => {
       send('room', { room: i });
       navigator.vibrate?.(10);
@@ -103,11 +124,30 @@ function buildTasks() {
   q(root, '.report-btn').addEventListener('click', () => send('report'));
   roleHold(q(root, '.slot'));
   app.append(root);
+  // „Ein Schrei!“: am TV roter Blitz bei jedem Mord – im Handy-Modus hier (nicht schon beim Aufbau des Screens)
+  const scream = q(root, '.m-scream');
+  let lastScream = murder()?.screamSeq ?? 0;
+  let screamTimer = 0;
 
   return () => {
     const p = priv();
     const m = murder();
     if (!p || !m) return;
+    if (handy) {
+      counts.forEach((c, i) => {
+        const n = m.roomCounts[i] ?? 0;
+        c.textContent = n ? `👤 ${n}` : '';
+      });
+      if (m.screamSeq !== lastScream) {
+        lastScream = m.screamSeq;
+        scream.classList.remove('hidden', 'go');
+        void scream.offsetWidth;
+        scream.classList.add('go');
+        haptic([120, 60, 120]);
+        clearTimeout(screamTimer);
+        screamTimer = window.setTimeout(() => scream.classList.add('hidden'), 1800);
+      }
+    }
     q(root, '.timer').textContent = timerText();
     q(root, '.status').textContent = `Aufgaben ${Math.round((m.taskProgress / Math.max(1, m.taskTarget)) * 100)}%`;
     q(root, '.dead-banner').classList.toggle('hidden', p.alive);
@@ -192,4 +232,35 @@ function buildEjected(m: MurderState) {
     `),
   );
   return null;
+}
+
+/** Handy-Modus: Ende mit Auflösung, wer der Mörder war (am TV erst in `over`) */
+function buildOverHandy(won: boolean, m: MurderState) {
+  const ms = m.murderers ?? [];
+  const names = ms.map((id) => `<b class="m-killer">${escapeHtml(nameOf(id))}</b>`).join(' & ');
+  app.append(
+    el(`
+      <div class="center">
+        <h1>${won ? 'GEWONNEN!' : 'VERLOREN!'}</h1>
+        <h2>${m.winner === 'murderer' ? 'Der Mörder gewinnt!' : 'Die Gäste gewinnen!'}</h2>
+        <p>${escapeHtml(m.winReason ?? '')}</p>
+        ${ms.length ? `<div class="panel m-reveal"><p>🔪 ${ms.length > 1 ? 'Die Mörder waren' : 'Der Mörder war'}</p><h2>${names}</h2></div>` : ''}
+      </div>
+    `),
+  );
+  return null;
+}
+
+/** Handy-Modus: wer schon abgestimmt hat (am TV grüne Namen – ohne Ziel) */
+function buildVotedHandy() {
+  app.append(el(`<div class="center"><h2>Abgestimmt!</h2><p>Warte auf die anderen ...</p><p class="timer"></p></div>`));
+  const stand = standingsPanel('🗳 Abgestimmt');
+  app.append(stand.root);
+  return () => {
+    const m = murder();
+    if (!m) return;
+    q(app, '.timer').textContent = timerText();
+    const ids = (store.state?.players ?? []).filter((pl) => m.alive[pl.id]).map((pl) => pl.id);
+    stand.update(ids.map((id) => ({ id, text: m.voted.includes(id) ? '✅' : '⏳' })));
+  };
 }

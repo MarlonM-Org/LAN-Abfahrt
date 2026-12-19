@@ -1,6 +1,7 @@
 import type { WrPrivate, WrRole, WrState } from '../../../shared/wolfrunde';
 import { WR_MIN_CARDS, WR_ORDER, WR_ROLES, WR_SPECIALS, WR_WINNER, wrDeckSize, wrFits, wrSummary, wrWakeOrder } from '../../../shared/wolfrunde';
-import { type Screen, app, avatarCanvas, el, escapeHtml, message, nameOf, q, send, socket, store } from '../core';
+import { type Screen, app, avatarCanvas, el, escapeHtml, handyMode, message, nameOf, q, send, socket, store } from '../core';
+import { standingsPanel } from '../handy';
 
 /**
  * Werwolf mit Erzähler (Handy).
@@ -20,12 +21,50 @@ export function pickWolfrunde(w: WrState, vip: boolean): Screen {
     if (w.narrator === id) return [`wr-setup-erz-${vip}`, () => buildNarratorSetup(vip)];
     return [`wr-setup-${vip}`, () => buildSetupWait(vip)];
   }
-  if (w.sub === 'over') return [`wr-ende-${w.deal}`, buildEnd];
+  // Handy-Modus (kein TV): Lebende/Tote und am Ende alle Karten am Handy – sonst zeigt das nur die Reihe am TV
+  const h = handyMode() ? '-h' : '';
+  if (w.sub === 'over') return [`wr-ende-${w.deal}${h}`, buildEnd];
   if (w.narrator === id) return [`wr-buch-${w.deal}`, buildBook];
-  if (!w.players.includes(id)) return ['wr-zuschauer', message('Du schaust zu', 'Diese Runde leitet der Erzähler – beim nächsten Spiel bist du dabei.')];
+  if (!w.players.includes(id)) {
+    if (h) return ['wr-zuschauer-h', () => withVillage(message('Du schaust zu', 'Diese Runde leitet der Erzähler.')())];
+    return ['wr-zuschauer', message('Du schaust zu', 'Diese Runde leitet der Erzähler – beim nächsten Spiel bist du dabei.')];
+  }
   const p = priv();
   if (!p?.card || p.deal !== w.deal) return ['wr-mischen', message('Karten werden gemischt ...')];
-  return [`wr-karte-${w.deal}-${p.card}-${!!p.steal}`, buildCard];
+  return [`wr-karte-${w.deal}-${p.card}-${!!p.steal}${h}`, buildCard];
+}
+
+// ---------------------------------------------------------------- Handy-Modus: Dorf (sonst nur am TV)
+
+/** Alle mit Karte: Lebende, Tote (💀, durchgestrichen) – Karten erst am Ende, wie am TV */
+function villageRows(w: WrState) {
+  return w.players.map((pid) => {
+    const role = w.sub === 'over' ? w.roles?.[pid] : undefined;
+    const dead = w.sub !== 'setup' && !w.alive[pid];
+    const text = role ? `${WR_ROLES[role].icon} ${WR_ROLES[role].name}` : dead ? '💀' : '';
+    return { id: pid, text, out: dead };
+  });
+}
+
+/** Handy-Modus: Dorf-Liste unten anhängen und mitlaufen lassen */
+function withVillage(upd: (() => void) | null): (() => void) | null {
+  if (!handyMode()) return upd;
+  const w0 = wrState();
+  const stand = standingsPanel(w0?.sub === 'over' ? '🃏 Alle Karten' : '🏘️ Dorf');
+  app.append(stand.root);
+  const sync = () => {
+    const w = wrState();
+    if (!w) return;
+    const alive = w.players.filter((pid) => w.alive[pid]).length;
+    stand.update(villageRows(w));
+    const title = stand.root.querySelector('.hs-title');
+    if (title && w.sub !== 'over') title.textContent = `🏘️ Dorf · ${alive}/${w.players.length} leben`;
+  };
+  sync();
+  return () => {
+    upd?.();
+    sync();
+  };
 }
 
 // ---------------------------------------------------------------- Erzähler wählen (VIP)
@@ -66,7 +105,8 @@ function buildSetupWait(vip: boolean) {
     if (!w) return;
     pick?.update();
     q(app, '.wr-who').textContent = w.narrator ? `🎙️ ${nameOf(w.narrator)} erzählt` : vip ? 'Wähle oben den Erzähler.' : 'Der VIP wählt den Erzähler ...';
-    q(app, '.wr-sub').textContent = w.narrator ? 'Gleich gibt’s Karten.' : '';
+    // Handy-Modus: welche Rollen im Stapel sind (sonst am TV)
+    q(app, '.wr-sub').textContent = w.narrator ? (handyMode() ? `🃏 ${wrSummary(w.config, w.players.length)}` : 'Gleich gibt’s Karten.') : '';
   };
 }
 
@@ -283,13 +323,13 @@ function buildCard() {
     }
   };
   card.addEventListener('click', () => setOpen(!open));
-  return () => {
+  return withVillage(() => {
     const w = wrState();
     if (!w) return;
     const alive = !!w.alive[store.playerId!];
     q(app, '.wr-tot').classList.toggle('hidden', alive);
     q(app, '.wr-phase').textContent = w.time === 'dusk' ? '' : w.time === 'night' ? `🌙 Nacht ${w.round}` : `☀️ Tag ${w.round}`;
-  };
+  });
 }
 
 // ---------------------------------------------------------------- Ende
@@ -299,5 +339,6 @@ function buildEnd() {
   const p = priv();
   const mine = p?.card ? `Du warst: ${roleLabel(p.card)}` : '';
   app.append(el(`<div class="center"><h1>${escapeHtml(w.winner ? WR_WINNER[w.winner].title : 'Spiel vorbei')}</h1><h2>${escapeHtml(mine)}</h2><p>Gleich kommt das Ergebnis.</p></div>`));
-  return null;
+  // Handy-Modus: alle Karten (am TV unter den Namen) – erst jetzt, mit `roles` im Stand
+  return withVillage(null);
 }
