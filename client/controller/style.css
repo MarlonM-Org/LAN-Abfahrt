@@ -2936,3 +2936,81 @@ canvas.ml-view { touch-action: manipulation; image-rendering: pixelated; }
 .sp-gcard.best { border-color: var(--gold); background: #fff1b0; }
 .sp-likes { font-weight: normal; font-size: 10px; color: var(--red); }
 .sp-likes.none { color: var(--ink-soft); opacity: 0.6; }
+
+/* Handy-Modus: Sprüche-Duell, Pixel-Galerie, Quiz */
+/* Auflösungen, die sonst nur der TV zeigt – auch Wer war's?, Lügen-Lexikon, Schätzkönig, Flohmarkt-Auktion
+   (screens/sprueche.ts, pixel.ts, werwars.ts, lexikon.ts, schaetz.ts, auktion.ts) */
+.hm-count { font-size: 9px; color: var(--ink-soft); }
+.hm-note { font-size: 9px; color: var(--red); }
+/* VIP-„Weiter“ unter langen Listen nicht bildschirmhoch */
+.hm-compact .big-btn.sq-next, .hm-compact .big-btn.px-next, .hm-compact .big-btn.ww-next { flex: none; min-height: 64px; font-size: 16px; }
+.hm-next { display: flex; flex-direction: column; }
+/* Name mit Farbpunkt in engen Zeilen: abschneiden statt umbrechen */
+.hm-foot .hs-who, .hm-arow .hs-who { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hm-foot .hs-who .hs-dot, .hm-arow .hs-who .hs-dot { vertical-align: -3px; margin-right: 4px; }
+
+/* Sprüche-Duell: zwei Karten (bzw. alle Final-Sprüche) mit Autor, Stimmen, Punkten */
+.hm-duel { display: flex; flex-direction: column; gap: 8px; }
+.hm-card { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 10px 8px 8px;
+  background: var(--paper-light); border: 3px solid var(--wood-dark); box-shadow: 0 3px 0 var(--wood-darker); }
+.hm-card.win { background: #fff1b0; border-color: var(--red); box-shadow: inset 0 0 0 2px var(--gold), 0 3px 0 var(--wood-darker); }
+.hm-text { margin: 0; font-size: 10px; line-height: 1.7; color: var(--ink); word-break: break-word; }
+.hm-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 8px; color: var(--ink); }
+.hm-score { flex: none; white-space: nowrap; color: var(--red); }
+.hm-voters { display: flex; flex-wrap: wrap; gap: 3px; justify-content: flex-end; }
+.hm-voters .hs-dot { width: 10px; height: 10px; }
+.hm-tag { position: absolute; top: -9px; right: 6px; padding: 1px 5px; font-size: 8px; color: var(--ink); background: var(--gold); border: 2px solid var(--outline); }
+.hm-tag.sweep { color: var(--gold); background: var(--red); transform: rotate(-4deg); }
+.hm-vs { align-self: center; font-size: 10px; color: #b9770e; line-height: 1; }
+
+/* Pixel-Galerie: Bilder mit Künstler und Stimmen, beste zuerst */
+.hm-win { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; font-size: 9px; color: var(--ink); }
+.hm-win > span:last-child { color: var(--red); }
+.hm-gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hm-gallery.many { grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.hm-pic { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 5px; background: var(--paper-light); border: 3px solid var(--wood-dark); box-shadow: 0 3px 0 var(--wood-darker); }
+.hm-pic.win { background: #fff1b0; border-color: var(--red); }
+.hm-pic.me { border-style: dashed; }
+.hm-pic canvas { width: 100%; aspect-ratio: 1; image-rendering: pixelated; border: 2px solid #d9a93a; }
+.hm-gallery.many .hm-foot { font-size: 7px; }
+.hm-crown { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); font-size: 14px; line-height: 1; }
+
+/* Lügen-Lexikon: aufgedeckte Karte mit Stempel */
+.hm-step { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 10px 8px; background: #2b1d14; border: 3px solid var(--wood-darker); }
+.hm-step:empty { display: none; }
+.hm-step h2 { color: #fff4d6; word-break: break-word; font-size: 11px; }
+.hm-step p { font-size: 8px; line-height: 1.7; color: #f7e4b5; }
+.hm-step-k { font-size: 8px; color: var(--gold) !important; }
+.hm-stamp { align-self: center; padding: 2px 8px; font-size: 11px; transform: rotate(-5deg); border: 2px solid var(--gold); color: var(--gold); background: var(--red); }
+.hm-step.truth .hm-stamp { background: #2f7d32; color: #eaffd8; border-color: #b8f0a0; }
+.hm-pickers, .hm-by { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; }
+.hm-by { color: var(--gold) !important; }
+.hm-name { display: inline-flex; align-items: center; gap: 3px; color: #fff4d6; }
+.hm-why { color: #fff4d6 !important; }
+
+/* Schätzkönig: Zahlenstrahl als Liste (klein → groß), Gewinnerkarte markiert */
+.hm-line { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.hm-line li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; grid-template-areas: 'odds val val' 'odds by chips'; gap: 2px 6px; align-items: center;
+  padding: 4px 6px; font-size: 9px; color: var(--ink); background: var(--paper-light); border: 2px solid var(--wood-dark); opacity: 0.7; }
+.hm-line li.win { opacity: 1; background: #fff1b0; border: 3px solid var(--red); }
+.hm-line .sz-odds { grid-area: odds; font-size: 8px; padding: 2px 0; }
+.hm-lval { grid-area: val; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-lby { grid-area: by; display: flex; flex-wrap: wrap; gap: 2px; }
+.hm-lchips { grid-area: chips; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font-size: 8px; justify-content: flex-end; }
+.hm-line .hs-dot { width: 10px; height: 10px; }
+
+/* Flohmarkt-Auktion: Gutachten des aufgedeckten Stücks, Serien-Bonus */
+.hm-show:empty, .hm-stand:empty { display: none; }
+.hm-appraise { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--paper-light); border: 3px solid #2d64a8; font-size: 9px; color: var(--ink); }
+.hm-appraise p { font-size: 9px; color: var(--ink); }
+.hm-appraise .hm-step-k { color: #2d64a8 !important; }
+.hm-appraise b { font-weight: normal; }
+.hm-appraise .plus { color: #2f7d32; }
+.hm-appraise .minus { color: var(--red); }
+.hm-arow { display: flex; align-items: center; gap: 8px; text-align: left; }
+.hm-arow > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.hm-arow small { font-size: 8px; }
+.hm-aval { font-size: 13px; color: #b9770e; white-space: nowrap; }
+.hm-pieces { list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; gap: 10px; }
+.hm-pieces li { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 8px; max-width: 30%; }
+.hm-pieces .hs-who { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
