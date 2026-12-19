@@ -1,7 +1,8 @@
 import type { SchaetzPrivate, SchaetzState } from '../../../shared/types';
 import { SCHAETZ, fmtNum } from '../../../shared/schaetz';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, send, socket, store, timerText } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, q, send, socket, store, timerText, tvHint } from '../core';
 import { haptic } from '../haptic';
+import { dotHtml, standingsHtml } from '../handy';
 
 /** Lokale Eingabe – überlebt einen Neuaufbau des Screens (kurzer WLAN-Aussetzer) */
 const local = { key: '', digits: '' };
@@ -17,12 +18,15 @@ const priv = (): SchaetzPrivate | null => {
 const short = (name: string) => name.replace(/^Bot\s+/, '');
 const withUnit = (n: number, unit: string) => `${fmtNum(n)}${unit ? ` ${unit}` : ''}`;
 
+/** Screen-Schlüssel: Wechsel in den/aus dem Handy-Modus baut neu auf */
+const hk = () => (handyMode() ? '-h' : '');
+
 export function pickSchaetz(s: SchaetzState, vip: boolean): Screen {
   injectCss();
   const id = store.playerId!;
   const r = s.round;
   if (s.sub === 'truth' && vip) return [`sz-truth-${r}`, () => buildPad(s, 'truth')];
-  if (!s.players.includes(id)) return ['sz-spectate', message('Du schaust zu', 'Schau auf den Fernseher!')];
+  if (!s.players.includes(id)) return ['sz-spectate', message('Du schaust zu', tvHint('Schau auf den Fernseher!', 'Beim nächsten Spiel bist du dabei!'))];
   switch (s.sub) {
     case 'guess': {
       const p = priv();
@@ -38,11 +42,11 @@ export function pickSchaetz(s: SchaetzState, vip: boolean): Screen {
       return [`sz-truth-${r}-${subj}`, () => buildInfo(s, subj ? 'Jetzt du: Sag dem VIP die Wahrheit!' : 'Der VIP tippt die richtige Zahl ein ...', subj ? 'Wie viel ist es wirklich?' : `Frag ${short(nameOf(s.subject))}!`)];
     }
     case 'drum':
-      return [`sz-drum-${r}`, () => buildInfo(s, 'Trommelwirbel ...', 'Schau auf den Fernseher!')];
+      return [`sz-drum-${r}`, () => buildInfo(s, 'Trommelwirbel ...', tvHint('Schau auf den Fernseher!', '🥁 Gleich kommt die Antwort!'))];
     case 'reveal':
-      return [`sz-rev-${r}-${vip}`, () => buildReveal(s, vip)];
+      return [`sz-rev-${r}-${vip}${hk()}`, () => buildReveal(s, vip)];
     case 'scores':
-      return [`sz-scores-${r}-${vip}`, () => buildScores(s, vip)];
+      return [`sz-scores-${r}-${vip}${hk()}`, () => buildScores(s, vip)];
     default:
       return ['sz-over', message('Das war Schätzkönig!', 'Gleich gibt’s die Auswertung ...')];
   }
@@ -242,14 +246,16 @@ function buildReveal(s: SchaetzState, vip: boolean) {
   const myChips = (s.chips[id] ?? []).filter((k) => k === s.winner).length;
   const g = priv()?.guess;
   if (gain > 0) haptic('win');
+  const handy = handyMode();
   const root = el(`
-    <div class="center">
+    <div class="center${handy ? ' hm-compact' : ''}">
       <p>${s.answerByMedian ? 'Keine Auflösung – der Median zählt' : 'Die richtige Antwort'}</p>
       <h1>${s.answer !== null ? escapeHtml(withUnit(s.answer, s.unit)) : '?'}</h1>
+      ${handy ? lineHtml(s) : ''}
       ${g !== null && g !== undefined ? `<p>Du hast ${escapeHtml(fmtNum(g))} geschätzt.</p>` : ''}
       <h2 class="${gain ? 'yellow' : ''}">${gain ? `+${gain} Punkte!` : 'Diesmal keine Punkte'}</h2>
       <p>${[author ? `Deine Karte gewinnt (+${SCHAETZ.AUTHOR_BONUS})` : '', myChips ? `${myChips} Chip${myChips > 1 ? 's' : ''} richtig gesetzt` : ''].filter(Boolean).join(' · ')}</p>
-      <p>Deine Punkte: ${s.points[id] ?? 0}</p>
+      ${handy ? pointsHtml(s, true) : `<p>Deine Punkte: ${s.points[id] ?? 0}</p>`}
     </div>
   `);
   if (vip) q(root, '.center').append(nextButton(s.round >= s.rounds ? 'Zur Auswertung' : 'Weiter'));
@@ -261,16 +267,49 @@ function buildScores(s: SchaetzState, vip: boolean) {
   const id = store.playerId!;
   const ranked = [...s.players].sort((a, b) => (s.points[b] ?? 0) - (s.points[a] ?? 0));
   const place = ranked.findIndex((x) => (s.points[x] ?? 0) === (s.points[id] ?? 0)) + 1;
+  const handy = handyMode();
   const root = el(`
     <div class="center">
       <p>Zwischenstand nach Frage ${s.round}/${s.rounds}</p>
       <h1>Platz ${place}</h1>
       <h2>${s.points[id] ?? 0} Punkte</h2>
+      ${handy ? pointsHtml(s) : ''}
     </div>
   `);
   if (vip) q(root, '.center').append(nextButton('Nächste Frage'));
   app.append(root);
   return null;
+}
+
+// ------------------------------------------------------------------ Handy-Modus: Zahlenstrahl + Stand am Handy (sonst nur am TV)
+
+/** Punkte aller Spieler (beste oben) – mit `gain` dazu, was diese Frage brachte */
+function pointsHtml(s: SchaetzState, gain = false) {
+  const rows = [...s.players]
+    .sort((a, b) => (s.points[b] ?? 0) - (s.points[a] ?? 0))
+    .map((pid) => ({ id: pid, text: `${gain && s.gain?.[pid] ? `+${s.gain[pid]} · ` : ''}⭐ ${s.points[pid] ?? 0}` }));
+  return standingsHtml(rows, '⭐ Punkte');
+}
+
+/** Die Karten der Runde von klein nach groß: Quote, Zahl, wer sie geschätzt hat, wer Chips gesetzt hat; Gewinner 👑 */
+function lineHtml(s: SchaetzState) {
+  const cards = s.cards ?? [];
+  const chipsAt = new Map<number, string[]>();
+  for (const [pid, picks] of Object.entries(s.chips)) for (const k of picks) chipsAt.set(k, [...(chipsAt.get(k) ?? []), pid]);
+  const row = (k: number) => {
+    const c = k >= 0 ? cards[k] : null;
+    const won = s.winner === k;
+    const odds = c ? c.odds : s.lowOdds;
+    const chips = (chipsAt.get(k) ?? []).map(dotHtml).join('');
+    const by = c ? c.by.map(dotHtml).join('') : '';
+    return `<li class="${won ? 'win' : ''}">
+      <span class="sz-odds o${Math.min(5, odds)}">×${odds}</span>
+      <span class="hm-lval">${won ? '👑 ' : ''}${c ? escapeHtml(fmtNum(c.value)) : 'Alle zu hoch'}</span>
+      <span class="hm-lby">${by}</span>
+      <span class="hm-lchips">${chips ? `🪙${chips}` : ''}</span>
+    </li>`;
+  };
+  return `<ol class="hm-line">${[-1, ...cards.map((_, i) => i)].map(row).join('')}</ol>`;
 }
 
 // ------------------------------------------------------------------ Stil (eigenes <style>, damit style.css unberührt bleibt)

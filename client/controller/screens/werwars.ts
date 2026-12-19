@@ -1,6 +1,7 @@
 import type { WerwarsPrivate, WerwarsState } from '../../../shared/types';
 import { WERWARS } from '../../../shared/werwars';
-import { type Screen, app, avatarCanvas, el, escapeHtml, message, nameOf, q, send, socket, store, timerText, toast } from '../core';
+import { type Screen, app, avatarCanvas, el, escapeHtml, handyMode, message, nameOf, q, send, socket, store, timerText, toast, tvHint } from '../core';
+import { type StandRow, standingsHtml } from '../handy';
 
 /** Lokaler Entwurf – überlebt einen Neuaufbau des Screens (z. B. kurzer WLAN-Aussetzer) */
 const local = { key: '', text: '' };
@@ -13,10 +14,13 @@ const priv = (): WerwarsPrivate | null => {
   return p && s && p.sub === s.sub && p.round === s.round ? p : null;
 };
 
+/** Screen-Schlüssel: Wechsel in den/aus dem Handy-Modus baut neu auf */
+const hk = () => (handyMode() ? '-h' : '');
+
 export function pickWerwars(s: WerwarsState, vip: boolean): Screen {
   injectCss();
   const id = store.playerId!;
-  if (!s.players.includes(id)) return ['ww-spectate', message('Du schaust zu', 'Schau auf den Fernseher!')];
+  if (!s.players.includes(id)) return ['ww-spectate', message('Du schaust zu', tvHint('Schau auf den Fernseher!', 'Beim nächsten Spiel bist du dabei!'))];
   const p = priv();
   switch (s.sub) {
     case 'intro':
@@ -30,9 +34,9 @@ export function pickWerwars(s: WerwarsState, vip: boolean): Screen {
       if (!p) return ['ww-wait', message('Moment ...')];
       return [`ww-guess-${s.round}`, () => buildGuess(s, p)];
     case 'reveal':
-      return [`ww-rev-${s.round}-${vip}`, () => buildReveal(s, vip)];
+      return [`ww-rev-${s.round}-${vip}${hk()}`, () => buildReveal(s, vip)];
     case 'scores':
-      return [`ww-scores-${vip}`, () => buildScores(s, vip)];
+      return [`ww-scores-${vip}${hk()}`, () => buildScores(s, vip)];
     default:
       return ['ww-over', message('Das war „Wer war’s?“!', 'Gleich gibt’s die Auswertung ...')];
   }
@@ -58,7 +62,7 @@ function buildIntro(s: WerwarsState) {
       <div class="center">
         <h1>Wer war’s?</h1>
         <h2 class="yellow">${s.need === 1 ? 'Eine Frage' : `${s.need} Fragen`} nur für dich</h2>
-        <p>Antworte ehrlich (oder schön gemein) – danach zeigt der TV jede Antwort anonym und alle raten, von wem sie stammt.</p>
+        <p>${tvHint('Antworte ehrlich (oder schön gemein) – danach zeigt der TV jede Antwort anonym und alle raten, von wem sie stammt.', 'Antworte ehrlich (oder schön gemein) – danach kommt jede Antwort anonym aufs Handy und alle raten, von wem sie stammt.')}</p>
         <p class="ww-hint">Richtig geraten +${WERWARS.POINTS_GUESS} · keiner errät dich +${WERWARS.POINTS_HIDDEN}</p>
       </div>
     `),
@@ -145,7 +149,7 @@ function buildAnswer(s: WerwarsState, task: { id: number; question: string }) {
 function buildAnswered() {
   const root = el(`
     <div class="top-row"><span class="timer"></span><span>Wer war’s?</span></div>
-    <div class="center"><h2>Alles beantwortet!</h2><p class="wait"></p><p>Gleich wird geraten – schau dann auf den Fernseher.</p></div>
+    <div class="center"><h2>Alles beantwortet!</h2><p class="wait"></p><p>${tvHint('Gleich wird geraten – schau dann auf den Fernseher.', 'Gleich wird geraten!')}</p></div>
   `);
   app.append(root);
   return () => {
@@ -166,6 +170,7 @@ function buildGuess(s: WerwarsState, p: WerwarsPrivate) {
     <div class="sq-prompt ww-card"><small>${escapeHtml(s.question)}</small><h2>„${escapeHtml(s.answer)}“</h2></div>
     <p class="ww-hint"></p>
     <div class="player-grid"></div>
+    <p class="hm-count hidden"></p>
   `);
   const grid = q(root, '.player-grid');
   const players = (store.state?.players ?? []).filter((x) => s.players.includes(x.id) && x.id !== id);
@@ -208,7 +213,17 @@ function buildGuess(s: WerwarsState, p: WerwarsPrivate) {
   app.append(root);
   return () => {
     q(root, '.timer').textContent = timerText();
+    guessCount(root);
   };
+}
+
+/** Handy-Modus: „🗳 2/5“ – wie viele schon getippt haben (zeigt sonst der TV) */
+function guessCount(root: ParentNode) {
+  const st = ww();
+  const c = root.querySelector('.hm-count');
+  if (!st || !c) return;
+  c.classList.toggle('hidden', !handyMode() || !st.voterCount);
+  c.textContent = `🗳 ${st.votedCount}/${st.voterCount}`;
 }
 
 // ------------------------------------------------------------------ Auflösung / Wertung
@@ -230,12 +245,14 @@ function buildReveal(s: WerwarsState, vip: boolean) {
       mine = r.correct.includes(id) ? `<h2 class="yellow">Richtig! +${gain}</h2>` : `<h2 class="pink">Daneben – du hast ${escapeHtml(nameOf(r.guesses[id]))} getippt</h2>`;
     } else mine = '<h2>Nicht getippt</h2>';
   }
+  const handy = handyMode();
   const root = el(`
-    <div class="center">
+    <div class="center${handy ? ' hm-compact' : ''}">
       <p>„${escapeHtml(s.answer)}“</p>
       <p>Das war ...</p>
       <h1>${escapeHtml(r ? nameOf(r.author) : '?')}${r?.author === id ? ' (du!)' : ''}</h1>
       ${mine}
+      ${handy && r ? tipsHtml(s, r) : ''}
       <p>Deine Punkte: ${s.points[id] ?? 0}</p>
     </div>
   `);
@@ -248,16 +265,36 @@ function buildScores(s: WerwarsState, vip: boolean) {
   const id = store.playerId!;
   const ranked = [...s.players].sort((a, b) => (s.points[b] ?? 0) - (s.points[a] ?? 0));
   const place = ranked.findIndex((x) => (s.points[x] ?? 0) === (s.points[id] ?? 0)) + 1;
+  const handy = handyMode();
   const root = el(`
-    <div class="center">
+    <div class="center${handy ? ' hm-compact' : ''}">
       <p>Endstand</p>
       <h1>Platz ${place}</h1>
       <h2>${s.points[id] ?? 0} Punkte</h2>
+      ${handy ? standingsHtml(ranked.map((pid) => ({ id: pid, text: `⭐ ${s.points[pid] ?? 0}` })), '⭐ Punkte') : ''}
     </div>
   `);
   if (vip) q(root, '.center').append(nextButton('Zur Auswertung'));
   app.append(root);
   return null;
+}
+
+/**
+ * Handy-Modus: Wer hat wen getippt (zeigt sonst der TV mit Zahlen über den Köpfen) – Autor oben, dann richtig,
+ * daneben, ohne Tipp; rechts die Punkte dieser Runde
+ */
+function tipsHtml(s: WerwarsState, r: NonNullable<WerwarsState['reveal']>) {
+  const rank = (pid: string) => (pid === r.author ? 0 : r.correct.includes(pid) ? 1 : r.guesses[pid] ? 2 : 3);
+  const rows: StandRow[] = [...s.players]
+    .sort((a, b) => rank(a) - rank(b))
+    .map((pid) => {
+      const gain = r.gains[pid] ?? 0;
+      const tip = pid === r.author ? '✍' : r.guesses[pid] ? `${r.correct.includes(pid) ? '✓' : '✗'} ${nameOf(r.guesses[pid]).replace(/^Bot\s+/, '')}` : '–';
+      return { id: pid, text: `${tip}${gain ? ` +${gain}` : ''}`, active: pid === r.author };
+    });
+  const cast = Object.keys(r.guesses).length;
+  const title = r.bonus === 'hidden' ? '🗳 Keiner kam drauf!' : `🗳 ${r.correct.length}/${cast} richtig`;
+  return standingsHtml(rows, title);
 }
 
 // ------------------------------------------------------------------ Stil (eigenes <style>, damit style.css unberührt bleibt)
