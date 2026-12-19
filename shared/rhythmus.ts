@@ -9,7 +9,8 @@
  * - Halte-Noten: lange Melodietöne werden zu Balken – Anschlag wie jede Kachel, dazu das Loslassen am Ende
  *   (`loslassenWerten`), das Ende exakt auf dem Raster; Story sparsam, Wettkampf öfter,
  * - die Wertung eines Tipps (perfekt/gut/daneben) und die Trefferquote,
- * - der Soundcheck: Tipps im Takt eines Klicks vom TV → Ton-Versatz des TVs (AirPlay, HDMI, Bluetooth …).
+ * - der Soundcheck: Tipps im Takt eines Klicks vom TV → Ton-Versatz des TVs (AirPlay, HDMI, Bluetooth …); im
+ *   Handy-Modus (kein TV) spielt jedes Handy Klick und Song selbst → eigener Versatz je Handy (`spielerVersatz`).
  *
  * Zeiten sind „Songzeit“ in ms ab Takt 1 (der Einzähler liegt davor). Handys rechnen ihre Songzeit aus der
  * synchronisierten Server-Uhr minus dem Ton-Versatz des TVs – dann kommt die Note genau dann an der Linie an,
@@ -486,6 +487,12 @@ export function feinAbgleich(abw: number[], start = 0): number {
   return Math.round(Math.max(-RH.FEIN_MAX, Math.min(RH.FEIN_MAX, start * (1 - w) + m * w)));
 }
 
+/**
+ * Ton-Versatz, der für einen Spieler gilt (ms): der eigene, wenn sein Handy den Ton selbst spielt (Handy-Modus,
+ * `RhythmPlayer.ton`), sonst der des TVs (`RhythmState.versatz`). Songzeit des Spielers = Serverzeit − Start − das hier.
+ */
+export const spielerVersatz = (s: Pick<RhythmState, 'versatz' | 'players'>, id: string) => s.players[id]?.ton ?? s.versatz;
+
 // ------------------------------------------------------------------ Zustand
 
 export interface RhythmPlayer {
@@ -510,6 +517,12 @@ export interface RhythmPlayer {
   halt: number;
   /** Zuletzt bewertet (für Effekte am TV); `los` = das Loslassen einer Halte-Note */
   last: { i: number; m: 1 | 2 | 3; seq: number; los?: RhEnde } | null;
+  /**
+   * Handy-Modus (kein TV): Dieses Handy spielt Klick und Song selbst. Sein eigener Ton-Versatz in ms (eigener
+   * Soundcheck zum Klick aus dem Handy, ohne Messung 0) gilt dann für sein Notenbild und seine Wertung statt
+   * `RhythmState.versatz` (`spielerVersatz`). Fehlt = Ton kommt vom TV.
+   */
+  ton?: number;
 }
 
 export interface RhythmState {
@@ -523,7 +536,7 @@ export interface RhythmState {
   /** Soundcheck: Serverzeit eines Klicks, Abstand der Klicks (ms) */
   kalAt: number;
   kalBeat: number;
-  /** Ton-Versatz des TVs in ms (raumweit, gilt für Notenbild und Wertung aller Handys) */
+  /** Ton-Versatz des TVs in ms (raumweit, gilt für Notenbild und Wertung aller Handys – außer `RhythmPlayer.ton`) */
   versatz: number;
   versatzQuelle: 'keiner' | 'gespeichert' | 'gemessen';
   /** Neu einmessen verlangt (VIP/Laptop): „Bereit“ erst nach eigenem Soundcheck oder bewusst „ohne“ */

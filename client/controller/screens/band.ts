@@ -1,12 +1,23 @@
-import { BAND, BAND_INFO, BAND_INSTS, type BandInst, type BandNote, type BandState, bandBeatMs, bandBonus, bandChart, bandSong, bandStars } from '../../../shared/band';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, send, store, timerText } from '../core';
+import {
+  BAND, BAND_INFO, BAND_INSTS, type BandInst, type BandNote, type BandPart, type BandState, bandBeatMs, bandBonus, bandChart, bandMaxScore, bandSong, bandStars,
+  bandStepMs,
+} from '../../../shared/band';
+import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, q, send, store, timerText, tvHint } from '../core';
 import { haptic } from '../haptic';
+import { type StandRow, standingsPanel } from '../handy';
+import { HandyKlang, tonAn, tonBereit, tonKnopf } from '../handyTon';
+import { SongPlayer, midiHz } from '../../music/player';
 import { toLocalPerf } from '../../timesync';
 
 /**
  * Garagen-Band am Handy: Instrument wählen, dann die eigene Notenspur spielen. Bewertet wird hier am Handy gegen
  * die synchronisierte Server-Uhr (wie beim Gespräch der Date Night) – der Server bekommt nur „Note i: perfekt/gut/
  * daneben“. Die Spur rechnet jedes Handy selbst aus dem Song aus (`bandChart`), sie steht nicht im Zustand.
+ *
+ * Handy-Modus (kein TV): Jedes Handy spielt den Song selbst (`bandKlang`, Synth wie am TV, Start zur Serverzeit wie die
+ * Noten) – die eigene Spur laut, den Rest der Band leiser: Am selben Tisch klingt so jedes Handy nach seinem Instrument
+ * und alle zusammen nach der ganzen Band, allein (oder im Sprachanruf) hört man trotzdem den ganzen Song. Patzer machen
+ * die Spur leiser und dumpfer wie am TV. Am Ende stehen alle Wertungen am Handy.
  */
 
 const st = () => (store.state?.mini?.kind === 'band' ? store.state.mini.state : null);
@@ -19,10 +30,11 @@ export function pickBand(s: BandState): Screen {
   injectCss();
   const id = store.playerId!;
   const me = s.players[id];
-  if (!me) return ['spectate', message('Du hörst zu', 'Die Band spielt – schau auf den Fernseher!')];
+  const handy = handyMode();
+  if (!me) return [`spectate-${handy}`, handyMode() ? () => buildStand(false) : message('Du hörst zu', 'Die Band spielt – schau auf den Fernseher!')];
   if (s.sub === 'pick') return me.ready ? ['bd-ready', buildReady] : ['bd-pick', buildPick];
   if (s.sub === 'play') return [`bd-play-${s.playSeq}-${me.inst}`, () => buildPlay(s, me.inst)];
-  return ['bd-over', message('Applaus!', 'Die Band hat ausgespielt – schau auf den Fernseher!')];
+  return [`bd-over-${handy}`, handyMode() ? () => buildStand(true) : message('Applaus!', 'Die Band hat ausgespielt – schau auf den Fernseher!')];
 }
 
 // ------------------------------------------------------------------ Instrument wählen
@@ -41,8 +53,10 @@ function buildPick() {
       }).join('')}
     </div>
     <button class="bd-ok">Bereit!</button>
-    <p class="bd-hint">★ leicht · ★★★ schwer (Bonus in der Wertung). Ton am TV aufdrehen!</p>
+    <p class="bd-hint">★ leicht · ★★★ schwer (Bonus in der Wertung). ${tvHint('Ton am TV aufdrehen!', '🔊 Handy laut: Jedes Handy spielt mit, deins am lautesten.')}</p>
   `);
+  // Handy-Modus: jeder Tipp hier schaltet den Ton fürs Handy frei (der Song startet gleich ohne weiteren Tipp)
+  if (handyMode()) root.addEventListener('click', tonAn);
   root.querySelectorAll<HTMLButtonElement>('.bd-i').forEach((b) =>
     b.addEventListener('click', () => {
       const cur = st();
@@ -83,10 +97,14 @@ function buildReady() {
       <div class="bd-band"></div>
     </div>
   `);
+  // Handy-Modus nach Neuladen: Ton ist noch gesperrt → großer Knopf (verschwindet, sobald der Ton läuft)
+  const knopf = handyMode() ? tonKnopf(true) : null;
+  if (knopf) q(root, '.center').append(knopf.el);
   app.append(root);
   return () => {
     const cur = st();
     if (!cur) return;
+    knopf?.update();
     q(root, '.timer').textContent = timerText();
     const mine = cur.players[store.playerId!];
     if (mine) q(root, '.bd-mine').textContent = `${BAND_INFO[mine.inst].icon} ${BAND_INFO[mine.inst].name} ${bandStars(mine.inst)}`;
@@ -139,6 +157,11 @@ function buildPlay(s: BandState, inst: BandInst) {
   const pctEl = q(root, '.bd-pct');
   const btns = [...root.querySelectorAll<HTMLButtonElement>('.bd-lane')];
   app.append(root);
+  // Handy-Modus: Song am Handy (startet auch erst mitten im Song, sobald ein Tipp den Ton freischaltet) + Lautsprecher-Knopf
+  const ton = handyMode() ? bandKlang(s, inst, () => canvas.isConnected) : null;
+  const knopf = ton ? tonKnopf() : null;
+  if (knopf) q(root, '.bd-top').append(knopf.el);
+  if (ton) root.addEventListener('pointerup', () => !tonBereit() && tonAn());
   const g = canvas.getContext('2d')!;
   let W = 0;
   let H = 0;
@@ -397,10 +420,123 @@ function buildPlay(s: BandState, inst: BandInst) {
     }
     comboEl.textContent = combo >= 3 ? `x${combo}` : '';
     pctEl.textContent = max ? `${Math.round((score / max) * 100)}%` : '';
+    if (ton) {
+      const cur = st();
+      if (cur) ton.mix(cur);
+      knopf!.update();
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
   return null;
+}
+
+// ------------------------------------------------------------------ Handy-Modus: Ton am Handy
+
+const PARTS: BandPart[] = ['lead', 'bass', 'harmony', 'kick', 'snare', 'hat'];
+/**
+ * Mischung am Handy: die eigene Spur voll, die übrige Band leiser – am Tisch hört man jedes Instrument aus „seinem“
+ * Handy, allein trotzdem den ganzen Song.
+ */
+const HANDY_MIX = { own: 1, rest: 0.4 };
+
+/**
+ * Song der Band am Handy (Handy-Modus): wie `BandScene.startAudio()` am TV – Einzähler-Klicks, dann der Song ab Takt 1
+ * zur Serverzeit `startAt`, jede Spur über Filter + Gain, damit Patzer sie leiser/dumpfer machen (`mix`, wie
+ * `BandScene.dampen()`; die eigene Spur folgt der eigenen Form, die anderen der Form ihrer Musiker).
+ */
+function bandKlang(s: BandState, inst: BandInst, alive: () => boolean) {
+  const song = bandSong(s.song)!;
+  let parts: Record<BandPart, { gain: GainNode; filter: BiquadFilterNode }> | null = null;
+  let formKey = '';
+  const level = (i: BandInst) => (i === inst ? HANDY_MIX.own : HANDY_MIX.rest);
+  const klang = new HandyKlang(alive, ({ synth, uhr, out }) => {
+    const ctx = synth.ctx;
+    const step = bandStepMs(song) / 1000;
+    const beat = bandBeatMs(song) / 1000;
+    const start = uhr.perfToAudio(toLocalPerf(s.startAt));
+    const from = start > ctx.currentTime + 0.05 ? 0 : Math.ceil((ctx.currentTime + 0.12 - start) / step);
+    if (from >= song.bars * 16) return null;
+    const ps = Object.fromEntries(
+      PARTS.map((part) => {
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 18000;
+        filter.Q.value = 0.7;
+        const gain = ctx.createGain();
+        gain.gain.value = level(BAND_INSTS.find((i) => BAND_INFO[i].parts.includes(part)) ?? inst);
+        filter.connect(gain).connect(out);
+        return [part, { gain, filter }];
+      }),
+    ) as Record<BandPart, { gain: GainNode; filter: BiquadFilterNode }>;
+    parts = ps;
+    formKey = '';
+    const nodes = Object.fromEntries(PARTS.map((p) => [p, ps[p].filter]));
+    const player = new SongPlayer(synth);
+    if (!from) {
+      // Einzähler: vier Stick-Klicks vor Takt 1 (wie am TV)
+      for (let k = BAND.COUNT_IN; k >= 1; k--) {
+        const t = start - k * beat;
+        if (t > ctx.currentTime) synth.tone(midiHz(k === BAND.COUNT_IN ? 91 : 86), t, 0.05, 'square', 0.07, out);
+      }
+      player.play(song, { loop: false, startAt: start, out: nodes });
+    } else player.play(song, { loop: false, from, startAt: start + from * step, out: nodes });
+    return player;
+  });
+  const mix = (cur: BandState) => {
+    if (!parts || !klang.spielt) return;
+    const forms = new Map<BandInst, number[]>();
+    for (const id of cur.order) {
+      if (id === store.playerId) continue;
+      const p = cur.players[id];
+      forms.set(p.inst, [...(forms.get(p.inst) ?? []), p.form]);
+    }
+    const mine = cur.players[store.playerId!]?.form ?? 1;
+    const key = JSON.stringify([mine, [...forms]]);
+    if (key === formKey) return;
+    formKey = key;
+    const t = parts.lead.gain.context.currentTime;
+    for (const i of BAND_INSTS) {
+      const list = forms.get(i);
+      const f = i === inst ? mine : list?.length ? list.reduce((x, y) => x + y, 0) / list.length : 1;
+      for (const part of BAND_INFO[i].parts) {
+        parts[part].gain.gain.setTargetAtTime(level(i) * (0.3 + 0.7 * f), t, 0.12);
+        parts[part].filter.frequency.setTargetAtTime(400 * Math.pow(45, f), t, 0.12);
+      }
+    }
+  };
+  return { klang, mix };
+}
+
+/** Handy-Modus: Stand der Band am Handy statt „schau auf den TV“ – Zuschauer live, am Ende die Wertung aller */
+function buildStand(over: boolean) {
+  const root = el(`
+    <div class="center bd-end">
+      <h2>${over ? 'Applaus!' : '🎸 Die Band spielt'}</h2>
+      <p class="bd-sum"></p>
+    </div>
+  `);
+  const stand = standingsPanel();
+  q(root, '.bd-end').append(stand.root);
+  app.append(root);
+  return () => {
+    const cur = st();
+    const song = cur && bandSong(cur.song);
+    if (!cur || !song) return;
+    q(root, '.bd-sum').textContent = cur.sub === 'pick' ? `„${cur.title}“` : `🎯 ${cur.bandAcc} % · 🔥 ${cur.bestGroove} Takte Groove`;
+    // Wie die Wertung des Servers: Anteil an den möglichen Punkten der Spur (+ Bonus für schwere Instrumente)
+    const pct = (id: string) => {
+      const p = cur.players[id];
+      const max = over ? bandMaxScore(bandChart(song, p.inst)) : p.judged;
+      return max ? Math.round((p.score / max) * 100) : 0;
+    };
+    const rows: (StandRow & { v: number })[] = cur.order.map((id) => {
+      const p = cur.players[id];
+      const b = pct(id) > 0 ? bandBonus(p.inst) : 0;
+      return { id, v: pct(id) + b, text: `${BAND_INFO[p.inst].icon} ${pct(id)}%${b ? ` +${b}` : ''}` };
+    });
+    stand.update(rows.sort((a, b) => b.v - a.v).map(({ id, text }) => ({ id, text })));
+  };
 }
 
 // ------------------------------------------------------------------ Stil (eigenes <style>, damit style.css unberührt bleibt)
