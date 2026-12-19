@@ -350,7 +350,9 @@ function pickScreen(): Screen {
 }
 
 /** Handy-Modus: Spiele, deren Screen Zuschauer (nicht im Spiel) selbst mit Bild/Stand versorgt */
-const HANDY_LIVE_WATCH = new Set<string>(['maler', 'stillepost', 'sekt', 'angeln', 'drache', 'blitz']);
+const HANDY_LIVE_WATCH = new Set<string>([
+  'maler', 'stillepost', 'sekt', 'angeln', 'drache', 'blitz', 'stirn', 'kartoffel', 'maexchen', 'spion', 'entschaerfer', 'uboot', 'wolfrunde',
+]);
 
 /** Screen des laufenden Minispiels (auch für das Übungsspiel der Aufwärmrunde) */
 function pickMini(m: PhoneMiniSnapshot, vip: boolean): Screen {

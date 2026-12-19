@@ -2475,6 +2475,7 @@ html.land-short:not(.in-game) #app:has(> .abort) .it-foot { padding-top: 52px; }
 
 /* ================================================================ Zuschauer-Leiste (spectator.ts): Live-Stand, Wetten, Emotes */
 .spec-bar { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding: 8px; background: var(--paper-light); border: 3px solid var(--wood-dark); box-shadow: inset 0 0 0 2px var(--paper-dark); touch-action: manipulation; }
+.spec-bar[hidden] { display: none; }
 .spec-stand { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .spec-stand.off { display: none; }
 .spec-title { font-size: 8px; line-height: 1.5; color: var(--ink); }

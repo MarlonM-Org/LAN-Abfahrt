@@ -133,6 +133,8 @@ export function spectatorBar(root: HTMLElement): () => void {
     const myId = store.playerId!;
     // Handy-Modus: Emotes schweben nur über dem TV – ohne TV sähe sie niemand
     emoteRow.hidden = !!s?.handy;
+    // … und ohne Live-Stand bliebe dann nur ein leerer Kasten
+    bar.hidden = !!s?.handy && !stand;
     standBox.classList.toggle('off', !stand);
     if (!stand) return;
     if (stand.kind === 'teams') {
