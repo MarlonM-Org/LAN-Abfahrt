@@ -339,15 +339,18 @@ function pickScreen(): Screen {
       if (!m) return ['wait', message('Warte ...')];
       if (!knownKind(m.kind)) return outdatedScreen();
       if (!(store.playerId && s.players.some((p) => p.id === store.playerId))) return ['wait', message('Warte ...')];
-      // Erst nach Spielstart zurückgekommen → diese Runde zuschauen (Handy-Modus: Montagsmaler/Stille Post zeigen
-      // Zuschauern das Bild bzw. die Vorführung selbst – es gibt ja keinen TV)
-      const liveWatch = s.handy && (m.kind === 'maler' || m.kind === 'stillepost');
+      // Erst nach Spielstart zurückgekommen → diese Runde zuschauen (Handy-Modus: Spiele mit eigener Zuschauer-Ansicht
+      // am Handy zeigen sie auch Nachzüglern – es gibt ja keinen TV)
+      const liveWatch = s.handy && HANDY_LIVE_WATCH.has(m.kind);
       if (s.inGame && !s.inGame.includes(store.playerId) && !liveWatch) return ['watch', message('Du schaust zu', 'Diese Runde läuft ohne dich – beim nächsten Spiel bist du dabei!')];
       return pickMini(m, vip);
     }
   }
   return outdatedScreen();
 }
+
+/** Handy-Modus: Spiele, deren Screen Zuschauer (nicht im Spiel) selbst mit Bild/Stand versorgt */
+const HANDY_LIVE_WATCH = new Set<string>(['maler', 'stillepost', 'sekt', 'angeln', 'drache', 'blitz']);
 
 /** Screen des laufenden Minispiels (auch für das Übungsspiel der Aufwärmrunde) */
 function pickMini(m: PhoneMiniSnapshot, vip: boolean): Screen {
