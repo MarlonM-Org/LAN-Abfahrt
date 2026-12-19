@@ -20,7 +20,8 @@ interface Mine {
  *
  * Striche: Der Server führt die Strichliste des Bilds und ein Op-Protokoll (`MalerInk`). Der Snapshot trägt nur die
  * jüngsten Ops; wer zurückhängt (neuer TV, Neuverbindung), bekommt ein Schlüsselbild aller Striche – alle paar
- * Sekunden, in der Auflösung immer, auf Anfrage (TV: `host:mini` „sync“, Handy: Eingabe `sync`) und im Stand für
+ * Sekunden, in der Auflösung immer, auf Anfrage (TV: `host:mini` „sync“, Handy: Eingabe `sync` – Maler nach dem
+ * Neuladen, im Handy-Modus ohne TV auch Rater und Zuschauer, die das Bild am Handy sehen) und im Stand für
  * Neuankömmlinge bzw. nach einem Rückstand (`SnapOpts.full`, Flusskontrolle server/netflow.ts).
  * Das Maler-Handy zählt seine Ops mit; passt der Zähler nicht (verlorene Nachrichten nach einem Aussetzer), bittet
  * der Server per `need` um das ganze Bild.
@@ -374,10 +375,9 @@ export class MalerGame implements MiniGame {
 
   input(id: string, action: string, payload: unknown) {
     const s = this.state;
-    if (!this.ids.includes(id)) return;
-    const p = asRecord(payload);
     if (action === 'sync') {
-      // Schlüsselbild anfordern (Handy nach Neuladen) – höchstens alle 500 ms
+      // Schlüsselbild anfordern – Maler-Handy nach Neuladen, im Handy-Modus auch Rater/Zuschauer, denen Striche
+      // fehlen (später dazugekommen, WLAN-Loch). Für alle zusammen höchstens alle 500 ms (geht an alle raus).
       const now = Date.now();
       if (now - this.lastKeyReq > 500 && s.sub === 'draw') {
         this.lastKeyReq = now;
@@ -385,6 +385,8 @@ export class MalerGame implements MiniGame {
       }
       return;
     }
+    if (!this.ids.includes(id)) return;
+    const p = asRecord(payload);
     if (Number(p.round) !== s.round) return;
     if (action === 'choose' && id === s.drawer && s.sub === 'choose') {
       const i = Math.round(Number(p.index));

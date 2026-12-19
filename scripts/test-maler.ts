@@ -105,6 +105,23 @@ ok(S().ink.seq === 5, 'danach geht es mit dem neuen Zähler weiter');
 game.hostInput('sync');
 ink = S().ink;
 ok(!!ink.full && ink.full.length === 1 && ink.full[0].p.length === 10, 'TV fragt nach → Schlüsselbild mit allen Strichen');
+// Handy-Modus (kein TV): Rater/Zuschauer sehen das Bild am Handy und holen sich bei einer Lücke selbst ein Schlüsselbild
+await sleep(600);
+ok(!S().ink.full, 'Schlüsselbild nur kurz, danach wieder nur die jüngsten Ops');
+game.input(others[0], 'sync', {});
+ink = S().ink;
+ok(!!ink.full && ink.full.length === 1 && ink.full[0].p.length === 10 && ink.seq === 5, 'Rater-Handy fragt nach (Eingabe sync) → Schlüsselbild');
+await sleep(300);
+ok(!S().ink.full, 'Schlüsselbild wieder weg');
+game.input('Zuschauer', 'sync', {});
+ok(!S().ink.full, 'Nachfragen gedrosselt (höchstens alle 500 ms, für alle zusammen)');
+await sleep(300);
+game.input('Zuschauer', 'sync', {});
+ok(!!S().ink.full, 'Zuschauer (spielt nicht mit) darf auch nachfragen');
+game.input('Zuschauer', 'guess', { round: 1, text: 'xyzzy' });
+game.input('Zuschauer', 'ink', { round: 1, n: 7, ops: [{ t: 'x' }] });
+ok(S().chat.length === 0 && S().ink.seq === 5, 'Zuschauer kann weder raten noch malen');
+await sleep(300);
 // Raten
 game.input(others[0], 'guess', { round: 1, text: 'xyzzy' });
 ok(S().chat.length === 1 && S().chat[0].text === 'xyzzy' && P(others[0]).mine[0].res === 'miss', 'falscher Tipp → Chat am TV');

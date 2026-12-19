@@ -1,13 +1,18 @@
 import type { PostStroke } from '../../../shared/types';
 import { POST, POST_BRUSHES, POST_COLORS, POST_ERASER, POST_PAPER, paintDrawing, paintStroke } from '../../../shared/stillepost';
-import { MALER, type MalerOp, type MalerPrivate, type MalerState, cloneStrokes, strokePoints } from '../../../shared/maler';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, send, store, tapButton, timerText, toast } from '../core';
+import { MALER, type MalerChat, type MalerOp, type MalerPrivate, type MalerState, applyInkOp, cloneStrokes, strokePoints } from '../../../shared/maler';
+import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, q, send, store, tapButton, timerText, toast, tvHint } from '../core';
 import { haptic } from '../haptic';
+import { type StandRow, standingsHtml, standingsPanel, whoHtml } from '../handy';
 
 /**
  * Montagsmaler live am Handy: Maler wählt ein Wort und malt (Striche gehen gebündelt ~15 Hz als Ops an den Server),
  * alle anderen tippen Tipps. Malstand und Tipp-Entwurf überleben einen Neuaufbau des Screens; nach einem Neuladen
  * holt sich das Maler-Handy das Bild vom Server zurück (Schlüsselbild).
+ *
+ * Handy-Modus (kein TV, `handyMode()`): Rater und Zuschauer sehen das Bild live am Handy (`inkView()`, gespiegelt wie
+ * am TV), dazu den Rate-Chat und das Muster; Wartezeit und Auflösung zeigen den Punktestand. Screen-Keys bekommen
+ * dann `-hm`, damit ein TV, der kommt oder geht, den Screen umbaut.
  */
 const local = {
   /** `${miniSeq}-${round}` – neues Bild = alles frisch */
@@ -36,21 +41,30 @@ const tick = (root: ParentNode) => {
   if (t) t.textContent = timerText((sec) => `⏱ ${sec}s`);
 };
 const head = (s: MalerState, right?: string) => `<div class="top-row"><span class="timer"></span><span class="ml-head">${right ?? `Bild ${s.round}/${s.rounds}`}</span></div>`;
+/** Handy-Modus: Kopf mit Maler (Farbpunkt + Name) statt „Bild x/y“ */
+const handyHead = (s: MalerState) => head(s, `🖍 ${whoHtml(s.drawer)} · ${s.round}/${s.rounds}`);
 
 export function pickMaler(s: MalerState): Screen {
   injectCss();
   const id = store.playerId!;
   const r = s.round;
-  if (!s.players.includes(id)) return ['ml-spectate', message('Du schaust zu', 'Schau auf den Fernseher!')];
+  const hm = handyMode() ? '-hm' : '';
+  if (!s.players.includes(id)) {
+    if (!hm) return ['ml-spectate', message('Du schaust zu', tvHint('Schau auf den Fernseher!'))];
+    // Handy-Modus: Zuschauer sehen Wortwahl, Bild und Auflösung wie die Rater (nur ohne Tipp-Feld)
+    if (s.sub === 'choose') return [`ml-spectate-wait-${r}`, buildWait];
+    if (s.sub === 'draw') return [`ml-spectate-draw-${r}`, buildWatch];
+    if (s.sub === 'reveal') return [`ml-spectate-reveal-${r}`, buildReveal];
+  }
   const drawer = s.drawer === id;
   switch (s.sub) {
     case 'choose':
-      return drawer ? [`ml-choose-${r}`, buildChoose] : [`ml-wait-${r}`, buildWait];
+      return drawer ? [`ml-choose-${r}${hm}`, buildChoose] : [`ml-wait-${r}${hm}`, buildWait];
     case 'draw':
-      if (drawer) return [`ml-draw-${r}`, buildDraw];
-      return s.guessed.includes(id) ? [`ml-got-watch-${r}`, buildGot] : [`ml-guess-${r}`, buildGuess];
+      if (drawer) return [`ml-draw-${r}${hm}`, buildDraw];
+      return s.guessed.includes(id) ? [`ml-got-watch-${r}${hm}`, buildGot] : [`ml-guess-${r}${hm}`, buildGuess];
     case 'reveal':
-      return [`ml-reveal-${r}`, buildReveal];
+      return [`ml-reveal-${r}${hm}`, buildReveal];
     default:
       return ['ml-end', message('Das war Montagsmaler!', 'Gleich gibt’s die Auswertung ...')];
   }
@@ -64,7 +78,7 @@ function buildChoose() {
     ${head(s)}
     <h2>Du bist dran! Was willst du malen?</h2>
     <div class="ml-choices"><p>Einen Moment ...</p></div>
-    <p class="ml-sub">Die anderen sehen dein Bild live auf dem TV und raten auf ihren Handys. Nicht schreiben – nur malen!</p>
+    <p class="ml-sub">${tvHint('Die anderen sehen dein Bild live auf dem TV und raten auf ihren Handys.', 'Die anderen sehen dein Bild live am Handy und raten.')} Nicht schreiben – nur malen!</p>
   `);
   const box = q(root, '.ml-choices');
   let shown = '';
@@ -96,19 +110,25 @@ function buildChoose() {
 
 function buildWait() {
   const s = st()!;
+  const hm = handyMode();
+  const player = s.players.includes(store.playerId!);
   const root = el(`
-    ${head(s)}
+    ${hm ? handyHead(s) : head(s)}
     <div class="center">
       <h2>${escapeHtml(short(nameOf(s.drawer)))} sucht ein Wort aus ...</h2>
-      <p>Gleich wird gemalt – schau auf den TV und tipp los, sobald du’s erkennst!</p>
+      <p>${tvHint('Gleich wird gemalt – schau auf den TV und tipp los, sobald du’s erkennst!', player ? 'Gleich wird gemalt – tipp los, sobald du’s erkennst!' : 'Gleich wird gemalt!')}</p>
       <p class="ml-score"></p>
     </div>
   `);
+  // Handy-Modus: Punktestand aller (am TV steht er neben der Staffelei)
+  const stand = hm ? standingsPanel('⭐ Punkte') : null;
+  if (stand) root.append(stand.root);
   app.append(root);
   return () => {
     const cur = st();
     tick(root);
-    if (cur) q(root, '.ml-score').textContent = `Deine Punkte: ${cur.points[store.playerId!] ?? 0}`;
+    if (cur && player) q(root, '.ml-score').textContent = `Deine Punkte: ${cur.points[store.playerId!] ?? 0}`;
+    if (cur && stand) stand.update(pointRows(cur, cur.drawer));
   };
 }
 
@@ -135,6 +155,9 @@ function buildDraw() {
     <div class="sp-palette"></div>
     <div class="sp-tools"></div>
   `);
+  // Handy-Modus: die letzten Tipps unter den Werkzeugen (am TV läuft der Chat neben dem Bild)
+  const tick3 = handyMode() ? chatList(3) : null;
+  if (tick3) root.append(tick3.root);
   const canvas = q<HTMLCanvasElement>(root, 'canvas');
   const g = canvas.getContext('2d')!;
   const base = document.createElement('canvas');
@@ -348,6 +371,7 @@ function buildDraw() {
     if (p?.word) q(root, '.ml-word').textContent = p.word;
     const others = cur.players.length - 1;
     q(root, '.ml-gotn').textContent = `${cur.guessed.length}/${others} haben’s`;
+    tick3?.update(cur.chat);
     // Wiederherstellen nach Neuladen: Schlüsselbild übernehmen und dem Server den eigenen Zähler mitteilen
     if (local.restoring) {
       if (cur.ink.full) {
@@ -384,9 +408,10 @@ function buildGuess() {
     local.key = key;
     local.draft = '';
   }
+  const hm = handyMode();
   const root = el(`
-    ${head(s)}
-    <p class="ml-who">${escapeHtml(short(nameOf(s.drawer)))} malt – schau auf den TV!</p>
+    ${hm ? handyHead(s) : head(s)}
+    ${tvHint(`<p class="ml-who">${escapeHtml(short(nameOf(s.drawer)))} malt – schau auf den TV!</p>`, '<div class="ml-view-slot"></div>')}
     <div class="ml-hint"></div>
     <form class="ml-form" autocomplete="off">
       <input type="text" class="ml-input" maxlength="${MALER.GUESS_MAX}" placeholder="Dein Tipp ..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" />
@@ -395,6 +420,14 @@ function buildGuess() {
     <p class="ml-fb">&nbsp;</p>
     <div class="ml-mine"></div>
   `);
+  // Handy-Modus: Bild live statt am TV, darunter der Rate-Chat statt der eigenen Tipps (Fehltipps stehen im Chat,
+  // „knapp daneben“ in der Rückmeldung)
+  const view = hm ? inkView('ml-fit-guess') : null;
+  const chat = hm ? chatList(8) : null;
+  if (view && chat) {
+    q(root, '.ml-view-slot').replaceWith(view.root);
+    q(root, '.ml-mine').replaceWith(chat.root);
+  }
   const input = q<HTMLInputElement>(root, '.ml-input');
   const fb = q(root, '.ml-fb');
   input.value = local.draft;
@@ -431,6 +464,8 @@ function buildGuess() {
     const cur = st();
     if (!cur) return;
     tick(root);
+    view?.feed(cur);
+    chat?.update(cur.chat);
     if (cur.hint !== hint) {
       const more = hint && cur.hint.split('_').length < hint.split('_').length;
       hint = cur.hint;
@@ -458,7 +493,7 @@ function buildGuess() {
         fb.className = 'ml-fb miss';
       }
     }
-    q(root, '.ml-mine').innerHTML = [...p.mine]
+    if (!hm) q(root, '.ml-mine').innerHTML = [...p.mine]
       .reverse()
       .map((m) => `<span class="${m.res}">${m.res === 'close' ? '≈' : m.res === 'hit' ? '✓' : '✗'} ${escapeHtml(m.text)}</span>`)
       .join('');
@@ -467,7 +502,16 @@ function buildGuess() {
 
 function buildGot() {
   const s = st()!;
-  const root = el(`
+  const hm = handyMode();
+  const root = el(
+    hm
+      ? `
+    ${handyHead(s)}
+    <div class="ml-gotbar"><b class="ml-ok">✓</b><b class="ml-word">...</b><span class="ml-gain"></span></div>
+    <div class="ml-view-slot"></div>
+    <p class="ml-sub ml-left"></p>
+  `
+      : `
     ${head(s)}
     <div class="center ml-got">
       <h1>✓ Richtig!</h1>
@@ -475,19 +519,60 @@ function buildGot() {
       <h2 class="ml-gain"></h2>
       <p class="ml-sub ml-left"></p>
     </div>
-  `);
+  `,
+  );
+  // Handy-Modus: weiter zuschauen, wie die anderen raten
+  const view = hm ? inkView('ml-fit-watch') : null;
+  const chat = hm ? chatList(6) : null;
+  if (view && chat) {
+    q(root, '.ml-view-slot').replaceWith(view.root);
+    root.append(chat.root);
+  }
   app.append(root);
   haptic('win');
   return () => {
     const cur = st();
     if (!cur) return;
     tick(root);
+    view?.feed(cur);
+    chat?.update(cur.chat);
     const p = priv();
     if (p?.word) q(root, '.ml-word').textContent = p.word;
     const id = store.playerId!;
-    q(root, '.ml-gain').textContent = `+${cur.gain[id] ?? 0} Punkte`;
+    q(root, '.ml-gain').textContent = hm ? `+${cur.gain[id] ?? 0} ⭐` : `+${cur.gain[id] ?? 0} Punkte`;
     const others = cur.players.length - 1;
-    q(root, '.ml-left').textContent = `${cur.guessed.length}/${others} haben’s – schick dem TV ein Emoji!`;
+    q(root, '.ml-left').textContent = `${cur.guessed.length}/${others} haben’s${tvHint(' – schick dem TV ein Emoji!')}`;
+  };
+}
+
+/** Handy-Modus, Zuschauer (spielt nicht mit): Bild live, Muster und Rate-Chat – ohne Tipp-Feld */
+function buildWatch() {
+  const s = st()!;
+  const root = el(`
+    ${handyHead(s)}
+    <div class="ml-view-slot"></div>
+    <div class="ml-hint"></div>
+    <p class="ml-sub ml-left"></p>
+  `);
+  const view = inkView('ml-fit-watch');
+  const chat = chatList(8);
+  q(root, '.ml-view-slot').replaceWith(view.root);
+  root.append(chat.root);
+  app.append(root);
+  let hint = '';
+  return () => {
+    const cur = st();
+    if (!cur) return;
+    tick(root);
+    view.feed(cur);
+    chat.update(cur.chat);
+    if (cur.hint !== hint) {
+      hint = cur.hint;
+      const box = q(root, '.ml-hint');
+      box.innerHTML = hintHtml(hint);
+      box.classList.toggle('long', [...hint].length > 10);
+    }
+    q(root, '.ml-left').textContent = `${cur.guessed.length}/${cur.players.length - 1} haben’s`;
   };
 }
 
@@ -499,6 +584,8 @@ function buildReveal() {
   const gain = s.gain[id] ?? 0;
   const drawer = s.drawer === id;
   const got = s.guessed.includes(id);
+  const player = s.players.includes(id);
+  const hm = handyMode();
   const line = drawer
     ? gain
       ? `+${gain} Punkte als Maler!`
@@ -513,14 +600,151 @@ function buildReveal() {
     <div class="center">
       <p>Das Wort war</p>
       <h1 class="ml-reveal">${escapeHtml((s.word ?? '?').toUpperCase())}</h1>
-      <h2 class="${gain ? 'ml-plus' : ''}">${escapeHtml(line)}</h2>
-      <p>Gesamt: ${s.points[id] ?? 0} Punkte · Platz ${place}</p>
+      ${hm ? '<div class="ml-view-slot"></div>' : ''}
+      ${player ? `<h2 class="${gain ? 'ml-plus' : ''}">${escapeHtml(line)}</h2>` : ''}
+      ${player && !hm ? `<p>Gesamt: ${s.points[id] ?? 0} Punkte · Platz ${place}</p>` : ''}
       ${next ? `<p class="ml-sub">Als Nächstes malt: ${next === id ? '<b>du!</b>' : escapeHtml(short(nameOf(next)))}</p>` : '<p class="ml-sub">Das war das letzte Bild!</p>'}
     </div>
   `);
+  // Handy-Modus: fertiges Bild (in der Auflösung immer als Schlüsselbild im Stand) + Punktestand aller mit „+x“
+  const view = hm ? inkView('ml-fit-reveal') : null;
+  if (view) {
+    q(root, '.ml-view-slot').replaceWith(view.root);
+    root.append(el(standingsHtml(pointRows(s, null, true), '⭐ Punkte')));
+  }
   app.append(root);
   if (gain) haptic('win');
-  return null;
+  if (!view) return null;
+  return () => {
+    const cur = st();
+    if (cur) view.feed(cur);
+  };
+}
+
+// ------------------------------------------------------------------ Handy-Modus: Bild, Chat und Punkte am Handy
+
+/** Punktestand aller Spieler (meiste zuerst) für die Stand-Liste – `withGain`: „+x“ aus dem aktuellen Bild */
+function pointRows(s: MalerState, active: string | null, withGain = false): StandRow[] {
+  return [...s.players]
+    .sort((a, b) => (s.points[b] ?? 0) - (s.points[a] ?? 0))
+    .map((id) => {
+      const g = withGain ? (s.gain[id] ?? 0) : 0;
+      return { id, text: `⭐ ${s.points[id] ?? 0}${g ? ` +${g}` : ''}`, active: id === active };
+    });
+}
+
+/** Rate-Chat wie am TV (falsche Tipps mit Text, „✓ hat’s“ ohne – das Wort bleibt geheim), Neuestes oben */
+function chatList(max: number) {
+  const root = el(`<ol class="ml-chat hidden"></ol>`).firstElementChild as HTMLElement;
+  let key = '';
+  return {
+    root,
+    update(chat: MalerChat[]) {
+      const k = `${chat.length}-${chat[chat.length - 1]?.n ?? 0}`;
+      if (k === key) return;
+      key = k;
+      root.classList.toggle('hidden', !chat.length);
+      root.innerHTML = chat
+        .slice(-max)
+        .reverse()
+        .map((c) => (c.ok ? `<li class="ok">✓ ${whoHtml(c.id)}</li>` : `<li>${whoHtml(c.id)}<span>${escapeHtml(c.text ?? '')}</span></li>`))
+        .join('');
+    },
+  };
+}
+
+/**
+ * Live-Bild am Handy (Handy-Modus): spiegelt die Striche wie der TV (`MalerScene.syncInk`) – neue Ops anhängen, sonst
+ * das Schlüsselbild `ink.full` nehmen; fehlen Striche und kommt keins, per Eingabe `sync` eins anfordern (der Server
+ * drosselt, ohne Nachfrage kommt es spätestens nach `MALER.KEY_MS`). Fertige Striche liegen auf einer Zwischenfläche,
+ * pro Bild wird nur der letzte (wachsende) Strich neu gemalt. Die sichtbare Höhe (Tastatur offen?) steht als `--ml-vv`
+ * am Element – die Größe regelt das CSS je Screen (`ml-fit-…`).
+ */
+function inkView(fit: string) {
+  const root = el(`<div class="ml-view-wrap ${fit}"><canvas class="sp-canvas view ml-view"></canvas></div>`).firstElementChild as HTMLElement;
+  const canvas = q<HTMLCanvasElement>(root, 'canvas');
+  const g = canvas.getContext('2d')!;
+  const base = document.createElement('canvas');
+  let mirror: PostStroke[] = [];
+  let key = '';
+  let applied = 0;
+  /** So viele fertige Striche liegen schon auf `base` (-1 = alles neu malen) */
+  let baked = -1;
+  let size = 0;
+  let dirty = true;
+  let lastSync = 0;
+  let running = false;
+  const vv = window.visualViewport;
+  const fitHeight = () => root.style.setProperty('--ml-vv', `${Math.round(vv?.height ?? window.innerHeight)}px`);
+  fitHeight();
+  vv?.addEventListener('resize', fitHeight);
+
+  const paint = () => {
+    const w = canvas.getBoundingClientRect().width;
+    if (!w) return;
+    const sz = Math.round(w * Math.min(3, window.devicePixelRatio || 1));
+    if (sz !== size) {
+      size = sz;
+      canvas.width = canvas.height = base.width = base.height = sz;
+      baked = -1;
+      dirty = true;
+    }
+    if (!dirty) return;
+    dirty = false;
+    const done = Math.max(0, mirror.length - 1);
+    const b = base.getContext('2d')!;
+    if (baked < 0 || baked > done) {
+      paintDrawing(b, { s: mirror.slice(0, done) }, size);
+      baked = done;
+    }
+    for (; baked < done; baked++) paintStroke(b, mirror[baked].c, mirror[baked].w, mirror[baked].p, size);
+    g.drawImage(base, 0, 0);
+    const last = mirror[mirror.length - 1];
+    if (last) paintStroke(g, last.c, last.w, last.p, size);
+  };
+  const frame = () => {
+    if (!root.isConnected) {
+      running = false;
+      vv?.removeEventListener('resize', fitHeight);
+      return;
+    }
+    paint();
+    requestAnimationFrame(frame);
+  };
+
+  return {
+    root,
+    feed(s: MalerState) {
+      if (!running) {
+        running = true;
+        requestAnimationFrame(frame);
+      }
+      const ink = s.ink;
+      const k = `${store.state?.miniSeq ?? 0}-${s.round}`;
+      if (k !== key || ink.seq < applied) {
+        key = k;
+        mirror = [];
+        applied = 0;
+        baked = -1;
+        dirty = true;
+      }
+      if (ink.seq === applied) return;
+      if (ink.from <= applied) {
+        for (let i = applied - ink.from; i < ink.ops.length; i++) if (applyInkOp(mirror, ink.ops[i])) baked = -1;
+        applied = ink.seq;
+        dirty = true;
+      } else if (ink.full) {
+        mirror = cloneStrokes(ink.full);
+        applied = ink.seq;
+        baked = -1;
+        dirty = true;
+      } else if (performance.now() - lastSync > 1200) {
+        // Striche verpasst (später dazugekommen, WLAN-Loch) → Schlüsselbild anfordern
+        lastSync = performance.now();
+        send('sync');
+      }
+    },
+  };
 }
 
 // ------------------------------------------------------------------ Stil (eigenes <style>, damit style.css unberührt bleibt)
