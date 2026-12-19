@@ -1,6 +1,6 @@
 import type { EveningTitle, ResultsState } from '../../../shared/types';
 import { MINI_INFO } from '../../../shared/games';
-import { type Screen, app, el, escapeHtml, nameOf, q, socket, store } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, nameOf, q, socket, store } from '../core';
 import { myLine, sessionPanel, sessionTableHtml } from './leaderboard';
 import { holdButton } from './smash';
 
@@ -22,6 +22,11 @@ function onStage(): boolean {
  */
 function stageSlot(root: HTMLElement): () => void {
   const slot = q(root, '.stage-slot');
+  // Handy-Modus: keine Siegerbühne zu sehen – die Rangliste der Runde steht direkt darunter (handyRankHtml)
+  if (handyMode()) {
+    slot.remove();
+    return () => {};
+  }
   if (onStage()) {
     slot.append(el(`<p class="stage-me">🏆 Du stehst auf der Siegerbühne!</p>`));
     const btn = el(`<button class="hocke-btn">HOCKE</button>`).firstElementChild as HTMLButtonElement;
@@ -60,6 +65,24 @@ function stageSlot(root: HTMLElement): () => void {
   };
 }
 
+/**
+ * Handy-Modus (kein TV): Rundensieger und Plätze aller am Handy – sonst zeigt das nur der TV.
+ * Im Trinkspiel mit den Schlücken jedes Spielers.
+ */
+function handyRankHtml(r: ResultsState): string {
+  if (!handyMode() || !r.rows.length) return '';
+  const rows = [...r.rows]
+    .sort((a, b) => a.place - b.place)
+    .map((row) => {
+      const sips = r.sips ? `🍺 ${r.sips[row.playerId] ?? 0}` : '';
+      const detail = [row.detail, sips].filter(Boolean).join(' · ');
+      const place = r.hearts === undefined ? `${row.place}.` : '';
+      return `<li class="${row.playerId === store.playerId ? 'me' : ''}"><span class="hr-place">${place}</span><span class="hr-name">${escapeHtml(nameOf(row.playerId))}</span><span class="hr-detail">${escapeHtml(detail)}</span></li>`;
+    })
+    .join('');
+  return `<div class="panel handy-rank">${r.subtitle ? `<p class="hr-sub">${escapeHtml(r.subtitle)}</p>` : ''}<ol>${rows}</ol></div>`;
+}
+
 /** Eigene „Titel des Abends“ (am Ende von Party/Turnier und im Einzelspiel-Ergebnis) */
 function myTitlesHtml(): string {
   const titles = (store.state?.evening?.titles ?? []).filter((t: EveningTitle) => t.playerId === store.playerId);
@@ -85,6 +108,7 @@ function buildTurnier(r: ResultsState, vip: boolean) {
       ${r.final && first ? '<h2 class="yellow">Du gewinnst das Turnier!</h2>' : ''}
       <h2 class="yellow pts">${pts !== undefined ? `+${pts} Punkte` : ''}</h2>
       <div class="stage-slot"></div>
+      ${handyRankHtml(r)}
       <p class="my-total"></p>
       <div class="my-titles"></div>
     </div>
@@ -138,6 +162,7 @@ function buildSingle(r: ResultsState, vip: boolean) {
       ${r.sips && row ? `<p class="pink">${r.sips[row.playerId] ?? 0} Schlücke</p>` : ''}
       <h2 class="yellow pts">${pts !== undefined ? `+${pts} Punkte` : ''}</h2>
       <div class="stage-slot"></div>
+      ${handyRankHtml(r)}
       <p class="my-total"></p>
       <div class="my-titles"></div>
     </div>
@@ -201,6 +226,7 @@ function build(r: ResultsState, vip: boolean) {
       ${r.sips && row ? `<h2 class="pink">${r.sips[row.playerId] ?? 0} Schlücke</h2>` : ''}
       ${r.final && first ? '<h2 class="yellow">Du bist Party-Champion!</h2>' : ''}
       <div class="stage-slot"></div>
+      ${handyRankHtml(r)}
       <div class="my-titles"></div>
     </div>
   `);

@@ -1,6 +1,6 @@
 import '@fontsource/press-start-2p/400.css';
 import type { GameMeta, JoinResponse, PhoneGameState, PhoneLive, PhoneMiniSnapshot, PrivateState } from '../../shared/types';
-import { type Screen, LS, app, el, kartViewPref, me, message, send, socket, store, toast } from './core';
+import { type Screen, LS, app, el, handyMode, kartViewPref, me, message, send, socket, store, toast } from './core';
 import { startTimeSync } from '../timesync';
 import { knownKind, watchServerVersion } from '../version';
 import { buildEdit, buildLobby } from './screens/lobby';
@@ -302,7 +302,9 @@ function outdatedScreen(): Screen {
 function pickScreen(): Screen {
   if (store.kicked) return ['kicked', () => buildKicked(rejoin)];
   if (store.editing || !store.name) return ['edit', () => buildEdit(afterEdit)];
-  if (!socket.connected) return ['offline', message('Verbinde ...', 'Bist du im selben WLAN wie der PC?')];
+  // Online (Tunnel/Cloud) bzw. Handy-Modus: kein Heim-WLAN im Spiel – dann nur „gleich weiter“
+  const remote = handyMode() || !!store.state?.onlineUrl?.startsWith(location.origin);
+  if (!socket.connected) return ['offline', message('Verbinde ...', remote ? 'Kurz kein Netz? Es geht gleich weiter.' : 'Bist du im selben WLAN wie der PC?')];
   const s = store.state;
   if (!store.joined && retryInLobby) return ['waitlobby', message('Gerade läuft ein Spiel', 'Du steigst automatisch ein, sobald die Runde vorbei ist.')];
   if (!store.joined || !s) return ['joining', message('Trete bei ...')];
@@ -315,7 +317,7 @@ function pickScreen(): Screen {
       if (ob) return ob;
       // Arcade: Reiter „🕹️ Laufen“ – eigene Figur am Block-Turm auf dem TV (Stick, SPRUNG, SCHLAG)
       if (lobbyTab(vip) === 'walk') return ['lobby-walk', () => buildLobbyWalk(render)];
-      return [`lobby-${vip}-${s.mode}-${s.mode === 'arcade' && s.arcadeVote ? 'vote' : ''}`, () => buildLobby(vip, () => ((store.editing = true), render()), render)];
+      return [`lobby-${vip}-${s.mode}-${s.mode === 'arcade' && s.arcadeVote ? 'vote' : ''}${s.handy ? '-handy' : ''}`, () => buildLobby(vip, () => ((store.editing = true), render()), render)];
     case 'board':
       return s.board ? withPrefix('b', pickBoard(s.board)) : ['wait', message('Warte ...')];
     case 'results':

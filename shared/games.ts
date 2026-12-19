@@ -1134,10 +1134,17 @@ const byTitle = (a: MiniKind, b: MiniKind) => MINI_INFO[a].title.localeCompare(M
  * Abschnitte der Arcade-Übersicht für eine Sortierung (leere Abschnitte fallen weg). Favoriten (☆ am Gerät gemerkt,
  * `client/favorites.ts`) stehen in jeder Sortierung ganz oben – und tauchen darunter nicht noch einmal auf.
  */
-export function arcadeSections(sort: ArcadeSort, reviewed: readonly MiniKind[] = [], favorites: readonly MiniKind[] = []): { title: string; kinds: MiniKind[] }[] {
-  const favs = [...ARCADE_KINDS].filter((k) => favorites.includes(k)).sort(byTitle);
-  const rest = (kinds: readonly MiniKind[]) => kinds.filter((k) => !favs.includes(k));
-  const all = rest(ARCADE_KINDS).sort(byTitle);
+export function arcadeSections(
+  sort: ArcadeSort,
+  reviewed: readonly MiniKind[] = [],
+  favorites: readonly MiniKind[] = [],
+  /** Nur diese Spiele (Handy-Modus: `HANDY_KINDS`) */
+  only?: readonly MiniKind[],
+): { title: string; kinds: MiniKind[] }[] {
+  const pool = only ? ARCADE_KINDS.filter((k) => only.includes(k)) : ARCADE_KINDS;
+  const favs = [...pool].filter((k) => favorites.includes(k)).sort(byTitle);
+  const rest = (kinds: readonly MiniKind[]) => kinds.filter((k) => !favs.includes(k) && pool.includes(k));
+  const all = rest(pool).sort(byTitle);
   let sections: { title: string; kinds: MiniKind[] }[];
   if (sort === 'kategorie') sections = ARCADE_GROUPS.map((g) => ({ title: g.title, kinds: rest(g.kinds) }));
   else if (sort === 'az') sections = [{ title: 'A–Z', kinds: all }];
@@ -1172,3 +1179,36 @@ export const TURNIER_CUSTOM = { MIN: 3, MAX: 6 };
 
 /** Spiele, die in ein eigenes Turnier dürfen (wie die Zufallsauswahl, ohne reine Trinkspiele und Date-Night-Kapitel) */
 export const TURNIER_KINDS: MiniKind[] = ARCADE_RANDOM;
+
+/**
+ * Handy-Modus (unterwegs ohne TV): Spiele, die ganz auf dem eigenen Handy laufen – Aufgabe, Stand und Auflösung stehen
+ * am Handy, niemand muss auf einen Fernseher schauen. Echtzeit-Spiele, deren Welt nur der TV zeigt (Kart, Smash, Arena …),
+ * fehlen bewusst. Der Raum schaltet den Modus selbst ein, wenn kein TV verbunden ist (`GameMeta.handy`, `HANDY`).
+ * Neues Spiel: hier eintragen, wenn der Handy-Screen ohne TV reicht – mit `handyMode()` (`client/controller/core.ts`)
+ * statt „Schau auf den TV“ den Stand am Handy zeigen. `npm run test:handy` prüft Liste und Raum.
+ */
+export const HANDY_KINDS: MiniKind[] = [
+  // Partyklassiker & Trinkspiele
+  'wwe', 'nhie', 'bomb', 'hilo', 'kingscup', 'maexchen', 'werbinich', 'stirn', 'sprueche', 'pixel', 'stillepost', 'maler',
+  'werwars', 'schaetz', 'funk', 'lexikon', 'auktion', 'geheimcode', 'kartoffel',
+  // Geheime Rollen
+  'tourist', 'werwolf', 'wolfrunde', 'murder', 'spion',
+  // Gemeinsam
+  'flieger', 'entschaerfer', 'band', 'rhythm', 'stars',
+  // Zielen, Werfen, Reagieren (Sensor oder Wischen, Ziel am Handy)
+  'sprint', 'sekt', 'darts', 'bowling', 'boule', 'flunky', 'wpistole', 'angeln', 'drache', 'uboot', 'blitz', 'wrap',
+];
+export const isHandyKind = (kind: MiniKind) => HANDY_KINDS.includes(kind);
+/** Im Handy-Modus nur, wenn alle am selben Tisch sitzen (Erzähler, Augen zu) – Kachel mit 🪑 */
+export const HANDY_TISCH: MiniKind[] = ['wolfrunde'];
+export const HANDY = {
+  /** So lange darf der TV weg sein (WLAN-Wackler, Seite neu laden), bevor die Lobby in den Handy-Modus schaltet */
+  GRACE_MS: 8000,
+};
+/** `HANDY_MODUS=1|an` erzwingt den Handy-Modus, `0|aus` schaltet ihn ab, sonst automatisch (null) */
+export function handyForced(raw: string | undefined): boolean | null {
+  const v = raw?.trim().toLowerCase();
+  if (v === '1' || v === 'an' || v === 'on' || v === 'true' || v === 'immer') return true;
+  if (v === '0' || v === 'aus' || v === 'off' || v === 'false' || v === 'nie') return false;
+  return null;
+}

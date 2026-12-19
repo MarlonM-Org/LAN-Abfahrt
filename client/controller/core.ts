@@ -53,6 +53,19 @@ export function me(): PlayerPublic | undefined {
   return store.state?.players.find((p) => p.id === store.playerId);
 }
 
+/**
+ * Handy-Modus (unterwegs ohne TV, `GameMeta.handy`): Niemand sieht einen Fernseher – Screens zeigen dann am Handy, was
+ * sonst nur der TV zeigt (Stand, Auflösung, Zeichnung …), statt „Schau auf den TV“.
+ */
+export function handyMode(): boolean {
+  return !!store.state?.handy;
+}
+
+/** „Schau auf den TV“ nur, wenn es einen gibt – im Handy-Modus der Ersatztext (Standard: leer) */
+export function tvHint(tv: string, handy = ''): string {
+  return handyMode() ? handy : tv;
+}
+
 /** Eigene Spielerfarbe des Abends (Rahmen von #app, „Du bist ORANGE“ in der Lobby) */
 export function myColor() {
   const m = me();

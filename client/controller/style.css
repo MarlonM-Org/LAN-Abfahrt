@@ -2850,3 +2850,16 @@ button.wb-yes { background: var(--green); color: var(--btn-ink); text-shadow: no
 button.wb-swap { padding: 3px 5px; font-size: 9px; }
 .wb-end { gap: 10px; }
 .wb-hint-end { font-size: 8px; }
+
+/* Handy-Modus (unterwegs ohne TV): Hinweis in der Lobby + Rangliste der Runde im Ergebnis */
+.handy-banner { border-color: var(--sea); text-align: left; gap: 4px; }
+.handy-banner b { font-size: 11px; color: var(--sea); }
+.handy-banner small { font-size: 8px; line-height: 1.6; color: var(--ink-soft); }
+.handy-rank { gap: 4px; text-align: left; }
+.handy-rank .hr-sub { font-size: 9px; color: var(--ink); line-height: 1.5; }
+.handy-rank ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.handy-rank li { display: flex; align-items: center; gap: 6px; font-size: 9px; }
+.handy-rank li.me { font-weight: bold; color: var(--pink); }
+.handy-rank .hr-place { min-width: 22px; text-align: right; }
+.handy-rank .hr-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.handy-rank .hr-detail { font-size: 8px; color: var(--ink-soft); white-space: nowrap; }

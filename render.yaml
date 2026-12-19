@@ -1,0 +1,20 @@
+# Hosting in der Cloud bei Render (kostenloser Tarif): Der Server läuft dort, alle spielen per Link am Handy mit –
+# kein Laptop, kein TV nötig (ohne TV schaltet die Lobby von selbst in den Handy-Modus).
+# Einrichten: render.com → Konto (mit GitHub anmelden) → „New +“ → „Blueprint“ → dieses Repo → „Apply“.
+# Render setzt PORT und RENDER_EXTERNAL_URL selbst; der Link zum Teilen ist https://<name>.onrender.com/
+# Kostenlos heißt: nach 15 min ohne Verbindung schläft der Server ein (erster Aufruf danach ≈ 1 min), und
+# Ranglisten/Profile (data/) fangen nach jedem Neustart von vorn an. Details: README „In der Cloud (Render)“.
+services:
+  - type: web
+    name: lan-abfahrt
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    autoDeploy: true
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
