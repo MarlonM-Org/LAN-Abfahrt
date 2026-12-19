@@ -1,11 +1,20 @@
 {
-  "updated": "2026-12-13T15:03:05.000Z",
+  "updated": "2026-12-19T13:33:36.000Z",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [],
+  "inProgress": [
+    {
+      "type": "in Arbeit · Claude",
+      "kind": null,
+      "title": "Handy-Modus: unterwegs ohne TV spielen + Hosting auf Render",
+      "detail": "Ohne verbundenen TV zeigt die Lobby nur Spiele, die ganz aufs Handy passen (24 sofort, 15 mit Ergänzungen: Montagsmaler-Zeichnung, Auflösungen bei Sprüche/Pixel/Stille Post, Musik am Handy für Band/Rhythmus, Mini-Karten für Boule/Bowling/Flunky, Stände bei Wasserpistole/Kings Cup/Mäxchen/Mord/Spion/Werwolf mit Erzähler); Spielbrett/Story/Echtzeit-Actionspiele ausgeblendet, „Schau auf den TV“ ersetzt, Rundensieger am Handy. Dazu render.yaml für kostenloses Hosting auf Render (Freunde joinen per Link, ohne Laptop).",
+      "branch": "claude/great-ritchie-3ogjrt",
+      "since": "2026-12-19"
+    }
+  ],
   "queue": [
     {
       "area": "Spielbrett",
