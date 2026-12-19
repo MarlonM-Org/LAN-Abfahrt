@@ -1,6 +1,7 @@
-import type { PostDrawing, PostStroke, StillepostPrivate, StillepostState } from '../../../shared/types';
+import type { PostDrawing, PostEntry, PostStroke, StillepostPrivate, StillepostState } from '../../../shared/types';
 import { POST, POST_BRUSHES, POST_COLORS, POST_ERASER, POST_PAPER, drawingPoints, paintDrawing, paintStroke } from '../../../shared/stillepost';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, send, socket, store, tapButton, timerText, toast } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, q, send, socket, store, tapButton, timerText, toast, tvHint } from '../core';
+import { whoHtml } from '../handy';
 
 /** Lokaler Entwurf – überlebt einen Neuaufbau des Screens (z. B. kurzer WLAN-Aussetzer) */
 const local = { round: -1, task: '', strokes: [] as PostStroke[], text: '', color: 0, size: 1 };
@@ -13,9 +14,19 @@ const priv = (task?: StillepostPrivate['task']): StillepostPrivate | null => {
   return !task || p.task === task ? p : null;
 };
 
+/**
+ * Handy-Modus (kein TV, `handyMode()`): Die Vorführung läuft am Handy mit – jeder sieht die Kette bis zum aktuellen
+ * Schritt (wer was schrieb/malte), nach der Abstimmung die Likes je Eintrag; Zuschauer sehen alles ohne Knöpfe.
+ * Screen-Keys bekommen dann `-hm`, damit ein TV, der kommt oder geht, den Screen umbaut.
+ */
 export function pickStillepost(s: StillepostState, vip: boolean): Screen {
   const id = store.playerId!;
-  if (!(id in s.likes)) return ['sp-spectate', message('Du schaust zu', 'Schau auf den Fernseher!')];
+  const hm = handyMode() ? '-hm' : '';
+  if (!(id in s.likes)) {
+    if (hm && s.sub === 'reveal') return [`sp-spectate-reveal-${s.chain}`, () => buildRevealHandy(false)];
+    if (hm && (s.sub === 'vote' || s.sub === 'tally')) return [`sp-spectate-${s.sub}-${s.chain}`, () => buildChainView(s)];
+    return [`sp-spectate${hm}`, message('Du schaust zu', tvHint('Schau auf den Fernseher!', 'Gleich zeigen alle ihre Ketten.'))];
+  }
   switch (s.sub) {
     case 'write':
     case 'describe':
@@ -23,11 +34,11 @@ export function pickStillepost(s: StillepostState, vip: boolean): Screen {
     case 'draw':
       return [`sp-draw-${s.round}`, () => buildDraw(s)];
     case 'reveal':
-      return [`sp-reveal-${s.chain}-${vip}`, () => buildReveal(vip)];
+      return [`sp-reveal-${s.chain}-${vip}${hm}`, () => (hm ? buildRevealHandy(vip) : buildReveal(vip))];
     case 'vote':
       return [`sp-vote-${s.chain}-${vip}`, () => buildVote(s, vip)];
     case 'tally':
-      return [`sp-tally-${s.chain}-${vip}`, () => buildTally(s, vip)];
+      return [`sp-tally-${s.chain}-${vip}${hm}`, () => buildTally(s, vip)];
     default:
       return ['sp-over', message('Das war Stille Post!', 'Gleich gibt’s die Auswertung ...')];
   }
@@ -390,7 +401,7 @@ function buildReveal(vip: boolean) {
   const root = el(`
     <h2 class="sp-chain"></h2>
     <p class="sp-step"></p>
-    <div class="center"><p>Schau auf den Fernseher!</p></div>
+    <div class="center"><p>${tvHint('Schau auf den Fernseher!')}</p></div>
   `);
   const btn = vip ? nextButton('Weiter') : null;
   if (btn) q(root, '.center').append(btn);
@@ -420,16 +431,7 @@ function buildVote(s: StillepostState, vip: boolean) {
     const name = document.createElement('small');
     name.textContent = `${i + 1}. ${nameOf(e.by)}`;
     b.append(name);
-    if (e.kind === 'drawing') {
-      const c = document.createElement('canvas');
-      c.width = c.height = 160;
-      paintDrawing(c.getContext('2d')!, e.drawing, 160);
-      b.append(c);
-    } else {
-      const t = document.createElement('span');
-      t.textContent = e.text ?? '';
-      b.append(t);
-    }
+    entryBody(b, e);
     b.addEventListener('click', () => {
       if (picked !== null || b.disabled) return;
       picked = i;
@@ -474,7 +476,112 @@ function buildTally(s: StillepostState, vip: boolean) {
       <p>Insgesamt: ${s.likes[id] ?? 0} Likes</p>
     </div>
   `);
+  // Handy-Modus: Likes je Eintrag wie am TV
+  const grid = handyMode() ? chainGrid(s) : null;
+  if (grid) q(root, '.center').append(grid);
   if (vip) q(root, '.center').append(nextButton(s.chain + 1 >= s.chains ? 'Zur Auswertung' : 'Nächste Kette'));
   app.append(root);
-  return null;
+  if (grid) sharpen(grid);
+  return grid ? () => sharpen(grid) : null;
+}
+
+// ------------------------------------------------------------------ Handy-Modus: Vorführung am Handy
+
+/** Zeichnungen der Einträge (für scharfes Neumalen in der angezeigten Größe) */
+const entryDrawings = new WeakMap<HTMLCanvasElement, PostDrawing | undefined>();
+
+/** Zeichnung oder Text eines Ketten-Eintrags (Abstimmung; im Handy-Modus auch Vorführung und Likes) */
+function entryBody(parent: HTMLElement, e: PostEntry) {
+  if (e.kind === 'drawing') {
+    const c = document.createElement('canvas');
+    c.width = c.height = 160;
+    paintDrawing(c.getContext('2d')!, e.drawing, 160);
+    entryDrawings.set(c, e.drawing);
+    parent.append(c);
+  } else {
+    const t = document.createElement('span');
+    t.textContent = e.text ?? '';
+    parent.append(t);
+  }
+}
+
+/** Zeichnungen in `root` in ihrer angezeigten Größe scharf neu malen (nur wenn sich die Größe geändert hat) */
+function sharpen(root: ParentNode) {
+  root.querySelectorAll('canvas').forEach((c) => {
+    if (!entryDrawings.has(c) || !c.getBoundingClientRect().width) return;
+    const before = c.width;
+    const size = fitCanvas(c);
+    if (size !== before) paintDrawing(c.getContext('2d')!, entryDrawings.get(c), size);
+  });
+}
+
+/** Kopfzeile „Kette von ● Lena (1/3)“ */
+const chainHead = (s: StillepostState) => `Kette von ${whoHtml(s.order[s.chain])} (${s.chain + 1}/${s.chains})`;
+
+/** Vorführung im Handy-Modus: die Kette Schritt für Schritt (wer was schrieb/malte), Neuestes groß, VIP schaltet weiter */
+function buildRevealHandy(vip: boolean) {
+  const root = el(`
+    <h2 class="sp-chain"></h2>
+    <p class="sp-step"></p>
+    <div class="sp-feed"></div>
+  `);
+  const feed = q(root, '.sp-feed');
+  const btn = vip ? nextButton('Weiter') : null;
+  if (btn) root.append(btn);
+  app.append(root);
+  const cards: HTMLElement[] = [];
+  let head = '';
+  return () => {
+    const s = post();
+    if (!s) return;
+    const h = chainHead(s);
+    if (h !== head) q(root, '.sp-chain').innerHTML = head = h;
+    q(root, '.sp-step').textContent = `Schritt ${s.shown}/${s.steps}`;
+    const before = cards.length;
+    while (cards.length < s.entries.length) {
+      const i = cards.length;
+      const e = s.entries[i];
+      const card = el(`<div class="sp-card"><p class="sp-by">${i + 1}. ${e.kind === 'drawing' ? '🖍' : '✏️'} ${whoHtml(e.by)}</p></div>`).firstElementChild as HTMLElement;
+      entryBody(card, e);
+      feed.append(card);
+      cards.push(card);
+    }
+    cards.forEach((c, i) => c.classList.toggle('now', i === cards.length - 1));
+    sharpen(feed);
+    // Neuer Schritt → ins Bild holen (beim ersten Aufbau steht er ohnehin oben)
+    if (before && cards.length > before) cards[cards.length - 1].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (btn) btn.textContent = s.shown >= s.steps ? 'Zur Abstimmung' : 'Weiter';
+  };
+}
+
+/** Ganze Kette als Raster (Abstimmung: nur ansehen · Likes: ❤ je Eintrag, 👑 für die meisten) */
+function chainGrid(s: StillepostState) {
+  const likes = s.sub === 'tally' ? s.chainLikes : null;
+  const max = likes ? Math.max(0, ...likes) : 0;
+  const grid = el(`<div class="sp-votes sp-grid"></div>`).firstElementChild as HTMLElement;
+  s.entries.forEach((e, i) => {
+    const n = likes?.[i] ?? 0;
+    const card = el(`<div class="sp-vote sp-gcard${likes && n && n === max ? ' best' : ''}"><small>${i + 1}. ${whoHtml(e.by)}</small></div>`).firstElementChild as HTMLElement;
+    entryBody(card, e);
+    if (likes) card.append(el(`<b class="sp-likes${n ? '' : ' none'}">${n && n === max ? '👑 ' : ''}❤ ${n}</b>`));
+    grid.append(card);
+  });
+  return grid;
+}
+
+/** Handy-Modus, Zuschauer bei Abstimmung und Likes: die ganze Kette zum Ansehen */
+function buildChainView(s: StillepostState) {
+  const root = el(`
+    <h2 class="sp-chain">${chainHead(s)}</h2>
+    <p class="wait"></p>
+  `);
+  const grid = chainGrid(s);
+  root.append(grid);
+  app.append(root);
+  return () => {
+    const st = post();
+    if (!st) return;
+    q(root, '.wait').textContent = st.sub === 'vote' ? `🗳 ${st.voted.length}/${st.order.length}` : '❤ Likes';
+    sharpen(grid);
+  };
 }

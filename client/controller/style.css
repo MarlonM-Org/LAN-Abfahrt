@@ -2889,3 +2889,49 @@ button.ht-big { font-size: 12px; }
 /* Ende/Zuschauer am Handy: Stand aller (handy.ts) unter der Überschrift */
 .bd-end, .rh-end, .wr-end { gap: 10px; }
 .bd-sum, .rh-sum { font-size: 9px; line-height: 1.6; color: var(--ink-soft); }
+
+/* Handy-Modus: Montagsmaler + Stille Post */
+/* Ohne TV läuft das Bild bzw. die Vorführung am Handy. Montagsmaler: Live-Bild der Rater/Zuschauer (screens/maler.ts inkView) – Größe je Screen, beim Raten nach der
+   sichtbaren Höhe (--ml-vv, Tastatur offen), damit Bild, Muster und Tipp-Feld zusammen ins Bild passen */
+#app:has(.ml-view) { gap: 8px; padding-top: 10px; padding-bottom: 10px; }
+#app:has(.ml-view):has(> .abort) { padding-top: 34px; }
+.ml-view-wrap { display: flex; justify-content: center; }
+canvas.ml-view { touch-action: manipulation; image-rendering: pixelated; }
+.ml-fit-guess .ml-view { width: min(100%, max(160px, calc(var(--ml-vv, 100vh) - 190px)), 50vh); }
+.ml-fit-watch .ml-view { width: min(100%, 50vh); }
+.ml-fit-reveal .ml-view { width: min(72%, 32vh); }
+.ml-head:has(.hs-who) { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 72%; }
+.ml-head .hs-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ml-gotbar { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 8px; background: var(--paper-light); border: 3px solid var(--green); font-size: 12px; }
+.ml-gotbar .ml-ok { color: var(--green); font-weight: normal; }
+.ml-gotbar .ml-word { overflow-wrap: anywhere; }
+.ml-gotbar .ml-gain { font-size: 10px; }
+.ml-chat { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.ml-chat li { display: flex; align-items: center; gap: 6px; padding: 4px 6px; background: var(--paper-light); border: 2px solid var(--paper-dark); font-size: 9px; line-height: 1.5; color: var(--ink); }
+.ml-chat li .hs-who { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); }
+.ml-chat li span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.ml-chat li:not(.ok) .hs-who::after { content: ':'; }
+.ml-chat li.ok { color: #2f7d32; border-color: #7fd47f; }
+.ml-chat li.ok .hs-who { color: #2f7d32; }
+.ml-chat li:first-child { border-color: var(--wood-dark); }
+#app:has(.ml-canvas) .ml-chat li { padding: 2px 6px; font-size: 8px; }
+/* Stille Post: Vorführung als Verlauf (Neuestes groß, VIP-Knopf bleibt unten sichtbar), Likes als Raster */
+.sp-chain .hs-who { vertical-align: middle; }
+.sp-feed { display: flex; flex-direction: column; gap: 8px; }
+.sp-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 8px; background: var(--paper-light); border: 3px solid var(--paper-dark); scroll-margin: 12px 0 96px; }
+.sp-card.now { border-color: var(--gold); box-shadow: 0 3px 0 var(--wood-darker); animation: sp-pop 0.4s ease-out; }
+@keyframes sp-pop { 0% { transform: scale(0.92); background: #fff1b0; } 100% { transform: scale(1); } }
+.sp-by { align-self: flex-start; text-align: left; font-size: 8px; color: var(--ink-soft); }
+.sp-card canvas { display: block; width: min(56%, 24vh); aspect-ratio: 1; border: 2px solid var(--wood-darker); image-rendering: pixelated; }
+.sp-card.now canvas { width: min(100%, 42vh); border-width: 3px; }
+.sp-card > span { font-size: 10px; line-height: 1.6; color: var(--ink); text-align: center; overflow-wrap: anywhere; }
+.sp-card.now > span { font-size: 13px; color: var(--red); padding: 6px 0; }
+#app:has(.sp-feed) .sp-next { position: sticky; bottom: 8px; z-index: 2; flex: none; min-height: 64px; font-size: 16px; }
+#app:has(.sp-grid) .sp-next { flex: none; min-height: 64px; font-size: 16px; }
+.sp-gcard { min-height: 0; text-align: center; }
+.sp-gcard > span { justify-content: center; }
+.sp-gcard small { display: flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; overflow: hidden; white-space: nowrap; }
+.sp-gcard canvas { image-rendering: pixelated; }
+.sp-gcard.best { border-color: var(--gold); background: #fff1b0; }
+.sp-likes { font-weight: normal; font-size: 10px; color: var(--red); }
+.sp-likes.none { color: var(--ink-soft); opacity: 0.6; }
