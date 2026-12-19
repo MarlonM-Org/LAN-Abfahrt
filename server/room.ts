@@ -26,7 +26,7 @@ import { sanitizeLook } from '../shared/avatar';
 import { type BotSkill, asBotSkill, freePlayerColor } from '../shared/players';
 import { COLOR_MODES, COLOR_MODE_INFO, type ColorMode, asColorMode } from '../shared/farbsicht';
 import { ladeFarbsicht, speichereFarbsicht } from './farbsicht';
-import { DEFAULT_NHIE, DEFAULT_QUESTIONS, DRINK_KINDS, MINI_INFO, groupPlaces, isWarmupKind, placeCoins, teamLabel } from '../shared/games';
+import { DEFAULT_NHIE, DEFAULT_QUESTIONS, DRINK_KINDS, HANDY, MINI_INFO, groupPlaces, handyForced, isHandyKind, isWarmupKind, placeCoins, teamLabel } from '../shared/games';
 import { BombGame, NhieGame } from './drinkgames';
 import { BusfahrerGame } from './busfahrer';
 import { KingsCupGame } from './kingscup';
@@ -312,6 +312,9 @@ export class Room {
   private skipSince = 0;
   /** Online-Adresse (Cloudflare-Tunnel), sobald bekannt – Handys bieten sie in der Lobby zum Teilen an */
   private onlineUrl: string | null = null;
+  /** Handy-Modus (unterwegs ohne TV): siehe `syncHandy()` */
+  private handy = false;
+  private handyTimer: ReturnType<typeof setTimeout> | null = null;
   /** Lobby-Halle: Spiele auf den Automaten, Rampenlicht und (Arcade) das Jump'n'Run der Figuren – Stimme = davorstehen */
   private hall = new LobbyHall({ reviewed: () => reviewedKinds(), countBots: !!process.env.RECORDS_INCLUDE_BOTS });
 
@@ -323,6 +326,48 @@ export class Room {
     setInterval(() => this.tick(), 1000).unref();
     setInterval(() => this.releaseStaleHolds(), 100).unref();
     setInterval(() => this.lobbyTick(), LOBBY.TICK_MS).unref();
+    this.syncHandy();
+  }
+
+  /** Verbundene TV-Seiten (Raum `hosts`) */
+  private tvCount(): number {
+    return this.io.sockets.adapter.rooms.get('hosts')?.size ?? 0;
+  }
+
+  /**
+   * Handy-Modus (unterwegs ohne TV): an, wenn `HANDY.GRACE_MS` lang kein TV verbunden ist (kurze Wackler und Neuladen
+   * schalten nicht um), aus, sobald ein TV kommt. `HANDY_MODUS=1` erzwingt ihn, `HANDY_MODUS=0` schaltet ihn ab.
+   * Wirkt auf die Auswahl in der Lobby – ein laufendes Spiel läuft weiter.
+   */
+  private syncHandy() {
+    if (this.handyTimer) clearTimeout(this.handyTimer);
+    this.handyTimer = null;
+    const forced = handyForced(process.env.HANDY_MODUS);
+    if (forced !== null) return this.setHandy(forced);
+    if (this.tvCount() > 0) return this.setHandy(false);
+    if (this.handy) return;
+    const grace = Number(process.env.HANDY_GRACE_MS ?? HANDY.GRACE_MS);
+    this.handyTimer = setTimeout(() => {
+      this.handyTimer = null;
+      if (this.tvCount() === 0) this.setHandy(true);
+    }, grace);
+    this.handyTimer.unref?.();
+  }
+
+  private setHandy(on: boolean) {
+    if (on === this.handy) return;
+    this.handy = on;
+    if (on && this.phase === 'lobby') {
+      // Spielbrett und Story brauchen den TV → zurück zur Arcade, Stimmen für TV-Spiele verfallen
+      if (this.mode === 'party' || this.mode === 'date') this.mode = 'arcade';
+      for (const [id, k] of this.arcadeVotes ?? []) if (!isHandyKind(k)) this.arcadeVotes?.delete(id);
+    }
+    this.changed();
+  }
+
+  /** Im Handy-Modus: Fehlermeldung für Spiele, die den TV brauchen (sonst null) */
+  private handyError(kind: MiniKind): string | null {
+    return this.handy && !isHandyKind(kind) ? `${MINI_INFO[kind].title} braucht den TV – im Handy-Modus nicht dabei.` : null;
   }
 
   /** Tunnel steht (bzw. ist weg) → per `meta` an alle */
@@ -345,7 +390,11 @@ export class Room {
       const resume = this.flow.ack(socket.id, Number(n));
       if (resume) this.catchUp(socket, resume.heldMs);
     });
-    socket.on('disconnect', () => this.flow.drop(socket.id));
+    socket.on('disconnect', () => {
+      this.flow.drop(socket.id);
+      // War das ein TV? (Räume sind beim „disconnect“ schon verlassen) → Handy-Modus prüfen
+      if (this.tvCount() === 0) this.syncHandy();
+    });
     // Einmal komplett: seltene Daten (meta) + laufender Zustand – danach kommen nur noch Änderungen
     // (`full`: auch Felder, die sonst nur als Änderung im Stand stehen, z. B. die Krater der Waschbär-Bande).
     // Noch ist offen, ob das ein Handy wird – also die Handy-Fassung; TV und Bots melden sich gleich und bekommen den vollen.
@@ -357,6 +406,7 @@ export class Room {
     const online = viaProxy(socket.handshake.headers);
     socket.on('host:hello', () => {
       socket.join('hosts');
+      this.syncHandy();
       socket.emit('host:info', { local, online } satisfies HostInfo);
       socket.emit('meta', this.meta());
       socket.emit('state', this.live({ full: true }));
@@ -454,6 +504,8 @@ export class Room {
         this.session.endSeries();
         this.drinkRun = { totals: Object.fromEntries(ids.map((id) => [id, 0])), last: null, rounds: 0 };
         this.nextDrinkRound();
+      } else if ((req.mode === 'date' || req.mode === 'party') && this.handy) {
+        return socket.emit('toast', `${req.mode === 'party' ? 'Das Spielbrett' : 'Die Story'} braucht den TV – im Handy-Modus nicht dabei.`);
       } else if (req.mode === 'date') {
         const def = DATE_VERSIONS.find((v) => v.id === req.version) ?? DATE_VERSIONS[0];
         if (ids.length !== 2) return socket.emit('toast', 'Story (Date Night) ist für genau 2 Spieler.');
@@ -490,6 +542,7 @@ export class Room {
       if (!playerId || this.phase !== 'lobby' || this.mode !== 'arcade' || !this.arcadeVotes) return;
       const kind = typeof raw === 'string' && MINI_KINDS.includes(raw as MiniKind) ? (raw as MiniKind) : null;
       if (!kind || this.arcadeVotes.get(playerId) === kind) this.arcadeVotes.delete(playerId);
+      else if (this.handyError(kind)) return socket.emit('toast', this.handyError(kind)!);
       else if (!fitsPlayers(kind, this.connectedIds().length)) return socket.emit('toast', this.fitError(kind) ?? 'Passt gerade nicht.');
       else {
         this.arcadeVotes.set(playerId, kind);
@@ -591,6 +644,7 @@ export class Room {
 
     socket.on('vip:mode', (mode: string) => {
       if (isVip() && this.phase === 'lobby' && (mode === 'party' || mode === 'date' || mode === 'drink' || mode === 'arcade' || mode === 'turnier')) {
+        if (this.handy && (mode === 'party' || mode === 'date')) return socket.emit('toast', 'Braucht den TV – im Handy-Modus nicht dabei.');
         this.mode = mode;
         this.arcadeVotes?.clear();
         this.changed();
@@ -783,8 +837,8 @@ export class Room {
   /** Zufälliges Spiel, das zur Spielerzahl passt und nicht gerade dran war */
   private startRandom() {
     const n = this.connectedIds().length;
-    const pool = ARCADE_RANDOM.filter((k) => fitsPlayers(k, n) && k !== this.lastKind);
-    const kind = pool[Math.floor(Math.random() * pool.length)] ?? 'sprint';
+    const pool = ARCADE_RANDOM.filter((k) => fitsPlayers(k, n) && k !== this.lastKind && !this.handyError(k));
+    const kind = pool[Math.floor(Math.random() * pool.length)] ?? (this.handy ? 'schaetz' : 'sprint');
     this.startMini(kind);
   }
 
@@ -800,7 +854,7 @@ export class Room {
   /** Einzelspiel aus der Lobby starten (VIP-Handy, Abstimmung, Laptop). Liefert eine Fehlermeldung oder null. */
   private startSingle(kind: MiniKind): string | null {
     if (this.phase !== 'lobby') return 'Gerade läuft schon ein Spiel.';
-    const err = this.fitError(kind);
+    const err = this.handyError(kind) ?? this.fitError(kind);
     if (err) return err;
     this.markSingle();
     this.startMini(kind);
@@ -840,7 +894,7 @@ export class Room {
       kind,
       next: seriesLabel(kind, this.session.nextRound(kind)),
       ...(track !== undefined ? { detail: `Strecke: ${KART_TRACKS[track].name}` } : {}),
-      ...(this.fitError(kind) ? { disabled: this.fitError(kind)! } : {}),
+      ...((this.handyError(kind) ?? this.fitError(kind)) ? { disabled: (this.handyError(kind) ?? this.fitError(kind))! } : {}),
       random: this.arcadeActive,
     };
   }
@@ -861,7 +915,7 @@ export class Room {
    */
   private votedKind(how: 'top' | 'favorites'): MiniKind | null {
     const n = this.connectedIds().length;
-    const votes = [...this.currentVotes().values()].filter((k) => fitsPlayers(k, n));
+    const votes = [...this.currentVotes().values()].filter((k) => fitsPlayers(k, n) && !this.handyError(k));
     if (!votes.length) return null;
     if (how === 'favorites') return votes[Math.floor(Math.random() * votes.length)];
     const counts = new Map<MiniKind, number>();
@@ -875,7 +929,7 @@ export class Room {
 
   /** Laufen und Springen gibt es am Turm: Lobby, Arcade-Modus, kein Leaderboard groß auf dem TV */
   private walkActive(): boolean {
-    return this.phase === 'lobby' && this.mode === 'arcade' && !this.showBoard;
+    return this.phase === 'lobby' && this.mode === 'arcade' && !this.showBoard && !this.handy;
   }
 
   /** Lobby lief im letzten Takt (sonst: Figuren beim Verlassen einmal zurücksetzen) */
@@ -1878,7 +1932,7 @@ export class Room {
       ({ name, icon, kinds } = pl);
     }
     for (const k of kinds) {
-      const err = this.fitError(k);
+      const err = this.handyError(k) ?? this.fitError(k);
       if (err) return err;
     }
     this.session.endSeries();
@@ -2200,6 +2254,7 @@ export class Room {
       timeOfDay: this.board?.state.timeOfDay ?? clockTimeOfDay(new Date(now)),
       evening: this.fx.stats([...this.players.keys()]),
       reviewed: reviewedKinds(now),
+      ...(this.handy ? { handy: true } : {}),
       // Ändert sich nur beim Spielstart – deshalb hier statt in jedem Stand (Lasttest-Ticket 5)
       inGame: this.phase === 'mini' ? this.miniIds : this.phase === 'intro' && this.intro?.game ? this.intro.ids : null,
     };

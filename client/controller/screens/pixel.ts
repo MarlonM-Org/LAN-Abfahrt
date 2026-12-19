@@ -1,6 +1,7 @@
 import type { PixelPrivate, PixelState } from '../../../shared/types';
 import { PIXEL, PIXEL_CELLS, PIXEL_COLORS, PIXEL_NAMES, cellsToPic, floodFill, paintPic, picToCells } from '../../../shared/pixel';
-import { type Screen, app, el, escapeHtml, message, q, send, socket, store, tapButton, timerText, toast } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, message, q, send, socket, store, tapButton, timerText, toast, tvHint } from '../core';
+import { standingsHtml, whoHtml } from '../handy';
 
 type Tool = 'pen' | 'fill' | 'erase';
 
@@ -17,9 +18,12 @@ const priv = (): PixelPrivate | null => {
   return p && s && p.round === s.round && p.sub === s.sub ? p : null;
 };
 
+/** Screen-Schlüssel: Wechsel in den/aus dem Handy-Modus baut neu auf */
+const hk = () => (handyMode() ? '-h' : '');
+
 export function pickPixel(s: PixelState, vip: boolean): Screen {
   const id = store.playerId!;
-  if (!s.players.includes(id)) return ['px-spectate', message('Du schaust zu', 'Schau auf den Fernseher!')];
+  if (!s.players.includes(id)) return ['px-spectate', message('Du schaust zu', tvHint('Schau auf den Fernseher!', 'Beim nächsten Spiel bist du dabei!'))];
   switch (s.sub) {
     case 'intro':
       return [`px-intro-${s.round}-${vip}`, () => buildIntro(s, vip)];
@@ -32,9 +36,9 @@ export function pickPixel(s: PixelState, vip: boolean): Screen {
       return [`px-vote-${s.round}-${p.canVote}-${p.mine}-${vip}`, () => buildVote(s, p, vip)];
     }
     case 'reveal':
-      return [`px-reveal-${s.round}-${vip}`, () => buildReveal(s, vip)];
+      return [`px-reveal-${s.round}-${vip}${hk()}`, () => buildReveal(s, vip)];
     case 'scores':
-      return [`px-scores-${s.round}-${vip}`, () => buildScores(s, vip)];
+      return [`px-scores-${s.round}-${vip}${hk()}`, () => buildScores(s, vip)];
     default:
       return ['px-over', message('Die Galerie schließt!', 'Gleich gibt’s die Auswertung ...')];
   }
@@ -313,8 +317,9 @@ function buildVote(s: PixelState, p: PixelPrivate, vip: boolean) {
   const root = el(`
     <div class="top-row"><span class="timer"></span><span>Runde ${s.round}/${s.rounds}</span></div>
     <h2>Vernissage!</h2>
-    <p class="wait">${p.canVote ? 'Tippe auf dein Lieblingsbild (nicht dein eigenes).' : 'Schau auf den Fernseher!'}</p>
+    <p class="wait">${p.canVote ? 'Tippe auf dein Lieblingsbild (nicht dein eigenes).' : tvHint('Schau auf den Fernseher!', 'Du schaust zu')}</p>
     <div class="px-votes"></div>
+    <p class="hm-count hidden"></p>
   `);
   const list = q(root, '.px-votes');
   if (s.gallery.length > 6) list.classList.add('many');
@@ -355,12 +360,23 @@ function buildVote(s: PixelState, p: PixelPrivate, vip: boolean) {
   return () => {
     q(root, '.timer').textContent = timerText();
     refresh();
+    voteCount(root);
   };
+}
+
+/** Handy-Modus: „🗳 2/5“ – wie viele schon abgestimmt haben (zeigt sonst der TV) */
+function voteCount(root: ParentNode) {
+  const st = pix();
+  const c = root.querySelector('.hm-count');
+  if (!st || !c) return;
+  c.classList.toggle('hidden', !handyMode() || !st.voters.length);
+  c.textContent = `🗳 ${st.voted.length}/${st.voters.length}`;
 }
 
 // ------------------------------------------------------------------ Auflösung + Zwischenstand
 
 function buildReveal(s: PixelState, vip: boolean) {
+  if (handyMode()) return buildRevealHandy(s, vip);
   const id = store.playerId!;
   const mine = s.gallery.find((e) => e.by === id);
   const votes = mine?.votes ?? 0;
@@ -371,7 +387,7 @@ function buildReveal(s: PixelState, vip: boolean) {
       <div class="px-mine"></div>
       <h1>${!mine ? 'Kein Bild diesmal' : votes ? `+${votes} ${votes === 1 ? 'Stimme' : 'Stimmen'}!` : 'Keine Stimme diesmal'}</h1>
       ${mine && votes && votes === max ? '<p class="yellow">Publikumsliebling der Runde!</p>' : ''}
-      <p>Schau auf den Fernseher!</p>
+      <p>${tvHint('Schau auf den Fernseher!')}</p>
     </div>
   `);
   if (mine) q(root, '.px-mine').append(picCanvas(mine.pic, 8));
@@ -385,14 +401,58 @@ function buildScores(s: PixelState, vip: boolean) {
   const ranked = [...s.players].sort((a, b) => (s.points[b] ?? 0) - (s.points[a] ?? 0));
   const place = ranked.findIndex((x) => (s.points[x] ?? 0) === (s.points[id] ?? 0)) + 1;
   const last = s.round >= s.rounds;
+  const handy = handyMode();
   const root = el(`
-    <div class="center">
+    <div class="center${handy ? ' hm-compact' : ''}">
       <h2>${last ? 'Endstand' : `Nach Runde ${s.round}/${s.rounds}`}</h2>
       <h1>${s.points[id] ?? 0} ${(s.points[id] ?? 0) === 1 ? 'Stimme' : 'Stimmen'}</h1>
       <p>Platz ${place} von ${s.players.length}</p>
+      ${handy ? votesHtml(s) : ''}
     </div>
   `);
   if (vip) q(root, '.center').append(nextButton(last ? 'Zur Auswertung' : 'Nächste Runde'));
+  app.append(root);
+  return null;
+}
+
+// ------------------------------------------------------------------ Handy-Modus: Ausstellung mit Künstlern am Handy (sonst nur am TV)
+
+/** Stimmen aller Spieler (beste oben), dazu was diese Runde brachte */
+function votesHtml(s: PixelState) {
+  const rows = [...s.players]
+    .sort((a, b) => (s.points[b] ?? 0) - (s.points[a] ?? 0))
+    .map((pid) => ({ id: pid, text: `${s.roundGain[pid] ? `+${s.roundGain[pid]} · ` : ''}❤ ${s.points[pid] ?? 0}` }));
+  return standingsHtml(rows, '❤ Stimmen');
+}
+
+function buildRevealHandy(s: PixelState, vip: boolean) {
+  const id = store.playerId!;
+  const mine = s.gallery.find((e) => e.by === id);
+  const votes = mine?.votes ?? 0;
+  const max = Math.max(0, ...s.gallery.map((e) => e.votes ?? 0));
+  // Meiste Stimmen zuerst (bei Gleichstand bleibt die Reihenfolge der Ausstellung)
+  const order = s.gallery.map((e, i) => ({ e, i })).sort((a, b) => (b.e.votes ?? 0) - (a.e.votes ?? 0) || a.i - b.i);
+  const tops = order.filter((x) => max > 0 && x.e.votes === max && x.e.by);
+  const root = el(`
+    <div class="top-row"><span>Runde ${s.round}/${s.rounds}</span><span>❤ ${s.points[id] ?? 0}</span></div>
+    <h2>„${escapeHtml(s.prompt)}“</h2>
+    ${tops.length ? `<p class="hm-win">👑 ${tops.map((x) => whoHtml(x.e.by!)).join(' ')} <span>❤ ${max}</span></p>` : '<p class="hm-note">Keine Stimmen!</p>'}
+    ${mine ? `<h2 class="${votes ? 'yellow' : ''}">${votes ? `+${votes} ❤ für dich` : 'Keine Stimme für dich'}</h2>` : ''}
+    <div class="hm-gallery${s.gallery.length > 4 ? ' many' : ''}"></div>
+    ${vip ? '<div class="hm-compact hm-next"></div>' : ''}
+  `);
+  const grid = q(root, '.hm-gallery');
+  for (const { e } of order) {
+    const top = max > 0 && e.votes === max;
+    const card = el(`
+      <div class="hm-pic${top ? ' win' : ''}${e.by === id ? ' me' : ''}">
+        ${top ? '<span class="hm-crown">👑</span>' : ''}
+        <div class="hm-foot">${e.by ? whoHtml(e.by) : '<span></span>'}<span class="hm-score">❤ ${e.votes ?? 0}</span></div>
+      </div>`).firstElementChild as HTMLElement;
+    card.insertBefore(picCanvas(e.pic), card.querySelector('.hm-foot'));
+    grid.append(card);
+  }
+  if (vip) q(root, '.hm-next').append(nextButton('Weiter'));
   app.append(root);
   return null;
 }

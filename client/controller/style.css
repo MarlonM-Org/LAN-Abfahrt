@@ -2475,6 +2475,7 @@ html.land-short:not(.in-game) #app:has(> .abort) .it-foot { padding-top: 52px; }
 
 /* ================================================================ Zuschauer-Leiste (spectator.ts): Live-Stand, Wetten, Emotes */
 .spec-bar { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding: 8px; background: var(--paper-light); border: 3px solid var(--wood-dark); box-shadow: inset 0 0 0 2px var(--paper-dark); touch-action: manipulation; }
+.spec-bar[hidden] { display: none; }
 .spec-stand { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .spec-stand.off { display: none; }
 .spec-title { font-size: 8px; line-height: 1.5; color: var(--ink); }
@@ -2494,6 +2495,7 @@ button.spec-av.win { background: var(--green); color: #fff4d6; }
 .spec-team, .spec-pts { padding: 3px 6px 2px; font-size: 8px; border: 2px solid var(--wood-darker); background: var(--paper); color: var(--ink); }
 .spec-team { background: var(--team, var(--paper)); }
 .spec-emotes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.spec-emotes[hidden] { display: none; }
 button.spec-emote { padding: 6px 0 4px; font-size: 24px; line-height: 1.2; font-family: system-ui, sans-serif; background: var(--paper); border: 3px solid var(--wood-dark); box-shadow: inset 0 3px 0 #fff, 0 3px 0 var(--outline); touch-action: manipulation; }
 button.spec-emote.sent { transform: scale(1.15); }
 /* deep-fried 😂: kleine Canvas-Version der TV-Zeichnung (shared/emoteArt.ts), so groß wie ein Emoji im Knopf */
@@ -2850,3 +2852,246 @@ button.wb-yes { background: var(--green); color: var(--btn-ink); text-shadow: no
 button.wb-swap { padding: 3px 5px; font-size: 9px; }
 .wb-end { gap: 10px; }
 .wb-hint-end { font-size: 8px; }
+
+/* Handy-Modus (unterwegs ohne TV): Hinweis in der Lobby + Rangliste der Runde im Ergebnis */
+.handy-banner { border-color: var(--sea); text-align: left; gap: 4px; }
+.handy-banner b { font-size: 11px; color: var(--sea); }
+.handy-banner small { font-size: 8px; line-height: 1.6; color: var(--ink-soft); }
+.handy-rank { gap: 4px; text-align: left; }
+.handy-rank .hr-sub { font-size: 9px; color: var(--ink); line-height: 1.5; }
+.handy-rank ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.handy-rank li { display: flex; align-items: center; gap: 6px; font-size: 9px; }
+.handy-rank li.me { font-weight: bold; color: var(--pink); }
+.handy-rank .hr-place { min-width: 22px; text-align: right; }
+.handy-rank .hr-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.handy-rank .hr-detail { font-size: 8px; color: var(--ink-soft); white-space: nowrap; }
+/* Handy-Modus: Stand-Liste aller Spieler (client/controller/handy.ts) */
+.hs-panel { gap: 4px; text-align: left; padding: 8px 10px; }
+.hs-title { margin: 0; font-size: 8px; color: var(--ink-soft); }
+.hs-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.hs-list li { display: flex; align-items: center; gap: 6px; font-size: 9px; min-height: 16px; }
+.hs-list li.me .hs-name { font-weight: bold; color: var(--pink); }
+.hs-list li.out { opacity: 0.45; }
+.hs-list li.out .hs-name { text-decoration: line-through; }
+.hs-list li.active { background: var(--paper); }
+.hs-act { color: var(--pink); font-size: 8px; }
+.hs-dot { width: 12px; height: 12px; border: 2px solid var(--outline); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.hs-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hs-val { white-space: nowrap; }
+.hs-who { display: inline-flex; align-items: center; gap: 4px; }
+.hs-who.me { font-weight: bold; }
+
+/* Handy-Modus: Garagen-Band + Rhythmus */
+/* Lautsprecher-Knopf (Ton am Handy, handyTon.ts): klein in der Kopfzeile, groß nur solange der Ton noch gesperrt ist */
+button.ht-btn { flex: none; min-height: 0; padding: 4px 7px; font-size: 11px; line-height: 1.2; box-shadow: inset 0 2px 0 #f3dcaa, inset 0 -2px 0 #cfae6f, 0 2px 0 var(--wood-darker); }
+button.ht-btn.off { background: var(--paper); color: var(--ink-soft); }
+.bd-top button.ht-btn { background: #4a4454; color: #f2ecf8; border-color: #1d1a24; box-shadow: inset 0 2px 0 #5e5769, inset 0 -2px 0 #3a3543, 0 2px 0 #1d1a24; }
+.bd-top button.ht-btn.off { background: #35313d; color: #b5aac6; }
+button.ht-big { font-size: 12px; }
+/* Ende/Zuschauer am Handy: Stand aller (handy.ts) unter der Überschrift */
+.bd-end, .rh-end, .wr-end { gap: 10px; }
+.bd-sum, .rh-sum { font-size: 9px; line-height: 1.6; color: var(--ink-soft); }
+
+/* Handy-Modus: Montagsmaler + Stille Post */
+/* Ohne TV läuft das Bild bzw. die Vorführung am Handy. Montagsmaler: Live-Bild der Rater/Zuschauer (screens/maler.ts inkView) – Größe je Screen, beim Raten nach der
+   sichtbaren Höhe (--ml-vv, Tastatur offen), damit Bild, Muster und Tipp-Feld zusammen ins Bild passen */
+#app:has(.ml-view) { gap: 8px; padding-top: 10px; padding-bottom: 10px; }
+#app:has(.ml-view):has(> .abort) { padding-top: 34px; }
+.ml-view-wrap { display: flex; justify-content: center; }
+canvas.ml-view { touch-action: manipulation; image-rendering: pixelated; }
+.ml-fit-guess .ml-view { width: min(100%, max(160px, calc(var(--ml-vv, 100vh) - 190px)), 50vh); }
+.ml-fit-watch .ml-view { width: min(100%, 50vh); }
+.ml-fit-reveal .ml-view { width: min(72%, 32vh); }
+.ml-head:has(.hs-who) { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 72%; }
+.ml-head .hs-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ml-gotbar { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 8px; background: var(--paper-light); border: 3px solid var(--green); font-size: 12px; }
+.ml-gotbar .ml-ok { color: var(--green); font-weight: normal; }
+.ml-gotbar .ml-word { overflow-wrap: anywhere; }
+.ml-gotbar .ml-gain { font-size: 10px; }
+.ml-chat { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.ml-chat li { display: flex; align-items: center; gap: 6px; padding: 4px 6px; background: var(--paper-light); border: 2px solid var(--paper-dark); font-size: 9px; line-height: 1.5; color: var(--ink); }
+.ml-chat li .hs-who { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); }
+.ml-chat li span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.ml-chat li:not(.ok) .hs-who::after { content: ':'; }
+.ml-chat li.ok { color: #2f7d32; border-color: #7fd47f; }
+.ml-chat li.ok .hs-who { color: #2f7d32; }
+.ml-chat li:first-child { border-color: var(--wood-dark); }
+#app:has(.ml-canvas) .ml-chat li { padding: 2px 6px; font-size: 8px; }
+/* Stille Post: Vorführung als Verlauf (Neuestes groß, VIP-Knopf bleibt unten sichtbar), Likes als Raster */
+.sp-chain .hs-who { vertical-align: middle; }
+.sp-feed { display: flex; flex-direction: column; gap: 8px; }
+.sp-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 8px; background: var(--paper-light); border: 3px solid var(--paper-dark); scroll-margin: 12px 0 96px; }
+.sp-card.now { border-color: var(--gold); box-shadow: 0 3px 0 var(--wood-darker); animation: sp-pop 0.4s ease-out; }
+@keyframes sp-pop { 0% { transform: scale(0.92); background: #fff1b0; } 100% { transform: scale(1); } }
+.sp-by { align-self: flex-start; text-align: left; font-size: 8px; color: var(--ink-soft); }
+.sp-card canvas { display: block; width: min(56%, 24vh); aspect-ratio: 1; border: 2px solid var(--wood-darker); image-rendering: pixelated; }
+.sp-card.now canvas { width: min(100%, 42vh); border-width: 3px; }
+.sp-card > span { font-size: 10px; line-height: 1.6; color: var(--ink); text-align: center; overflow-wrap: anywhere; }
+.sp-card.now > span { font-size: 13px; color: var(--red); padding: 6px 0; }
+#app:has(.sp-feed) .sp-next { position: sticky; bottom: 8px; z-index: 2; flex: none; min-height: 64px; font-size: 16px; }
+#app:has(.sp-grid) .sp-next { flex: none; min-height: 64px; font-size: 16px; }
+.sp-gcard { min-height: 0; text-align: center; }
+.sp-gcard > span { justify-content: center; }
+.sp-gcard small { display: flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; overflow: hidden; white-space: nowrap; }
+.sp-gcard canvas { image-rendering: pixelated; }
+.sp-gcard.best { border-color: var(--gold); background: #fff1b0; }
+.sp-likes { font-weight: normal; font-size: 10px; color: var(--red); }
+.sp-likes.none { color: var(--ink-soft); opacity: 0.6; }
+
+/* Handy-Modus: Sprüche-Duell, Pixel-Galerie, Quiz */
+/* Auflösungen, die sonst nur der TV zeigt – auch Wer war's?, Lügen-Lexikon, Schätzkönig, Flohmarkt-Auktion
+   (screens/sprueche.ts, pixel.ts, werwars.ts, lexikon.ts, schaetz.ts, auktion.ts) */
+.hm-count { font-size: 9px; color: var(--ink-soft); }
+.hm-note { font-size: 9px; color: var(--red); }
+/* VIP-„Weiter“ unter langen Listen nicht bildschirmhoch */
+.hm-compact .big-btn.sq-next, .hm-compact .big-btn.px-next, .hm-compact .big-btn.ww-next { flex: none; min-height: 64px; font-size: 16px; }
+.hm-next { display: flex; flex-direction: column; }
+/* Name mit Farbpunkt in engen Zeilen: abschneiden statt umbrechen */
+.hm-foot .hs-who, .hm-arow .hs-who { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hm-foot .hs-who .hs-dot, .hm-arow .hs-who .hs-dot { vertical-align: -3px; margin-right: 4px; }
+
+/* Sprüche-Duell: zwei Karten (bzw. alle Final-Sprüche) mit Autor, Stimmen, Punkten */
+.hm-duel { display: flex; flex-direction: column; gap: 8px; }
+.hm-card { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 10px 8px 8px;
+  background: var(--paper-light); border: 3px solid var(--wood-dark); box-shadow: 0 3px 0 var(--wood-darker); }
+.hm-card.win { background: #fff1b0; border-color: var(--red); box-shadow: inset 0 0 0 2px var(--gold), 0 3px 0 var(--wood-darker); }
+.hm-text { margin: 0; font-size: 10px; line-height: 1.7; color: var(--ink); word-break: break-word; }
+.hm-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 8px; color: var(--ink); }
+.hm-score { flex: none; white-space: nowrap; color: var(--red); }
+.hm-voters { display: flex; flex-wrap: wrap; gap: 3px; justify-content: flex-end; }
+.hm-voters .hs-dot { width: 10px; height: 10px; }
+.hm-tag { position: absolute; top: -9px; right: 6px; padding: 1px 5px; font-size: 8px; color: var(--ink); background: var(--gold); border: 2px solid var(--outline); }
+.hm-tag.sweep { color: var(--gold); background: var(--red); transform: rotate(-4deg); }
+.hm-vs { align-self: center; font-size: 10px; color: #b9770e; line-height: 1; }
+
+/* Pixel-Galerie: Bilder mit Künstler und Stimmen, beste zuerst */
+.hm-win { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; font-size: 9px; color: var(--ink); }
+.hm-win > span:last-child { color: var(--red); }
+.hm-gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hm-gallery.many { grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.hm-pic { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 5px; background: var(--paper-light); border: 3px solid var(--wood-dark); box-shadow: 0 3px 0 var(--wood-darker); }
+.hm-pic.win { background: #fff1b0; border-color: var(--red); }
+.hm-pic.me { border-style: dashed; }
+.hm-pic canvas { width: 100%; aspect-ratio: 1; image-rendering: pixelated; border: 2px solid #d9a93a; }
+.hm-gallery.many .hm-foot { font-size: 7px; }
+.hm-crown { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); font-size: 14px; line-height: 1; }
+
+/* Lügen-Lexikon: aufgedeckte Karte mit Stempel */
+.hm-step { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 10px 8px; background: #2b1d14; border: 3px solid var(--wood-darker); }
+.hm-step:empty { display: none; }
+.hm-step h2 { color: #fff4d6; word-break: break-word; font-size: 11px; }
+.hm-step p { font-size: 8px; line-height: 1.7; color: #f7e4b5; }
+.hm-step-k { font-size: 8px; color: var(--gold) !important; }
+.hm-stamp { align-self: center; padding: 2px 8px; font-size: 11px; transform: rotate(-5deg); border: 2px solid var(--gold); color: var(--gold); background: var(--red); }
+.hm-step.truth .hm-stamp { background: #2f7d32; color: #eaffd8; border-color: #b8f0a0; }
+.hm-pickers, .hm-by { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; }
+.hm-by { color: var(--gold) !important; }
+.hm-name { display: inline-flex; align-items: center; gap: 3px; color: #fff4d6; }
+.hm-why { color: #fff4d6 !important; }
+
+/* Schätzkönig: Zahlenstrahl als Liste (klein → groß), Gewinnerkarte markiert */
+.hm-line { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.hm-line li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; grid-template-areas: 'odds val val' 'odds by chips'; gap: 2px 6px; align-items: center;
+  padding: 4px 6px; font-size: 9px; color: var(--ink); background: var(--paper-light); border: 2px solid var(--wood-dark); opacity: 0.7; }
+.hm-line li.win { opacity: 1; background: #fff1b0; border: 3px solid var(--red); }
+.hm-line .sz-odds { grid-area: odds; font-size: 8px; padding: 2px 0; }
+.hm-lval { grid-area: val; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-lby { grid-area: by; display: flex; flex-wrap: wrap; gap: 2px; }
+.hm-lchips { grid-area: chips; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font-size: 8px; justify-content: flex-end; }
+.hm-line .hs-dot { width: 10px; height: 10px; }
+
+/* Flohmarkt-Auktion: Gutachten des aufgedeckten Stücks, Serien-Bonus */
+.hm-show:empty, .hm-stand:empty { display: none; }
+.hm-appraise { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--paper-light); border: 3px solid #2d64a8; font-size: 9px; color: var(--ink); }
+.hm-appraise p { font-size: 9px; color: var(--ink); }
+.hm-appraise .hm-step-k { color: #2d64a8 !important; }
+.hm-appraise b { font-weight: normal; }
+.hm-appraise .plus { color: #2f7d32; }
+.hm-appraise .minus { color: var(--red); }
+.hm-arow { display: flex; align-items: center; gap: 8px; text-align: left; }
+.hm-arow > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.hm-arow small { font-size: 8px; }
+.hm-aval { font-size: 13px; color: #b9770e; white-space: nowrap; }
+.hm-pieces { list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; gap: 10px; }
+.hm-pieces li { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 8px; max-width: 30%; }
+.hm-pieces .hs-who { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* Handy-Modus: Boule, Bowling, Flunkyball, Wasserpistole & Co. (ohne TV steht das Spielfeld am Handy) */
+/* Boule: Karte (Kugeln, Schweinchen, Wurf läuft ab) links neben dem Stand */
+.bw-watch.bo-hwatch, .bw-watch.bw-hwatch { min-height: 0; flex: 0 0 auto; }
+.bo-hrow { display: flex; gap: 10px; align-items: flex-start; }
+.bo-map.bo-wmap { width: 128px; height: 300px; border: 3px solid var(--wood-darker); background: #80725d; }
+.bo-hside { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.bo-hside .bo-board { align-self: stretch; }
+.bo-zoom { width: 176px; max-width: 100%; aspect-ratio: 1; image-rendering: pixelated; border: 3px solid var(--wood-darker); }
+.bo-zoom.off { visibility: hidden; }
+.bo-zcap { margin: 0; font-size: 8px; }
+/* Bowling: Pin-Anzeige wie über der Bahn am TV */
+.bw-hrack { display: flex; justify-content: center; }
+.bw-rack { width: 112px; height: 80px; image-rendering: pixelated; border: 2px solid var(--outline); }
+/* Flunkyball: Wiese mit Werfer, Flasche, Wind und Wurf */
+.fk-dial.fk-field { height: 104px; }
+.center.fk-watch.fk-hwatch { min-height: 0; gap: 8px; }
+.fk-wfield { width: 100%; height: 120px; border: 3px solid var(--wood-darker); image-rendering: pixelated; }
+.fk-info.fk-hscore { color: var(--ink); }
+/* Wasserpistole: Duelle der Runde + Tabelle */
+.center.wp-hinfo { flex: 0 0 auto; gap: 8px; }
+.wp-hduels { gap: 4px; padding: 8px 10px; }
+.wp-hduels ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.wp-hduels li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; align-items: center; font-size: 9px; }
+.wp-hduels li > b { font-weight: normal; color: var(--red); }
+.wp-hside { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wp-hside:last-child { text-align: right; }
+.wp-hside.won { color: #2f7d32; }
+.hs-dot.wp-gnome { background: #c0392b; }
+/* Angeln: Rangliste beim Warten + größter Fang */
+.center.an-hhead { flex: 0 0 auto; }
+.an-hrank { display: flex; flex-direction: column; gap: 4px; }
+.an-hrec { margin: 0; font-size: 8px; color: var(--ink-soft); }
+/* Drachenboot: Rennen als zwei Bahnen */
+.dr-hrace { display: flex; flex-direction: column; gap: 8px; }
+.dr-hlane { display: grid; grid-template-columns: 70px 1fr 48px; gap: 6px; align-items: center; font-size: 9px; color: var(--ink); }
+.dr-hlane b { font-weight: normal; text-align: right; }
+.dr-hrace .dr-bar i { transition: width 0.25s; }
+.dr-hgap { color: var(--ink); }
+.center.fk-watch.fk-hwatch .sub { min-height: 1.7em; }
+
+/* Handy-Modus: Kings Cup, Mäxchen, Mord, Spion, Werwolf & Co. */
+.kc-h { display: flex; flex-direction: column; gap: 8px; }
+.kc-h-rules { gap: 4px; text-align: left; padding: 8px 10px; }
+.kc-h-list { margin: 0; padding: 0 0 0 4px; list-style-position: inside; display: flex; flex-direction: column; gap: 3px; font-size: 9px; line-height: 1.5; color: var(--ink); }
+.kc-h-list li:last-child { color: #2f7d32; }
+.kc-h-list small { font-size: 7px; color: var(--ink-soft); }
+.kc-h-none, .kc-h-qm { text-align: left; font-size: 9px; }
+.kc-h-qm b { color: var(--red); font-weight: normal; }
+.mx > .hs-slot { margin-top: auto; }
+.mx-tw-status { color: var(--ink); }
+.room-btn .m-count { display: block; min-height: 12px; font-size: 7px; color: var(--ink-soft); }
+.m-scream { position: fixed; left: 50%; top: 38%; z-index: 30; transform: translate(-50%, -50%); padding: 12px 16px; font-size: 18px; white-space: nowrap;
+  color: #fff4d6; background: #a8342a; border: 3px solid var(--outline); box-shadow: 0 0 0 100vmax rgba(200, 30, 40, 0.28); pointer-events: none; }
+.m-scream.go { animation: m-scream 1.8s ease-out forwards; }
+@keyframes m-scream { 0% { transform: translate(-50%, -50%) scale(0.4); } 12% { transform: translate(-50%, -50%) scale(1.15); } 20%, 75% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 100% { opacity: 0; } }
+.m-reveal { align-items: center; gap: 6px; border-color: var(--red); }
+.m-killer { color: var(--red); font-weight: normal; }
+.sp-news { min-height: 18px; font-size: 9px; line-height: 1.5; color: var(--ink); background: var(--paper-light); border: 2px solid var(--wood-dark); padding: 3px 6px; text-align: left; }
+.sp-news:empty { display: none; }
+.sp-news.flash { animation: sp-news 0.6s ease-out; }
+@keyframes sp-news { from { background: var(--gold); } to { background: var(--paper-light); } }
+.sp-watch-t { color: var(--red); }
+.sp-end { gap: 10px; }
+.ww-votes { gap: 4px; text-align: left; padding: 8px 10px; }
+.ww-vrow { display: flex; flex-direction: column; gap: 1px; font-size: 9px; }
+.ww-vrow b { font-weight: normal; color: var(--ink); }
+.ww-vrow.hit b { color: var(--red); }
+.ww-vrow small { font-size: 7px; color: var(--ink-soft); line-height: 1.5; }
+.st-spec { gap: 10px; }
+.fl-report { gap: 10px; }
+.fl-route { font-size: 8px; line-height: 1.8; color: #8a90b8; }
+.fl-route span.on { color: #ffd27a; }
+.fl-route i { font-style: normal; color: #5a5f86; }
+.fl-report .hs-title { color: var(--ink-soft); }
+.fl-sum { color: #e9ecff; }
+.ent-spec h2 { color: #ffd25e; }
+.ent-spec-who { color: #e9e4d6; }
+.ent-spec-mods .ent-tab { cursor: default; }
+.ent-spec-res { font-size: 14px; letter-spacing: 4px; }

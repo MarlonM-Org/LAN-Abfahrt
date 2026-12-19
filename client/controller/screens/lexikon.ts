@@ -1,6 +1,7 @@
 import { LEXIKON, LEX_CAT, type LexPrivate, type LexState, lexShow } from '../../../shared/lexikon';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, send, socket, store, timerText, toast } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, q, send, socket, store, timerText, toast, tvHint } from '../core';
 import { haptic } from '../haptic';
+import { dotHtml, standingsHtml } from '../handy';
 
 /** Lokaler Entwurf – überlebt einen Neuaufbau des Screens (z. B. kurzer WLAN-Aussetzer) */
 const local = { key: '', text: '' };
@@ -22,10 +23,13 @@ const tickTimer = (root: ParentNode) => {
   if (t) t.textContent = timerText();
 };
 
+/** Screen-Schlüssel: Wechsel in den/aus dem Handy-Modus baut neu auf */
+const hk = () => (handyMode() ? '-h' : '');
+
 export function pickLexikon(s: LexState, vip: boolean): Screen {
   injectCss();
   const id = store.playerId!;
-  if (!s.players.includes(id)) return ['lx-spectate', message('Du schaust zu', 'Schau auf den Fernseher!')];
+  if (!s.players.includes(id)) return ['lx-spectate', message('Du schaust zu', tvHint('Schau auf den Fernseher!', 'Beim nächsten Spiel bist du dabei!'))];
   const r = s.round;
   switch (s.sub) {
     case 'write': {
@@ -37,9 +41,9 @@ export function pickLexikon(s: LexState, vip: boolean): Screen {
       if (!priv()) return ['lx-wait', message('Moment ...')];
       return [`lx-vote-${r}`, () => buildVote(s)];
     case 'reveal':
-      return [`lx-rev-${r}-${vip}`, () => buildReveal(vip)];
+      return [`lx-rev-${r}-${vip}${hk()}`, () => buildReveal(vip)];
     case 'scores':
-      return [`lx-scores-${r}-${vip}`, () => buildScores(s, vip)];
+      return [`lx-scores-${r}-${vip}${hk()}`, () => buildScores(s, vip)];
     default:
       return ['lx-over', message('Das war das Lügen-Lexikon!', 'Gleich gibt’s die Auswertung ...')];
   }
@@ -157,7 +161,7 @@ function buildWritten() {
       <p>Deine Lüge:</p>
       <h2 class="lx-mylie"></h2>
       <p class="wait"></p>
-      <p>Gleich stehen alle Antworten auf dem Fernseher – such die Wahrheit!</p>
+      <p>${tvHint('Gleich stehen alle Antworten auf dem Fernseher – such die Wahrheit!', 'Gleich kommen alle Antworten – such die Wahrheit!')}</p>
     </div>
   `);
   app.append(root);
@@ -231,10 +235,12 @@ function nextButton(label: string) {
 
 function buildReveal(vip: boolean) {
   const s = lex()!;
+  // Handy-Modus: die aufgedeckte Karte (sonst nur am TV) – Wer ist reingefallen, wer hat gelogen
+  const handy = handyMode();
   const root = el(`
-    ${head(s, false)}
+    ${head(s, handy)}
     <div class="center">
-      <h2>Schau auf den Fernseher!</h2>
+      ${handy ? '<div class="hm-step"></div>' : `<h2>${tvHint('Schau auf den Fernseher!')}</h2>`}
       <div class="lx-status"></div>
     </div>
   `);
@@ -242,19 +248,24 @@ function buildReveal(vip: boolean) {
   app.append(root);
   const id = store.playerId!;
   let felt = -1;
+  let stepKey = '';
   return () => {
     const st = lex();
     if (!st || st.sub !== 'reveal') return;
     const myPick = priv()?.pick ?? null;
     const cur = st.steps[st.steps.length - 1];
     const opts = st.options ?? [];
+    if (handy && stepKey !== `${st.steps.length}`) {
+      stepKey = `${st.steps.length}`;
+      q(root, '.hm-step').outerHTML = stepHtml(st);
+    }
     const lines: string[] = [];
     if (myPick !== null && opts[myPick] !== undefined) lines.push(`<p>Dein Tipp: <b>„${escapeHtml(lexShow(opts[myPick]))}“</b></p>`);
     if (cur) {
       const text = escapeHtml(lexShow(opts[cur.idx] ?? ''));
       if (cur.truth) {
         const right = cur.pickers.includes(id);
-        lines.push(`<p>Die Wahrheit:</p><h2 class="lx-truth">„${text}“</h2>`);
+        if (!handy) lines.push(`<p>Die Wahrheit:</p><h2 class="lx-truth">„${text}“</h2>`);
         lines.push(right ? `<h1>Richtig! +${cur.points}</h1>` : '<h2 class="pink">Leider daneben!</h2>');
         const gain = st.gain[id] ?? 0;
         lines.push(`<p>Diese Frage: <b>+${gain}</b> · Gesamt: ${st.points[id] ?? 0} Punkte</p>`);
@@ -264,9 +275,9 @@ function buildReveal(vip: boolean) {
         if (felt !== st.steps.length) haptic('win');
       } else if (cur.pickers.includes(id)) {
         const by = cur.by.length ? `von ${cur.by.map((x) => escapeHtml(short(nameOf(x)))).join(' & ')}` : 'vom Lexikon (Haus-Lüge)';
-        lines.push(`<h2 class="pink">Reingefallen!</h2><p>„${text}“ war gelogen – ${by}.</p>`);
+        lines.push(`<h2 class="pink">Reingefallen!</h2>${handy ? '' : `<p>„${text}“ war gelogen – ${by}.</p>`}`);
         if (felt !== st.steps.length) haptic('bad');
-      } else lines.push(`<p>Gerade aufgedeckt: „${text}“</p>`);
+      } else if (!handy) lines.push(`<p>Gerade aufgedeckt: „${text}“</p>`);
       felt = st.steps.length;
     }
     q(root, '.lx-status').innerHTML = lines.join('');
@@ -278,17 +289,48 @@ function buildScores(s: LexState, vip: boolean) {
   const ranked = [...s.players].sort((a, b) => (s.points[b] ?? 0) - (s.points[a] ?? 0));
   const place = ranked.findIndex((x) => (s.points[x] ?? 0) === (s.points[id] ?? 0)) + 1;
   const final = s.round >= s.rounds;
+  const handy = handyMode();
   const root = el(`
     <div class="center">
       <p>${final ? 'Endstand' : `Zwischenstand nach Frage ${s.round}/${s.rounds}`}</p>
       <h1>Platz ${place}</h1>
       <h2>${s.points[id] ?? 0} Punkte</h2>
       <p>${s.gain[id] ? `+${s.gain[id]} in dieser Frage` : 'Diese Frage gab’s keine Punkte.'}</p>
+      ${handy ? standingsHtml(ranked.map((pid) => ({ id: pid, text: `${s.gain[pid] ? `+${s.gain[pid]} · ` : ''}⭐ ${s.points[pid] ?? 0}` })), '⭐ Punkte') : ''}
     </div>
   `);
   if (vip) q(root, '.center').append(nextButton(final ? 'Zur Auswertung' : 'Nächste Frage'));
   app.append(root);
   return null;
+}
+
+/**
+ * Handy-Modus: der aktuelle Aufdeck-Schritt wie am TV – LÜGE n/m bzw. WAHRHEIT, die Antwort, wer reingefallen ist
+ * (bzw. richtig lag), wer gelogen hat (Haus-Lüge) bzw. die Erklärung
+ */
+function stepHtml(st: LexState) {
+  const cur = st.steps[st.steps.length - 1];
+  if (!cur) return '<div class="hm-step"></div>';
+  const opts = st.options ?? [];
+  const lieNo = st.steps.filter((x) => !x.truth).length;
+  const names = (ids: string[]) => ids.map((x) => `<span class="hm-name">${dotHtml(x)}${escapeHtml(short(nameOf(x)))}</span>`).join('');
+  const who = cur.pickers.length
+    ? `<p class="hm-pickers">${cur.truth ? `✓ +${cur.points}` : '🪤'} ${names(cur.pickers)}</p>`
+    : `<p class="hm-pickers">${cur.truth ? 'Keiner hat’s gewusst!' : '🪤 Keiner reingefallen'}</p>`;
+  const by = cur.truth
+    ? st.why
+      ? `<p class="hm-why">${escapeHtml(st.why)}</p>`
+      : ''
+    : cur.by.length
+      ? `<p class="hm-by">✍ ${names(cur.by)} +${cur.points}</p>`
+      : '<p class="hm-by">🏠 Haus-Lüge</p>';
+  return `<div class="hm-step ${cur.truth ? 'truth' : 'lie'}">
+    <p class="hm-step-k">${cur.truth ? 'UND DIE WAHRHEIT IST ...' : `LÜGE ${lieNo}/${Math.max(1, st.stepCount - 1)}`}</p>
+    <h2>„${escapeHtml(lexShow(opts[cur.idx] ?? ''))}“</h2>
+    <span class="hm-stamp">${cur.truth ? 'WAHRHEIT!' : 'GELOGEN!'}</span>
+    ${who}
+    ${by}
+  </div>`;
 }
 
 // ------------------------------------------------------------------ Stil (eigenes <style>, damit style.css unberührt bleibt)

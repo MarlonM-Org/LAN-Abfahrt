@@ -98,7 +98,7 @@ httpServer.listen(PORT, '0.0.0.0', () => {
   console.log(`  TV / Spielbrett:  http://localhost:${PORT}/tv.html`);
   console.log(`  Musik-Werkstatt:  http://localhost:${PORT}/musik.html`);
   console.log(`  Handys:           ${joinUrl}  (oder QR-Code auf dem TV scannen)\n`);
-  if (ONLINE_URL) console.log(`  🌍 Online:          ${ONLINE_URL}  (ONLINE_URL – den Tunnel dorthin startest du selbst)\n`);
+  if (ONLINE_URL) console.log(`  🌍 Online:          ${ONLINE_URL}  (${process.env.ONLINE_URL ? 'ONLINE_URL – den Tunnel dorthin startest du selbst' : 'Render'})\n`);
   if (QUICK_TUNNEL) {
     console.log('  🌍 Starte Cloudflare-Tunnel …');
     startQuickTunnel(PORT, (url) => room.setOnlineUrl(url));

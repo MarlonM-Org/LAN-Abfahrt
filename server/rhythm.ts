@@ -2,8 +2,8 @@ import type { Song } from '../shared/music';
 import type { MiniSnapshot, SkipInfo } from '../shared/types';
 import {
   RH, RHYTHM_TOPICS, RH_SONGS, RH_SONG_ID, type RhEnde, type RhMark, type RhNote, type RhythmPlayer, type RhythmState, MARK_CHARS, endeMark, haltenVorbei, halteListe, imTakt,
-  kalAuswerten, kalPhase, loslassenWerten, raumVersatz, rhBeatMs, rhSong, rhSongMs, rhWertungen, rhythmusNoten, rhythmusPhrasen, tippWerten, trefferQuote,
-  verpassteNoten, wettkampfWert,
+  kalAuswerten, kalPhase, loslassenWerten, raumVersatz, rhBeatMs, rhSong, rhSongMs, rhWertungen, rhythmusNoten, rhythmusPhrasen, spielerVersatz, tippWerten,
+  trefferQuote, verpassteNoten, wettkampfWert,
 } from '../shared/rhythmus';
 import { type MiniCtx, type MiniGame, Timers, asRecord, groupByScore, phaseTimer, shuffle } from './minigame';
 import { ladeVersatz, speichereVersatz } from './rhythmusVersatz';
@@ -49,6 +49,10 @@ const leer = (chart: RhNote[]): RhythmPlayer => ({
  * Tipp mit seiner Songzeit (synchronisierte Uhr − Ton-Versatz − eigener Fein-Abgleich); gewertet wird hier mit
  * derselben reinen Funktion wie am Handy – die Laufzeit Handy → Server spielt keine Rolle, nur für „verpasst“
  * wartet der Server `NET_GRACE_MS` auf späte Tipps.
+ *
+ * Handy-Modus (kein TV): Jedes Handy spielt Klick und Song selbst (`ton` meldet das, Soundcheck-Tipps mit `eigen`).
+ * Dann misst der Soundcheck den Versatz dieses einen Handys (`RhythmPlayer.ton`) – er gilt nur für diesen Spieler
+ * (`spielerVersatz`: Notenbild, Plausibilität, „verpasst“) und ändert weder den Raum-Versatz noch `data/rhythmus.json`.
  *
  * Halte-Noten: Trifft der Anschlag (perfekt/gut), hält der Spieler (`halt` → Balken am TV füllt sich), bis das Handy
  * `los` mit der Songzeit des Loslassens schickt – gewertet mit `loslassenWerten` wie am Handy. Kommt kein `los`, bis
@@ -138,8 +142,14 @@ export class RhythmGame implements MiniGame {
     const p = s.players[id];
     if (!p) return;
     const d = asRecord(payload);
+    // Handy-Modus: dieses Handy spielt den Ton selbst (eigener Versatz, ohne Messung 0)
+    if (action === 'ton' && s.sub !== 'over' && p.ton === undefined) {
+      p.ton = 0;
+      this.ctx.onChange();
+      return;
+    }
     if (s.sub === 'ready') {
-      if (action === 'kal') this.kalTipp(id, Number(d.at));
+      if (action === 'kal') this.kalTipp(id, Number(d.at), d.eigen === true || d.eigen === 1);
       else if (action === 'ready' && !p.ready) {
         p.ready = true;
         if (this.allReady()) this.play();
@@ -151,16 +161,28 @@ export class RhythmGame implements MiniGame {
 
   // ---------------------------------------------------------------- Soundcheck
 
-  private kalTipp(id: string, at: number) {
+  /** Soundcheck-Tipp; `eigen` = zum Klick aus dem eigenen Handy (Handy-Modus) → nur der Versatz dieses Spielers */
+  private kalTipp(id: string, at: number, eigen = false) {
     const s = this.state;
     // Bots messen nichts (sie hören den TV nicht); Zeitstempel müssen ungefähr „jetzt“ sein
     if (this.ctx.isBot?.(id) || !Number.isFinite(at) || Math.abs(at - Date.now()) > 3000) return;
+    const p = s.players[id];
     const ph = this.phasen.get(id)!;
     ph.push(kalPhase(at, s.kalAt, s.kalBeat));
     if (ph.length > RH.KAL_N) ph.shift();
     const r = kalAuswerten(ph, s.kalBeat);
-    s.players[id].kal = { n: ph.length, wert: r?.wert ?? null, streu: r?.streu ?? 0, stabil: !!r?.stabil };
-    const werte = this.ids.map((o) => s.players[o].kal).filter((k) => k.stabil && k.wert !== null).map((k) => k.wert!);
+    p.kal = { n: ph.length, wert: r?.wert ?? null, streu: r?.streu ?? 0, stabil: !!r?.stabil };
+    if (eigen) {
+      // Letzte stabile Messung gilt (ein Ausreißer-Tipp danach wirft sie nicht weg)
+      p.ton = r?.stabil ? r.wert : (p.ton ?? 0);
+      this.ctx.onChange();
+      return;
+    }
+    // Raum-Versatz nur aus Messungen zum TV-Ton
+    const werte = this.ids
+      .map((o) => s.players[o])
+      .filter((o) => o.ton === undefined && o.kal.stabil && o.kal.wert !== null)
+      .map((o) => o.kal.wert!);
     const v = raumVersatz(werte);
     if (v !== null) {
       s.versatz = v;
@@ -217,14 +239,14 @@ export class RhythmGame implements MiniGame {
     this.timers.later(s.startAt - Date.now() + s.duration + RH.END_MS + RH.NET_GRACE_MS, () => this.end());
   }
 
-  /** Songzeit, wie die Handys sie sehen (Serverzeit − Start − Ton-Versatz) */
-  private songNow() {
-    return Date.now() - this.state.startAt - this.state.versatz;
+  /** Songzeit, wie das Handy des Spielers sie sieht (Serverzeit − Start − Ton-Versatz des TVs bzw. des eigenen Handys) */
+  private songNow(id: string) {
+    return Date.now() - this.state.startAt - spielerVersatz(this.state, id);
   }
 
   private tipp(id: string, lane: number, t: number) {
     if (!Number.isInteger(lane) || lane < 0 || lane >= RH.LANES || !Number.isFinite(t)) return;
-    const now = this.songNow();
+    const now = this.songNow(id);
     // Zeitstempel aus der Zukunft (über Uhr-Ungenauigkeit + Fein-Abgleich hinaus) oder uralt → verwerfen
     if (t > now + RH.FEIN_MAX + 300 || t < now - 5000) return;
     const p = this.state.players[id];
@@ -245,7 +267,7 @@ export class RhythmGame implements MiniGame {
   /** Halte-Note losgelassen (Songzeit wie beim Tipp) */
   private los(id: string, i: number, t: number) {
     if (this.aktiv.get(id) !== i || !Number.isFinite(t)) return;
-    const now = this.songNow();
+    const now = this.songNow(id);
     if (t > now + RH.FEIN_MAX + 300 || t < now - 5000) return;
     const r = loslassenWerten(this.song, this.charts.get(id)![i], t);
     this.ende(id, i, r.ende, r.teil, r.ticks);
@@ -321,9 +343,9 @@ export class RhythmGame implements MiniGame {
 
   /** Verpasste Noten (Fenster + Fein-Abgleich + Netz-Puffer vorbei, kein Tipp kam) und nie losgelassene Halte-Noten */
   private tick() {
-    const t = this.songNow();
     let changed = false;
     for (const id of this.ids) {
+      const t = this.songNow(id);
       const chart = this.charts.get(id)!;
       const h = this.aktiv.get(id);
       if (h !== undefined && haltenVorbei(chart[h], t, RH.FEIN_MAX + RH.NET_GRACE_MS)) {

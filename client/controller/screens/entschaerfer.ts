@@ -18,7 +18,7 @@ import {
   entHoldCount,
   entMorseLit,
 } from '../../../shared/entschaerfer';
-import { type Builder, type Screen, app, el, escapeHtml, nameOf, q, send, store } from '../core';
+import { type Builder, type Screen, app, el, escapeHtml, handyMode, nameOf, q, send, store, tvHint } from '../core';
 import { haptic } from '../haptic';
 
 /**
@@ -44,7 +44,11 @@ const entMessage = (title: string, sub = '', cls = ''): Builder => () => {
 
 export function pickEntschaerfer(s: EntState): Screen {
   const id = store.playerId!;
-  if (!s.players.includes(id)) return ['ent-zu', entMessage('Du schaust zu', 'Diese Runde läuft ohne dich – schau auf den Fernseher!')];
+  // Handy-Modus (kein TV): Zuschauer sehen die Bombe von außen – Uhr, Fehler, wer entschärft, welche Module schon aus sind
+  if (!s.players.includes(id)) {
+    if (handyMode()) return [`ent-zu-h-${s.bomb}`, buildSpectate];
+    return ['ent-zu', entMessage('Du schaust zu', `Diese Runde läuft ohne dich – ${tvHint('schau auf den Fernseher!')}`)];
+  }
   if (s.sub === 'over') {
     const safe = s.results.filter((r) => r === 'safe').length;
     return ['ent-ende', entMessage(`${safe} von ${s.bombs} entschärft`, 'Gleich kommt das Ergebnis.', safe ? 'good' : 'bad')];
@@ -89,6 +93,37 @@ function headTicker(root: HTMLElement) {
 }
 
 const batteries = (n: number) => (n ? '<i class="ent-batt"></i>'.repeat(n) : '<span class="ent-nobatt">keine</span>');
+
+// ---------------------------------------------------------------- Zuschauer (Handy-Modus)
+
+/** Handy-Modus: Bombe von außen (was sonst der TV zeigt) – nicht bedienbar */
+function buildSpectate() {
+  const s0 = ent()!;
+  const root = el(`
+    <div class="ent ent-spec">
+      ${head(`BOMBE ${s0.bomb + 1}/${s0.bombs}`)}
+      <h2>Du schaust zu</h2>
+      <p class="ent-spec-who"></p>
+      <div class="ent-tabs ent-spec-mods"></div>
+      <p class="ent-spec-res"></p>
+    </div>`).firstElementChild as HTMLElement;
+  app.append(root);
+  headTicker(root);
+  let key = '';
+  return () => {
+    const s = ent();
+    if (!s) return;
+    const k = JSON.stringify([s.sub, s.defuser, s.sel, s.mods.map((m) => m.done), s.results, nameOf(s.defuser)]);
+    if (k === key) return;
+    key = k;
+    const status = s.sub === 'boom' ? '💥 BUMM!' : s.sub === 'safe' ? '✅ ENTSCHÄRFT!' : s.sub === 'over' ? 'Vorbei!' : `✂️ ${nameOf(s.defuser)} entschärft`;
+    q(root, '.ent-spec-who').textContent = status;
+    q(root, '.ent-spec-mods').innerHTML = s.mods
+      .map((m, i) => `<span class="ent-tab${m.done ? ' done' : ''}${i === s.sel && s.sub === 'defuse' ? ' on' : ''}"><span>${ENT_MODS[m.kind].icon}</span><small>${ENT_MODS[m.kind].tv}</small><i></i></span>`)
+      .join('');
+    q(root, '.ent-spec-res').textContent = s.results.length ? s.results.map((r) => (r === 'safe' ? '✅' : '💥')).join(' ') : '';
+  };
+}
 
 // ---------------------------------------------------------------- Entschärfer
 

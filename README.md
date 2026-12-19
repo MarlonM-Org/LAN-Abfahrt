@@ -270,6 +270,18 @@ Produktiv-Build (schneller, ohne Dev-Tools): `npm run build` und dann `npm start
 
 **Feste Adresse:** Mit einem benannten Tunnel auf einer eigenen Domain (Domain bei Cloudflare) `ONLINE_URL=https://party.example.de` in die `.env` schreiben, `npm run build && npm start` – cloudflared startest du dann selbst. Liegt cloudflared nicht im `PATH`: `CLOUDFLARED=<Pfad>`. Im Dev-Modus geht es auch: `npm run dev -- --online` (neue Adresse bei jedem Server-Neustart).
 
+## In der Cloud (Render) – ohne Laptop, ohne TV
+
+Der Server läuft dann bei [Render](https://render.com) im kostenlosen Tarif, alle spielen per Link am eigenen Handy. Die Einstellungen stehen fertig in `render.yaml`, eingerichtet wird nur einmal – auch vom Handy aus:
+
+1. render.com öffnen → **„Sign in with GitHub“**.
+2. [Deploy-Link](https://render.com/deploy?repo=https://github.com/MarlonM-Org/LAN-Abfahrt) öffnen → **„Apply“**. Nach ein paar Minuten läuft das Spiel unter `https://lan-abfahrt….onrender.com/` (steht im Render-Dashboard); jeder Merge nach `main` landet von selbst dort.
+3. Link an die Freunde schicken (in der Lobby: **„Link teilen“**).
+
+**Handy-Modus:** Ist kein TV verbunden (8 s Gnadenfrist), schaltet die Lobby von selbst um: nur Spiele, die ganz aufs Handy passen (`HANDY_KINDS`), kein Spielbrett, keine Story, kein Laufen am Turm; Rundensieger und Plätze stehen im Ergebnis am Handy. Was sonst nur der TV zeigt, kommt dann aufs Handy: Auflösungen und Stände (Quiz, Sprüche, Pixel-Galerie, Auktion, Kings Cup, Mäxchen, Werwolf …), das Montagsmaler-Bild live, die Stille-Post-Vorführung, Mini-Karten bei Boule/Bowling/Flunkyball; Garagen-Band und „Das erste Gespräch“ spielen den Song auf jedem Handy selbst (Soundcheck pro Handy, 🔊/🔇 oben). Wer nach dem Start zurückkommt, schaut bei den meisten dieser Spiele live zu. Spiele mit 🪑 in der Liste spielt man am selben Tisch. Öffnet jemand `…/tv.html`, ist sofort wieder alles da. `HANDY_MODUS=1` erzwingt den Modus, `HANDY_MODUS=0` schaltet ihn ab.
+
+**Kostenlos heißt:** Nach 15 min ohne Verbindung schläft der Server ein, der erste Aufruf danach dauert etwa eine Minute. Ranglisten, Profile und Bestleistungen (`data/`) beginnen nach jedem Neustart von vorn. Laptop-Rechte gibt es in der Cloud nicht – der VIP steuert alles vom Handy, die Musik-Werkstatt ist nur zum Anhören.
+
 ## Sound
 
 Der TV/Laptop spielt durchgehend 8-Bit-Musik (komplett per WebAudio erzeugt, je nach Szene ein anderer Loop). Browser erlauben Ton erst nach einer Aktion: **einmal in die TV-Ansicht klicken oder eine Taste drücken**. **M** (oder der Knopf „♪ Musik“ in der Lobby) öffnet das **Musik-Menü**: Gesamt-, Musik- und Effektlautstärke, Stumm (wird im Browser gemerkt), Bibliothek zum Vorhören und die Zuordnung „welche Musik läuft wo“ – alles live, ohne Neustart.

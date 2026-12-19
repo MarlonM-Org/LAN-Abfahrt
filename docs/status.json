@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-13T15:03:05.000Z",
+  "updated": "2026-12-19T15:54:59.000Z",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
@@ -52,6 +52,11 @@
     }
   ],
   "done": [
+    {
+      "title": "Handy-Modus: unterwegs ohne TV spielen – ohne verbundenen TV bietet die Lobby nur die 41 Spiele, die ganz aufs Handy passen (Spielbrett/Story/Echtzeit-Actionspiele aus); Auflösungen, Stände und Ergebnis am Handy, Montagsmaler-Bild live, Garagen-Band und Gespräch spielen den Song auf jedem Handy, Mini-Karten für Boule/Bowling/Flunky; dazu render.yaml für kostenloses Hosting auf Render (Freunde joinen per Link, ohne Laptop)",
+      "pr": 141,
+      "date": "2026-12-19"
+    },
     {
       "title": "Neues Minispiel: Wer bin ich? – jeder sieht die Figuren der anderen am Handy, nur die eigene nicht; 602 Figuren aus 31 Welten, VIP wählt Welten und Tipp (Zufall oder mehrere Kategorien gemischt), TV als Kork-Pinnwand",
       "pr": 140,

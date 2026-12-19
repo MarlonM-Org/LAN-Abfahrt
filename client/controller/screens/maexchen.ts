@@ -1,6 +1,7 @@
 import type { MaexPrivate, MaexState } from '../../../shared/types';
 import { MAEX, MAEXCHEN, MAEX_ORDER, isPasch, maexBeats, maexLabel } from '../../../shared/maexchen';
-import { type Screen, app, el, escapeHtml, nameOf, q, send, store, timerText } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, nameOf, q, send, store, timerText, tvHint } from '../core';
+import { standingsPanel } from '../handy';
 import { enableMotion, motionSupport, onMotion, swingAcc } from '../motion';
 import { haptic } from '../haptic';
 import { unlockAudio } from '../audio';
@@ -17,10 +18,19 @@ const cur = () => (store.state?.mini?.kind === 'maexchen' ? store.state.mini.sta
 
 export function pickMaexchen(s: MaexState): Screen {
   ensureStyle();
+  // Handy-Modus (kein TV) baut andere Screens – Wechsel (TV kommt/geht) baut neu
+  const [key, build, orient] = pickInner(s);
+  return handyMode() && !key.endsWith('-h') ? [`${key}-h`, build, orient] : [key, build, orient];
+}
+
+function pickInner(s: MaexState): Screen {
   const id = store.playerId!;
-  if (!s.order.includes(id)) return ['spectate', () => buildInfo('Du schaust zu', 'Mäxchen läuft – schau auf den Fernseher!')];
-  if (s.sub === 'over') return ['mx-over', () => buildInfo('Spiel vorbei!', 'Schau auf den Fernseher.')];
-  if (!s.drink && (s.lives[id] ?? 0) <= 0 && s.sub !== 'lift' && s.sub !== 'reveal') return ['mx-out', () => buildInfo('Du bist raus!', 'Keine Leben mehr – tipp unten, wer am Ende übrig bleibt.')];
+  // Handy-Modus (kein TV): Zuschauer und Ausgeschiedene sehen den Tisch am Handy – wer dran ist, letzte Ansage, Stand
+  if (!s.order.includes(id)) return handyMode() ? ['spectate-h', () => buildTableWatch('Du schaust zu')] : ['spectate', () => buildInfo('Du schaust zu', tvHint('Mäxchen läuft – schau auf den Fernseher!'))];
+  if (s.sub === 'over') return [`mx-over${handyMode() ? '-h' : ''}`, () => buildInfo('Spiel vorbei!', tvHint('Schau auf den Fernseher.', 'Gleich kommt das Ergebnis.'))];
+  if (!s.drink && (s.lives[id] ?? 0) <= 0 && s.sub !== 'lift' && s.sub !== 'reveal') {
+    return handyMode() ? ['mx-out-h', () => buildTableWatch('Du bist raus!')] : ['mx-out', () => buildInfo('Du bist raus!', 'Keine Leben mehr – tipp unten, wer am Ende übrig bleibt.')];
+  }
   if (s.sub === 'lift' || s.sub === 'reveal') return [`mx-rev-${s.phaseNo}`, () => buildReveal(s)];
   if (s.turn === id && s.sub === 'roll') return [`mx-roll-${s.phaseNo}`, () => buildRoll(s)];
   if (s.turn === id && s.sub === 'announce') return [`mx-ann-${s.phaseNo}`, () => buildAnnounce(s)];
@@ -38,8 +48,8 @@ function livesHtml(s: MaexState, id = store.playerId!) {
   return Array.from({ length: MAEX.LIVES }, (_, i) => `<span class="mx-heart${i < n ? '' : ' off'}">♥</span>`).join('');
 }
 
-function headHtml(s: MaexState) {
-  return `<div class="mx-top"><span>Runde ${s.round}/${s.rounds}</span><span class="mx-lives">${livesHtml(s)}</span><span class="mx-timer"></span></div>`;
+function headHtml(s: MaexState, lives = true) {
+  return `<div class="mx-top"><span>Runde ${s.round}/${s.rounds}</span><span class="mx-lives">${lives ? livesHtml(s) : ''}</span><span class="mx-timer"></span></div>`;
 }
 
 const PIP_CELLS: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
@@ -64,7 +74,87 @@ function buildInfo(title: string, sub: string) {
   const s = cur();
   const root = el(`<div class="mx">${s ? headHtml(s) : ''}<div class="center"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(sub)}</p></div></div>`);
   app.append(root);
-  return null;
+  return withTable(q(root, '.mx'), null);
+}
+
+// ---------------------------------------------------------------- Handy-Modus: Tisch (sonst nur am TV)
+
+/**
+ * Stand am Tisch in Sitzreihenfolge: Leben bzw. Schlücke, RAUS, wer dran ist (▶) und die letzte Ansage beim Ansager –
+ * was sonst der Ring am TV zeigt. Die Würfel unter dem Becher bleiben geheim.
+ */
+function tableRows(s: MaexState) {
+  return s.order.map((id) => {
+    const out = !s.drink && (s.lives[id] ?? 0) <= 0;
+    const said = s.claim?.by === id && s.sub !== 'over' ? `💬 ${maexLabel(s.claim.value)} · ` : '';
+    const val = s.drink ? `🍺 ${s.sips[id] ?? 0}` : out ? '💀 raus' : `❤️ ${s.lives[id] ?? 0}`;
+    return { id, text: `${said}${val}`, out, active: id === s.turn && !out && s.sub !== 'over' };
+  });
+}
+
+/** Handy-Modus: Stand-Liste unten an `box` anhängen und mitlaufen lassen (sonst Updater unverändert) */
+function withTable(box: HTMLElement, upd: (() => void) | null): (() => void) | null {
+  if (!handyMode()) return upd;
+  const stand = standingsPanel(cur()?.drink ? '🍺 Tisch' : '❤️ Tisch');
+  box.append(stand.root);
+  const sync = () => {
+    const st = cur();
+    if (st) stand.update(tableRows(st));
+  };
+  sync();
+  return () => {
+    upd?.();
+    sync();
+  };
+}
+
+/** Status-Zeile: wer gerade was tut (wie die Ansage über dem Ring am TV) */
+function statusText(s: MaexState): string {
+  const who = nameOf(s.turn);
+  if (s.sub === 'over') return 'Spiel vorbei!';
+  if (s.sub === 'lift' || s.sub === 'reveal') {
+    const r = s.reveal;
+    if (!r) return '';
+    if (r.accepted) return `${nameOf(r.doubter)} glaubt das Mäxchen`;
+    if (s.sub === 'lift') return `${nameOf(r.doubter)} deckt auf!`;
+    return `${r.lied ? 'Gelogen!' : 'Stimmt!'} ${nameOf(r.loser)} ${s.drink ? 'trinkt' : 'verliert'} ${r.cost}`;
+  }
+  if (s.sub === 'announce') return `${who} schaut unter den Becher …`;
+  return s.claim ? `${who}: glauben oder aufdecken?` : `${who} beginnt …`;
+}
+
+/** Zuschauer/Ausgeschiedene im Handy-Modus: Status, letzte Ansage mit Verlauf, Stand – läuft das ganze Spiel mit */
+function buildTableWatch(title: string) {
+  const s0 = cur()!;
+  // Zuschauer ohne Platz am Tisch: Kopfzeile ohne (leere) Herzen
+  const head = (s: MaexState) => headHtml(s, s.order.includes(store.playerId!));
+  const root = el(`
+    <div class="mx mx-tw">
+      ${head(s0)}
+      <h2>${escapeHtml(title)}</h2>
+      <p class="mx-tw-status"></p>
+      <div class="mx-tw-claim"></div>
+      <p class="mx-hint mx-tw-chain"></p>
+    </div>
+  `);
+  app.append(root);
+  const box = q(root, '.mx');
+  let key = '';
+  const upd = () => {
+    const s = cur();
+    if (!s) return;
+    const k = JSON.stringify([s.phaseNo, s.sub, s.turn, s.claim, s.chain.length, s.round, s.lives, s.sips]);
+    if (k !== key) {
+      key = k;
+      q(root, '.mx-top').outerHTML = head(s);
+      q(root, '.mx-tw-status').textContent = statusText(s);
+      q(root, '.mx-tw-claim').innerHTML = s.claim && (s.sub === 'roll' || s.sub === 'announce' || s.sub === 'lift') ? claimHtml(s) : '';
+      q(root, '.mx-tw-chain').textContent = s.chain.length > 1 && s.sub !== 'over' ? `Bisher: ${s.chain.map((c) => maexLabel(c.value)).join(' › ')}` : '';
+    }
+    updateTimer(root);
+  };
+  upd();
+  return withTable(box, upd);
 }
 
 // ---------------------------------------------------------------- Schütteln: glauben & würfeln
@@ -240,7 +330,7 @@ function buildWatch(s: MaexState) {
     </div>
   `);
   app.append(root);
-  return () => updateTimer(root);
+  return withTable(q(root, '.mx'), () => updateTimer(root));
 }
 
 // ---------------------------------------------------------------- Auflösung
@@ -274,7 +364,7 @@ function buildReveal(s: MaexState) {
   app.append(root);
   if (r.dice) root.querySelectorAll<HTMLElement>('.mx-die').forEach((d, i) => setDie(d, r.dice![i]));
   if (s.sub === 'reveal' && (r.by === me || r.doubter === me)) haptic(r.loser === me ? 'bad' : 'win');
-  return null;
+  return withTable(q(root, '.mx'), null);
 }
 
 // ---------------------------------------------------------------- Styles

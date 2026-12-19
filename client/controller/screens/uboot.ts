@@ -1,6 +1,7 @@
 import type { UbootPrivate, UbootPrivFx, UbootState } from '../../../shared/uboot';
 import { UBOOT, ubootAim, ubootMap } from '../../../shared/uboot';
-import { type Screen, app, avatarCanvas, el, escapeHtml, me, message, myColor, nameOf, q, send, store, tapButton, timerText } from '../core';
+import { type Screen, app, avatarCanvas, el, escapeHtml, handyMode, me, message, myColor, nameOf, q, send, store, tapButton, timerText, tvHint } from '../core';
+import { standingsPanel } from '../handy';
 import { stickZone } from '../stick';
 import { haptic } from '../haptic';
 
@@ -11,17 +12,57 @@ const game = (): UbootState | null => (store.state?.mini?.kind === 'uboot' ? sto
 export function pickUboot(s: UbootState): Screen {
   const id = store.playerId!;
   const mine = s.players[id];
-  if (!mine) return ['spectate', message('Du schaust zu', 'U-Boot-Jagd läuft – schau auf den Fernseher!')];
-  if (s.sub === 'over') return ['ub-over', message('Auftauchen!', s.winner === id ? 'Du hast als Letzte(r) getaucht – Sieg!' : 'Die Jagd ist vorbei – schau auf den Fernseher!')];
-  if (!mine.alive) return ['ub-out', buildSunk];
+  // Handy-Modus (kein TV): Zuschauer, Versenkte und das Ende bekommen den Stand der Boote (sonst Kopfzeile am TV)
+  const h = handyMode() ? '-h' : '';
+  if (!mine) return [`spectate${h}`, () => withFleet(message('Du schaust zu', tvHint('U-Boot-Jagd läuft – schau auf den Fernseher!'))())];
+  if (s.sub === 'over') {
+    if (h) return ['ub-over-h', () => withFleet(message('Auftauchen!', overText(s))())];
+    return ['ub-over', message('Auftauchen!', s.winner === id ? 'Du hast als Letzte(r) getaucht – Sieg!' : 'Die Jagd ist vorbei – schau auf den Fernseher!')];
+  }
+  if (!mine.alive) return [`ub-out${h}`, () => withFleet(buildSunk())];
   return ['ub-ctl', buildSonar];
+}
+
+/** Handy-Modus: Ende wie das Banner am TV – wer gewinnt und warum */
+function overText(s: UbootState): string {
+  const id = store.playerId!;
+  const alive = Object.values(s.players).filter((p) => p.alive).length;
+  if (s.winner === id) return 'Du hast als Letzte(r) getaucht – Sieg!';
+  if (s.winner) return `🏆 ${nameOf(s.winner)} · ${alive > 1 ? '⏱ Zeit um · mehr ❤ und 🎯' : '⚓ letztes Boot'}`;
+  return alive ? '⏱ Zeit um · Gleichstand' : '💀 Alle versenkt';
+}
+
+/** Handy-Modus: Boote mit Rumpf (❤) bzw. versenkt (💀) – am Ende mit Platz; Positionen nie */
+function withFleet(upd: (() => void) | null): (() => void) | null {
+  if (!handyMode()) return upd;
+  const stand = standingsPanel('⚓ Boote');
+  app.append(stand.root);
+  const sync = () => {
+    const s = game();
+    if (!s) return;
+    const over = s.sub === 'over';
+    const ids = Object.keys(s.players);
+    if (over) ids.sort((a, b) => (s.players[a].place ?? 99) - (s.players[b].place ?? 99));
+    stand.update(
+      ids.map((id) => {
+        const p = s.players[id];
+        const place = over && p.place ? `${p.place}. ` : '';
+        return { id, text: `${place}${p.alive ? `❤️ ${p.hp}` : '💀'}${over && p.kills ? ` · 💥 ${p.kills}` : ''}`, out: !p.alive };
+      }),
+    );
+  };
+  sync();
+  return () => {
+    upd?.();
+    sync();
+  };
 }
 
 /** Versenkt: kurze Meldung, darunter kommt automatisch die Zuschauer-Leiste (Wetten, Emotes) */
 function buildSunk() {
   const by = priv()?.sunkBy;
   const who = by && by !== store.playerId ? `Torpedo von ${escapeHtml(nameOf(by))}.` : 'Dein Boot ist untergegangen.';
-  app.append(el(`<div class="center ub-sunk"><h2>💥 VERSENKT!</h2><p>${who} Dein Wrack treibt jetzt oben auf dem Fernseher.</p></div>`));
+  app.append(el(`<div class="center ub-sunk"><h2>💥 VERSENKT!</h2><p>${who} ${tvHint('Dein Wrack treibt jetzt oben auf dem Fernseher.', 'Dein Wrack treibt jetzt oben.')}</p></div>`));
   haptic([90, 50, 90, 50, 200]);
   return null;
 }

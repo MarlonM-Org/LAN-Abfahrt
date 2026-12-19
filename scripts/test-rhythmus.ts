@@ -12,13 +12,17 @@
  * - kompletter Ablauf auf simulierter Uhr: Soundcheck → gespeicherter Versatz → Song → Gewinner nach Trefferquote,
  *   Story mit Herzen, neu einmessen mitten im Song, späte Tipps (WLAN), Fehltipps; Halte-Noten im Ablauf (halten,
  *   zu früh/nie losgelassen, Anschlag verpasst, spätes Loslassen übers WLAN); Bots spielen und halten
+ * - Handy-Modus (kein TV, jedes Handy spielt den Ton selbst): eigener Soundcheck je Handy (`kal` mit `eigen`) → eigener
+ *   Versatz (`ton`), Raum-Versatz und `data/rhythmus.json` bleiben unberührt; „verpasst“ und Plausibilität je Spieler
+ *   mit seinem Versatz (Bluetooth-Kopfhörer + langsames WLAN zählt noch), ohne Messung 0, neu einmessen setzt zurück
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
   RH, RH_SONGS, RH_SONG_ID, type RhNote, type RhythmState, endeAt, feinAbgleich, haltenVorbei, halteListe, imTakt, kalAuswerten, kalPhase, loslassenWerten,
-  markAt, raumVersatz, rhBeatMs, rhSong, rhSongMs, rhStepMs, rhStepTime, rhWertungen, rhythmusNoten, rhythmusPhrasen, tippWerten, trefferQuote, verpassteNoten,
+  markAt, raumVersatz, rhBeatMs, rhSong, rhSongMs, rhStepMs, rhStepTime, rhWertungen, rhythmusNoten, rhythmusPhrasen, spielerVersatz, tippWerten, trefferQuote,
+  verpassteNoten,
 } from '../shared/rhythmus';
 import type { Song } from '../shared/music';
 import type { GameState } from '../shared/types';
@@ -633,6 +637,95 @@ const stateOf = (g: InstanceType<typeof RhythmGame>) => (g.snapshot() as { state
   clock.advance(3000);
   eq('Platzierung: genau gehalten > zu lang > zu früh > verpasst', out.result?.groups, [['Ana'], ['Dora'], ['Eli'], ['Gabi']]);
   game.dispose();
+}
+
+{
+  // Handy-Modus: kein TV – jedes Handy spielt Klick und Song selbst. Ida trägt Bluetooth-Kopfhörer (≈ 500 ms) und hat
+  // langsames WLAN (Tipps kommen 400 ms später an), Jo spielt über den Lautsprecher und misst nicht (Versatz 0), Kim hört
+  // den TV (kein `ton`, Raum-Versatz) und tippt nie
+  console.log('Handy-Modus: Ton am Handy');
+  const vorher = ladeVersatz();
+  const ids = ['Ida', 'Jo', 'Kim'];
+  const { ctx, out } = makeCtx('arcade');
+  const game = new RhythmGame(ids, ctx);
+  let s = stateOf(game);
+  const V0 = s.versatz;
+  ok(`TV-Versatz gespeichert (${V0} ms)`, s.versatzQuelle === 'gespeichert' && V0 > 100);
+  game.input('Ida', 'ton', {});
+  game.input('Jo', 'ton', {});
+  s = stateOf(game);
+  ok('„ton“: Handy spielt selbst → eigener Versatz 0, ohne „ton“ keiner', s.players.Ida.ton === 0 && s.players.Jo.ton === 0 && s.players.Kim.ton === undefined);
+  eq('spielerVersatz: eigener, sonst der des TVs', [spielerVersatz(s, 'Jo'), spielerVersatz(s, 'Kim')], [0, V0]);
+  const rnd = prng(11);
+  const g = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+  for (let k = 2; k < 14; k++) {
+    clock.advanceTo(s.kalAt + k * s.kalBeat + 520);
+    game.input('Ida', 'kal', { at: s.kalAt + k * s.kalBeat + 500 + g() * 12, eigen: 1 });
+  }
+  s = stateOf(game);
+  ok(`eigener Soundcheck zum Klick aus dem Handy: Idas Versatz ${s.players.Ida.ton} ms`, s.players.Ida.kal.stabil && Math.abs(s.players.Ida.ton! - 500) <= 15);
+  ok('Raum-Versatz bleibt der des TVs', s.versatz === V0 && s.versatzQuelle === 'gespeichert');
+  const idaTon = s.players.Ida.ton!;
+  game.input('Ida', 'ton', {});
+  ok('„ton“ überschreibt eine Messung nicht', stateOf(game).players.Ida.ton === idaTon);
+  // Ein einzelner Ausreißer danach macht die Messung unruhig – der letzte stabile Wert bleibt
+  game.input('Ida', 'kal', { at: Date.now() + 300 });
+  ok('Ausreißer: letzter stabiler Versatz bleibt', stateOf(game).players.Ida.ton === idaTon);
+  for (const id of ids) game.input(id, 'ready', {});
+  s = stateOf(game);
+  ok('Song startet', s.sub === 'play');
+  const nachher = ladeVersatz();
+  ok('nichts nach data/rhythmus.json geschrieben', nachher?.versatz === vorher?.versatz && nachher?.at === vorher?.at);
+
+  const notes = rhythmusNoten(s.order, 'Ida', true, rhSong(s.song));
+  const n0 = notes[0];
+  // Gegenprobe: zur Serverzeit Start + Note + 1000 ms ist Kims erste Note (TV-Versatz) verpasst, Idas noch offen
+  clock.advanceTo(s.startAt + n0.t + 1000);
+  s = stateOf(game);
+  ok(`„verpasst“ je Spieler mit seinem Versatz (Kim ${s.players.Kim.marks[0]}, Ida ${s.players.Ida.marks[0]})`, s.players.Kim.marks[0] === 'x' && s.players.Ida.marks[0] === '.');
+  const plan: { at: number; id: string; i: number; t: number; los: boolean }[] = [];
+  notes.forEach((n, i) => {
+    const err = () => Math.max(-40, Math.min(40, g() * 15));
+    for (const [id, v, netz] of [['Ida', idaTon, 400], ['Jo', 0, 30]] as const) {
+      const a = err();
+      plan.push({ at: s.startAt + v + n.t + a + netz, id, i, t: n.t + a, los: false });
+      if (n.len) {
+        const e = err();
+        plan.push({ at: s.startAt + v + n.t + n.len + e + netz, id, i, t: n.t + n.len + e, los: true });
+      }
+    }
+  });
+  plan.sort((x, y) => x.at - y.at || Number(x.los) - Number(y.los));
+  for (const p of plan) {
+    clock.advanceTo(Math.max(clock.now, p.at));
+    if (p.los) game.input(p.id, 'los', { i: p.i, t: p.t });
+    else game.input(p.id, 'tipp', { l: notes[p.i].lane, t: p.t });
+  }
+  // Tipp aus der Zukunft (für Jos eigene Songzeit) wird weiter verworfen
+  const jo = JSON.stringify(stateOf(game).players.Jo);
+  game.input('Jo', 'tipp', { l: 0, t: Date.now() - s.startAt + RH.FEIN_MAX + 400 });
+  eq('Zeitstempel aus der Zukunft (eigener Versatz) verworfen', JSON.stringify(stateOf(game).players.Jo), jo);
+  clock.advanceTo(s.startAt + s.duration + RH.END_MS + RH.NET_GRACE_MS + 600);
+  s = stateOf(game);
+  const total = rhWertungen(notes);
+  const q = (id: string) => trefferQuote(s.players[id].perfect, s.players[id].good, total, s.players[id].teil);
+  console.log(`   Ida ${q('Ida')} % (Halten ${s.players.Ida.ends}) · Jo ${q('Jo')} % · Kim ${q('Kim')} %`);
+  ok('Ida: Bluetooth + langsames WLAN – jede Note und jedes Halten zählt', q('Ida') >= 98 && !s.players.Ida.marks.includes('x') && /^[pg]+$/.test(s.players.Ida.ends));
+  ok('Jo: Lautsprecher, ohne Messung – alles getroffen', q('Jo') >= 98 && /^[pg]+$/.test(s.players.Jo.ends));
+  ok('Kim: nie getippt → alles verpasst', q('Kim') === 0 && !s.players.Kim.marks.includes('.'));
+  clock.advance(3000);
+  eq('Platzierung', out.result?.groups.at(-1), ['Kim']);
+  game.dispose();
+  ok('auch beim Aufräumen nichts gespeichert', ladeVersatz()?.at === vorher?.at);
+
+  // Neu einmessen (VIP) setzt den eigenen Versatz zurück – das Handy meldet sich danach neu
+  const g2 = new RhythmGame(['Ida'], makeCtx('arcade').ctx);
+  g2.input('Ida', 'ton', {});
+  g2.vipAction!('kalibrieren');
+  ok('neu einmessen: eigener Versatz zurückgesetzt', stateOf(g2).players.Ida.ton === undefined && stateOf(g2).pflicht);
+  g2.input('Ida', 'ton', {});
+  ok('… und wieder gemeldet', stateOf(g2).players.Ida.ton === 0);
+  g2.dispose();
 }
 
 {

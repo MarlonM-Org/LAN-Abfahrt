@@ -2621,6 +2621,11 @@ export interface GameMeta {
   /** Spiele mit Feedback von Marlon (`docs/status.json`) – Arcade-Sortierung „Getestet zuerst“ (`arcadeSections()`) */
   reviewed: MiniKind[];
   /**
+   * Handy-Modus (unterwegs ohne TV): kein TV verbunden (bzw. `HANDY_MODUS=1`) → die Lobby bietet nur `HANDY_KINDS` an,
+   * kein Spielbrett/keine Story, und die Screens zeigen am Handy, was sonst nur der TV zeigt (`handyMode()`).
+   */
+  handy?: boolean;
+  /**
    * Wer im laufenden Minispiel (bzw. in der Aufwärmrunde) mitspielt (wer später zurückkommt, schaut zu).
    * Steht in `meta`, weil es sich nur beim Spielstart ändert (Lasttest-Ticket 5) – die Clients lesen es aus dem
    * zusammengesetzten `GameState`.
