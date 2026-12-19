@@ -16,7 +16,7 @@ import {
   inRect,
 } from '../../../shared/blitz';
 import { drawMicro, drawSpeedCard, drawTitleCard } from '../../art/blitz';
-import { type Screen, app, el, escapeHtml, nameOf, q, send, store } from '../core';
+import { type Screen, app, el, escapeHtml, nameOf, q, send, store, tvHint } from '../core';
 import { type MotionSample, enableMotion, motionSupport, onMotion, swingAcc, swingRot } from '../motion';
 import { haptic } from '../haptic';
 import { unlockAudio } from '../audio';
@@ -75,7 +75,8 @@ export function pickBlitz(s: BlitzState): Screen {
   ensureStyle();
   const id = store.playerId!;
   const me = s.players[id];
-  if (!me) return ['spectate', () => info('Du schaust zu', 'Blitz-Chaos läuft – schau auf den Fernseher!')];
+  // Handy-Modus (kein TV): wer noch lebt, zeigt die Zuschauer-Leiste darunter – dort auch tippen
+  if (!me) return ['spectate', () => info('Du schaust zu', tvHint('Blitz-Chaos läuft – schau auf den Fernseher!', 'Blitz-Chaos läuft – tipp unten, wer übrig bleibt!'))];
   if (s.sub === 'over') return ['bz-over', buildOver];
   if (!me.alive) return ['bz-out', buildOut];
   return ['bz-game', buildGame];
@@ -105,7 +106,7 @@ function buildOver() {
     const id = store.playerId!;
     const me = s.players[id];
     q(root, '.bz-over-t').textContent = s.winner === id ? '⚡ SIEG! ⚡' : me ? `Platz ${me.place ?? '?'}` : 'Vorbei!';
-    q(root, '.bz-over-s').textContent = s.winner ? (s.winner === id ? 'Du hast das Blitz-Chaos überstanden!' : `${nameOf(s.winner)} gewinnt!`) : 'Schau auf den Fernseher!';
+    q(root, '.bz-over-s').textContent = s.winner ? (s.winner === id ? 'Du hast das Blitz-Chaos überstanden!' : `${nameOf(s.winner)} gewinnt!`) : tvHint('Schau auf den Fernseher!', '🤝 Gleichstand an der Spitze!');
   };
 }
 

@@ -1,6 +1,6 @@
-import type { BouleState } from '../../../shared/types';
+import type { BouleState, BouleTrack, Point } from '../../../shared/types';
 import { BOULE, bouleAim, boulePowerFor } from '../../../shared/boule';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, send, store } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, q, send, store, tvHint } from '../core';
 import type { BowlThrow } from '../bowlingThrow';
 import { mountThrowInput } from '../throwInput';
 import { failFeedback, feedbackCard, forgetFeedback, lastFeedback, rememberFeedback } from '../motionFeedback';
@@ -33,56 +33,123 @@ const mySide = (s: BouleState) => s.sides.find((x) => x.members.includes(store.p
 
 // ------------------------------------------------------------------ Mini-Karte (hochkant: Kreis unten, nach oben werfen)
 
-function drawMap(c: HTMLCanvasElement, s: BouleState) {
+/**
+ * Handy-Modus: was die Karte statt des Stands zeigen soll – Positionen aus der Wurf-Aufzeichnung (`null` = nicht
+ * zeichnen), die fliegende Kugel (h = Höhe über dem Boden), goldene Ringe um gezählte Kugeln, Messkreis ums Schweinchen
+ */
+interface MapView {
+  jack: Point | null;
+  balls: (Point | null)[];
+  flying?: { x: number; y: number; h: number } | null;
+  ring?: number[];
+  radius?: number;
+  /** Lupe: nur der Ausschnitt ± r um diesen Punkt (Welt-px), sonst der ganze Platz */
+  win?: { x: number; y: number; r: number };
+}
+
+function drawMap(c: HTMLCanvasElement, s: BouleState, v?: MapView) {
   const g = c.getContext('2d')!;
   const W = c.width;
   const H = c.height;
   // Weltausschnitt: Weite (x) 0 … 450 nach oben, seitlich (y) Y0 … Y1 nach rechts
   const lat0 = BOULE.Y0;
   const lat1 = BOULE.Y1;
-  const sc = Math.min(W / (lat1 - lat0), H / (BOULE.X1 - BOULE.X0));
+  const win = v?.win;
+  const sc = win ? Math.min(W, H) / (2 * win.r) : Math.min(W / (lat1 - lat0), H / (BOULE.X1 - BOULE.X0));
   const ox = (W - (lat1 - lat0) * sc) / 2;
-  const P = (x: number, y: number) => ({ u: ox + (y - lat0) * sc, v: H - (x - BOULE.X0) * sc });
+  const P = win
+    ? (x: number, y: number) => ({ u: W / 2 + (y - win.y) * sc, v: H / 2 - (x - win.x) * sc })
+    : (x: number, y: number) => ({ u: ox + (y - lat0) * sc, v: H - (x - BOULE.X0) * sc });
   g.clearRect(0, 0, W, H);
   // Kiesplatz in der Steinmauer (wie am TV: Dorfplatz in der Provence)
   const fw = (lat1 - lat0) * sc;
-  g.fillStyle = '#d9cfbb';
-  g.fillRect(ox, 0, fw, H);
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const peb = ['#c7bba4', '#e4dccb', '#9f968a', '#cba982', '#f1ebdf'];
-  for (let i = 0; i < (fw * H) / 9; i++) {
-    g.fillStyle = peb[i % peb.length];
-    g.fillRect(Math.floor(ox + rnd() * fw), Math.floor(rnd() * H), 1, 1);
+  if (win) {
+    // Lupe: Kies überall, außerhalb des Platzes die Mauer
+    g.fillStyle = '#80725d';
+    g.fillRect(0, 0, W, H);
+    const a = P(BOULE.X1, lat0);
+    const b = P(BOULE.X0, lat1);
+    g.fillStyle = '#d9cfbb';
+    g.fillRect(a.u, a.v, b.u - a.u, b.v - a.v);
+    for (let i = 0; i < (W * H) / 9; i++) {
+      g.fillStyle = peb[i % peb.length];
+      const px = Math.floor(rnd() * W);
+      const py = Math.floor(rnd() * H);
+      if (px >= a.u && px < b.u && py >= a.v && py < b.v) g.fillRect(px, py, 1, 1);
+    }
+  } else {
+    g.fillStyle = '#d9cfbb';
+    g.fillRect(ox, 0, fw, H);
+    for (let i = 0; i < (fw * H) / 9; i++) {
+      g.fillStyle = peb[i % peb.length];
+      g.fillRect(Math.floor(ox + rnd() * fw), Math.floor(rnd() * H), 1, 1);
+    }
+    g.strokeStyle = '#ab9c7f';
+    g.lineWidth = 3;
+    g.strokeRect(ox + 1.5, 1.5, fw - 3, H - 3);
+    g.strokeStyle = '#80725d';
+    g.lineWidth = 1;
+    g.strokeRect(ox + 3.5, 3.5, fw - 7, H - 7);
   }
-  g.strokeStyle = '#ab9c7f';
-  g.lineWidth = 3;
-  g.strokeRect(ox + 1.5, 1.5, fw - 3, H - 3);
-  g.strokeStyle = '#80725d';
-  g.lineWidth = 1;
-  g.strokeRect(ox + 3.5, 3.5, fw - 7, H - 7);
   const ci = P(BOULE.CIRCLE.x, BOULE.CIRCLE.y);
   g.strokeStyle = '#d8473c';
   g.lineWidth = 2;
   g.beginPath();
   g.arc(ci.u, ci.v, BOULE.CIRCLE_R * sc, 0, Math.PI * 2);
   g.stroke();
-  for (const b of s.balls) {
-    const p = P(b.x, b.y);
+  const jack = v ? v.jack : s.jack;
+  if (v?.radius && jack) {
+    // Messkreis: so nah liegt die beste Kugel der anderen – was drin liegt, zählt
+    const p = P(jack.x, jack.y);
+    g.strokeStyle = 'rgba(45, 27, 18, 0.55)';
+    g.lineWidth = 1;
+    g.setLineDash([2, 2]);
+    g.beginPath();
+    g.arc(p.u, p.v, v.radius * sc, 0, Math.PI * 2);
+    g.stroke();
+    g.setLineDash([]);
+  }
+  s.balls.forEach((b, i) => {
+    const at = v ? v.balls[i] : b;
+    const fly = v?.flying && i === s.balls.length - 1 ? v.flying : null;
+    if (!at && !fly) return;
     const side = s.sides.find((x) => x.id === b.side);
+    const r = Math.max(3, BOULE.BALL_R * sc);
+    let p = at ? P(at.x, at.y) : P(fly!.x, fly!.y);
+    let rr = r;
+    if (fly) {
+      // Schatten am Boden, die Kugel darüber (größer, je höher)
+      const sh = P(fly.x, fly.y);
+      g.fillStyle = 'rgba(45, 27, 18, 0.3)';
+      g.beginPath();
+      g.arc(sh.u, sh.v, r * 0.8, 0, Math.PI * 2);
+      g.fill();
+      p = { u: sh.u, v: sh.v - fly.h * sc };
+      rr = r * (1 + fly.h / 70);
+    }
     g.fillStyle = hex(side?.color ?? 0x888888);
     g.beginPath();
-    g.arc(p.u, p.v, Math.max(3, BOULE.BALL_R * sc), 0, Math.PI * 2);
+    g.arc(p.u, p.v, rr, 0, Math.PI * 2);
     g.fill();
     g.strokeStyle = '#2d1b12';
     g.lineWidth = 1;
     g.stroke();
-  }
-  if (s.jack) {
-    const p = P(s.jack.x, s.jack.y);
+    if (v?.ring?.includes(i)) {
+      g.strokeStyle = '#f2c33a';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(p.u, p.v, rr + 2, 0, Math.PI * 2);
+      g.stroke();
+    }
+  });
+  if (jack) {
+    const p = P(jack.x, jack.y);
     g.fillStyle = '#d6823a';
     g.beginPath();
-    g.arc(p.u, p.v, 3.5, 0, Math.PI * 2);
+    g.arc(p.u, p.v, win ? Math.max(3.5, BOULE.JACK_R * sc) : 3.5, 0, Math.PI * 2);
     g.fill();
     g.strokeStyle = '#2d1b12';
     g.lineWidth = 2;
@@ -154,7 +221,7 @@ function buildAim(s: BouleState) {
       card.set(fb);
       q(root, '.bo-head').classList.add('hidden');
       area.innerHTML = '';
-      area.append(el(`<div class="center"><h2>${shoot ? 'Schuss!' : 'Wurf!'}</h2><p>Schau auf den Fernseher!</p></div>`));
+      area.append(el(`<div class="center"><h2>${shoot ? 'Schuss!' : 'Wurf!'}</h2><p>${tvHint('Schau auf den Fernseher!')}</p></div>`));
     },
     { onStart: () => card.dim(), onFail: (reason, info) => card.set(failFeedback(reason, info)) },
   );
@@ -165,26 +232,127 @@ function buildAim(s: BouleState) {
   };
 }
 
+// ------------------------------------------------------------------ Handy-Modus: Karte beim Zuschauen
+
+/** Positionen zur Zeit `t` (ms nach dem Wurf) – wie am TV (BouleScene): erst der Bogen, dann die Keyframes */
+function trackView(tr: BouleTrack, t: number): MapView {
+  const n = tr.paths.length;
+  const at = (i: number, f: number): Point => {
+    const arr = tr.paths[i];
+    if (arr.length <= 2) return { x: arr[0], y: arr[1] };
+    const m = arr.length / 2;
+    const a = Math.min(m - 1, Math.floor(f));
+    const b = Math.min(m - 1, a + 1);
+    const k = f - a;
+    return { x: arr[a * 2] + (arr[b * 2] - arr[a * 2]) * k, y: arr[a * 2 + 1] + (arr[b * 2 + 1] - arr[a * 2 + 1]) * k };
+  };
+  if (t < tr.flightMs) {
+    const u = t / tr.flightMs;
+    return {
+      jack: at(0, 0),
+      balls: Array.from({ length: n - 1 }, (_, i) => (i === n - 2 ? null : at(i + 1, 0))),
+      flying: { x: tr.from.x + (tr.land.x - tr.from.x) * u, y: tr.from.y + (tr.land.y - tr.from.y) * u, h: 4 * tr.arc * u * (1 - u) },
+    };
+  }
+  const f = Math.min(tr.frames - 1, (t - tr.flightMs) / 1000 / tr.dt);
+  return { jack: at(0, f), balls: Array.from({ length: n - 1 }, (_, i) => at(i + 1, f)) };
+}
+
+/** Index der Kugel am nächsten am Schweinchen (die liegt) */
+function nearestBall(s: BouleState): number[] {
+  if (!s.jack || !s.leader) return [];
+  let best = -1;
+  let d = Infinity;
+  s.balls.forEach((b, i) => {
+    const di = Math.hypot(b.x - s.jack!.x, b.y - s.jack!.y);
+    if (di < d) (d = di), (best = i);
+  });
+  return best < 0 ? [] : [best];
+}
+
+/**
+ * Karte fürs Zuschauen ohne TV: spielt den Wurf aus der Aufzeichnung ab (eigene Bildrate), sonst der Stand mit
+ * Ring um die Kugel, die liegt, bzw. beim Messen um alle, die zählen. `onDone` = Wurf fertig abgespielt.
+ */
+function watchMap(canvas: HTMLCanvasElement, zoom: HTMLCanvasElement, onDone: () => void) {
+  let seq = -1;
+  let t0 = 0;
+  let raf = 0;
+  let rolling = false;
+  let key = '';
+  /** ganzer Platz + Lupe ums Schweinchen (± 30 px – da sieht man, wer näher liegt) */
+  const paint = (s: BouleState, v: MapView) => {
+    drawMap(canvas, s, v);
+    const j = v.jack ?? s.jack;
+    zoom.classList.toggle('off', !j);
+    if (j) drawMap(zoom, s, { ...v, win: { x: j.x, y: j.y, r: 30 } });
+  };
+  const still = (s: BouleState) => {
+    const er = s.sub === 'measure' ? s.endResult : null;
+    const k = JSON.stringify([s.balls, s.jack, s.sub, er]);
+    if (k === key) return;
+    key = k;
+    paint(s, { jack: s.jack, balls: s.balls, ring: er ? er.counting : nearestBall(s), radius: er?.radius });
+  };
+  const loop = () => {
+    raf = 0;
+    const s = boule();
+    if (!s || !canvas.isConnected) return;
+    const tr = s.sub === 'roll' && s.last?.seq === seq ? s.last.track : null;
+    const t = performance.now() - t0;
+    if (!tr || t >= tr.flightMs + tr.frames * tr.dt * 1000) {
+      rolling = false;
+      key = '';
+      still(s);
+      onDone();
+      return;
+    }
+    paint(s, trackView(tr, t));
+    raf = requestAnimationFrame(loop);
+  };
+  return {
+    rolling: () => rolling,
+    update(s: BouleState) {
+      if (s.sub === 'roll' && s.last?.track && s.last.seq !== seq) {
+        seq = s.last.seq;
+        t0 = performance.now();
+        rolling = true;
+      }
+      if (rolling) {
+        if (!raf) raf = requestAnimationFrame(loop);
+        return;
+      }
+      still(s);
+    },
+  };
+}
+
 // ------------------------------------------------------------------ Zuschauen
 
 function buildWatch() {
+  // Handy-Modus (kein TV): Karte links, Stand rechts daneben
+  const hm = handyMode();
   const root = el(`
-    <div class="center bw-watch">
+    <div class="center bw-watch${hm ? ' bo-hwatch' : ''}">
       <h2 class="headline"></h2>
       <p class="sub"></p>
     </div>
-    <div class="panel bo-board"></div>
+    ${hm ? '<div class="bo-hrow"><canvas class="bo-map bo-wmap" width="64" height="150"></canvas><div class="bo-hside"><div class="panel bo-board"></div><canvas class="bo-zoom" width="88" height="88"></canvas><p class="bo-zcap">🔍 am Schweinchen</p></div></div>' : '<div class="panel bo-board"></div>'}
   `);
   app.append(root);
   const board = q(root, '.bo-board');
   const card = feedbackCard();
-  board.before(card.root);
+  (hm ? q(root, '.bo-hrow') : board).before(card.root);
+  const map = hm ? watchMap(q<HTMLCanvasElement>(root, '.bo-wmap'), q<HTMLCanvasElement>(root, '.bo-zoom'), () => update()) : null;
   let boardKey = '';
-  return () => {
+  const update = () => {
     const s = boule();
     if (!s) return;
+    map?.update(s);
     const id = store.playerId!;
     const mine = mySide(s);
+    const lead = s.sides.find((x) => x.id === s.leader);
+    const leadTxt = lead ? `${lead.id === mine?.id ? (s.teams ? 'Dein Team liegt' : 'Du liegst') : `${lead.name} liegt`} am Schweinchen.` : '';
     let head = '';
     let sub = '';
     if (s.sub === 'over') {
@@ -196,7 +364,8 @@ function buildWatch() {
       sub = 'Das Schweinchen fliegt …';
     } else if (s.sub === 'roll' && s.last) {
       head = s.last.playerId === id ? 'Deine Kugel rollt …' : `${nameOf(s.last.playerId)} ${s.last.shoot ? 'schießt' : 'legt'} …`;
-      sub = 'Schau auf den Fernseher!';
+      // Ohne TV rollt die Kugel auf der Karte – danach steht da, wer jetzt liegt
+      sub = tvHint('Schau auf den Fernseher!', map?.rolling() ? '' : leadTxt);
     } else if (s.sub === 'measure' && s.endResult) {
       const r = s.endResult;
       const side = s.sides.find((x) => x.id === r.side);
@@ -204,8 +373,7 @@ function buildWatch() {
       sub = 'Es wird gemessen …';
     } else {
       head = s.turn ? `${nameOf(s.turn)} ist dran` : '';
-      const lead = s.sides.find((x) => x.id === s.leader);
-      sub = lead ? `${lead.id === mine?.id ? (s.teams ? 'Dein Team liegt' : 'Du liegst') : `${lead.name} liegt`} am Schweinchen.` : '';
+      sub = leadTxt;
       if (s.turn && mine?.members.includes(s.turn) && s.turn !== id) sub += '\nDein Team ist dran – gebt Tipps!';
     }
     q(root, '.headline').textContent = head;
@@ -226,4 +394,5 @@ function buildWatch() {
       })
       .join('');
   };
+  return update;
 }

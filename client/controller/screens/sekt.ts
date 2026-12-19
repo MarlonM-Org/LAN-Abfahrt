@@ -1,5 +1,6 @@
 import { SEKT, type SektPlayer, type SektState, fmtM, throwText } from '../../../shared/sekt';
-import { type Screen, app, el, q, send, store, toast } from '../core';
+import { type Screen, app, el, handyMode, q, send, store, toast, tvHint } from '../core';
+import { type StandRow, standingsHtml, standingsPanel } from '../handy';
 import { type MotionSample, enableMotion, motionSupport, onMotion, swingAcc, swingRot } from '../motion';
 import { haptic } from '../haptic';
 import { kick, pluck, unlockAudio } from '../audio';
@@ -41,7 +42,8 @@ function shakeLevel(m: MotionSample) {
 export function pickSekt(s: SektState): Screen {
   ensureStyle();
   const me = s.players[store.playerId!];
-  if (!me) return ['spectate', () => buildInfo('Du schaust zu', 'Sektkorken läuft – schau auf den Fernseher!')];
+  // Handy-Modus (kein TV): Zuschauer sehen die Bestweiten live
+  if (!me) return ['spectate', handyMode() ? buildSpectate : () => buildInfo('Du schaust zu', 'Sektkorken läuft – schau auf den Fernseher!')];
   if (s.sub === 'over') return ['sk-over', () => buildOver(s)];
   if (!mode) {
     if (!motionPossible()) mode = 'touch';
@@ -55,6 +57,27 @@ export function pickSekt(s: SektState): Screen {
 function buildInfo(title: string, sub: string) {
   app.append(el(`<div class="sk"><div class="center"><h2>${title}</h2><p>${sub}</p></div></div>`));
   return null;
+}
+
+/** Handy-Modus: Bestweite aller (beste zuerst), dazu der Wurf dieses Durchgangs (`round`, 0 = keiner) */
+function bestRows(s: SektState, round = 0): StandRow[] {
+  return Object.entries(s.players)
+    .sort(([, a], [, b]) => b.best - a.best)
+    .map(([id, p]) => ({ id, text: `${round ? `🍾 ${throwText(p.throws[round - 1] ?? 0)} · ` : ''}🏆 ${p.best > 0 ? fmtM(p.best) : '–'}` }));
+}
+
+function buildSpectate() {
+  const root = el(`<div class="sk"><div class="center"><h2>Du schaust zu</h2><p class="sk-hsub"></p></div></div>`);
+  app.append(root);
+  const panel = standingsPanel('🏆 Bestweite');
+  q(root, '.center').append(panel.root);
+  const sub = q(root, '.sk-hsub');
+  return () => {
+    const s = cur();
+    if (!s) return;
+    sub.textContent = s.round ? `Durchgang ${s.round}/${s.rounds}` : 'Gleich geht’s los …';
+    panel.update(bestRows(s));
+  };
 }
 
 // ------------------------------------------------------------------ Sensor oder Reiben?
@@ -409,7 +432,8 @@ function buildShow(round: number) {
         <div class="sk-big ${m < 0 ? 'bad' : ''}">${m < 0 ? 'PENG!' : m > 0 ? fmtM(m) : '–'}</div>
         <p>${m < 0 ? 'Flasche geplatzt – 0 m.' : m > 0 ? 'So weit flog dein Korken.' : 'Kein Wurf in diesem Durchgang.'}</p>
         <p class="sk-standing">Bestweite: <b>${p.best > 0 ? fmtM(p.best) : '–'}</b> · Platz ${rankOf(s, store.playerId!)} von ${n}</p>
-        <p class="sk-hint">${last ? 'Gleich kommt die Siegerehrung – schau auf den Fernseher!' : 'Schau auf den Fernseher – gleich geht’s weiter. Daumen bereit!'}</p>
+        ${handyMode() ? standingsHtml(bestRows(s, round)) : ''}
+        <p class="sk-hint">${last ? tvHint('Gleich kommt die Siegerehrung – schau auf den Fernseher!', 'Gleich kommt die Siegerehrung!') : tvHint('Schau auf den Fernseher – gleich geht’s weiter. Daumen bereit!', 'Gleich geht’s weiter. Daumen bereit!')}</p>
       </div>
     </div>
   `);

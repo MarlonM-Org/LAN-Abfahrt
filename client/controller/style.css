@@ -2878,3 +2878,43 @@ button.wb-swap { padding: 3px 5px; font-size: 9px; }
 .hs-val { white-space: nowrap; }
 .hs-who { display: inline-flex; align-items: center; gap: 4px; }
 .hs-who.me { font-weight: bold; }
+
+/* Handy-Modus: Boule, Bowling, Flunkyball, Wasserpistole & Co. (ohne TV steht das Spielfeld am Handy) */
+/* Boule: Karte (Kugeln, Schweinchen, Wurf läuft ab) links neben dem Stand */
+.bw-watch.bo-hwatch, .bw-watch.bw-hwatch { min-height: 0; flex: 0 0 auto; }
+.bo-hrow { display: flex; gap: 10px; align-items: flex-start; }
+.bo-map.bo-wmap { width: 128px; height: 300px; border: 3px solid var(--wood-darker); background: #80725d; }
+.bo-hside { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.bo-hside .bo-board { align-self: stretch; }
+.bo-zoom { width: 176px; max-width: 100%; aspect-ratio: 1; image-rendering: pixelated; border: 3px solid var(--wood-darker); }
+.bo-zoom.off { visibility: hidden; }
+.bo-zcap { margin: 0; font-size: 8px; }
+/* Bowling: Pin-Anzeige wie über der Bahn am TV */
+.bw-hrack { display: flex; justify-content: center; }
+.bw-rack { width: 112px; height: 80px; image-rendering: pixelated; border: 2px solid var(--outline); }
+/* Flunkyball: Wiese mit Werfer, Flasche, Wind und Wurf */
+.fk-dial.fk-field { height: 104px; }
+.center.fk-watch.fk-hwatch { min-height: 0; gap: 8px; }
+.fk-wfield { width: 100%; height: 120px; border: 3px solid var(--wood-darker); image-rendering: pixelated; }
+.fk-info.fk-hscore { color: var(--ink); }
+/* Wasserpistole: Duelle der Runde + Tabelle */
+.center.wp-hinfo { flex: 0 0 auto; gap: 8px; }
+.wp-hduels { gap: 4px; padding: 8px 10px; }
+.wp-hduels ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.wp-hduels li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; align-items: center; font-size: 9px; }
+.wp-hduels li > b { font-weight: normal; color: var(--red); }
+.wp-hside { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wp-hside:last-child { text-align: right; }
+.wp-hside.won { color: #2f7d32; }
+.hs-dot.wp-gnome { background: #c0392b; }
+/* Angeln: Rangliste beim Warten + größter Fang */
+.center.an-hhead { flex: 0 0 auto; }
+.an-hrank { display: flex; flex-direction: column; gap: 4px; }
+.an-hrec { margin: 0; font-size: 8px; color: var(--ink-soft); }
+/* Drachenboot: Rennen als zwei Bahnen */
+.dr-hrace { display: flex; flex-direction: column; gap: 8px; }
+.dr-hlane { display: grid; grid-template-columns: 70px 1fr 48px; gap: 6px; align-items: center; font-size: 9px; color: var(--ink); }
+.dr-hlane b { font-weight: normal; text-align: right; }
+.dr-hrace .dr-bar i { transition: width 0.25s; }
+.dr-hgap { color: var(--ink); }
+.center.fk-watch.fk-hwatch .sub { min-height: 1.7em; }
