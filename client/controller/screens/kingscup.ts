@@ -1,7 +1,8 @@
 import type { KingsState } from '../../../shared/kingscup';
 import { KINGS, KINGS_CATEGORIES, KINGS_PRESET_RULES, KINGS_RACE, KINGS_RHYMES, KINGS_RULES, SUIT_CHARS } from '../../../shared/kingscup';
 import { cardLabel } from '../../../shared/games';
-import { type Screen, app, el, escapeHtml, message, nameOf, playerButtons, q, send, socket, store, tapButton, toast } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, playerButtons, q, send, socket, store, tapButton, toast, tvHint } from '../core';
+import { standingsPanel } from '../handy';
 
 const kc = () => (store.state?.mini?.kind === 'kingscup' ? store.state.mini.state : null);
 
@@ -24,8 +25,12 @@ function matesOf(s: KingsState, id: string) {
     .map(([a, b]) => (a === id ? b : a));
 }
 
-/** VIP (nicht selbst dran): kein Zeitlimit beim Ziehen/Wählen/Tippen – stattdessen „Überspringen“ */
 export function pickKingsCup(s: KingsState, vip: boolean): Screen {
+  return withTable(s, pickVip(s, vip));
+}
+
+/** VIP (nicht selbst dran): kein Zeitlimit beim Ziehen/Wählen/Tippen – stattdessen „Überspringen“ */
+function pickVip(s: KingsState, vip: boolean): Screen {
   const screen = pickInner(s, vip);
   const id = store.playerId!;
   const waiting = s.sub === 'draw' || s.sub === 'pick' || s.sub === 'word' || s.sub === 'rule' || s.sub === 'chain';
@@ -49,7 +54,7 @@ export function pickKingsCup(s: KingsState, vip: boolean): Screen {
 
 function pickInner(s: KingsState, vip: boolean): Screen {
   const id = store.playerId!;
-  if (!s.order.includes(id)) return ['kc-spectate', message('Du schaust zu', 'Schau auf den Fernseher!')];
+  if (!s.order.includes(id)) return ['kc-spectate', message('Du schaust zu', tvHint('Schau auf den Fernseher!'))];
   const me = id === s.drawer;
   const seq = s.drawSeq;
   switch (s.sub) {
@@ -84,6 +89,71 @@ function pickInner(s: KingsState, vip: boolean): Screen {
     default:
       return ['kc-over', message('Der Becher ist leer!', 'Gleich gibt’s die Auswertung ...')];
   }
+}
+
+// ------------------------------------------------------------------ Handy-Modus: Tisch (sonst nur am TV)
+
+/** Name kurz (Strichliste ist schmal) */
+const short = (id: string, n = 8) => {
+  const name = nameOf(id).replace(/^Bot\s+/, '');
+  return name.length > n ? `${name.slice(0, n - 1)}…` : name;
+};
+
+/**
+ * Handy-Modus (kein TV): Regeln vom Buben, Fragenmeister, Strichliste und Kumpel – was sonst die Seitenleiste und die
+ * Sitzplätze am TV zeigen. Nicht auf Screens, auf denen man gerade selbst etwas tut (Wählen, Tippen, Rennen, Reim-Runde).
+ */
+function withTable(s: KingsState, [key, build, orient]: Screen): Screen {
+  if (!handyMode()) return [key, build, orient];
+  const id = store.playerId!;
+  const busy =
+    (id === s.drawer && (s.sub === 'pick' || s.sub === 'word' || s.sub === 'rule')) ||
+    (s.sub === 'race' && !!s.race?.players.includes(id)) ||
+    s.sub === 'chain' ||
+    s.sub === 'waterfall';
+  if (busy) return [key, build, orient];
+  return [
+    `${key}-h`,
+    () => {
+      const upd = build();
+      const t = kingsTable();
+      app.append(t.root);
+      return () => {
+        upd?.();
+        t.update();
+      };
+    },
+    orient,
+  ];
+}
+
+function kingsTable() {
+  const root = el(`<div class="kc-h"><div class="panel kc-h-rules"></div></div>`).firstElementChild as HTMLElement;
+  const rulesEl = q(root, '.kc-h-rules');
+  const stand = standingsPanel('🍺 Strichliste');
+  root.append(stand.root);
+  let rulesKey = '';
+  const update = () => {
+    const s = kc();
+    if (!s) return;
+    const k = JSON.stringify([s.rules, s.qm, s.rules.map((r) => nameOf(r.by)), nameOf(s.qm)]);
+    if (k !== rulesKey) {
+      rulesKey = k;
+      const rules = s.rules.length
+        ? `<ol class="kc-h-list">${s.rules.map((r) => `<li>${escapeHtml(r.text)} <small>${escapeHtml(short(r.by))}</small></li>`).join('')}</ol>`
+        : '<p class="kc-h-none">– noch keine (🃏 Bube)</p>';
+      rulesEl.innerHTML = `<p class="hs-title">📜 Regeln</p>${rules}${s.qm ? `<p class="kc-h-qm">👑 Fragenmeister: <b>${escapeHtml(nameOf(s.qm))}</b></p>` : ''}`;
+    }
+    stand.update(
+      s.order.map((pid) => {
+        const mates = matesOf(s, pid);
+        const mate = mates.length ? `💕 ${mates.map((m) => short(m, 6)).join(', ')} · ` : '';
+        return { id: pid, text: `${s.qm === pid ? '👑 ' : ''}${mate}🍺 ${s.drinks[pid] ?? 0}`, active: pid === s.drawer && s.sub !== 'over' };
+      }),
+    );
+  };
+  update();
+  return { root, update };
 }
 
 // ------------------------------------------------------------------ Ziehen

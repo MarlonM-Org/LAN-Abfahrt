@@ -1,6 +1,6 @@
 import type { WolfPrivate, WolfState } from '../../../shared/werwolf';
 import { WOLF_CAUSE_TEXT, WOLF_ROLES, type WolfRole } from '../../../shared/werwolf';
-import { type Screen, app, avatarCanvas, el, escapeHtml, me, message, nameOf, q, send, socket, store, timerText, toast } from '../core';
+import { type Screen, app, avatarCanvas, el, escapeHtml, handyMode, me, message, nameOf, q, send, socket, store, timerText, toast, tvHint } from '../core';
 
 const wolfState = () => (store.state?.mini?.kind === 'werwolf' ? store.state.mini.state : null);
 const priv = (): WolfPrivate | null => (store.priv?.kind === 'werwolf' ? store.priv.state : null);
@@ -11,6 +11,12 @@ const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padSt
 const sheep = { night: -1, n: 0 };
 
 export function pickWerwolf(w: WolfState): Screen {
+  // Handy-Modus (kein TV) baut andere Screens – Wechsel (TV kommt/geht) baut neu
+  const [key, build, orient] = pickInner(w);
+  return handyMode() ? [`${key}-h`, build, orient] : [key, build, orient];
+}
+
+function pickInner(w: WolfState): Screen {
   const id = store.playerId!;
   if (!(id in w.alive)) return ['ww-spectate', message('Du schaust zu', 'Pssst – die Werwölfe sind unterwegs ...')];
   const p = priv();
@@ -294,7 +300,10 @@ function buildNews(title: string) {
         : `<h2>${escapeHtml(nameOf(w.hunter))} hat danebengeschossen!</h2>`;
   }
   if (w.sub === 'dawn' && w.suspect) body += `<p>Nachts am meisten verdächtigt: <b>${escapeHtml(nameOf(w.suspect))}</b></p>`;
-  app.append(el(`<div class="center"><h1>${escapeHtml(title)}</h1>${body}<p>Schaut auf den Fernseher!</p></div>`), card.root);
+  // Handy-Modus (kein TV): statt „Schaut auf den Fernseher“ gleich, wer noch im Dorf ist
+  const tv = tvHint('Schaut auf den Fernseher!');
+  app.append(el(`<div class="center"><h1>${escapeHtml(title)}</h1>${body}${tv ? `<p>${tv}</p>` : ''}</div>`), card.root);
+  if (handyMode()) app.append(el(aliveDeadHtml(w)));
   return () => card.update();
 }
 
@@ -383,7 +392,21 @@ function buildVerdict() {
     head = `<h1>${w.tie ? 'Gleichstand!' : 'Niemand muss raus.'}</h1><p>${w.tie ? 'Bei Gleichstand fliegt niemand raus.' : ''}</p>`;
   }
   app.append(el(`<div class="center">${head}<p>Gleich wird es wieder Nacht ...</p></div>`), card.root);
+  // Handy-Modus: wer wen gewählt hat (am TV nach der Abstimmung – öffentlich wie Handheben)
+  if (handyMode()) app.append(el(votesHtml(w)));
   return () => card.update();
+}
+
+/** Stimmen nach Ziel, meiste zuerst: „Ben: 3 – Anna, Cem, Dana“ */
+function votesHtml(w: WolfState) {
+  const name = (id: string) => (id === 'none' ? 'Niemand' : nameOf(id));
+  const tally = new Map<string, string[]>();
+  for (const [voter, t] of Object.entries(w.votes ?? {})) tally.set(t, [...(tally.get(t) ?? []), voter]);
+  const rows = [...tally.entries()].sort((a, b) => b[1].length - a[1].length);
+  if (!rows.length) return '<div class="panel ww-votes"><p>🗳 Keine Stimmen abgegeben.</p></div>';
+  return `<div class="panel ww-votes"><p class="hs-title">🗳 Stimmen</p>${rows
+    .map(([t, voters]) => `<div class="ww-vrow${t === w.lynched ? ' hit' : ''}"><b>${escapeHtml(name(t))} · ${voters.length}</b><small>${voters.map((v) => escapeHtml(nameOf(v))).join(', ')}</small></div>`)
+    .join('')}</div>`;
 }
 
 // ---------------------------------------------------------------- Jäger

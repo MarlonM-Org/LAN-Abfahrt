@@ -1,5 +1,6 @@
 import type { FliegerControl, FliegerPrivate, FliegerState } from '../../../shared/types';
-import { type Builder, type Screen, app, el, escapeHtml, message, q, send, store, tapButton } from '../core';
+import { type Builder, type Screen, app, el, escapeHtml, handyMode, message, q, send, store, tapButton, tvHint } from '../core';
+import { standingsPanel } from '../handy';
 
 const flieger = () => (store.state?.mini?.kind === 'flieger' ? store.state.mini.state : null);
 const priv = (): FliegerPrivate | null => (store.priv?.kind === 'flieger' ? store.priv.state : null);
@@ -17,15 +18,40 @@ export function pickFlieger(s: FliegerState): Screen {
   switch (s.sub) {
     case 'cleared':
       return [`fl-cleared-${s.stage}`, cockpitMessage('ETAPPE GESCHAFFT!', `Angedockt: ${next}. Gleich gibt’s ein neues Cockpit!`)];
+    // Handy-Modus (kein TV): Flugbericht am Handy – Etappen, Anweisungen, Crew (sonst Flugbahn + Crew-Leiste am TV)
     case 'crash':
-      return ['fl-crash', cockpitMessage('ABSTURZ!', 'Der Treibstoff ist alle ... Schau auf den Fernseher!')];
+      if (handyMode()) return ['fl-crash-h', () => buildReport('ABSTURZ!', 'Der Treibstoff ist alle ...')];
+      return ['fl-crash', cockpitMessage('ABSTURZ!', `Der Treibstoff ist alle ... ${tvHint('Schau auf den Fernseher!')}`)];
     case 'arrived':
-      return ['fl-arrived', cockpitMessage('GELANDET!', `Ziel erreicht: ${s.route[s.route.length - 1]}! Schau auf den Fernseher!`)];
+      if (handyMode()) return ['fl-arrived-h', () => buildReport('GELANDET!', `Ziel erreicht: ${s.route[s.route.length - 1]}!`)];
+      return ['fl-arrived', cockpitMessage('GELANDET!', `Ziel erreicht: ${s.route[s.route.length - 1]}! ${tvHint('Schau auf den Fernseher!')}`)];
     default:
       if (!p || !p.panel.length) return ['fl-wait', cockpitMessage('An Bord gehen ...')];
       // Panel-ID im Key: neues Cockpit → neu bauen (auch wenn "private" nach "state" ankommt)
       return [`fl-panel-${p.panel[0].id}`, () => buildCockpit(p.panel)];
   }
+}
+
+/** Handy-Modus: Flugbericht nach Absturz/Landung – Route mit erreichten Stationen, ✓/✗, wer wie viel erledigt hat */
+function buildReport(title: string, sub: string) {
+  const s = flieger()!;
+  const legs = s.route.length - 1;
+  const reached = s.sub === 'arrived' ? legs : s.stage;
+  const route = s.route.map((r, i) => `<span class="${i <= reached ? 'on' : ''}">${escapeHtml(r)}</span>`).join(' <i>›</i> ');
+  const root = el(`
+    <div class="center fl-msg fl-report">
+      <h2>${escapeHtml(title)}</h2>
+      <p>${escapeHtml(sub)}</p>
+      <p class="fl-route">${route}</p>
+      <p class="fl-sum">🛰 ${reached}/${legs} · ✅ ${s.okCount} · ❌ ${s.missCount}</p>
+    </div>
+  `);
+  app.append(root);
+  const stand = standingsPanel('👩‍🚀 Crew');
+  q(root, '.fl-report').append(stand.root);
+  const ids = Object.keys(s.done).sort((a, b) => (s.done[b] ?? 0) - (s.done[a] ?? 0));
+  stand.update(ids.map((id) => ({ id, text: `✅ ${s.done[id] ?? 0}` })));
+  return null;
 }
 
 function buildCockpit(panel: FliegerControl[]) {
