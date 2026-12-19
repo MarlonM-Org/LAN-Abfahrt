@@ -1,21 +1,27 @@
-import type { FlunkyState, Team } from '../../../shared/types';
+import type { FlunkyState, Point, Team, ThrowResult as FlunkyThrowShot } from '../../../shared/types';
 import {
+  FLIGHT_MS,
   FLUNKY,
   RUN_TAPS,
   TEAM_INFO,
   WIND_WORD,
+  aimDir,
   clamp,
   computeLanding,
   dist,
   flunkyDev,
+  flunkyDistance,
   flunkyLevelFor,
   flunkyPowerWindow,
   fmtM,
+  fwd,
+  missHint,
   otherTeam,
   teamBeer,
   windLevel,
 } from '../../../shared/flunky';
-import { type Screen, app, el, message, nameOf, q, send, store, tapButton, teamBadge } from '../core';
+import { type Screen, app, el, handyMode, message, nameOf, q, send, store, tapButton, teamBadge, tvHint } from '../core';
+import { bottle as bottlePix } from '../../art/objects';
 import type { ThrowResult } from '../bowlingThrow';
 import { mountThrowInput } from '../throwInput';
 import { motionSupport, onMotion, swingAcc } from '../motion';
@@ -64,11 +70,12 @@ export function pickFlunky(f: FlunkyState): Screen {
 
 const flunky = () => (store.state?.mini?.kind === 'flunky' ? store.state.mini.state : null);
 
-/** Wind in Worten, Richtung wie am TV (▲ = nach oben, ▼ = nach unten) */
+/** Wind in Worten, Richtung wie am TV (▲ = nach oben, ▼ = nach unten) – ohne TV wie auf der Wiese am Handy */
 function windText(w: number) {
   const n = windLevel(w);
   if (n === 0) return 'Wind: windstill';
-  return `Wind: ${WIND_WORD[n]} – treibt den Ball am TV nach ${w < 0 ? 'OBEN' : 'UNTEN'}`;
+  const up = w < 0;
+  return tvHint(`Wind: ${WIND_WORD[n]} – treibt den Ball am TV nach ${up ? 'OBEN' : 'UNTEN'}`, `Wind: ${WIND_WORD[n]} – treibt den Ball ${up ? '▲ nach OBEN' : '▼ nach UNTEN'}`);
 }
 
 const deg = (rad: number) => (rad * 180) / Math.PI;
@@ -89,13 +96,14 @@ function buildAim(team: Team) {
       ${teamBadge(team)}
       <div class="fk-head"><b>Du wirfst!</b><span>${roundLabel(f0)}</span></div>
       <p class="fk-info">Abstand zur Flasche: <b>${fmtM(range)}</b></p>
+      ${handyMode() ? `<p class="fk-info fk-hscore">🎯 ${TEAM_INFO.A.dot} ${f0.hits.A} : ${f0.hits.B} ${TEAM_INFO.B.dot}</p>` : ''}
       <p class="fk-wind"></p>
       <div class="fk-aimrow">
         <button class="fk-turn fk-up" aria-label="Pfeil nach oben">▲</button>
-        <div class="fk-dialbox"><canvas class="fk-dial"></canvas><span class="fk-aimtxt"></span></div>
+        <div class="fk-dialbox"><canvas class="fk-dial${handyMode() ? ' fk-field' : ''}"></canvas><span class="fk-aimtxt"></span></div>
         <button class="fk-turn fk-down" aria-label="Pfeil nach unten">▼</button>
       </div>
-      <p class="fk-aimhint">1. Pfeil-Knöpfe: Pfeil am TV auf die Flasche drehen (Wind vorhalten!)<br/>2. Werfen – Schwung = Weite</p>
+      <p class="fk-aimhint">${tvHint('1. Pfeil-Knöpfe: Pfeil am TV auf die Flasche drehen (Wind vorhalten!)', '1. ▲ ▼: Pfeil auf die 🍾 drehen (Wind vorhalten!)')}<br/>2. Werfen – Schwung = Weite</p>
       <div class="bw-area fk-area"></div>
     </div>
   `);
@@ -135,7 +143,9 @@ function buildAim(team: Team) {
   const drawDial = () => {
     const d = deg(aim);
     aimTxt.textContent = Math.abs(d) < 0.25 ? 'geradeaus' : `${fmtDeg(d)} nach ${d < 0 ? 'oben' : 'unten'}`;
-    drawAimDial(canvas, team, aim);
+    // Ohne TV: Wiese mit Flasche und Wind statt nur des Pfeils
+    if (handyMode()) drawField(canvas, { team, from: spot, bottle: f0.bottle, aim, wind: flunky()?.wind ?? f0.wind });
+    else drawAimDial(canvas, team, aim);
   };
   requestAnimationFrame(drawDial);
   drawDial();
@@ -236,7 +246,7 @@ function buildAim(team: Team) {
       }
       root.classList.add('fk-thrown');
       area.innerHTML = '';
-      area.append(el(`<div class="center"><h2>Wurf!</h2><p>Kraft ${pct(d.power)} – schau auf den Fernseher!</p></div>`));
+      area.append(el(`<div class="center"><h2>Wurf!</h2><p>Kraft ${pct(d.power)}${tvHint(' – schau auf den Fernseher!')}</p></div>`));
     },
     { onStart: () => card.dim(), onFail: (reason, info) => card.set(failFeedback(reason, info)) },
   );
@@ -311,6 +321,152 @@ function drawAimDial(c: HTMLCanvasElement, team: Team, aim: number) {
   g.beginPath();
   g.arc(x0, y0, 4, 0, Math.PI * 2);
   g.fill();
+}
+
+/** Handy-Modus: was die Wiese zeigt – Werfer, Flasche, Pfeil (null = keiner), Wind, Ball im Flug (k 0 … 1) */
+interface FieldView {
+  team: Team;
+  from: Point;
+  bottle: Point;
+  aim: number | null;
+  wind: number;
+  ball?: { t: FlunkyThrowShot; k: number } | null;
+}
+
+let bottleCanvas: HTMLCanvasElement | null = null;
+
+/**
+ * Handy-Modus (kein TV): die Wiese zwischen Werfer und Flasche im Maßstab, so gedreht wie am TV (Team Gelb wirft
+ * nach rechts, Team Blau nach links, ▲ = oben). Flasche aus der TV-Grafik, Wind als Pfeilspitzen am Rand, der Ball
+ * fliegt wie am TV (FlunkyScene `animateThrow`): geradeaus, der Wind verweht im Bogen, Treffer = in die Flasche.
+ */
+function drawField(c: HTMLCanvasElement, v: FieldView) {
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  const w = Math.max(120, c.clientWidth);
+  const h = Math.max(48, c.clientHeight);
+  c.width = Math.round(w * dpr);
+  c.height = Math.round(h * dpr);
+  const g = c.getContext('2d')!;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = '#5a9e35';
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = '#4f9231';
+  for (let x = 0; x < w; x += 24) g.fillRect(x, 0, 12, h);
+  const dir = fwd(v.team);
+  // Maßstab fest (270 Welt-px = größte Weite), damit beim Wurf nichts springt; Werfer und Flasche mittig
+  const s = (w - 32) / 270;
+  const x0 = v.team === 'A' ? 14 : w - 14;
+  const y0 = Math.round(h / 2 - ((v.bottle.y - v.from.y) / 2) * s);
+  const P = (p: Point) => ({ x: x0 + (p.x - v.from.x) * s, y: y0 + (p.y - v.from.y) * s });
+
+  // Wind: 1–3 Pfeilspitzen am anderen Ende (▼ = treibt nach unten)
+  const n = windLevel(v.wind);
+  if (n) {
+    const wx = v.team === 'A' ? w - 11 : 11;
+    const up = v.wind < 0 ? -1 : 1;
+    g.strokeStyle = 'rgba(255, 244, 214, 0.9)';
+    g.lineWidth = 3;
+    for (let i = 0; i < n; i++) {
+      const cy = h / 2 + (i - (n - 1) / 2) * 11 * up;
+      g.beginPath();
+      g.moveTo(wx - 6, cy - 4 * up);
+      g.lineTo(wx, cy + 2 * up);
+      g.lineTo(wx + 6, cy - 4 * up);
+      g.stroke();
+    }
+  }
+
+  const b = P(v.bottle);
+  const t = v.ball?.t;
+  const k = v.ball?.k ?? 0;
+  const down = !!t?.hit && k >= 1;
+  // Zielstrahl (gepunktet bis zum Rand) und Pfeil
+  if (v.aim !== null) {
+    const d = aimDir(v.team, v.aim);
+    g.fillStyle = 'rgba(255, 244, 214, 0.6)';
+    for (let r = 14; r < w * 1.5; r += 8) {
+      const px = x0 + d.x * r;
+      const py = y0 + d.y * r;
+      if (px < 0 || px > w || py < 0 || py > h) break;
+      g.fillRect(Math.round(px) - 1, Math.round(py), 3, 2);
+    }
+    const len = Math.max(28, Math.min(dist(v.from, v.bottle) * s * 0.55, w * 0.5));
+    const ex = x0 + d.x * len;
+    const ey = y0 + d.y * len;
+    for (const [col, lw] of [['#2d1b12', 5], [TEAM_INFO[v.team].color, 3]] as const) {
+      g.strokeStyle = col;
+      g.lineWidth = lw;
+      g.beginPath();
+      g.moveTo(x0, y0);
+      g.lineTo(ex, ey);
+      g.stroke();
+    }
+    const a = Math.atan2(ey - y0, ex - x0);
+    for (const [col, r] of [['#2d1b12', 11], [TEAM_INFO[v.team].color, 7.5]] as const) {
+      g.fillStyle = col;
+      g.beginPath();
+      g.moveTo(ex + Math.cos(a) * (r === 11 ? 4 : 1.5), ey + Math.sin(a) * (r === 11 ? 4 : 1.5));
+      g.lineTo(ex + Math.cos(a + 2.4) * r, ey + Math.sin(a + 2.4) * r);
+      g.lineTo(ex + Math.cos(a - 2.4) * r, ey + Math.sin(a - 2.4) * r);
+      g.closePath();
+      g.fill();
+    }
+  }
+
+  // Flasche (TV-Grafik, 1 Pixel = 1 px), nach einem Treffer umgekippt
+  bottleCanvas ??= bottlePix().canvas;
+  const bw = bottleCanvas.width;
+  const bh = bottleCanvas.height;
+  g.save();
+  g.translate(Math.round(b.x), Math.round(b.y));
+  if (down) g.rotate((dir * Math.PI) / 2);
+  g.drawImage(bottleCanvas, -Math.floor(bw / 2), -bh + 2);
+  g.restore();
+
+  // Werfer
+  for (const [col, r] of [['#2d1b12', 6], [TEAM_INFO[v.team].color, 4]] as const) {
+    g.fillStyle = col;
+    g.beginPath();
+    g.arc(x0, y0, r, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  // Ball: Bodenpunkt + Höhe wie am TV
+  if (t) {
+    const d = aimDir(t.team, t.aim);
+    const reach = flunkyDistance(t.power);
+    const drift = { x: t.to.x - (t.from.x + d.x * reach), y: t.to.y - (t.from.y + d.y * reach) };
+    const end = t.hit ? { x: t.bottle.x - fwd(t.team) * 2, y: t.bottle.y } : t.to;
+    const fix = { x: end.x - t.to.x, y: end.y - t.to.y };
+    const gp = P({ x: t.from.x + d.x * reach * k + drift.x * k * k + fix.x * k, y: t.from.y + d.y * reach * k + drift.y * k * k + fix.y * k });
+    // Höhe gestaucht (die Wiese ist von oben gesehen flach), damit der Ball im Bild bleibt
+    const hgt = (22 + ((t.hit ? 10 : 3) - 22) * k + Math.sin(Math.PI * k) * (46 + reach * 0.2)) * s * 0.4;
+    if (!t.hit && k >= 1) {
+      // Aufprall daneben: rotes Kreuz
+      g.strokeStyle = '#d8473c';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(gp.x - 4, gp.y - 4);
+      g.lineTo(gp.x + 4, gp.y + 4);
+      g.moveTo(gp.x + 4, gp.y - 4);
+      g.lineTo(gp.x - 4, gp.y + 4);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(0, 0, 0, 0.25)';
+    g.beginPath();
+    g.ellipse(gp.x, gp.y, 4, 2, 0, 0, Math.PI * 2);
+    g.fill();
+    const by = k >= 1 ? gp.y - 3 : Math.max(5, gp.y - hgt);
+    g.fillStyle = '#2d1b12';
+    g.beginPath();
+    g.arc(gp.x, by, 4, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.arc(gp.x, by, 2.6, 0, Math.PI * 2);
+    g.fill();
+  }
 }
 
 /**
@@ -437,12 +593,68 @@ function buildRun(team: Team) {
 
 // ------------------------------------------------------------------ Zuschauen (eigenes Team / anderes Team)
 
+/**
+ * Wiese fürs Zuschauen ohne TV: zeigt den Pfeil des Werfers live und spielt den Wurf ab (eigene Bildrate).
+ * `onDone` = Ball ist gelandet.
+ */
+function watchField(c: HTMLCanvasElement, onDone: () => void) {
+  let seq = -1;
+  let t0 = 0;
+  let raf = 0;
+  let flying = false;
+  let key = '';
+  const view = (f: FlunkyState, k: number): FieldView | null => {
+    if (f.sub === 'aim') return { team: f.turnTeam, from: f.spot, bottle: f.bottle, aim: f.aim, wind: f.wind };
+    const t = f.lastThrow;
+    if (!t) return null;
+    // Flasche steht wieder: ohne Ball, an der neuen Stelle
+    if (f.sub === 'reset') return { team: t.team, from: t.from, bottle: f.bottle, aim: null, wind: f.wind };
+    return { team: t.team, from: t.from, bottle: t.bottle, aim: null, wind: t.wind, ball: { t, k } };
+  };
+  const draw = (v: FieldView | null) => {
+    const k = JSON.stringify([v, c.clientWidth]);
+    if (k === key) return;
+    key = k;
+    if (v) drawField(c, v);
+  };
+  const loop = () => {
+    raf = 0;
+    const f = flunky();
+    if (!f || !c.isConnected) return;
+    const k = Math.min(1, (performance.now() - t0) / (FLIGHT_MS - 200));
+    draw(view(f, f.lastThrow?.seq === seq ? k : 1));
+    if (k < 1 && f.lastThrow?.seq === seq) raf = requestAnimationFrame(loop);
+    else {
+      flying = false;
+      onDone();
+    }
+  };
+  return {
+    flying: () => flying,
+    update(f: FlunkyState) {
+      if (f.sub === 'flight' && f.lastThrow && f.lastThrow.seq !== seq) {
+        seq = f.lastThrow.seq;
+        t0 = performance.now();
+        flying = true;
+      }
+      if (flying) {
+        if (!raf) raf = requestAnimationFrame(loop);
+        return;
+      }
+      draw(view(f, 1));
+    },
+  };
+}
+
 function buildWatch(team: Team) {
+  // Handy-Modus (kein TV): Wiese mit Pfeil, Flasche und Wurf unter der Überschrift
+  const hm = handyMode();
   const root = el(`
     ${teamBadge(team)}
-    <div class="center fk-watch">
+    <div class="center fk-watch${hm ? ' fk-hwatch' : ''}">
       <h2 class="headline"></h2>
       <p class="sub"></p>
+      ${hm ? '<canvas class="fk-wfield"></canvas>' : ''}
     </div>
     <div class="fk-teams">
       <div class="fk-trow"><span>${TEAM_INFO.A.name}</span><div class="meter"><div class="fk-tA"></div></div><b class="fk-hA"></b></div>
@@ -457,9 +669,11 @@ function buildWatch(team: Team) {
   q(root, '.fk-teams').before(card.root);
   q(root, '.fk-tA').style.background = TEAM_INFO.A.color;
   q(root, '.fk-tB').style.background = TEAM_INFO.B.color;
-  return () => {
+  const field = hm ? watchField(q<HTMLCanvasElement>(root, '.fk-wfield'), () => update()) : null;
+  const update = () => {
     const f = flunky();
     if (!f) return;
+    field?.update(f);
     const id = store.playerId!;
     let head = '';
     let sub = '';
@@ -469,7 +683,8 @@ function buildWatch(team: Team) {
     } else if (f.sub === 'flight') {
       const t = f.lastThrow;
       head = t?.throwerId === id ? 'Dein Ball fliegt ...' : `${nameOf(f.throwerId)} wirft ...`;
-      sub = 'Schau auf den Fernseher!';
+      // Ohne TV fliegt der Ball oben auf der Wiese – danach Treffer oder wo er vorbeiging
+      sub = tvHint('Schau auf den Fernseher!', !t || field?.flying() ? '' : t.hit ? '🎯 TREFFER!' : `❌ ${missHint(t.along, t.lat)}`);
     } else if (f.sub === 'reset') {
       head = 'Flasche steht wieder!';
       sub = 'Wechsel ...';
@@ -488,4 +703,5 @@ function buildWatch(team: Team) {
     const fb = lastFeedback('flunky');
     if (fb !== card.current) card.set(fb);
   };
+  return update;
 }

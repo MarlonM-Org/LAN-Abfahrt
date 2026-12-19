@@ -1,7 +1,8 @@
 import type { Look } from '../../../shared/types';
 import { WP, type WpDuel, type WpSide, type WpistoleState, wpSec, wpTargetAt } from '../../../shared/wpistole';
 import { AV_H, AV_W, drawAvatar, lookKey } from '../../../shared/avatar';
-import { type Screen, app, el, message, q, send, store, toast } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, q, send, store, toast, tvHint } from '../core';
+import { type StandRow, standingsPanel, whoHtml } from '../handy';
 import { enableMotion, motionSupport, onMotion } from '../motion';
 import { type AimCalib, orientToAim, smoothAim } from '../aim';
 import { hat, kick, unlockAudio } from '../audio';
@@ -66,17 +67,108 @@ async function switchToMotion() {
 export function pickWpistole(s: WpistoleState): Screen {
   const id = store.playerId!;
   if (!s.players[id]) return ['spectate', message('Du schaust zu')];
-  if (s.sub === 'over') return ['wp-over', message('Duell vorbei!', 'Schau auf den Fernseher!')];
+  // Handy-Modus (kein TV): Sieger, Zwischenstand, Finalisten und laufende Duelle stehen am Handy
+  if (s.sub === 'over') return ['wp-over', handyMode() ? () => buildHandyInfo('Duell vorbei!') : message('Duell vorbei!', 'Schau auf den Fernseher!')];
   const m = currentMode();
   if (m === 'ask') return ['wp-ask', buildAsk];
   if (s.sub === 'table') {
+    if (handyMode()) return [s.finalists.includes(id) ? 'wp-table-fin' : 'wp-table', () => buildHandyInfo(s.finalists.includes(id) ? 'Du bist im FINALE!' : 'Zwischenstand')];
     return s.finalists.includes(id)
       ? ['wp-table-fin', message('Du bist im FINALE!', 'Gleich geht es um den Sheriff-Stern. Hand ans Holster!')]
       : ['wp-table', message('Zwischenstand', 'Schau auf den Fernseher – gleich kommt das Finale.')];
   }
   const inDuel = s.duels.some((d) => d.a.id === id || d.b.id === id);
-  if (s.sub !== 'intro' && !inDuel) return ['wp-watch', message(s.final ? 'Finale!' : 'Pause', 'Schau auf den Fernseher und feuere an!')];
+  if (s.sub !== 'intro' && !inDuel) {
+    if (handyMode()) return ['wp-watch', () => buildHandyInfo(s.final ? 'Finale!' : 'Pause')];
+    return ['wp-watch', message(s.final ? 'Finale!' : 'Pause', 'Schau auf den Fernseher und feuere an!')];
+  }
   return [`wp-${m}`, () => buildDuel(m)];
+}
+
+// ------------------------------------------------------------------ Handy-Modus: Stand, Duelle, Sieger
+
+const wpState = () => (store.state?.mini?.kind === 'wpistole' ? store.state.mini.state : null);
+const wpName = (id: string) => (id === WP.GNOME_ID ? 'Gartenzwerg Gustav' : nameOf(id));
+
+/** Rangfolge wie am Server: Siege, dann Bestzeit, dann Frühstarts */
+function wpRanked(s: WpistoleState): string[] {
+  const score = (id: string) => {
+    const p = s.players[id];
+    return p.wins * 100000 - (p.best ?? 99999) - p.fouls * 0.1;
+  };
+  return Object.keys(s.players).sort((a, b) => score(b) - score(a));
+}
+
+/** Sheriff: Finalist mit mehr Final-Siegen (Gleichstand: besser in der Vorrunde) */
+function wpChamp(s: WpistoleState): string | null {
+  const [a, b] = s.finalists;
+  if (!a || !b || !s.players[a] || !s.players[b]) return null;
+  const pa = s.players[a];
+  const pb = s.players[b];
+  if (pa.fw !== pb.fw) return pa.fw > pb.fw ? a : b;
+  return wpRanked(s).indexOf(a) <= wpRanked(s).indexOf(b) ? a : b;
+}
+
+/** Ein Duell als Zeile: „A ⚔ B“, danach Sieger (🏆) bzw. wer nass ist (💦) */
+function duelHtml(d: WpDuel): string {
+  const side = (x: WpSide) => {
+    const won = d.done && d.winner === x.id;
+    const tag = won ? ' 🏆' : d.done && x.wet ? ' 💦' : '';
+    // Gartenzwerg (ungerade Spielerzahl): roter Punkt wie seine Mütze
+    const who = x.id === WP.GNOME_ID ? `<span class="hs-who"><span class="hs-dot wp-gnome"></span>${escapeHtml(wpName(x.id))}</span>` : whoHtml(x.id);
+    return `<span class="wp-hside${won ? ' won' : ''}">${who}${tag}</span>`;
+  };
+  return `<li>${side(d.a)}<b>⚔</b>${side(d.b)}</li>`;
+}
+
+/**
+ * Handy-Modus: Zwischenstand-/Zuschau-/Ende-Screen – Überschrift, Satz, laufende Duelle bzw. Finalisten und die
+ * Tabelle aller (🏆 Siege · ⚡ Bestzeit, im Finale ⚔ Final-Siege). Werte kommen bei jedem Stand neu.
+ */
+function buildHandyInfo(title: string) {
+  const root = el(`
+    <div class="center wp-hinfo"><h2>${escapeHtml(title)}</h2><p class="wp-hsub"></p></div>
+    <div class="panel wp-hduels"><p class="hs-title"></p><ul></ul></div>
+  `);
+  app.append(root);
+  const subEl = q(root, '.wp-hsub');
+  const duels = q(root, '.wp-hduels');
+  const table = standingsPanel(wpState()?.rounds ? '🏆 Siege · ⚡ Bestzeit' : '⚔ Siege · ⚡ Bestzeit');
+  app.append(table.root);
+  let dKey = '';
+  return () => {
+    const s = wpState();
+    if (!s) return;
+    const id = store.playerId!;
+    const champ = s.sub === 'over' ? wpChamp(s) : null;
+    const [fa, fb] = s.finalists;
+    let sub = '';
+    if (s.sub === 'over') sub = champ ? (champ === id ? '⭐ Du bist der Sheriff!' : `⭐ ${wpName(champ)} ist Sheriff!`) : '';
+    else if (s.sub === 'table') sub = s.finalists.includes(id) ? 'Gleich geht es um den Sheriff-Stern. Hand ans Holster!' : 'Gleich kommt das Finale.';
+    else sub = s.final ? `Erst ${s.finalTo} Siege = Sheriff` : `Runde ${s.round}/${s.rounds} · Feuer die anderen an!`;
+    subEl.textContent = sub;
+    // Duelle der Runde bzw. die Finalisten
+    const list: WpDuel[] = s.sub === 'table' || s.sub === 'over' ? [] : s.duels;
+    const k = JSON.stringify([list.map((d) => [d.a.id, d.b.id, d.done, d.winner, d.a.wet, d.b.wet]), s.sub, s.finalists, s.finalists.map((f) => s.players[f]?.fw), champ]);
+    if (k !== dKey) {
+      dKey = k;
+      const finSide = (pid: string) => `<span class="wp-hside${pid === champ ? ' won' : ''}">${whoHtml(pid)}${pid === champ ? ' 🏆' : ''}</span>`;
+      const fin = fa && fb ? `<li>${finSide(fa)}<b>${s.players[fa]?.fw ?? 0} : ${s.players[fb]?.fw ?? 0}</b>${finSide(fb)}</li>` : '';
+      q(duels, '.hs-title').textContent = list.length ? (s.final ? '⚔ Finale' : `⚔ Runde ${s.round}`) : fin ? '⚔ Finale' : '';
+      q(duels, 'ul').innerHTML = list.length ? list.map(duelHtml).join('') : fin;
+      duels.classList.toggle('hidden', !list.length && !fin);
+    }
+    // Im Finale stehen die Finalisten oben (nach Final-Siegen), am Ende der Sheriff ganz oben
+    const ranked = wpRanked(s);
+    const fins = s.final ? ranked.filter((pid) => s.finalists.includes(pid)).sort((x, y) => (x === champ ? -1 : y === champ ? 1 : s.players[y].fw - s.players[x].fw)) : [];
+    const rows: StandRow[] = [...fins, ...ranked.filter((pid) => !fins.includes(pid))].map((pid) => {
+      const p = s.players[pid];
+      const isFin = fins.includes(pid);
+      const parts = [isFin ? `⚔ ${p.fw}` : '', s.rounds ? `🏆 ${p.wins}` : '', `⚡ ${wpSec(p.best)}`].filter(Boolean);
+      return { id: pid, text: parts.join(' · '), active: champ ? pid === champ : isFin };
+    });
+    table.update(rows);
+  };
 }
 
 // ------------------------------------------------------------------ Sensor-Abfrage
@@ -128,7 +220,7 @@ function buildDuel(m: 'motion' | 'touch') {
     ${
       m === 'touch'
         ? `<div class="wp-pad wp-holster"><b>HOLSTER</b><small>gedrückt halten – bei ZIEHT! loslassen und oben auf den Gegner tippen</small></div>`
-        : `<div class="wp-pad wp-fire"><b>SPRITZ!</b><small>Holster = Oberkante nach unten. Bei ZIEHT! hochreißen, auf den TV zielen, hier tippen</small></div>`
+        : `<div class="wp-pad wp-fire"><b>SPRITZ!</b><small>Holster = Oberkante nach unten. Bei ZIEHT! hochreißen, ${tvHint('auf den TV zielen', 'Fadenkreuz auf den Gegner')}, hier tippen</small></div>`
     }
     ${m === 'motion' || canMotion() ? `<div class="wp-tools"><button class="secondary small wp-switch">${m === 'motion' ? 'Lieber Touch' : 'Bewegungssensor'}</button></div>` : ''}
   `);
@@ -433,7 +525,7 @@ function buildDuel(m: 'motion' | 'touch') {
       call = m === 'touch' ? 'Übe schon mal: Knopf halten!' : 'Übe schon mal: Handy nach unten!';
       msg = ready ? 'Holster OK' : '';
     } else if (!c) {
-      call = 'Schau auf den TV';
+      call = tvHint('Schau auf den TV', 'Pause – gleich weiter');
     } else if (c.me.foul || fouled) {
       call = 'FRÜHSTART!';
       cls = 'bad';
