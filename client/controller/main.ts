@@ -339,8 +339,10 @@ function pickScreen(): Screen {
       if (!m) return ['wait', message('Warte ...')];
       if (!knownKind(m.kind)) return outdatedScreen();
       if (!(store.playerId && s.players.some((p) => p.id === store.playerId))) return ['wait', message('Warte ...')];
-      // Erst nach Spielstart zurückgekommen → diese Runde zuschauen
-      if (s.inGame && !s.inGame.includes(store.playerId)) return ['watch', message('Du schaust zu', 'Diese Runde läuft ohne dich – beim nächsten Spiel bist du dabei!')];
+      // Erst nach Spielstart zurückgekommen → diese Runde zuschauen (Handy-Modus: Montagsmaler/Stille Post zeigen
+      // Zuschauern das Bild bzw. die Vorführung selbst – es gibt ja keinen TV)
+      const liveWatch = s.handy && (m.kind === 'maler' || m.kind === 'stillepost');
+      if (s.inGame && !s.inGame.includes(store.playerId) && !liveWatch) return ['watch', message('Du schaust zu', 'Diese Runde läuft ohne dich – beim nächsten Spiel bist du dabei!')];
       return pickMini(m, vip);
     }
   }
