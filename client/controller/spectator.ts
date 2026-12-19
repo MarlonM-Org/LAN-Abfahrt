@@ -106,6 +106,7 @@ export function spectatorBar(root: HTMLElement): () => void {
   const title = q(bar, '.spec-title');
   const avs = q(bar, '.spec-avs');
   const standBox = q(bar, '.spec-stand');
+  const emoteRow = q(bar, '.spec-emotes');
   const emoteBtns = [...bar.querySelectorAll<HTMLButtonElement>('.spec-emote')];
   for (const b of emoteBtns) {
     if (b.dataset.e === 'deepfried') b.append(friedCanvas(30));
@@ -130,6 +131,8 @@ export function spectatorBar(root: HTMLElement): () => void {
     const s = store.state;
     const stand = readStand(s);
     const myId = store.playerId!;
+    // Handy-Modus: Emotes schweben nur über dem TV – ohne TV sähe sie niemand
+    emoteRow.hidden = !!s?.handy;
     standBox.classList.toggle('off', !stand);
     if (!stand) return;
     if (stand.kind === 'teams') {

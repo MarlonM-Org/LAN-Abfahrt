@@ -2494,6 +2494,7 @@ button.spec-av.win { background: var(--green); color: #fff4d6; }
 .spec-team, .spec-pts { padding: 3px 6px 2px; font-size: 8px; border: 2px solid var(--wood-darker); background: var(--paper); color: var(--ink); }
 .spec-team { background: var(--team, var(--paper)); }
 .spec-emotes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.spec-emotes[hidden] { display: none; }
 button.spec-emote { padding: 6px 0 4px; font-size: 24px; line-height: 1.2; font-family: system-ui, sans-serif; background: var(--paper); border: 3px solid var(--wood-dark); box-shadow: inset 0 3px 0 #fff, 0 3px 0 var(--outline); touch-action: manipulation; }
 button.spec-emote.sent { transform: scale(1.15); }
 /* deep-fried 😂: kleine Canvas-Version der TV-Zeichnung (shared/emoteArt.ts), so groß wie ein Emoji im Knopf */
