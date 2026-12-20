@@ -1658,7 +1658,7 @@ body:has(#app .k3) .pl-fab { right: auto; left: calc(50% + 50px); top: calc(var(
 
 /* ---------------------------------------------------------------- Wer ist der Tourist? */
 /* Kulisse Bahnhofshalle: außen Bahnsteigplatten statt Gras, Kartenrückseite wie die Fallblatt-Tafel am TV */
-body:has(.tour-card), body:has(.tour-vote), body:has(.tour-reveal) {
+body:has(.tour-card), body:has(.tour-vote), body:has(.tour-result) {
   background-color: #7b8695;
   background-image: linear-gradient(90deg, #6e7988 2px, transparent 2px), linear-gradient(#6e7988 2px, transparent 2px);
   background-size: 48px 22px;
@@ -1788,6 +1788,26 @@ button.gf-vip.armed { background: var(--red); box-shadow: inset 0 3px 0 #e86a5c,
 .gf-row.gf-head { font-size: 8px; color: var(--ink-soft); }
 .gf-row.gf-head b { font-size: 8px; color: var(--ink-soft); }
 
+/* ---------------------------------------------------------------- Verdeckte Karte (secretCard.ts, alle Geheimrollen-Spiele) */
+/* Gedrückt halten = aufdecken: beim Halten nichts scrollen/markieren/Lupe; Rückseite „🃏 TITEL“ + „👆🤫“ */
+.secret-card { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+.secret-card .sc-gest { font-size: 20px; line-height: 1.2; opacity: 1; letter-spacing: 2px; font-family: system-ui, sans-serif; }
+.secret-card .sc-hot { filter: brightness(1.15); transform: translateY(2px); }
+.secret-card:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+/* Mord im Herrenhaus: kleine Rollenkarte (wie der frühere Halte-Knopf), Mörder rot */
+.m-card {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  min-height: 64px; width: 100%; padding: 8px; text-align: center;
+  background: repeating-linear-gradient(45deg, #4a3326 0 8px, #563c2c 8px 16px); color: #fff4d6; text-shadow: 1px 1px 0 var(--outline);
+  border: 3px solid var(--outline); box-shadow: inset 0 0 0 3px #8d5629, 0 3px 0 var(--outline);
+}
+.m-card-back, .m-card-front { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.m-card b { font-weight: normal; font-size: 12px; }
+.m-card span { font-size: 9px; }
+.m-card.open { background: var(--paper-light); color: var(--ink); text-shadow: none; box-shadow: inset 0 0 0 3px var(--gold), 0 3px 0 var(--outline); }
+.m-card.open.killer { background: #c0392b; color: #fff4d6; box-shadow: inset 0 3px 0 #e86a5c, inset 0 -4px 0 #8a2419, 0 3px 0 var(--outline); }
+.m-rule { text-align: center; font-size: 9px; line-height: 1.7; }
+
 /* ---------------------------------------------------------------- Werwölfe im Dorf */
 .ww-card {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
@@ -1816,7 +1836,7 @@ button.gf-vip.armed { background: var(--red); box-shadow: inset 0 3px 0 #e86a5c,
 .ww-night .top-row { color: #b9c3ff; }
 .ww-night .ww-prompt { background: #1f2a5e; border-color: #0b1030; box-shadow: inset 0 0 0 2px #2b3a72; }
 .ww-night .ww-prompt h2 { color: #ffd25e; }
-.ww-night .ww-prompt p { color: #d6dcff; font-size: 9px; line-height: 1.6; }
+.ww-night .ww-prompt p { color: #d6dcff; font-size: 9px; line-height: 1.6; min-height: 1.6em; }
 .ww-night .ww-prompt .ww-red { color: #ff8a7a; }
 .ww-night .ww-prompt .ww-green { color: #7fd47f; }
 .ww-night .player-btn { background: #2b3a72; color: #e6eaff; border-color: #0b1030; box-shadow: inset 0 -3px 0 #1f2a5e, 0 3px 0 #0b1030; }
@@ -1888,7 +1908,6 @@ button.wr-win-liebe { background: #e46e98; box-shadow: inset 0 3px 0 #f59ab9, in
 .wr-steal { display: flex; flex-direction: column; gap: 6px; width: 100%; margin-top: 4px; }
 .wr-steal span { font-size: 9px; }
 .wr-steal button { font-size: 9px; padding: 10px 4px; }
-.wr-hint { color: #b9c3ff; font-size: 9px; }
 
 /* ---------------------------------------------------------------- Pixel-Galerie */
 .px-theme { color: var(--red); }
@@ -2716,6 +2735,7 @@ body:has(#app .ent) {
 .ent-led { width: 10px; height: 10px; background: #b02a20; border: 2px solid #0d0f11; }
 .ent-led.done { background: #45e04f; box-shadow: 0 0 8px #45e04f; }
 .ent .ent-hint { font-size: 8px; line-height: 1.6; color: #8a9372; }
+.ent .ent-hint.ent-goal { font-size: 14px; font-family: system-ui, sans-serif; color: inherit; }
 
 /* Drähte */
 .ent-wires { display: flex; flex-direction: column; gap: 10px; }

@@ -2,7 +2,7 @@ import type { SpionPrivate, SpionState } from '../../../shared/types';
 import { SPION, SP_A, STATIONS, guestAnim, guestDir, guestVariant } from '../../../shared/spion';
 import { GF, GUEST_H, GUEST_W, confettiBomb, droppedMask, guestPix, paintBallroomFlat } from '../../art/spion';
 import type { Pix } from '../../art/pix';
-import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, q, send, store, tapButton, toast, tvHint } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, iconMessage, nameOf, overMsg, q, send, store, tapButton, toast, watchMsg } from '../core';
 import { standingsPanel } from '../handy';
 
 const cur = () => (store.state?.mini?.kind === 'spion' ? store.state.mini.state : null);
@@ -13,16 +13,17 @@ export function pickSpion(s: SpionState): Screen {
   const me = s.players[id];
   // Handy-Modus (kein TV): Zuschauer, Enttarnte und die Auflösung behalten den Ballsaal (ohne Knöpfe) + Laufschrift + Stand
   const handy = handyMode();
-  if (!me) return handy ? [`spectate-h-${s.round}`, () => buildPlay('Du schaust zu')] : ['spectate', message('Du schaust zu')];
-  if (s.sub === 'over') return handy ? ['sp-over-h', buildOverHandy] : ['sp-over', message('Der Ball ist vorbei!', tvHint('Schau auf den Fernseher!'))];
+  if (!me) return handy ? [`spectate-h-${s.round}`, () => buildPlay('👀')] : ['spectate', watchMsg()];
+  if (s.sub === 'over') return handy ? ['sp-over-h', buildOverHandy] : ['sp-over', overMsg(`⭐ ${me.score}`)];
   if (s.sub === 'reveal') {
-    const title = s.winner === id ? 'Alle Aufträge erledigt!' : me.out ? 'Enttarnt!' : 'Unerkannt geblieben!';
-    if (handy) return [`sp-reveal-${s.round}-h`, () => buildPlay(`${title} ⭐ ${me.score}`)];
-    return [`sp-reveal-${s.round}`, message(title, `${s.news?.text ?? ''} Du hast ${me.score} Punkte.`)];
+    const n = STATIONS.length;
+    const [icon, title] = s.winner === id ? ['✅', `${n}/${n}!`] : me.out ? ['🎭', 'Enttarnt!'] : ['🎭', 'Unerkannt!'];
+    if (handy) return [`sp-reveal-${s.round}-h`, () => buildPlay(`${icon} ${title} ⭐ ${me.score}`)];
+    return [`sp-reveal-${s.round}`, iconMessage(icon, title, `⭐ ${me.score}`)];
   }
   if (me.out) {
-    if (handy) return [`sp-out-${s.round}-h`, () => buildPlay(`Enttarnt! 🎭 ${me.outBy ? `von ${nameOf(me.outBy)}` : ''}`)];
-    return [`sp-out-${s.round}`, message('Enttarnt! 🎭', `${nameOf(me.outBy)} hat dir mit einer Konfetti-Bombe die Maske vom Gesicht geholt. ${tvHint('Schau auf den TV, wer gewinnt!')}`)];
+    if (handy) return [`sp-out-${s.round}-h`, () => buildPlay(`🎭 Enttarnt! ${me.outBy ? `🎊 von ${nameOf(me.outBy)}` : ''}`)];
+    return [`sp-out-${s.round}`, iconMessage('🎭', 'Enttarnt!', me.outBy ? `🎊 von ${nameOf(me.outBy)}` : '')];
   }
   return [`sp-play-${s.round}${handy ? '-h' : ''}`, () => buildPlay()];
 }
@@ -149,7 +150,7 @@ function buildPlay(watch?: string) {
   tapButton(walkBtn, () => setMode('walk'));
   tapButton(aimBtn, () => {
     const me = cur()?.players[store.playerId!];
-    if (!me?.balloons) return toast('Keine Konfetti-Bomben mehr!');
+    if (!me?.balloons) return toast('🎊 0');
     setMode(mode === 'aim' ? 'walk' : 'aim');
   });
   tapButton(chatBtn, () => send('chat'));
@@ -351,7 +352,7 @@ function buildPlay(watch?: string) {
     const p = priv();
     if (!st) return;
     const me = st.players[store.playerId!];
-    q(root, '.timer').textContent = st.sub === 'intro' ? `Gleich geht's los: ${Math.ceil(st.endsIn / 1000)}s` : `${Math.ceil(st.endsIn / 1000)}s`;
+    q(root, '.timer').textContent = st.sub === 'intro' ? `⏳ ${Math.ceil(st.endsIn / 1000)}s` : `${Math.ceil(st.endsIn / 1000)}s`;
     q(root, '.sp-round').textContent = me ? `Runde ${st.round}/${st.rounds} · ${me.score} P.` : `Runde ${st.round}/${st.rounds}`;
     if (p && !watch) q(root, '.sp-id b').textContent = String(p.g + 1);
     root.querySelectorAll<HTMLElement>('.sp-tasks span').forEach((s) => s.classList.toggle('done', !!p?.done[Number(s.dataset.i)]));
@@ -380,18 +381,15 @@ function buildPlay(watch?: string) {
     useBtn.disabled = !play || near < 0 || !!p?.walking || !!p?.using;
     useBtn.textContent = p?.using ? `⏳ ${Math.ceil(p.using / 1000)}s ...` : near >= 0 ? `✋ ${STATIONS[near].verb}` : '✋ ERLEDIGEN';
     const hint = q(root, '.sp-hint');
+    // Nur noch die versteckten Regeln als Symbol-Zeile (Fehlwurf = aufgeflogen, Auftrags-Sperre); Knöpfe sagen den Rest
     hint.textContent =
       st.sub === 'intro'
-        ? `Merk dir deinen Gast (gelber Ring)! ${tvHint('Auf dem TV sieht dich niemand.', 'Die anderen sehen nur Gäste.')}`
+        ? '🟡 = du'
         : mode === 'aim'
-          ? 'Wer benimmt sich verdächtig? Tippe auf den Gast – Fehlwurf verrät dich!'
-          : p?.using
-            ? 'Nicht weglaufen, sonst zählt es nicht!'
-            : p && p.cooldown > 0
-              ? `Unauffällig bleiben – der nächste Auftrag zählt erst in ${Math.ceil(p.cooldown / 1000)}s.`
-              : near >= 0 && !p?.done[near]
-                ? `Hier ist ${STATIONS[near].name} – erledigen!`
-                : 'Tippe auf die Karte zum Hinschlendern. Gäste stehen nie lange still!';
+          ? '⚠ Daneben = du fliegst auf'
+          : p && p.cooldown > 0 && !p.using
+            ? `⏳ Nächster Auftrag in ${Math.ceil(p.cooldown / 1000)}s`
+            : '';
   };
   return update;
 }

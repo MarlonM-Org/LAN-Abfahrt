@@ -47,14 +47,14 @@ export function pickEntschaerfer(s: EntState): Screen {
   // Handy-Modus (kein TV): Zuschauer sehen die Bombe von außen – Uhr, Fehler, wer entschärft, welche Module schon aus sind
   if (!s.players.includes(id)) {
     if (handyMode()) return [`ent-zu-h-${s.bomb}`, buildSpectate];
-    return ['ent-zu', entMessage('Du schaust zu', `Diese Runde läuft ohne dich – ${tvHint('schau auf den Fernseher!')}`)];
+    return ['ent-zu', entMessage('👀', tvHint('📺'))];
   }
   if (s.sub === 'over') {
     const safe = s.results.filter((r) => r === 'safe').length;
-    return ['ent-ende', entMessage(`${safe} von ${s.bombs} entschärft`, 'Gleich kommt das Ergebnis.', safe ? 'good' : 'bad')];
+    return ['ent-ende', entMessage(`🧨 ${safe}/${s.bombs} entschärft`, '', safe ? 'good' : 'bad')];
   }
-  if (s.sub === 'boom') return [`ent-res-${s.bomb}-boom`, entMessage('BUMM!', s.why === 'zeit' ? 'Die Zeit ist abgelaufen.' : 'Drei Fehler – das war einer zu viel.', 'bad')];
-  if (s.sub === 'safe') return [`ent-res-${s.bomb}-safe`, entMessage('ENTSCHÄRFT!', `Noch ${entClock(s.clock)} auf der Uhr – gut geredet!`, 'good')];
+  if (s.sub === 'boom') return [`ent-res-${s.bomb}-boom`, entMessage('BUMM!', s.why === 'zeit' ? '⏱ 0:00' : '❌❌❌', 'bad')];
+  if (s.sub === 'safe') return [`ent-res-${s.bomb}-safe`, entMessage('ENTSCHÄRFT!', `⏱ ${entClock(s.clock)} übrig`, 'good')];
   if (s.defuser === id) return [`ent-def-${s.bomb}`, buildDefuser];
   const p = priv();
   if (!p || p.bomb !== s.bomb || p.role !== 'expert') return ['ent-warte', entMessage('Handbuch wird verteilt …')];
@@ -115,7 +115,7 @@ function buildSpectate() {
   const root = el(`
     <div class="ent ent-spec">
       ${head(`BOMBE ${s0.bomb + 1}/${s0.bombs}`)}
-      <h2>Du schaust zu</h2>
+      <h2>👀</h2>
       <p class="ent-spec-who"></p>
       <div class="ent-tabs ent-spec-mods"></div>
       <p class="ent-spec-res"></p>
@@ -200,7 +200,7 @@ function buildDefuser() {
     banner.classList.toggle('hidden', live);
     banner.textContent =
       s.sub === 'brief'
-        ? 'DU ENTSCHÄRFST! Sag den Experten, was du siehst – die Regeln haben nur sie.'
+        ? '✂️ DU ENTSCHÄRFST! 🗣️ Beschreib alles'
         : s.sub === 'countdown'
           ? 'Gleich tickt die Uhr …'
           : s.paused
@@ -246,7 +246,7 @@ function buildModule(box: HTMLElement, m: number, v0: EntModView, bomb: number):
         list.append(b);
         return b;
       });
-      box.append(list, el(`<p class="ent-hint">Antippen = Draht schneiden. Von oben gezählt.</p>`));
+      box.append(list);
       return wrap((v) => {
         if (v.kind !== 'draehte') return;
         btns.forEach((b, i) => {
@@ -261,8 +261,7 @@ function buildModule(box: HTMLElement, m: number, v0: EntModView, bomb: number):
           <div class="ent-ringbox"><button class="ent-pilz" style="--c:${ENT_HEX[v0.color]};--d:${ENT_DIM[v0.color]}"></button></div>
           <div class="ent-side"><small>ZÄHLER</small><b class="ent-count">-</b></div>
         </div>
-        <div class="ent-sticker">${escapeHtml(v0.label)}</div>
-        <p class="ent-hint">Kurz tippen oder gedrückt halten?</p>`);
+        <div class="ent-sticker">${escapeHtml(v0.label)}</div>`);
       box.append(ui);
       const btn = q<HTMLButtonElement>(box, '.ent-pilz');
       const ringBox = q(box, '.ent-ringbox');
@@ -320,7 +319,7 @@ function buildModule(box: HTMLElement, m: number, v0: EntModView, bomb: number):
         grid.append(b);
         return b;
       });
-      box.append(grid, el(`<p class="ent-hint">Vier Tasten in der richtigen Reihenfolge.</p>`));
+      box.append(grid);
       return wrap((v) => {
         if (v.kind !== 'symbole') return;
         keys.forEach((b, i) => {
@@ -344,7 +343,7 @@ function buildModule(box: HTMLElement, m: number, v0: EntModView, bomb: number):
         return b;
       });
       const stages = el(`<div class="ent-stages"></div>`).firstElementChild as HTMLElement;
-      box.append(grid, stages, el(`<p class="ent-hint">Folge anschauen, Experten fragen, drücken.</p>`));
+      box.append(grid, stages);
       let v = v0 as Extract<EntModView, { kind: 'lampen' }>;
       let seq = -1;
       let t0 = 0;
@@ -377,8 +376,7 @@ function buildModule(box: HTMLElement, m: number, v0: EntModView, bomb: number):
           <div class="ent-rxbar"><i></i></div>
           <div class="ent-dial"><button class="ent-dm">◀</button><div class="ent-lcd"><small>KANAL</small><b>--</b></div><button class="ent-dp">▶</button></div>
         </div>
-        <button class="btn-primary ent-tx">📡 FUNKEN</button>
-        <p class="ent-hint">EMPFANGEN: Lämpchen morst das Wort einmal. Kanal einstellen, funken.</p>`),
+        <button class="btn-primary ent-tx">📡 FUNKEN</button>`),
       );
       const bulb = q(box, '.ent-bulb');
       const rx = q<HTMLButtonElement>(box, '.ent-rx');
@@ -421,7 +419,7 @@ function buildModule(box: HTMLElement, m: number, v0: EntModView, bomb: number):
         el(`
         <div class="ent-maze"><canvas width="240" height="240"></canvas></div>
         <div class="ent-pad"><button data-d="n">▲</button><button data-d="w">◀</button><button data-d="o">▶</button><button data-d="s">▼</button></div>
-        <p class="ent-hint">Weißer Punkt → rotes Dreieck. Wände sieht nur der Experte!</p>`),
+        <p class="ent-hint ent-goal">⚪ → 🔺</p>`),
       );
       const cv = q<HTMLCanvasElement>(box, 'canvas');
       const g = cv.getContext('2d')!;

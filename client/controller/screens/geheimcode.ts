@@ -70,14 +70,14 @@ function clueBox() {
       const fn = nameOf(st.funker[st.turn]);
       if (st.sub === 'clue' || !st.clue) {
         b.textContent = us ? 'Funkspruch kommt …' : `${TEAM_INFO[st.turn].name} funkt …`;
-        sm.textContent = `${fn} überlegt sich EIN Wort + eine Zahl`;
+        sm.textContent = `${fn} überlegt …`;
         box.classList.add('waiting');
         return;
       }
       box.classList.remove('waiting');
       b.textContent = `„${up(st.clue.word)}“ · ${st.clue.n}`;
       const max = gcMaxGuesses(st.clue.n);
-      sm.textContent = `${fn} funkt · ${TEAM_INFO[st.turn].short} deckt Karte ${Math.min(max, st.guesses + (st.sub === 'flip' ? 0 : 1))} von ${max} auf`;
+      sm.textContent = `Karte ${Math.min(max, st.guesses + (st.sub === 'flip' ? 0 : 1))}/${max}`;
     },
   };
 }
@@ -143,7 +143,7 @@ function buildPick() {
     <div class="gc">
       <div class="team-badge team-${team}">${escapeHtml(TEAM_INFO[team].name)}</div>
       <h2>Wer funkt für euch?</h2>
-      <p>Der <b>Funker</b> sieht den geheimen Lageplan und gibt Hinweise: EIN Wort + eine Zahl. Selbst raten darf er nicht.</p>
+      <p>📡 sieht den Plan · rät nicht</p>
       <button class="btn-primary gc-volunteer">📡 ICH FUNKE!</button>
       <p class="gc-pickstate"></p>
       <div class="gc-members"></div>
@@ -168,10 +168,10 @@ function buildPick() {
     btn.textContent = me ? '↩ Doch nicht' : '📡 ICH FUNKE!';
     btn.className = me ? 'secondary gc-volunteer' : 'btn-primary gc-volunteer';
     btn.disabled = !!f && !me;
-    q(box, '.gc-pickstate').innerHTML = f ? (me ? '<b class="gc-ok">Du funkst!</b> Gleich siehst du den Lageplan.' : `<b class="gc-ok">${escapeHtml(nameOf(f))}</b> funkt für euch – du rätst mit.`) : 'Noch niemand – wer traut sich?';
+    q(box, '.gc-pickstate').innerHTML = f ? (me ? '<b class="gc-ok">✅ Du funkst</b>' : `📡 <b class="gc-ok">${escapeHtml(nameOf(f))}</b>`) : '📡 ?';
     q(box, '.gc-members').innerHTML = s.teams[team].map((id) => `<span class="${id === f ? 'f' : ''}" style="border-color:${colorOfId(id).hex}">${id === f ? '📡 ' : ''}${escapeHtml(nameOf(id))}</span>`).join('');
     const o = gcOther(team);
-    q(box, '.gc-other').textContent = `${TEAM_INFO[o].name}: ${s.funker[o] ? `${nameOf(s.funker[o])} funkt` : 'sucht noch einen Funker'}`;
+    q(box, '.gc-other').textContent = `${TEAM_INFO[o].name}: 📡 ${s.funker[o] ? nameOf(s.funker[o]) : '…'}`;
   };
 }
 
@@ -203,10 +203,10 @@ function buildBoard(mode: Mode) {
     mode === 'funker'
       ? `<div class="team-badge team-${team}">📡 Du funkst für ${escapeHtml(TEAM_INFO[team].name)}</div>`
       : mode === 'ex'
-        ? `<div class="team-badge team-${team}">${escapeHtml(TEAM_INFO[team].name)} · Ex-Funker (du kennst den Plan)</div>`
+        ? `<div class="team-badge team-${team}">${escapeHtml(TEAM_INFO[team].name)} · Ex-Funker 👁</div>`
         : mode === 'team'
           ? `<div class="team-badge team-${team}">${escapeHtml(TEAM_INFO[team].name)} · Funker: ${escapeHtml(nameOf(st.funker[team]))}</div>`
-          : `<div class="gc-spec">Du schaust zu</div>`;
+          : `<div class="gc-spec">👀</div>`;
   const root = el(`
     <div class="gc">
       ${role}
@@ -251,7 +251,7 @@ function buildBoard(mode: Mode) {
   const fire = () => {
     const w = input.value.trim();
     if (!w) {
-      q(box, '.gc-reject').textContent = 'Erst ein Wort eintippen!';
+      q(box, '.gc-reject').textContent = '✍️ Wort fehlt';
       haptic('bad');
       return;
     }
@@ -317,19 +317,16 @@ function buildBoard(mode: Mode) {
     const need = gcMajority(Math.max(1, live.length));
     const opp = TEAM_INFO[gcOther(team)].name;
     let txt = '';
+    // Stichpunkte; was die Hinweis-Box oben schon sagt (wer überlegt/rät), steht hier nicht nochmal
     if (mode === 'funker') {
-      if (s.sub === 'clue' && ours) txt = `EIN Wort, das zu möglichst vielen ${team === 'A' ? 'gelben' : 'blauen'} Karten passt – plus die Anzahl. Bloß weg vom ALARM!`;
-      else if (s.sub === 'clue') txt = `${opp} überlegt – schau dir schon mal den Plan an.`;
-      else if (guessing) txt = 'Dein Team rät – Pokerface! Punkte = ihre Stimmen.';
-      else if (s.sub === 'flip') txt = 'Karte wird aufgedeckt …';
-      else txt = `${opp} rät gerade.`;
-    } else if (mode === 'ex') txt = 'Du hast den Plan gesehen und rätst nicht mehr mit – nichts verraten!';
-    else if (mode === 'spectate') txt = `${TEAM_INFO[s.turn].name} ist dran.`;
-    else if (s.sub === 'clue') txt = ours ? `${nameOf(s.funker[team])} überlegt – gleich geht's los!` : `${opp} ist dran – ihr seid gleich wieder dran.`;
-    else if (s.sub === 'flip') txt = 'Aufgedeckt …';
-    else if (!ours) txt = `${opp} rät – zuschauen und Daumen drücken.`;
-    else if (myVote === undefined) txt = `Tippt eine Karte an! Bei ${need} ${need === 1 ? 'Stimme' : 'Stimmen'} kann aufgedeckt werden.`;
-    else if (s.ready === null) txt = `Deine Stimme steht. Noch keine Mehrheit (${need} nötig) – besprecht euch!`;
+      if (s.sub === 'clue' && ours) txt = `${team === 'A' ? '🟡' : '🔵'} möglichst viele · 💀 meiden`;
+      else if (s.sub === 'clue') txt = `⏳ ${opp}`;
+      else if (guessing) txt = '🤐 Pokerface';
+      else txt = '';
+    } else if (mode === 'ex') txt = '🤐 Nichts verraten';
+    else if (mode === 'spectate' || s.sub !== 'guess' || !ours) txt = '';
+    else if (myVote === undefined) txt = `👆 Karte · 🗳 ${need} nötig`;
+    else if (s.ready === null) txt = `🗳 ${need} nötig – einigt euch`;
     else txt = '';
     status.textContent = txt;
 
@@ -361,7 +358,7 @@ function buildBoard(mode: Mode) {
     const passVotes = Object.values(s.votes).filter((v) => v === -1).length;
     passBtn.classList.toggle('hidden', !(mode === 'team' && guessing && s.guesses >= 1));
     passBtn.classList.toggle('picked', s.votes[me] === -1);
-    passBtn.textContent = s.votes[me] === -1 ? `✋ Fertig gewählt (${passVotes}/${need}) – nochmal = zurück` : `✋ Fertig – Zug beenden${passVotes ? ` (${passVotes}/${need})` : ''}`;
+    passBtn.textContent = s.votes[me] === -1 ? `✋ Fertig ✓ ${passVotes}/${need}` : `✋ Fertig – Zug beenden${passVotes ? ` (${passVotes}/${need})` : ''}`;
   };
   app.append(root);
   update();
@@ -385,7 +382,6 @@ function buildOver() {
       <h2>${st.why === 'alarm' ? `${escapeHtml(TEAM_INFO[gcOther(st.winner ?? 'A')].name)} hat den ALARM ausgelöst` : `${escapeHtml(TEAM_INFO[st.winner ?? 'A'].name)} hat alle Agenten gefunden`}</h2>
       <div class="gc-headslot"></div>
       <div class="gc-gridslot"></div>
-      <p>Durchsichtig = nicht aufgedeckt</p>
       <ul class="gc-log">${log || '<li>Kein Funkspruch</li>'}</ul>
     </div>
   `);

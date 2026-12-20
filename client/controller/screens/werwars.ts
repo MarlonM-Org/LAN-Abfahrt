@@ -1,6 +1,6 @@
 import type { WerwarsPrivate, WerwarsState } from '../../../shared/types';
 import { WERWARS } from '../../../shared/werwars';
-import { type Screen, app, avatarCanvas, el, escapeHtml, handyMode, message, nameOf, q, send, socket, store, timerText, toast, tvHint } from '../core';
+import { type Screen, app, avatarCanvas, el, escapeHtml, handyMode, message, nameOf, overMsg, q, send, socket, store, timerText, toast, waitLine, watchMsg } from '../core';
 import { type StandRow, standingsHtml } from '../handy';
 
 /** Lokaler Entwurf – überlebt einen Neuaufbau des Screens (z. B. kurzer WLAN-Aussetzer) */
@@ -20,7 +20,7 @@ const hk = () => (handyMode() ? '-h' : '');
 export function pickWerwars(s: WerwarsState, vip: boolean): Screen {
   injectCss();
   const id = store.playerId!;
-  if (!s.players.includes(id)) return ['ww-spectate', message('Du schaust zu', tvHint('Schau auf den Fernseher!', 'Beim nächsten Spiel bist du dabei!'))];
+  if (!s.players.includes(id)) return ['ww-spectate', watchMsg()];
   const p = priv();
   switch (s.sub) {
     case 'intro':
@@ -38,7 +38,7 @@ export function pickWerwars(s: WerwarsState, vip: boolean): Screen {
     case 'scores':
       return [`ww-scores-${vip}${hk()}`, () => buildScores(s, vip)];
     default:
-      return ['ww-over', message('Das war „Wer war’s?“!', 'Gleich gibt’s die Auswertung ...')];
+      return ['ww-over', overMsg(`⭐ ${s.points[id] ?? 0}`)];
   }
 }
 
@@ -62,8 +62,7 @@ function buildIntro(s: WerwarsState) {
       <div class="center">
         <h1>Wer war’s?</h1>
         <h2 class="yellow">${s.need === 1 ? 'Eine Frage' : `${s.need} Fragen`} nur für dich</h2>
-        <p>${tvHint('Antworte ehrlich (oder schön gemein) – danach zeigt der TV jede Antwort anonym und alle raten, von wem sie stammt.', 'Antworte ehrlich (oder schön gemein) – danach kommt jede Antwort anonym aufs Handy und alle raten, von wem sie stammt.')}</p>
-        <p class="ww-hint">Richtig geraten +${WERWARS.POINTS_GUESS} · keiner errät dich +${WERWARS.POINTS_HIDDEN}</p>
+        <p class="ww-hint">🎯 +${WERWARS.POINTS_GUESS} · 🤫 +${WERWARS.POINTS_HIDDEN}</p>
       </div>
     `),
   );
@@ -81,7 +80,7 @@ function buildAnswer(s: WerwarsState, task: { id: number; question: string }) {
   const num = (priv()?.answered ?? 0) + 1;
   const root = el(`
     <div class="top-row"><span class="timer"></span><span>Frage ${num}/${s.need}</span></div>
-    <div class="sq-prompt"><small>Nur du siehst die Frage:</small><h2>${escapeHtml(task.question)}</h2></div>
+    <div class="sq-prompt"><small>🤫</small><h2>${escapeHtml(task.question)}</h2></div>
     <textarea class="sp-input sq-input" rows="2" maxlength="${WERWARS.MAX_TEXT}" placeholder="Deine Antwort ..."></textarea>
     <p class="sq-count"></p>
     <button class="secondary small" data-act="safety">🎲 Zufallsantwort</button>
@@ -114,7 +113,7 @@ function buildAnswer(s: WerwarsState, task: { id: number; question: string }) {
   btn.addEventListener('click', () => {
     if (sent) return;
     const text = input.value.trim();
-    if (text.length < 1) return toast('Schreib etwas – oder nimm eine Zufallsantwort.');
+    if (text.length < 1) return toast('✍️ oder 🎲');
     sent = true;
     local.text = '';
     clearTimeout(draftTimer);
@@ -149,7 +148,7 @@ function buildAnswer(s: WerwarsState, task: { id: number; question: string }) {
 function buildAnswered() {
   const root = el(`
     <div class="top-row"><span class="timer"></span><span>Wer war’s?</span></div>
-    <div class="center"><h2>Alles beantwortet!</h2><p class="wait"></p><p>${tvHint('Gleich wird geraten – schau dann auf den Fernseher.', 'Gleich wird geraten!')}</p></div>
+    <div class="center"><h2>✅ Fertig</h2><p class="wait"></p></div>
   `);
   app.append(root);
   return () => {
@@ -157,7 +156,7 @@ function buildAnswered() {
     if (!st) return;
     q(root, '.timer').textContent = timerText();
     const missing = st.players.filter((id) => (st.answered[id] ?? 0) < st.need).length;
-    q(root, '.wait').textContent = missing ? `Warte noch auf ${missing} ...` : 'Alle fertig!';
+    q(root, '.wait').textContent = waitLine(missing, false);
   };
 }
 
@@ -200,13 +199,7 @@ function buildGuess(s: WerwarsState, p: WerwarsPrivate) {
       b.disabled = !!picked && picked !== pid;
       b.classList.toggle('active', picked === pid);
     }
-    hint.textContent = p.mine
-      ? picked
-        ? 'Pokerface halten ...'
-        : 'Psst, das ist deine! Tipp zum Schein jemanden an.'
-      : picked
-        ? `Getippt: ${nameOf(picked)} – warte auf die anderen ...`
-        : 'Wer hat das geschrieben?';
+    hint.textContent = p.mine ? (picked ? '🤫' : '🤫 Deine! Zum Schein tippen') : picked ? `✅ ${nameOf(picked)}` : 'Wer hat das geschrieben?';
     hint.classList.toggle('mine', p.mine);
   };
   refresh();
@@ -242,7 +235,7 @@ function buildReveal(s: WerwarsState, vip: boolean) {
             ? `<h2 class="yellow">Kaum einer kam drauf! +${gain}</h2>`
             : `<h2>Durchschaut! ${r.correct.length}× erkannt</h2>`;
     } else if (r.guesses[id]) {
-      mine = r.correct.includes(id) ? `<h2 class="yellow">Richtig! +${gain}</h2>` : `<h2 class="pink">Daneben – du hast ${escapeHtml(nameOf(r.guesses[id]))} getippt</h2>`;
+      mine = r.correct.includes(id) ? `<h2 class="yellow">Richtig! +${gain}</h2>` : `<h2 class="pink">❌ (${escapeHtml(nameOf(r.guesses[id]))})</h2>`;
     } else mine = '<h2>Nicht getippt</h2>';
   }
   const handy = handyMode();
@@ -253,7 +246,7 @@ function buildReveal(s: WerwarsState, vip: boolean) {
       <h1>${escapeHtml(r ? nameOf(r.author) : '?')}${r?.author === id ? ' (du!)' : ''}</h1>
       ${mine}
       ${handy && r ? tipsHtml(s, r) : ''}
-      <p>Deine Punkte: ${s.points[id] ?? 0}</p>
+      <p>⭐ ${s.points[id] ?? 0}</p>
     </div>
   `);
   if (vip) q(root, '.center').append(nextButton(s.round >= s.rounds ? 'Zum Endstand' : 'Nächste Antwort'));
@@ -270,7 +263,7 @@ function buildScores(s: WerwarsState, vip: boolean) {
     <div class="center${handy ? ' hm-compact' : ''}">
       <p>Endstand</p>
       <h1>Platz ${place}</h1>
-      <h2>${s.points[id] ?? 0} Punkte</h2>
+      <h2>⭐ ${s.points[id] ?? 0}</h2>
       ${handy ? standingsHtml(ranked.map((pid) => ({ id: pid, text: `⭐ ${s.points[pid] ?? 0}` })), '⭐ Punkte') : ''}
     </div>
   `);
@@ -309,9 +302,10 @@ function injectCss() {
 }
 
 const CSS = `
-.ww-card { background: #fff6dc; border-color: var(--red); box-shadow: inset 0 0 0 3px #f3e2b3, 0 3px 0 var(--wood-darker); }
-.ww-card small { line-height: 1.6; color: var(--red); }
-.ww-card h2 { font-size: 13px; }
+/* nur der Frage-Kasten – .ww-card heißen auch die Werwolf-Rollenkarten (style.css) */
+.sq-prompt.ww-card { background: #fff6dc; border-color: var(--red); box-shadow: inset 0 0 0 3px #f3e2b3, 0 3px 0 var(--wood-darker); }
+.sq-prompt.ww-card small { line-height: 1.6; color: var(--red); }
+.sq-prompt.ww-card h2 { font-size: 13px; }
 .ww-hint { text-align: center; font-size: 9px; line-height: 1.6; color: var(--ink-soft); margin: 0; }
 .ww-hint.mine { color: var(--red); }
 .player-btn.ww-pick.active { background: var(--gold); border-color: var(--red); }

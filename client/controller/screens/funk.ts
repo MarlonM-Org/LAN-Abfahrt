@@ -1,8 +1,9 @@
 import type { FunkPrivate, FunkSide, FunkState, Team } from '../../../shared/types';
 import { TEAM_INFO } from '../../../shared/flunky';
-import { FUNK, FUNK_SIDE_TEXT, FUNK_ZONES, funkClamp, funkOther } from '../../../shared/funk';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, send, store, tapButton, teamBadge, timerText } from '../core';
+import { FUNK, FUNK_ZONES, funkClamp, funkOther } from '../../../shared/funk';
+import { type Screen, app, el, escapeHtml, message, nameOf, overMsg, q, send, store, tapButton, teamBadge, timerText, watchMsg } from '../core';
 import { haptic } from '../haptic';
+import { secretCard } from '../secretCard';
 
 /**
  * Funkfrequenz am Handy (hochkant):
@@ -21,8 +22,8 @@ export function pickFunk(st: FunkState): Screen {
   injectCss();
   const id = store.playerId!;
   const inGame = st.teams.A.includes(id) || st.teams.B.includes(id);
-  if (!inGame) return ['funk-spectate', message('Du hörst mit', 'Wo liegt die geheime Frequenz?')];
-  if (st.sub === 'over') return ['funk-over', message('Funkstille!', 'Gleich gibt’s das Ergebnis ...')];
+  if (!inGame) return ['funk-spectate', watchMsg()];
+  if (st.sub === 'over') return ['funk-over', overMsg(`${TEAM_INFO.A.dot} ${st.score.A} – ${st.score.B} ${TEAM_INFO.B.dot}`)];
   const p = priv();
   if (!p || p.round !== st.round) return ['funk-wait', message('Moment ...')];
   if (st.sub === 'reveal') return [`funk-reveal-${st.round}`, buildReveal];
@@ -113,10 +114,7 @@ function buildFunker() {
     <div class="fk">
       ${teamBadge(st.active)}
       <h2 class="pink">Du bist der FUNKER!</h2>
-      <div class="fk-card" role="button">
-        <div class="fk-card-back"><b>📻 GEHEIMES ZIEL</b><small>Gedrückt halten zum Ansehen – niemand darf mitgucken!</small></div>
-        <div class="fk-card-front hidden"></div>
-      </div>
+      <div class="fk-cardslot"></div>
       <p class="fk-tip"></p>
       <input type="text" class="fk-clue" maxlength="${FUNK.MAX_CLUE}" placeholder="Hinweis tippen (optional)" autocomplete="off" enterkeyhint="send" />
       <button class="fk-go">FUNKSPRUCH LOS!</button>
@@ -124,31 +122,10 @@ function buildFunker() {
   `);
   const box = q(root, '.fk');
   box.prepend(h.root);
-  const card = q(box, '.fk-card');
-  const back = q(box, '.fk-card-back');
-  const front = q(box, '.fk-card-front');
-  front.append(sc.root);
-  front.append(el(`<small>Loslassen zum Verdecken</small>`));
-  const show = (on: boolean) => {
-    back.classList.toggle('hidden', on);
-    front.classList.toggle('hidden', !on);
-    card.classList.toggle('open', on);
-    if (on) {
-      sc.setTarget(priv()?.target ?? null);
-      haptic('tick');
-    }
-  };
-  card.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    try {
-      card.setPointerCapture(e.pointerId);
-    } catch {
-      /* egal */
-    }
-    show(true);
-  });
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) card.addEventListener(ev, () => show(false));
-  card.addEventListener('contextmenu', (e) => e.preventDefault());
+  // Ziel: gedrückt halten = aufdecken (gemeinsamer Baustein)
+  const card = secretCard({ cls: 'fk-card', label: 'GEHEIMES ZIEL', render: () => sc.setTarget(priv()?.target ?? null) });
+  card.front.append(sc.root);
+  q(box, '.fk-cardslot').replaceWith(card.root);
 
   const input = q<HTMLInputElement>(box, '.fk-clue');
   input.value = st.clue ?? '';
@@ -184,13 +161,13 @@ function buildFunker() {
     input.disabled = s.sub === 'bet';
     if (before) {
       what.textContent = 'Überleg dir einen Hinweis';
-      tip.textContent = 'Halte die Karte, merk dir das Ziel – dann sag laut einen Begriff, der genau dort auf der Skala liegt!';
+      tip.textContent = '🗣️ Begriff fürs Ziel – laut!';
     } else if (s.sub === 'tune') {
       what.textContent = 'Dein Team dreht';
-      tip.textContent = 'Sag deinen Hinweis LAUT! Mehr verraten ist verboten – kein Zeigen, keine Zahlen.';
+      tip.textContent = '🤐 Nicht zeigen, keine Zahlen';
     } else {
       what.textContent = 'Gegner wetten';
-      tip.textContent = `Tipp steht! ${TEAM_INFO[funkOther(s.active)].name} wettet: weiter links oder rechts?`;
+      tip.textContent = '';
     }
   };
 }
@@ -204,9 +181,8 @@ function buildTeamWait() {
   const root = el(`
     <div class="fk">
       ${teamBadge(st.active)}
-      <h2>Euer Team funkt!</h2>
-      <p class="fk-big"><b class="pink">${escapeHtml(nameOf(st.funker))}</b> ist Funker und denkt sich einen Hinweis aus.</p>
-      <p>Hör gut zu – gleich dreht ihr gemeinsam an der Frequenz.</p>
+      <h2>📻 <b class="pink">${escapeHtml(nameOf(st.funker))}</b> funkt</h2>
+      <p class="fk-big">👂</p>
     </div>
   `);
   const box = q(root, '.fk');
@@ -311,7 +287,7 @@ function buildDial() {
   tapButton(q(box, '.fk-plus'), () => set(Math.round(myDial.v) + 1));
   const lockBtn = q<HTMLButtonElement>(box, '.fk-lock');
   lockBtn.addEventListener('click', () => {
-    if (!confirm('Tipp festmachen? Danach wettet das andere Team.')) return;
+    if (!confirm('Tipp festmachen?')) return;
     send('lock');
     haptic('hit');
   });
@@ -327,18 +303,14 @@ function buildDial() {
     q(h.root, '.fk-what').textContent = s.sub === 'bet' ? 'Gegner wetten' : 'Dreht die Frequenz!';
     q(box, '.fk-clue-line').innerHTML = s.clue
       ? `${escapeHtml(nameOf(s.funker))}: <b class="pink">„${escapeHtml(s.clue)}“</b>`
-      : `Hör auf ${escapeHtml(nameOf(s.funker))}s Hinweis!`;
-    q(box, '.fk-mean').textContent = `Team-Zeiger: ${Math.round(s.dial)}${n ? ` (aus ${n} ${n === 1 ? 'Regler' : 'Reglern'})` : ''}`;
+      : `👂 ${escapeHtml(nameOf(s.funker))}`;
+    q(box, '.fk-mean').textContent = `Team: ${Math.round(s.dial)}`;
     const cap = s.captain === me;
     lockBtn.classList.toggle('hidden', !cap || s.sub !== 'tune');
     band.classList.toggle('off', s.sub !== 'tune');
     for (const b of box.querySelectorAll<HTMLButtonElement>('.fk-fine button')) b.disabled = s.sub !== 'tune';
     q(box, '.fk-note').textContent =
-      s.sub === 'bet'
-        ? `Tipp steht! ${TEAM_INFO[funkOther(s.active)].name} wettet jetzt.`
-        : cap
-          ? 'Du bist Kapitän: Seid ihr euch einig? Dann mach den Tipp fest.'
-          : `Diskutiert! ${escapeHtml(nameOf(s.captain))} ist Kapitän und macht den Tipp fest.`;
+      s.sub === 'bet' ? `🔒 ${TEAM_INFO[funkOther(s.active)].name} wettet` : cap ? '👑 Du machst fest' : `👑 ${nameOf(s.captain)} macht fest`;
   };
 }
 
@@ -352,7 +324,7 @@ function buildListen() {
     <div class="fk">
       ${teamBadge(myTeam(st))}
       <h2>${escapeHtml(TEAM_INFO[st.active].name)} funkt</h2>
-      <p class="fk-big">Hört mit! Gleich wettet ihr, ob das Ziel <b>weiter links</b> oder <b>weiter rechts</b> liegt.</p>
+      <p class="fk-big">👂 Gleich: ◀ oder ▶?</p>
       <p class="fk-clue-line"></p>
     </div>
   `);
@@ -381,7 +353,7 @@ function buildBet() {
       ${teamBadge(myTeam(st))}
       <h2 class="pink">EURE WETTE!</h2>
       <p class="fk-clue-line"></p>
-      <p>Liegt das Ziel links oder rechts vom Zeiger? Die Mehrheit zählt – richtig = 1 Punkt für euch.</p>
+      <p>Ziel ◀ oder ▶ vom Zeiger? · +1</p>
       <div class="fk-bets">
         <button class="fk-bet" data-side="left">◀ WEITER<br/>LINKS<small>${escapeHtml(l)}</small></button>
         <button class="fk-bet" data-side="right">WEITER ▶<br/>RECHTS<small>${escapeHtml(r)}</small></button>
@@ -417,9 +389,7 @@ function buildBet() {
     const team = s.teams[funkOther(s.active)];
     const left = team.filter((id) => s.bets[id] === 'left').length;
     const right = team.filter((id) => s.bets[id] === 'right').length;
-    q(box, '.fk-count').textContent = mine
-      ? `Deine Wette: ${FUNK_SIDE_TEXT[mine]} · ${left}× links, ${right}× rechts (${left + right}/${team.length})`
-      : `${left + right}/${team.length} haben gewettet`;
+    q(box, '.fk-count').textContent = mine ? `◀ ${left} · ▶ ${right} (${left + right}/${team.length})` : `🗳 ${left + right}/${team.length}`;
   };
 }
 
@@ -428,7 +398,6 @@ function buildBet() {
 function buildReveal() {
   const st = funk()!;
   const r = st.reveal!;
-  const me = store.playerId!;
   const team = myTeam(st);
   const other = funkOther(st.active);
   const sc = scale(st, { big: true });
@@ -437,9 +406,7 @@ function buildReveal() {
   const hit = r.points > 0;
   const mineGain = r.gains[team];
   const betLine =
-    r.bet === null
-      ? `${TEAM_INFO[other].name}: keine Mehrheit bei der Wette.`
-      : `${TEAM_INFO[other].name} wettete ${FUNK_SIDE_TEXT[r.bet]} – ${r.betRight ? 'richtig, +1!' : 'daneben.'}`;
+    r.bet === null ? `${TEAM_INFO[other].name}: ◀ ▶ ?` : `${TEAM_INFO[other].name} ${r.bet === 'left' ? '◀' : '▶'} ${r.betRight ? '✓ +1' : '✗'}`;
   app.append(
     el(`
       <div class="fk center">
@@ -448,8 +415,8 @@ function buildReveal() {
         <div class="fk-revealscale"></div>
         <p>Ziel ${Math.round(r.target)} · Zeiger ${Math.round(r.dial)}</p>
         <p>${escapeHtml(betLine)}</p>
-        <h2 class="${mineGain ? 'yellow' : ''}">${mineGain ? `Euer Team: +${mineGain}` : 'Euer Team: diesmal nichts'}</h2>
-        <p>Stand: ${TEAM_INFO.A.dot} ${st.score.A} – ${st.score.B} ${TEAM_INFO.B.dot}${st.funker === me ? ' · Danke, Funker!' : ''}</p>
+        ${mineGain ? `<h2 class="yellow">Euer Team: +${mineGain}</h2>` : ''}
+        <p>${TEAM_INFO.A.dot} ${st.score.A} – ${st.score.B} ${TEAM_INFO.B.dot}</p>
       </div>
     `),
   );

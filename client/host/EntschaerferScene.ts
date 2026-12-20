@@ -444,7 +444,7 @@ export class EntschaerferScene extends Phaser.Scene {
     switch (s.sub) {
       case 'brief':
         this.banner.setText(`BOMBE ${s.bomb + 1}/${s.bombs}`);
-        this.sub.setText(`${def} entschärft – Experten: Handbuch auf!`);
+        this.sub.setText(`✂️ ${def} · 📖 auf!`);
         if (!prev || prev.sub !== 'brief' || prev.bomb !== s.bomb || prev.defuser !== s.defuser) {
           sfx('drumroll');
           say(`Bombe ${s.bomb + 1}. ${spokenName(playerById(s.defuser)?.name)} entschärft.`);
@@ -459,7 +459,7 @@ export class EntschaerferScene extends Phaser.Scene {
       case 'defuse':
         if (s.paused) {
           this.banner.setText('UHR STEHT').setColor('#ff9a5a');
-          this.sub.setText(`${def}s Handy ist weg – der VIP kann neu bestimmen`);
+          this.sub.setText(`📵 ${def} weg – VIP wählt neu`);
         } else {
           this.banner.setText('');
           this.sub.setText('');
@@ -467,13 +467,13 @@ export class EntschaerferScene extends Phaser.Scene {
         break;
       case 'boom':
         this.banner.setText('BUMM!').setColor('#ff5a3a');
-        this.sub.setText(s.why === 'zeit' ? 'Die Zeit ist abgelaufen.' : 'Drei Fehler – das war einer zu viel.');
+        this.sub.setText(s.why === 'zeit' ? '⏱ 0:00' : '❌❌❌');
         if (!fresh) this.explode();
         else this.addSoot();
         break;
       case 'safe':
         this.banner.setText('ENTSCHÄRFT!').setColor('#7dff8a');
-        this.sub.setText(`Noch ${entClock(s.clock)} auf der Uhr – gut geredet!`);
+        this.sub.setText(`⏱ ${entClock(s.clock)} übrig`);
         if (!fresh) {
           sfx('fanfare');
           this.juice.burst(WORLD.W / 2, 90, 'confetti', 50);
@@ -483,7 +483,7 @@ export class EntschaerferScene extends Phaser.Scene {
       case 'over': {
         const safe = s.results.filter((r) => r === 'safe').length;
         this.banner.setText(`${safe} VON ${s.bombs}`).setColor(safe ? '#7dff8a' : '#ff5a3a');
-        this.sub.setText(safe === s.bombs ? 'Alles entschärft – das Labor steht noch!' : safe ? 'Bomben entschärft – nicht schlecht!' : 'Vom Labor ist nicht viel übrig ...');
+        this.sub.setText(safe === s.bombs ? '🧨 Alles entschärft!' : safe ? '🧨 entschärft' : '💥 Labor weg');
         break;
       }
     }

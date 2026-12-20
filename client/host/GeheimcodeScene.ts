@@ -307,7 +307,7 @@ export class GeheimcodeScene extends Phaser.Scene {
     const team = TEAM_INFO[g.turn].name;
     switch (g.sub) {
       case 'pick':
-        this.juice.banner('GEHEIMCODE', 'Wer funkt? Meldet euch am Handy!', 2200);
+        this.juice.banner('GEHEIMCODE', '📡 Wer funkt? → 📱', 2200);
         sfx('select');
         say('Geheimcode! Wer funkt für Team Gelb, wer für Team Blau? Meldet euch am Handy.', { interrupt: true });
         break;
@@ -466,7 +466,6 @@ export class GeheimcodeScene extends Phaser.Scene {
         t.setScale(Math.min(t.scaleX, 0.6));
         this.cursor = txt(this, t.x + t.displayWidth / 2 + 3, y + 21, '_', { color: INK, shadow: false, origin: [0, 0] });
         L.add(this.cursor);
-        small('EIN Wort + eine Zahl – gleich kommt der Funkspruch');
         break;
       }
       case 'guess':

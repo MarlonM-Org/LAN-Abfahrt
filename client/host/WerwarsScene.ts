@@ -187,7 +187,7 @@ export class WerwarsScene extends Phaser.Scene {
       this.buildKey = key;
       this.build(s, st, fresh);
     }
-    if (this.counter && st.sub === 'guess') this.counter.setText(`${st.votedCount}/${st.voterCount} getippt · Avatar am Handy antippen`);
+    if (this.counter && st.sub === 'guess') this.counter.setText(`🗳 ${st.votedCount}/${st.voterCount}`);
   }
 
   private build(s: GameState, st: WerwarsState, fresh: boolean) {
@@ -203,7 +203,6 @@ export class WerwarsScene extends Phaser.Scene {
     else {
       this.layer.add(panel(this, 120, 100, 240, 50));
       this.layer.add(ink(this, WORLD.W / 2, 112, 'Das war „Wer war’s?“!', { color: RED_INK }));
-      this.layer.add(ink(this, WORLD.W / 2, 130, 'Gleich gibt’s die Auswertung ...'));
     }
   }
 
@@ -240,13 +239,11 @@ export class WerwarsScene extends Phaser.Scene {
     // Zeilen untereinander stapeln (umbrechende Sätze schieben die nächsten nach unten), Tafel passt sich an
     const top = 34;
     const lines = [
-      ink(this, WORLD.W / 2, 0, 'Geständnisse am Lagerfeuer', { color: RED_INK }),
       ink(this, WORLD.W / 2, 0, 'WER WAR’S?', { size: 24 }),
-      ink(this, WORLD.W / 2, 0, `Jeder beantwortet ${st.need === 1 ? 'eine persönliche Frage' : `${st.need} persönliche Fragen`} am Handy.`, { wrap: 300 }),
-      ink(this, WORLD.W / 2, 0, 'Dann zeigt der TV jede Antwort anonym – wer hat das geschrieben?', { wrap: 300 }),
-      ink(this, WORLD.W / 2, 0, `Richtig +${WERWARS.POINTS_GUESS} · Keiner errät dich +${WERWARS.POINTS_HIDDEN}\nKaum einer +${WERWARS.POINTS_SNEAKY}`, { color: '#a55f0b' }),
+      ink(this, WORLD.W / 2, 0, `✍️ ${st.need} ${st.need === 1 ? 'Frage' : 'Fragen'} → 🕵️ raten`, { wrap: 300 }),
+      ink(this, WORLD.W / 2, 0, `🎯 +${WERWARS.POINTS_GUESS} · 🤫 +${WERWARS.POINTS_HIDDEN} · 🤏 +${WERWARS.POINTS_SNEAKY}`, { color: '#a55f0b' }),
     ];
-    const gaps = [8, 12, 6, 12];
+    const gaps = [12, 12];
     let y = top + 12;
     lines.forEach((t, i) => {
       t.setY(y);
@@ -255,7 +252,7 @@ export class WerwarsScene extends Phaser.Scene {
     const h = y - top + 8;
     this.layer.add(panel(this, 70, top, 340, h + (h % 2)));
     for (const t of lines) this.layer.add(t);
-    const big = lines[1];
+    const big = lines[0];
     if (fresh) {
       big.setScale(0.2);
       this.tweens.add({ targets: big, scale: 1, duration: 420, ease: 'Back.Out' });
@@ -265,8 +262,7 @@ export class WerwarsScene extends Phaser.Scene {
 
   private renderAnswer(s: GameState, st: WerwarsState) {
     this.layer.add(panel(this, 50, 22, 380, 62));
-    this.layer.add(ink(this, WORLD.W / 2, 30, 'Wer war’s? · Fragen nur fürs eigene Handy', { color: RED_INK }));
-    this.layer.add(ink(this, WORLD.W / 2, 46, 'Ehrlich antworten!', { size: 16 }));
+    this.layer.add(ink(this, WORLD.W / 2, 38, '✍️ Am Handy antworten', { size: 16 }));
     this.timerY = 70;
     const players = st.players.map((id) => s.players.find((p) => p.id === id)).filter((p) => !!p);
     let doneCount = 0;
@@ -286,7 +282,7 @@ export class WerwarsScene extends Phaser.Scene {
         this.tweens.add({ targets: b, y: bubbleY - 9, duration: 500 + (x % 3) * 90, yoyo: true, repeat: -1 });
       }
     });
-    this.layer.add(ink(this, WORLD.W / 2, 100, `${doneCount}/${players.length} fertig · Kein Einfall? Zufallsantwort!`).setBackgroundColor('#f7e4b5').setPadding(4, 2, 4, 2));
+    this.layer.add(ink(this, WORLD.W / 2, 100, `✅ ${doneCount}/${players.length}`).setBackgroundColor('#f7e4b5').setPadding(4, 2, 4, 2));
   }
 
   /** Alle Spieler in einer Reihe (ab 9 in zwei versetzten Reihen) – ruft `each` mit Position und Figur auf */
@@ -396,7 +392,7 @@ export class WerwarsScene extends Phaser.Scene {
 
     if (!reveal || !r) {
       this.timerY = TAFEL.y + TAFEL.h + 7;
-      this.counter = ink(this, WORLD.W / 2, TAFEL.y + TAFEL.h + 16, `${st.votedCount}/${st.voterCount} getippt · Avatar am Handy antippen`).setBackgroundColor('#f7e4b5').setPadding(4, 3, 4, 3);
+      this.counter = ink(this, WORLD.W / 2, TAFEL.y + TAFEL.h + 16, `🗳 ${st.votedCount}/${st.voterCount}`).setBackgroundColor('#f7e4b5').setPadding(4, 3, 4, 3);
       this.layer.add(this.counter);
       return;
     }
@@ -410,12 +406,12 @@ export class WerwarsScene extends Phaser.Scene {
     const cast = Object.keys(r.guesses).length;
     const sub =
       r.bonus === 'hidden'
-        ? `Keiner kam drauf – Pokerface! +${WERWARS.POINTS_HIDDEN}`
+        ? `🤫 Keiner! +${WERWARS.POINTS_HIDDEN}`
         : r.bonus === 'sneaky'
-          ? `Nur ${r.correct.length} von ${cast} kamen drauf · Autor +${WERWARS.POINTS_SNEAKY}`
+          ? `🎯 ${r.correct.length}/${cast} · ✍️ +${WERWARS.POINTS_SNEAKY}`
           : cast
-            ? `Durchschaut! ${r.correct.length} von ${cast} lagen richtig`
-            : 'Keiner hat getippt ...';
+            ? `🎯 ${r.correct.length}/${cast}`
+            : '🗳 0';
     const subT = ink(this, WORLD.W / 2, TAFEL.y + TAFEL.h + 29, sub, { color: r.bonus ? RED_INK : INK }).setBackgroundColor('#f7e4b5').setPadding(4, 2, 4, 2);
     this.layer.add(subT);
     // Wer lag richtig? (Porträts neben dem Satz)
