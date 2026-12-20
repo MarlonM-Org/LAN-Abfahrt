@@ -18,6 +18,7 @@ import {
   entBombMs,
   entHoldCount,
   entMorse,
+  entMorsePlayMs,
 } from '../shared/entschaerfer';
 import {
   type EntEdge,
@@ -463,7 +464,13 @@ export class EntschaerferGame implements MiniGame {
         break;
       }
       case 'morse': {
-        if (action === 'dial') {
+        if (action === 'rx') {
+          // EMPFANGEN: das Lämpchen morst das Wort einmal (nochmal drücken = von vorn)
+          if (mod.rx && now - mod.rxAt < ENT.MORSE_RX_DEBOUNCE_MS) return;
+          mod.rx += 1;
+          mod.rxAt = now;
+          this.fx('rx', m);
+        } else if (action === 'dial') {
           const d = Math.sign(Number(p.d));
           if (!d) return;
           const v = Math.max(ENT.DIAL_MIN, Math.min(ENT.DIAL_MAX, mod.dial + d));
@@ -504,6 +511,7 @@ export class EntschaerferGame implements MiniGame {
   private progressKey(m: EntMod): string {
     if (m.kind === 'knopf') return `${m.misses}-${m.held ? `h${m.ring}` : 'u'}`;
     if (m.kind === 'lampen') return `${m.misses}-${m.stage}`;
+    if (m.kind === 'morse') return `${m.misses}-${m.rx}`;
     return String(m.misses);
   }
 
@@ -519,7 +527,9 @@ export class EntschaerferGame implements MiniGame {
     if (key !== this.tipKey) {
       this.tipKey = key;
       const fast = m.kind === 'knopf' && m.held;
-      this.tipAt = now + (fast ? rand(900, 1600) : rand(ENT.TIP_MS[0], ENT.TIP_MS[1]));
+      // Funk: erst nach dem Empfang weiß der Experte das Wort (vorher ruft er nur „Drück EMPFANGEN!“)
+      const after = m.kind === 'morse' && m.rx ? Math.max(0, m.rxAt + entMorsePlayMs(entMorse(m.word)) - now) + rand(1200, 2500) : 0;
+      this.tipAt = now + (after || (fast ? rand(900, 1600) : rand(ENT.TIP_MS[0], ENT.TIP_MS[1])));
       return false;
     }
     if (!this.tipAt || now < this.tipAt) return false;
@@ -557,6 +567,7 @@ export class EntschaerferGame implements MiniGame {
         return `Drück: ${want.map(lampName).join(', ')}`;
       }
       case 'morse': {
+        if (!m.rx) return 'Drück EMPFANGEN – ich brauch das Signal!';
         const ch = morseChannel(m.word, this.ed) + (right ? 0 : 1);
         return `Das ist ${m.word}! Kanal ${ch}, dann FUNKEN.`;
       }
@@ -581,7 +592,7 @@ export class EntschaerferGame implements MiniGame {
       case 'lampen':
         return { kind: m.kind, done: m.done, stage: m.stage, stages: m.seq.length, flash: m.done ? [] : m.seq.slice(0, m.stage + 1), got: m.got, flashSeq: m.flashSeq };
       case 'morse':
-        return { kind: m.kind, done: m.done, code: entMorse(m.word), dial: m.dial };
+        return { kind: m.kind, done: m.done, code: entMorse(m.word), dial: m.dial, rx: m.rx, rxAge: m.rx ? now - m.rxAt : 0 };
       case 'schacht':
         return { kind: m.kind, done: m.done, pos: m.pos, goal: m.goal, marks: this.ed.mazes[m.maze].marks };
     }

@@ -5,7 +5,7 @@
  * (`EntState.tip`).
  */
 import type { GameState, PrivateState } from '../shared/types';
-import { ENT_DIRS, ENT_LAMPS, type EntBotStep, type EntState, entHoldCount } from '../shared/entschaerfer';
+import { ENT_DIRS, ENT_LAMPS, type EntBotStep, type EntState, entHoldCount, entMorsePlayMs } from '../shared/entschaerfer';
 
 export interface EntBotHost {
   id: string;
@@ -106,6 +106,12 @@ async function doStep(bot: EntBotHost, m: number, step: EntBotStep, st: EntState
     }
     case 'morse': {
       if (view.kind !== 'morse') return;
+      // Erst das Signal empfangen und (zum Schein) mitlesen – fürs Publikum am TV
+      if (!view.rx) {
+        bot.send('rx', { m });
+        await sleep(entMorsePlayMs(view.code) * rand(0.6, 1));
+        return;
+      }
       if (view.dial === step.ch || (oops && Math.abs(view.dial - step.ch) === 1)) bot.send('tx', { m });
       else bot.send('dial', { m, d: Math.sign(step.ch - view.dial) });
       return;

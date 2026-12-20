@@ -2755,7 +2755,12 @@ body:has(#app .ent) {
 
 /* Funkgerät */
 .ent-funk { display: flex; flex-direction: column; align-items: center; gap: 14px; }
-.ent-bulb { width: 64px; height: 64px; border-radius: 50%; background: #5e4a14; border: 5px solid #0d0f11; box-shadow: inset 0 6px 0 rgba(255, 255, 255, 0.12); }
+.ent-rxrow { display: flex; align-items: center; gap: 14px; width: 100%; }
+.ent-bulb { flex: none; width: 64px; height: 64px; border-radius: 50%; background: #5e4a14; border: 5px solid #0d0f11; box-shadow: inset 0 6px 0 rgba(255, 255, 255, 0.12); }
+.ent-rx { flex: 1; min-height: 64px; font-size: 12px; }
+.ent-rx.on { outline: 3px solid #ffe27a; outline-offset: 2px; }
+.ent-rxbar { width: 100%; height: 8px; margin-top: -6px; background: #0c1a10; border: 2px solid #3d5a44; }
+.ent-rxbar i { display: block; height: 100%; width: 0; background: #ffe27a; }
 .ent-bulb.lit { background: radial-gradient(circle at 40% 35%, #ffffff 0 12%, #ffe27a 45%); box-shadow: 0 0 28px #ffe27a; }
 .ent-dial { display: grid; grid-template-columns: 56px 1fr 56px; gap: 8px; align-items: stretch; width: 100%; }
 .ent-dial button { font-size: 18px; padding: 0; min-height: 64px; }
