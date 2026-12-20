@@ -160,33 +160,26 @@ export const canChop = (i: GrillItem) => !i.x && !i.b && i.p.length === 1 && nex
 export const canGrill = (i: GrillItem) => !i.x && !i.b && i.p.length > 0 && (i.p.every((p) => nextStep(p) === 'grill') || i.p.every((p) => p.s === 'grill'));
 export const isBurnt = (i: GrillItem | null) => !!i?.p.some((p) => p.s === 'burnt');
 
-/** Kurzer Tipp fürs Handy: was mache ich mit dem, was ich trage? */
+/**
+ * Nächster Schritt fürs Handy als Pfeil-Kette (Text-Diät 2): was mache ich mit dem, was ich trage? Mit leeren Händen
+ * leer – der Weg wird gezeigt, nicht erklärt.
+ */
 export function grillHint(i: GrillItem | null): string {
-  if (!i) return 'Hol Zutaten aus den Kisten – oder Teller/Gläser vom Stapel!';
-  if (i.x) return 'Feuerlöscher: an den brennenden Grill und AKTION halten!';
-  if (isBurnt(i)) return 'Verbrannt! Ab in den Mülleimer.';
-  if (i.b) {
-    const r = matchRecipe(i);
-    if (r) return `${GRILL_RECIPES[r].name} fertig – ab zur Ausgabe!`;
-    return i.p.length ? 'Noch was drauf? Fertige Zutaten auf den Teller/ins Glas.' : `Leeres ${i.b === 'plate' ? 'Teller' : 'Glas'} – fertige Zutaten draufpacken.`;
-  }
+  if (!i) return '';
+  if (i.x) return '🧯 → 🔥';
+  if (isBurnt(i)) return '→ 🗑️';
+  if (i.b) return matchRecipe(i) ? '→ 🛎️' : '➕';
   const n = nextStep(i.p[0]);
-  if (n === 'chop') return 'Zum Schneidebrett – ablegen und AKTION halten!';
-  if (n === 'grill') return i.p.length > 1 ? 'Spieß fertig – ab auf den Grill!' : 'Ab auf den Grill! (Paprika + Zucchini = Spieß)';
-  return 'Fertig! Auf einen Teller oder ins Glas damit.';
+  if (n === 'chop') return '→ 🔪';
+  if (n === 'grill') return i.p.length === 1 && (i.p[0].t === 'paprika' || i.p[0].t === 'zucchini') ? '→ 🔥 (🫑+🥒)' : '→ 🔥';
+  return '→ 🍽️';
 }
 
+/** Name unter dem getragenen Teil: nur ein fertiges Gericht – sonst sagt das Bild genug */
 export function itemLabel(i: GrillItem | null): string {
-  if (!i) return 'nichts';
-  if (i.x) return 'Feuerlöscher';
-  const step = (p: GrillPart) => (p.s === 'burnt' ? 'verbrannt' : p.s === 'chop' ? 'geschnitten' : p.s === 'grill' ? 'gegrillt' : '');
-  const parts = i.p.map((p) => `${GRILL_INGS[p.t].name}${step(p) ? ` (${step(p)})` : ''}`).join(' + ');
-  if (i.b) {
-    const r = matchRecipe(i);
-    if (r) return GRILL_RECIPES[r].name;
-    return `${i.b === 'plate' ? 'Teller' : 'Glas'}${parts ? `: ${parts}` : ' (leer)'}`;
-  }
-  return i.p.length > 1 ? `Spieß: ${parts}` : parts;
+  if (!i?.b) return '';
+  const r = matchRecipe(i);
+  return r ? GRILL_RECIPES[r].name : '';
 }
 
 // ------------------------------------------------------------------ Küchen

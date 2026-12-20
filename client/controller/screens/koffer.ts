@@ -1,8 +1,8 @@
-import { KOFFER_ITEMS, type KofferState } from '../../../shared/koffer';
+import type { KofferState } from '../../../shared/koffer';
 import { kofferPiece } from '../../art/koffer';
 import { haptic } from '../haptic';
 import { onInputReset } from '../stick';
-import { type Screen, app, el, message, q, send, store, tvBild } from '../core';
+import { type Screen, app, el, q, send, store, watchMsg } from '../core';
 
 const ICON = {
   left: `<svg viewBox="0 0 24 24" width="34" height="34"><path d="M16 3 L5 12 L16 21 Z" fill="currentColor"/></svg>`,
@@ -46,7 +46,7 @@ function paintNext(c: HTMLCanvasElement, item: number, v: number) {
 
 export function pickKoffer(s: KofferState): Screen {
   const me = myCar(s);
-  if (!me) return ['spectate', message('Du schaust zu')];
+  if (!me) return ['spectate', watchMsg()];
   if (s.sub === 'settle' || s.sub === 'over')
     return [`koffer-over-${s.sub}`, () => {
       app.append(
@@ -55,7 +55,6 @@ export function pickKoffer(s: KofferState): Screen {
           <p class="koffer-big">${me.liters} Liter</p>
           <p>${me.count} Teile · ${me.pct} % voll</p>
           ${me.lost ? `<p>${me.lost}× rausgefallen</p>` : ''}
-          <p>${tvBild('Schau auf den Fernseher!')}</p>
         </div>`),
       );
       return null;
@@ -66,14 +65,14 @@ export function pickKoffer(s: KofferState): Screen {
     // Quer wie der Wackelturm: links ◀ ▶, rechts DREHEN über REIN DAMIT, Mitte Füllstand/Nächstes/Meldung
     const root = el(`
       <div class="lx turm-lx koffer-lx">
-        <div class="lx-head"><span class="timer"></span><span class="ltr"></span>${partner ? `<span class="koffer-team grow">Team mit ${nameOf(partner)} – ihr packt abwechselnd</span>` : '<span class="grow"></span>'}</div>
+        <div class="lx-head"><span class="timer"></span><span class="ltr"></span>${partner ? `<span class="koffer-team grow">👥 ${nameOf(partner)}</span>` : '<span class="grow"></span>'}</div>
         <div class="lx-left turm-move koffer-pad">
           <button class="big-btn turm-btn shift" data-dir="-1">${ICON.left}</button>
           <button class="big-btn turm-btn shift" data-dir="1">${ICON.right}</button>
         </div>
         <div class="lx-mid turm-info koffer-info">
           <div class="koffer-fill"><div class="koffer-bar"><i></i></div><small class="pct"></small></div>
-          <div class="turm-next"><small>Nächstes:</small><canvas width="54" height="36"></canvas><small class="next-name"></small></div>
+          <div class="turm-next"><canvas width="54" height="36"></canvas></div>
           <p class="turm-msg"></p>
         </div>
         <div class="lx-right turm-act koffer-pad">
@@ -138,7 +137,6 @@ export function pickKoffer(s: KofferState): Screen {
       if (nk !== nextKey) {
         nextKey = nk;
         paintNext(canvas, car.next[0], car.next[1]);
-        q(root, '.next-name').textContent = KOFFER_ITEMS[car.next[0]].name;
       }
       if (car.lostSeq !== lostSeq) {
         lostSeq = car.lostSeq;
@@ -150,18 +148,17 @@ export function pickKoffer(s: KofferState): Screen {
       wasMine = mine;
       for (const pad of pads) pad.classList.toggle('waiting', !!partner && !mine);
       const msg = q(root, '.turm-msg');
+      // Text-Diät 2: Standard leer, nur Ereignisse als Wort/Symbol
       const text =
         st.sub === 'countdown'
-          ? `Gleich geht’s los! (${Math.max(1, Math.ceil(st.endsIn / 1000))})`
+          ? String(Math.max(1, Math.ceil(st.endsIn / 1000)))
           : performance.now() - lostAt < 1600
-            ? 'Rums! Da ist was rausgefallen!'
+            ? 'RUMS! 💥'
             : car.full
-              ? 'Bis unters Dach voll!'
+              ? 'VOLL!'
               : partner && !mine
-                ? `${nameOf(partner)} packt gerade ...`
-                : car.active
-                  ? `${KOFFER_ITEMS[car.active.item].name} – wohin damit?`
-                  : 'Packt den Kofferraum voll!';
+                ? `⏳ ${nameOf(partner)}`
+                : '';
       msg.textContent = text;
       msg.classList.toggle('alert', st.sub === 'play' && (performance.now() - lostAt < 1600 || sec <= 20));
     };

@@ -1,6 +1,6 @@
 import type { TttPrivate, TttShopItem, TttState } from '../../../shared/types';
 import { ROOMS, TTT, TTT_ROLES, TTT_SHOP } from '../../../shared/games';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, secondsLeft, send, store, tapButton, tvBild } from '../core';
+import { type Screen, app, el, escapeHtml, iconMessage, nameOf, overMsg, q, secondsLeft, send, store, tapButton, tvHint } from '../core';
 import { stickZone } from '../stick';
 import { haptic } from '../haptic';
 
@@ -9,30 +9,30 @@ const priv = (): TttPrivate | null => (store.priv?.kind === 'ttt' ? store.priv.s
 
 export function pickTtt(s: TttState): Screen {
   const p = priv();
-  if (!p) return ['ttt-wait', message('Moment ...')];
+  if (!p) return ['ttt-wait', iconMessage('⏳', '', '', false)];
   switch (s.sub) {
     case 'roles':
       return [`ttt-roles-${s.round}`, () => buildRoles(s)];
     case 'play':
       return p.alive
         ? [`ttt-play-${s.round}-${p.role}`, buildPlay]
-        : [`ttt-dead-${s.round}`, message('Ausgeknockt – zuschauen', tvBild('Psst! Nichts verraten. Schau auf den Fernseher, wer gewinnt.'))];
+        : [`ttt-dead-${s.round}`, iconMessage('💤', 'K.O.', '🤫')];
     case 'roundEnd':
       return [`ttt-end-${s.round}`, () => buildRoundEnd(s, p)];
     case 'over':
-      return ['ttt-over', message('Alle Runden gespielt!', tvBild(`Du hast ${s.scores[store.playerId!] ?? 0} Punkte. Schau auf den Fernseher!`))];
+      return ['ttt-over', overMsg(`⭐ ${s.scores[store.playerId!] ?? 0}`)];
   }
 }
 
 function roleText(p: TttPrivate) {
   if (p.role === 'traitor') {
-    return p.partners.length ? `VERRÄTER – mit ${p.partners.map(nameOf).join(', ')}` : 'VERRÄTER';
+    return p.partners.length ? `🔪 VERRÄTER + ${p.partners.map(nameOf).join(', ')}` : '🔪 VERRÄTER';
   }
-  return p.role === 'detective' ? 'DETEKTIV (alle wissen es)' : 'UNSCHULDIG';
+  return p.role === 'detective' ? '🎩 DETEKTIV' : '😇 UNSCHULDIG';
 }
 
-/** Rolle nur sichtbar, solange man den Knopf gedrückt hält – damit niemand mitliest. */
-function roleHold(container: HTMLElement, label = 'Rolle ansehen (gedrückt halten)', cls = '') {
+/** Rolle nur sichtbar, solange man den Knopf gedrückt hält – damit niemand mitliest (eine Geste für alle: „🃏 👆🤫“). */
+function roleHold(container: HTMLElement, label = '🃏 Rolle 👆🤫', cls = '') {
   const btn = el(`<button class="secondary role-btn ${cls}">${label}</button>`).firstElementChild as HTMLButtonElement;
   const show = () => {
     const p = priv();
@@ -54,21 +54,17 @@ function roleHold(container: HTMLElement, label = 'Rolle ansehen (gedrückt halt
 }
 
 function buildRoles(s: TttState) {
-  const det = s.detective ? `<p class="label-left">Detektiv (mit Hut): <b>${escapeHtml(nameOf(s.detective))}</b> – kann an Ausgeknockten Spuren finden.</p>` : '';
+  const det = s.detective ? `<p>🎩 ${escapeHtml(nameOf(s.detective))}</p>` : '';
   const root = el(`
     <div class="ttt-roles">
     <div class="ttt-roles-a">
       <h1>VERRÄTER IN<br/>DER VILLA</h1>
-      <h2>Runde ${s.round} von ${s.rounds}</h2>
-      <p>Halte den Knopf gedrückt, damit niemand mitliest.</p>
+      <h2>Runde ${s.round}/${s.rounds}</h2>
       <div class="slot"></div>
     </div>
-    <div class="panel">
-      <p class="label-left">Unschuldige: Überlebt, findet die Verräter und knockt sie aus!</p>
-      <p class="label-left">Verräter (${s.traitorCount}): Knockt alle anderen aus. Im Geheimfach gibt’s Tricks.</p>
+    <div class="panel ttt-chips">
+      <p>🔪 ${s.traitorCount}× Verräter</p>
       ${det}
-      <p class="label-left">ANGRIFF = Nudelholz (oder Korkenpistole/Kerzenleuchter). BENUTZEN = aufheben/untersuchen.</p>
-      <p class="label-left">💡 Stromausfall: Im Dunkeln zeigt ${tvBild('der Fernseher')} nur Umrisse ohne Namen. Lichtschalter oben links im Raum – BENUTZEN macht Licht. Verräter knipsen es heimlich aus.</p>
     </div>
     </div>
   `);
@@ -109,7 +105,7 @@ function buildPlay() {
     send('use');
     haptic(8);
   });
-  roleHold(q(root, '.slot'), '👁 Rolle (halten)', 'small');
+  roleHold(q(root, '.slot'), '🃏 👆🤫', 'small');
 
   // Geheimfach: sieht für alle gleich aus, nur der Inhalt hängt von der Rolle ab
   const stash = q(root, '.ttt-stash');
@@ -130,7 +126,7 @@ function buildPlay() {
           const rooms = q(stash, '.pick-rooms');
           const again = !rooms.classList.contains('hidden') && pickFor === item;
           pickFor = item;
-          q(rooms, '.pick-title').textContent = item === 'radio' ? 'Wo willst du was „gesehen“ haben?' : 'Wo soll das Licht ausgehen?';
+          q(rooms, '.pick-title').textContent = 'Welcher Raum?';
           rooms.classList.toggle('hidden', again);
           return;
         }
@@ -154,9 +150,9 @@ function buildPlay() {
     });
     stash.append(rooms);
   } else if (p0.role === 'detective') {
-    stash.append(el(tvBild(`<h2>Spurensucher</h2><p>Untersuche Ausgeknockte mit BENUTZEN. Nach ${TTT.TRACKER_MS / 1000} s zeigt der Fernseher die Shirt-Farbe des Täters.</p>`)));
+    stash.append(el(`<h2>🔍 Spuren</h2><p>💤 → 👕 Täter-Farbe${tvHint(' 📺')}</p>`));
   } else {
-    stash.append(el(`<h2>Leer.</h2><p>Du bist unschuldig – trau niemandem! Bleib in Gruppen, mach überall Licht und untersuche Ausgeknockte.</p>`));
+    stash.append(el(`<h2>Leer.</h2>`));
   }
   const close = el(`<button class="secondary small">Zu</button>`).firstElementChild as HTMLButtonElement;
   close.addEventListener('click', () => stash.classList.add('hidden'));
@@ -179,7 +175,7 @@ function buildPlay() {
     const info = q(root, '.ttt-info');
     if (p.cloakLeft > 0) info.textContent = `Unsichtbar: noch ${Math.ceil(p.cloakLeft / 1000)} s`;
     else if (p.info && performance.now() < infoUntil) info.textContent = p.info.text;
-    else info.textContent = p.near ?? (p.dark ? 'Stockdunkel! Lichtschalter: oben links im Raum.' : 'Lauf durchs Haus ...');
+    else info.textContent = p.near ?? (p.dark ? '💡 Schalter ↖' : '');
     const lamp = q(root, '.lamp');
     lamp.textContent = p.dark ? '🌑 dunkel' : '💡';
     lamp.classList.toggle('dark', p.dark);
@@ -187,7 +183,7 @@ function buildPlay() {
     attack.textContent = p.weapon === 'pistol' ? 'SCHIESSEN' : p.weapon === 'coconut' ? 'WERFEN' : 'ANGRIFF';
     use.disabled = !p.near;
     if (p.role === 'traitor') {
-      q(stash, '.credits').textContent = `${p.credits} Credit${p.credits === 1 ? '' : 's'} – +1 pro Ausgeknocktem`;
+      q(stash, '.credits').textContent = `🪙 ${p.credits}`;
       for (const { btn, item } of shopBtns) {
         btn.disabled = p.credits < TTT_SHOP[item].cost || (item === 'trap' && !p.inDoor) || (item === 'cloak' && p.cloakLeft > 0) || (item === 'blackout' && p.blackoutIn > 0);
         if (item === 'blackout') q(btn, '.cd').textContent = p.blackoutIn > 0 ? `(noch ${Math.ceil(p.blackoutIn / 1000)} s)` : '(gratis)';
@@ -200,7 +196,7 @@ function buildPlay() {
 
 function buildRoundEnd(s: TttState, p: TttPrivate) {
   const last = s.last;
-  if (!last) return message('Runde vorbei!')();
+  if (!last) return iconMessage('🏁', '', '', false)();
   const myTeam = p.role === 'traitor' ? 'traitor' : 'innocent';
   const won = last.winner === myTeam;
   const pts = last.points[store.playerId!] ?? 0;
@@ -212,8 +208,7 @@ function buildRoundEnd(s: TttState, p: TttPrivate) {
         <h2>${escapeHtml(last.reason)}</h2>
         <p>Du warst: <b style="color:${TTT_ROLES[p.role].color}">${TTT_ROLES[p.role].name}</b></p>
         <p>Verräter: ${escapeHtml(traitors)}</p>
-        <h2>${pts >= 0 ? '+' : ''}${pts} Punkte (gesamt ${s.scores[store.playerId!] ?? 0})</h2>
-        <p>${s.round < s.rounds ? 'Gleich geht’s weiter – mit neuen Rollen!' : 'Das war die letzte Runde!'}</p>
+        <h2>⭐ ${pts >= 0 ? '+' : ''}${pts} · gesamt ${s.scores[store.playerId!] ?? 0}</h2>
       </div>
     `),
   );

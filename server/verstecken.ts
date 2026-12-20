@@ -6,7 +6,6 @@ import {
   SEEKER_CORNER,
   VS,
   ZONES,
-  aProp,
   baseRect,
   canStand,
   judgeSpot,
@@ -181,7 +180,7 @@ export class VersteckGame implements MiniGame {
         const near = this.nearbyLooks(p)[0] ?? { t: 'crate' as PropType, v: 0, f: false };
         p.disguise = { t: near.t, v: near.v };
         p.flip = near.f;
-        this.note(p, `Zu langsam! Du bist jetzt ${aProp(near.t)}.`);
+        this.note(p, `⏱ jetzt: ${PROPS[near.t].name}`);
       }
     }
     this.setPhase('seek', this.seekMs);
@@ -365,7 +364,7 @@ export class VersteckGame implements MiniGame {
       p.score += VS.POINTS.WHISTLE;
       p.whistles += 1;
     } else {
-      this.note(p, 'Die Zeit drängt – du pfeifst automatisch!');
+      this.note(p, '😗 Auto-Pfiff!');
     }
     const zone = zoneAt(p.x, p.y);
     const z = ZONES[zone];
@@ -404,7 +403,7 @@ export class VersteckGame implements MiniGame {
       p.stunUntil = now + stun;
       p.nextCheck = now + stun;
       p.sx = p.sy = 0;
-      this.note(p, `Nur ${aProp(target.t)}. Schwindelig ...`);
+      this.note(p, `✗ ${PROPS[target.t].name} 😵`);
       this.checks = [...this.checks, { seq: ++this.seq, by: p.id, x: target.x, y: target.y, ok: false, found: null }].slice(-8);
     }
     this.ctx.onChange();
@@ -479,14 +478,14 @@ export class VersteckGame implements MiniGame {
     if (seeker) {
       hint =
         this.sub === 'hide'
-          ? { text: 'Augen zu! Nicht auf den Fernseher schauen.', level: 'warn' }
+          ? { text: '', level: 'warn' }
           : now < p.stunUntil
-            ? { text: 'Schwindelig ... gleich geht’s weiter.', level: 'bad' }
-            : { text: 'Lauf zu verdächtigen Möbeln und PRÜFE sie!', level: 'ok' };
+            ? { text: '😵', level: 'bad' }
+            : { text: '', level: 'ok' };
     } else if (p.found) {
       hint = { text: 'Gefunden – zuschauen!', level: 'bad' };
     } else if (!p.disguise) {
-      hint = { text: 'Lauf zu einem Möbelstück und drück VERWANDELN!', level: 'warn' };
+      hint = { text: '🪴 → VERWANDELN', level: 'warn' };
     } else {
       const me = { t: p.disguise.t, x: Math.round(p.x), y: Math.round(p.y) };
       const others = this.visibleObjects().filter((o) => o.o !== p.o);

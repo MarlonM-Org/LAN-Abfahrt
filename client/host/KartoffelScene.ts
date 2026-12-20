@@ -155,7 +155,7 @@ export class KartoffelScene extends Phaser.Scene {
         this.twoSaid = true;
         this.bigBanner('ZWEI KARTOFFELN!', `Runde ${st.round}`, '#ff9a40', 0xff9a40);
         say('Zwei Kartoffeln!', { rate: 1.1 });
-      } else this.bigBanner(`RUNDE ${st.round}`, two ? 'zwei Kartoffeln im Kreis' : 'frisch aus dem Feuer', GOLD, 0xffd25e);
+      } else this.bigBanner(`RUNDE ${st.round}`, two ? 'zwei Kartoffeln im Kreis' : '', GOLD, 0xffd25e);
       this.juice.sfx('whoosh', { vol: 0.6 });
       this.juice.burst(FIRE_X, FIRE_Y - 20, 'fire', 10);
       this.juice.burst(FIRE_X, FIRE_Y - 24, 'spark', 8);
@@ -371,7 +371,7 @@ export class KartoffelScene extends Phaser.Scene {
     }
     const name = tagName(playerById(b.holder)?.name ?? '?');
     if (st.practice) {
-      this.bigBanner('BUMM!', `${name} – in der Übung zählt’s nicht`, '#ff9a60', 0xff6a3a);
+      this.bigBanner('BUMM!', `${name} · Übung`, '#ff9a60', 0xff6a3a);
     } else if (b.out) {
       this.bigBanner('BUMM!', `${name} ist raus!`, '#ff6a5a', 0xff4f6a);
       this.juice.sfx('ko', { delay: 0.35 });

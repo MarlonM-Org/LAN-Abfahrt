@@ -179,7 +179,7 @@ export class UmzugScene extends Phaser.Scene {
     if (st.sub === 'countdown') {
       this.banner.setText(String(Math.max(1, Math.ceil(st.endsIn / 1000)))).setY(98);
       // Text-Diät: Modus + Symbole statt Steuer-Sätzen (Steuerung zeigt die Regelkarte)
-      this.help.setText(`${st.teams ? `${TEAM_INFO.A.name} gegen ${TEAM_INFO.B.name}` : '👥 Alle zusammen'}\n📦 → 🚚 · 🏋️ Schweres zu zweit\n🥂 Zerbrechliches nicht werfen!`);
+      this.help.setText(`${st.teams ? `${TEAM_INFO.A.name} gegen ${TEAM_INFO.B.name}` : '👥 Alle zusammen'}\n📦 → 🚚 · 🏋️ = 👥 · 🥂 ≠ 🤾`);
     } else {
       this.banner.setText('');
       this.help.setText('');

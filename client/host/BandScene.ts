@@ -336,8 +336,8 @@ export class BandScene extends Phaser.Scene {
     this.hud.removeAll(true);
     if (st.sub === 'pick') {
       this.hud.add(panel(this, 40, 3, 400, 29));
-      this.hud.add(ink(this, 240, 8, `Instrument am Handy wählen! · ${ready}/${st.order.length} bereit`, { color: RED_INK }));
-      this.hud.add(ink(this, 240, 19, `„${st.title}“ · ${st.bpm} BPM${st.endsIn > 0 ? ` · ${Math.ceil(st.endsIn / 1000)} s` : ''}`, { color: '#7a5a3a' }));
+      this.hud.add(ink(this, 240, 8, `🎸 📱 wählen · ✓ ${ready}/${st.order.length}`, { color: RED_INK }));
+      this.hud.add(ink(this, 240, 19, `🎵 ${st.title}${st.endsIn > 0 ? ` · ${Math.ceil(st.endsIn / 1000)} s` : ''}`, { color: '#7a5a3a' }));
     } else {
       this.hud.add(panel(this, 4, 4, 160, 26));
       this.hud.add(ink(this, 84, 9, st.title.length > 18 ? `${st.title.slice(0, 17)}.` : st.title));
@@ -345,7 +345,7 @@ export class BandScene extends Phaser.Scene {
       this.hud.add(panel(this, 316, 4, 160, 26));
       this.hud.add(ink(this, 396, 9, 'Stimmung'));
     }
-    this.hint.setText(audioReady() ? '' : 'Kein Ton? Einmal ins TV-Bild klicken oder eine Taste drücken!');
+    this.hint.setText(audioReady() ? '' : '🔇 Klick/Taste = Ton');
   }
 
   // ---------------------------------------------------------------- Effekte

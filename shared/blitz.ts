@@ -76,9 +76,9 @@ export interface BlitzMeta {
 export const BLITZ_MICROS: Record<BlitzId, BlitzMeta> = {
   birnen: { cmd: 'TIPPEN!', hint: 'Alle Birnen anknipsen', base: 3500, icon: '💡' },
   ballon: { cmd: 'AUFPUMPEN!', hint: 'Ins Grüne – nicht platzen!', base: 4000, icon: '🎈' },
-  fliege: { cmd: 'VERSCHEUCHEN!', hint: 'Wisch die Fliegen weg', base: 3800, icon: '🪰' },
+  fliege: { cmd: 'VERSCHEUCHEN!', hint: 'Wegwischen', base: 3800, icon: '🪰' },
   socken: { cmd: 'SORTIEREN!', hint: '◀ gestreift · gepunktet ▶', base: 4000, icon: '🧦' },
-  putzen: { cmd: 'PUTZEN!', hint: 'Wisch das Fenster sauber', base: 4200, icon: '🧽' },
+  putzen: { cmd: 'PUTZEN!', hint: 'Sauber wischen', base: 4200, icon: '🧽' },
   toast: { cmd: 'HALTEN!', hint: 'Loslassen bei goldbraun', base: 4500, icon: '🍞' },
   flasche: { cmd: 'SCHÜTTELN!', hint: 'Bis der Korken knallt', alt: 'Flasche schnell reiben', base: 3600, icon: '🍾' },
   kugel: { cmd: 'KIPPEN!', hint: 'Kugel ins Loch kippen', alt: 'Daumen ziehen = kippen', base: 4500, icon: '🔮' },
@@ -88,7 +88,7 @@ export const BLITZ_MICROS: Record<BlitzId, BlitzMeta> = {
   zaehlen: { cmd: 'ZÄHLEN!', hint: 'Wie viele Enten?', base: 4600, icon: '🦆' },
   farbe: { cmd: 'FARBE!', hint: 'Welche FARBE hat das Wort?', base: 3400, icon: '🎨' },
   fangen: { cmd: 'FANGEN!', hint: 'Korb schieben – alle Eier!', base: 4800, icon: '🥚' },
-  kurbel: { cmd: 'AUFZIEHEN!', hint: 'Im Kreis wischen, Pfeil folgen', base: 4000, icon: '🔑' },
+  kurbel: { cmd: 'AUFZIEHEN!', hint: 'Im Kreis wischen', base: 4000, icon: '🔑' },
 };
 
 export const BLITZ_IDS = Object.keys(BLITZ_MICROS) as BlitzId[];

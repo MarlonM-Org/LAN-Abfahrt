@@ -240,9 +240,8 @@ export class BandGame implements MiniGame {
     );
     const coinsOn = !!this.ctx.board;
     const groove = s.bestGroove === 1 ? '1 Takt' : `${s.bestGroove} Takte`;
-    const flavor = s.bandAcc >= 85 ? 'Die Bude bebt – Zugabe!' : s.bandAcc >= 70 ? 'Solider Auftritt – die Nachbarn wippen mit.' : 'Na ja … die Nachbarn machen die Fenster zu.';
-    // Band-Bonus (Münzen gibt es nur auf dem Spielbrett – im Arcade-Modus nur die Ansage)
-    const subtitle = !bonus ? flavor : coinsOn ? `${groove} im Groove – +${bonus} Münzen für alle!` : `${groove} im Groove · ${s.bandAcc} % getroffen!`;
+    // Text-Diät 2: Zahl statt Spruch. Band-Bonus (Münzen gibt es nur auf dem Spielbrett – im Arcade-Modus nur der Groove)
+    const subtitle = !bonus ? `🎯 ${s.bandAcc} %` : coinsOn ? `🎯 ${s.bandAcc} % · 🔥 ${groove} · +${bonus} Münzen für alle` : `🎯 ${s.bandAcc} % · 🔥 ${groove}`;
     this.ctx.finish({
       groups,
       details,

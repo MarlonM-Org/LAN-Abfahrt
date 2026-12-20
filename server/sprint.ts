@@ -121,7 +121,7 @@ export class SprintGame implements MiniGame {
       this.ctx.finish({
         groups,
         details: Object.fromEntries(this.ids.map((id) => [id, `⭐ ${s.points[id]}`])),
-        subtitle: top.length === 1 ? `🏆 ${this.ctx.nameOf(top[0])} kriegt die beste Liege!` : '🤝 Gleichstand an der Liege',
+        subtitle: top.length === 1 ? `🏆 ${this.ctx.nameOf(top[0])} · ⭐ ${s.points[top[0]]}` : '🤝 Gleichstand',
       }),
     );
   }

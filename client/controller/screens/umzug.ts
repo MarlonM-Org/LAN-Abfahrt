@@ -1,7 +1,7 @@
 import { UMZUG_KINDS, type UmzugState, umzugGoals, umzugName } from '../../../shared/umzug';
 import { TEAM_INFO } from '../../../shared/flunky';
 import { umzugItemPix } from '../../art/umzug';
-import { type Screen, app, el, message, q, send, store, tapButton, tvBild } from '../core';
+import { type Screen, app, el, iconMessage, q, send, store, tapButton, watchMsg } from '../core';
 import { onInputReset, stickZone } from '../stick';
 import { haptic } from '../haptic';
 
@@ -24,17 +24,13 @@ function paintItem(cv: HTMLCanvasElement, k: number | null) {
 export function pickUmzug(s: UmzugState): Screen {
   const id = store.playerId!;
   const me = s.players[id];
-  if (!me) return ['spectate', message('Du schaust zu', tvBild('Umzugschaos läuft – schau auf den Fernseher!'))];
+  if (!me) return ['spectate', watchMsg()];
   if (s.sub === 'over') {
     const h = s.houses[me.k];
-    const sub = s.teams
-      ? s.winner === h.team
-        ? tvBild('Euer Team war schneller! Schau auf den Fernseher.')
-        : s.winner
-          ? tvBild('Das andere Team war schneller – schau auf den Fernseher!')
-          : tvBild('Unentschieden – schau auf den Fernseher!')
-      : tvBild(`${s.stars} von 3 Sternen – schau auf den Fernseher!`);
-    return ['um-over', message('Der Vermieter ist da!', `${me.st[0]}× getragen · ${me.st[1]}× Schweres geschleppt${me.st[3] ? ` · ${me.st[3]}× zerbrochen` : ''}\n${sub}`)];
+    const stats = `📦 ${me.st[0]} · 🏋️ ${me.st[1]}${me.st[3] ? ` · 💔 ${me.st[3]}` : ''}`;
+    if (!s.teams) return ['um-over', iconMessage('🏁', '★'.repeat(s.stars) + '☆'.repeat(Math.max(0, 3 - s.stars)), stats)];
+    const won = s.winner === h.team;
+    return ['um-over', iconMessage(won ? '🏆' : s.winner ? '🏁' : '🤝', won ? '' : s.winner ? 'Verloren' : '', stats)];
   }
   return [
     `um-${s.sub}`,
@@ -42,11 +38,11 @@ export function pickUmzug(s: UmzugState): Screen {
       const h = s.houses[me.k];
       const badge = h.team
         ? `<span class="lx-tag team-${h.team}">${TEAM_INFO[h.team].name} · Haus ${h.team === 'A' ? 'links' : 'rechts'}</span>`
-        : `<span class="lx-tag gr-coop">Gemeinsam ausräumen!</span>`;
+        : `<span class="lx-tag gr-coop">👥</span>`;
       const root = el(`
         <div class="lx gr um-lx">
           <div class="lx-head">${badge}<span class="timer"></span><span class="score grow"></span></div>
-          <div class="lx-left um-stick"><span class="st-label">LAUFEN · Daumen irgendwo aufsetzen</span></div>
+          <div class="lx-left um-stick"><span class="st-label">LAUFEN</span></div>
           <div class="lx-mid">
             <div class="gr-carry">
               <canvas class="gr-held" width="88" height="80"></canvas>
@@ -56,8 +52,8 @@ export function pickUmzug(s: UmzugState): Screen {
             <div class="um-stars"></div>
           </div>
           <div class="lx-right gr-btns">
-            <button class="big-btn gr-grab um-grab"><span class="gr-grab-l">GREIFEN</span><small class="gr-grab-s">halten = tragen</small></button>
-            <button class="big-btn gr-act um-throw"><span class="um-throw-l">SPRINT</span><small class="um-throw-s">kurzer Spurt</small></button>
+            <button class="big-btn gr-grab um-grab"><span class="gr-grab-l">GREIFEN</span></button>
+            <button class="big-btn gr-act um-throw"><span class="um-throw-l">SPRINT</span></button>
           </div>
         </div>
       `);
@@ -121,22 +117,21 @@ export function pickUmzug(s: UmzugState): Screen {
           paintItem(cv, item ? item.k : null);
           const kind = item ? UMZUG_KINDS[item.k] : null;
           q(root, '.um-carry-l').textContent = kind?.heavy ? 'DU HÄLTST' : 'DU TRÄGST';
-          q(root, '.gr-what').textContent = item ? umzugName(item.k) + (kind?.fragile ? ' (zerbrechlich!)' : kind?.heavy ? ' (zu zweit!)' : '') : 'nichts – schnapp dir was!';
+          q(root, '.gr-what').textContent = item ? umzugName(item.k) + (kind?.fragile ? ' 🥂' : kind?.heavy ? ' 🏋️' : '') : '';
           q(root, '.gr-grab-l').textContent = item ? 'HALTEN' : 'GREIFEN';
-          q(root, '.gr-grab-s').textContent = item ? 'loslassen = absetzen' : 'halten = tragen';
           q(root, '.um-throw-l').textContent = item && !kind?.heavy ? 'WERFEN' : 'SPRINT';
-          q(root, '.um-throw-s').textContent = item && !kind?.heavy ? (kind?.fragile ? 'lieber nicht …' : 'auch durchs Fenster') : item ? 'nicht mit Schwerem' : 'kurzer Spurt';
           thr.classList.toggle('um-fragile', !!kind?.fragile);
         }
         thr.disabled = (!!item && !!UMZUG_KINDS[item.k].heavy) || (!item && p.cd > 0);
         let hint: string;
-        if (st.sub === 'countdown') hint = 'Gleich geht’s los! Alles muss in den Laster rechts am Haus.';
+        // Text-Diät 2: nur bei einem Ereignis Symbol + höchstens 2 Wörter, sonst leer
+        if (st.sub === 'countdown') hint = '🚚 →';
         else if (item && UMZUG_KINDS[item.k].heavy) {
           const partner = item.by.some((b) => b && b !== id);
-          hint = partner ? 'Zieht beide in dieselbe Richtung – längs durch die Tür!' : 'Jemand muss das andere Ende anpacken!';
-        } else if (item) hint = UMZUG_KINDS[item.k].fragile ? 'Vorsichtig zum Laster tragen – nicht werfen!' : 'Zum Laster tragen oder in Richtung Laster werfen.';
-        else if (hs.left === 0) hint = 'Alles draußen! Geschafft!';
-        else hint = 'Leichtes allein tragen, Schweres zu zweit an den Enden anpacken.';
+          hint = partner ? '↔ gleiche Richtung' : '🏋️ Hilfe!';
+        } else if (item) hint = UMZUG_KINDS[item.k].fragile ? '🥂 nicht werfen' : '';
+        else if (hs.left === 0) hint = '✅';
+        else hint = '';
         q(root, '.gr-hint').textContent = hint;
         if (!st.teams) {
           const goals = umzugGoals(hs.max);

@@ -280,7 +280,7 @@ export class KofferScene extends Phaser.Scene {
           : st.sub === 'play'
             ? sec <= 20
               ? `${time}  Papa hupt! TUUT!`
-              : `${time}  Packt den Kofferraum voll!`
+              : time
             : st.sub === 'settle'
               ? '⏱ Zeit um! Klappe zu …'
               : 'Heckklappe zu – Abfahrt!';
