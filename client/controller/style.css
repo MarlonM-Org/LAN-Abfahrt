@@ -2200,6 +2200,8 @@ button.nochmal-other { font-size: 12px; padding: 16px 12px; }
 .fold-panel .fold-toggle { width: 100%; text-align: left; font-size: 9px; }
 .fold-panel .fold-body { display: flex; flex-direction: column; gap: 8px; }
 .fold-panel .fold-body[hidden] { display: none; }
+.fold-panel > .btn-danger { width: 100%; margin-top: 8px; }
+.fold-panel > [hidden] { display: none; }
 .q-kind .q-n { white-space: nowrap; }
 /* Lobby: eigene Figur + Farb-Chip des Abends nebeneinander (statt „Hi Name! Du bist …“) */
 .row-center.me-row { align-items: center; gap: 12px; }

@@ -397,15 +397,15 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
       menu.append(el(`<div class="center"><h2>Arcade</h2><p>⏳ 👑 VIP wählt …</p></div>`));
     }
     if (vip || voteOpen) arcadeUpdate = arcadeTiles(menu, vip, voteOpen, gated, handy);
-    const lb = leaderboardPanel();
+    // VIP: Zurücksetzen nur im aufgeklappten Kasten (selten gebraucht, rot – nicht dauernd im Blick)
+    let reset: HTMLButtonElement | undefined;
+    if (vip) {
+      reset = el(`<button class="btn-danger small">Ewige Tabelle zurücksetzen</button>`).firstElementChild as HTMLButtonElement;
+      reset.addEventListener('click', () => confirm('Ewige Tabelle löschen?') && socket.emit('vip:resetLeaderboard'));
+    }
+    const lb = leaderboardPanel(reset);
     lbUpdate = lb.update;
     menu.append(lb.root);
-    if (vip) {
-      const reset = el(`<button class="btn-danger small">Leaderboard zurücksetzen</button>`).firstElementChild as HTMLButtonElement;
-      reset.textContent = 'Ewige Tabelle zurücksetzen';
-      reset.addEventListener('click', () => confirm('Ewige Tabelle löschen?') && socket.emit('vip:resetLeaderboard'));
-      menu.append(reset);
-    }
   } else if (vip && mode === 'turnier') {
     menu.append(el(`<h2>Turnier</h2>`));
     for (const pl of TURNIER_PLAYLISTS.filter((p) => !handy || p.kinds.every(isHandyKind))) {
@@ -829,14 +829,16 @@ function turnierCustom(menu: HTMLElement, gated: { btn: HTMLButtonElement; min: 
  * („▶ 🏛️ Ewige Tabelle“). Die eigenen Punkte pro Spiel stehen im Profil. Frischt sich über `update()` auf, ohne den
  * Screen neu zu bauen.
  */
-function leaderboardPanel() {
+function leaderboardPanel(extra?: HTMLElement) {
   const root = el(`<div class="panel fold-panel"><button class="secondary small fold-toggle"></button><div class="fold-body lb-body"></div></div>`).firstElementChild as HTMLElement;
   const toggle = q<HTMLButtonElement>(root, '.fold-toggle');
   const body = q(root, '.lb-body');
+  if (extra) root.append(extra);
   let key = '';
   const paint = () => {
     toggle.textContent = `${eternalOpen ? '▼' : '▶'} 🏛️ Ewige Tabelle`;
     body.hidden = !eternalOpen;
+    if (extra) extra.hidden = !eternalOpen;
   };
   toggle.addEventListener('click', () => {
     eternalOpen = !eternalOpen;
