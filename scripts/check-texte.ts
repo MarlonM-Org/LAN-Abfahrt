@@ -23,7 +23,10 @@ import { HOWTO_CTRL_COUNT, HOWTO_CTRL_MAX, HOWTO_GOAL_MAX, howToPlan } from '../
  * HINWEIS (zählt nicht als Fehler – zum Kürzen, wenn man eh dran ist):
  * - Banner: Titel > 18 Zeichen (24er-Schrift, mehr passt nicht ins Bild), Unterzeile > 32 Zeichen
  * - Ergebnis-Untertitel > 42 Zeichen (= zweite Zeile), Ergebnis-Details > 16 Zeichen (die TV-Zeile schneidet ab)
- * - lange feste Texte in TV-Szenen (> 60 Zeichen, meist Erklärsätze – besser Symbol + Pfeil, Sprecher) und am Handy (> 90)
+ * - lange feste Texte in TV-Szenen (> 60 Zeichen, meist Erklärsätze – besser Symbol + Pfeil, Sprecher) und am Handy (> 60)
+ * FEHLER am Handy (alle Dateien in `client/controller`, Text-Diät 2): Erklär-Floskeln aus `HANDY_BANNED` –
+ *   „Schau auf den Fernseher“ (→ 📺/`watchMsg()`), „Warte auf die anderen“ (→ `waitLine()`), „Daumen irgendwo aufsetzen“,
+ *   „Niemand darf mitlesen“ (→ `secretCard()`), „halten, schwingen, loslassen“ (→ „✊ HALTEN“)
  * Texte mit `${…}` werden geschätzt: Namen ≈ 8 Zeichen, Zahlen ≈ 2, Bedingungen = die längste Alternative.
  * `-- --alle` zeigt zusätzlich jede gefundene Stelle mit Länge (Bestandsaufnahme). `-- --plan`: „stick+“ = Stick ohne
  * eigene Zeile (`HowTo.stick`).
@@ -45,8 +48,8 @@ const SUBTITLE_MAX = 64;
 /** Ergebnis-Zeile am TV zeigt höchstens 16 Zeichen Details (`ResultsScene.renderList`) */
 const DETAIL_MAX = 16;
 const SCENE_TEXT_HINT = 60;
-/** Handy-Hinweise in den Spiel-Screens: mehr als ~3 Zeilen am Handy liest keiner */
-const HANDY_TEXT_HINT = 90;
+/** Handy-Texte: mehr als ~2 Zeilen am Handy liest keiner (Text-Diät 2) */
+const HANDY_TEXT_HINT = 60;
 
 let errors = 0;
 let hints = 0;
@@ -224,9 +227,22 @@ for (const f of tsFiles('client/host').filter((n) => /Scenes?\.ts$/.test(n) && !
   }
 }
 
-// Lange Hinweise am Handy (Spiel-Screens; ohne HTML-Bausteine) – nur Hinweis
-for (const f of tsFiles('client/controller/screens')) {
-  const src = read('client/controller/screens', f);
+// Handy-Texte (alle Dateien in client/controller, Screens + Rahmen): Erklär-Floskeln = FEHLER, lange Sätze = Hinweis
+/** Text-Diät 2: diese Sätze gibt es am Handy nicht mehr – das Ersatzmittel steht dabei */
+const HANDY_BANNED: [RegExp, string][] = [
+  [/\bschau(?:t)? (?:auf den|zum|aufs?) (?:fernseher|tv)\b/i, '📺 bzw. watchMsg()/overMsg() aus core.ts statt Satz'],
+  [/\bwarte(?:n)? auf (?:die )?(?:anderen|andere|alle)\b/i, 'waitLine() aus core.ts („✓ · ⏳ 2“) statt Satz'],
+  [/\bdaumen irgendwo\b/i, 'der Stick erklärt sich beim Ausprobieren'],
+  [/\b(?:niemand|keiner) darf (?:mit|zu)?(?:lesen|gucken|sehen)\b/i, 'secretCard() (gedrückt halten) statt Warnsatz'],
+  [/\bhalten?\b.{0,40}\b(?:schwing|beweg).{0,40}\blo(?:s|ß)lass/i, '„✊ HALTEN“ reicht – Zielen/Schwingen wird ausprobiert'],
+];
+const handyFiles = [
+  ...tsFiles('client/controller').map((f) => ['client/controller', f] as const),
+  ...tsFiles('client/controller/screens').map((f) => ['client/controller/screens', f] as const),
+];
+for (const [dir, f] of handyFiles) {
+  const src = read(dir, f);
+  const name = `Handy ${dir.endsWith('screens') ? '' : 'controller/'}${f.replace(/\.ts$/, '')}`;
   for (let j = 0; j < src.length; j++) {
     const c = src[j];
     if (c === '/' && (src[j + 1] === '/' || src[j + 1] === '*')) {
@@ -234,11 +250,20 @@ for (const f of tsFiles('client/controller/screens')) {
       if (j < 1) break;
       continue;
     }
+    if (c === '"') {
+      j = readLit(src, j).end;
+      continue;
+    }
     if (c !== "'" && c !== '`') continue;
     const l = readLit(src, j);
     const plain = l.text.replace(/…/g, '');
-    if (l.est > HANDY_TEXT_HINT && / /.test(plain) && /[a-zäöü]{3}/.test(plain) && !/[<>]|px|rgba/.test(plain)) {
-      hint(`Handy ${f.replace(/\.ts$/, '')}:${lineOf(src, j)}`, `langer Hinweis (≈${l.est} > ${HANDY_TEXT_HINT}) – Symbol + Stichwort?: ${show(l)}`);
+    const at = `${name}:${lineOf(src, j)}`;
+    // sichtbarer Text: ohne HTML-Tags und CSS-Kommentare
+    const seen = plain.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+    const banned = HANDY_BANNED.map(([re, fix]) => [seen.match(re), fix] as const).find(([m]) => m);
+    if (banned) fail(at, `Erklär-Floskel ${quote(banned[0]![0])} – ${banned[1]}`);
+    else if (l.est > HANDY_TEXT_HINT && / /.test(plain) && /[a-zäöü]{3}/.test(plain) && !/[<>]|px|rgba/.test(plain)) {
+      hint(at, `langer Hinweis (≈${l.est} > ${HANDY_TEXT_HINT}) – Symbol + Stichwort?: ${show(l)}`);
     }
     j = l.end;
   }
