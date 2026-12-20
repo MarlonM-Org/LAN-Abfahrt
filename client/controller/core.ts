@@ -170,6 +170,48 @@ export function message(title: string, sub = ''): Builder {
   };
 }
 
+/*
+ * Text-Diät 2 (Paket C, docs/review/texte): EIN Baustein für Zuschauen, Raus, Warten und Spielende statt eines eigenen
+ * Satzes je Screen („Du schaust zu / … läuft – schau auf den Fernseher!“). Großes Symbol + höchstens ein kurzer Titel,
+ * mit TV darunter ein 📺 (im Handy-Modus nicht – dort zeigt der Screen selbst Stand/Spielfeld). Screen-Keys mit
+ * `spectate`/`watch`/`dead`/`out`/`over` bekommen die Zuschauer-Leiste (Stand, Wetten, Emotes) wie bisher automatisch.
+ */
+
+/** Symbol-Screen: großes Icon, optional Titel (≤ 3 Wörter) und eine Zeile (Zahl/Name); `tv` = 📺 anhängen (nur mit TV) */
+export function iconMessage(icon: string, title = '', sub = '', tv = true): Builder {
+  return () => {
+    const tvMark = tv ? tvHint('📺') : '';
+    app.append(el(`<div class="center ico-msg"><div class="ico-big">${escapeHtml(icon)}</div>${title ? `<h2>${escapeHtml(title)}</h2>` : ''}${sub ? `<p>${escapeHtml(sub)}</p>` : ''}${tvMark ? `<p class="ico-tv">${tvMark}</p>` : ''}</div>`));
+    return null;
+  };
+}
+
+/** Zuschauen (nicht dabei / wartet aufs nächste Spiel): 👀 (+ optional wer dran ist) */
+export function watchMsg(sub = ''): Builder {
+  return iconMessage('👀', '', sub);
+}
+
+/** Ausgeschieden: „💀 Raus“ (+ optional Platz/Zahl) – die Zuschauer-Leiste mit Wetten kommt über den Screen-Key */
+export function outMsg(sub = ''): Builder {
+  return iconMessage('💀', 'Raus', sub);
+}
+
+/** Spiel/Runde vorbei: 🏁 (+ optional eigenes Ergebnis als Symbol + Zahl, z. B. „🏆 Platz 2“ oder „⭐ 42“) */
+export function overMsg(sub = '', icon = '🏁'): Builder {
+  return iconMessage(icon, '', sub);
+}
+
+/**
+ * Warte-Zeile statt „Danke! Warte auf die anderen …“: „✓ · ⏳ 2“ – bis zwei fehlende Namen werden genannt
+ * („⏳ Anna, Ben“), sonst nur die Zahl. `done` = eigenes Häkchen davor.
+ */
+export function waitLine(missing: readonly string[] | number, done = true): string {
+  const n = typeof missing === 'number' ? missing : missing.length;
+  const who = typeof missing === 'number' || missing.length > 2 ? String(n) : missing.join(', ');
+  const wait = n > 0 ? `⏳ ${who}` : '';
+  return [done ? '✓' : '', wait].filter(Boolean).join(' · ');
+}
+
 /** Liste mit Spieler-Buttons (Avatar + Name) für Abstimmungen */
 export function playerButtons(players: PlayerPublic[], onPick: (id: string) => void) {
   const grid = el(`<div class="player-grid"></div>`);

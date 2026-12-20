@@ -248,6 +248,10 @@ button:disabled { opacity: 0.45; filter: grayscale(0.4); cursor: default; }
 .fk-trow b { font-weight: normal; text-align: right; }
 .fk-round { margin: 0; font-size: 7px; color: var(--ink-soft); text-align: center; }
 .center { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+/* Text-Diät 2: Symbol-Screens (iconMessage/watchMsg/outMsg/overMsg in core.ts) */
+.center.ico-msg { gap: 10px; text-align: center; }
+.ico-msg .ico-big { font-size: 64px; line-height: 1; }
+.ico-msg .ico-tv { font-size: 28px; opacity: 0.8; }
 
 .toast {
   position: fixed;
