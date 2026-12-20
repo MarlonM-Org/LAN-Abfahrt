@@ -38,10 +38,10 @@ const median = (vals: number[]) => {
  * `samples` = alle Messwerte zwischen Drücken und Loslassen, chronologisch.
  */
 export function swingToThrow(samples: MotionSample[]): ThrowResult {
-  if (samples.length < 4) return { ok: false, reason: 'Zu kurz – halten, schwingen, dann loslassen!' };
+  if (samples.length < 4) return { ok: false, reason: 'Nochmal!' };
   const t0 = samples[0].t;
   const tEnd = samples[samples.length - 1].t;
-  if (tEnd - t0 < 200) return { ok: false, reason: 'Zu kurz – halten, schwingen, dann loslassen!' };
+  if (tEnd - t0 < 200) return { ok: false, reason: 'Nochmal!' };
 
   // Nur die letzte Sekunde zählt für den Schwung
   const win = samples.filter((s) => s.t >= tEnd - 1000);
@@ -51,7 +51,7 @@ export function swingToThrow(samples: MotionSample[]): ThrowResult {
     peakW = Math.max(peakW, Math.hypot(s.rotAlpha, s.rotBeta, s.rotGamma));
     peakA = Math.max(peakA, Math.abs(Math.hypot(s.ax, s.ay, s.az) - 9.81));
   }
-  if (peakW < 70 && peakA < 2.5) return { ok: false, reason: 'Kein Schwung erkannt – schwing das Handy nach vorn!' };
+  if (peakW < 70 && peakA < 2.5) return { ok: false, reason: 'Mehr Schwung!' };
   const raw = Math.max((peakW - 100) / 520, (peakA - 3) / 22);
   const speed = 0.18 + 0.82 * clamp(raw, 0, 1);
 
@@ -97,12 +97,12 @@ export interface SwipePoint {
  * - Effet: Krümmung der Geste (Bogen nach links → Kurve nach rechts, wie ein Haken)
  */
 export function swipeToThrow(pts: SwipePoint[], padH: number): ThrowResult {
-  if (pts.length < 2) return { ok: false, reason: 'Nach OBEN wischen!' };
+  if (pts.length < 2) return { ok: false, reason: '⬆ wischen!' };
   const a = pts[0];
   const b = pts[pts.length - 1];
   const dx = b.x - a.x;
   const up = a.y - b.y;
-  if (up < Math.max(50, padH * 0.18)) return { ok: false, reason: 'Länger nach OBEN wischen!' };
+  if (up < Math.max(50, padH * 0.18)) return { ok: false, reason: '⬆ länger!' };
 
   // Tempo aus den letzten ~120 ms
   const tail = pts.filter((p) => p.t >= b.t - 120);

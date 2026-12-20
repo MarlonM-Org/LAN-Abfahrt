@@ -31,7 +31,7 @@ export const DRAG_DEAD = 14;
  */
 export function dragToPutt(dx: number, dy: number, maxLen: number): PuttResult {
   const len = Math.hypot(dx, dy);
-  if (len < DRAG_DEAD) return { ok: false, reason: 'Weiter zurückziehen – dann loslassen!' };
+  if (len < DRAG_DEAD) return { ok: false, reason: '↩ ziehen!' };
   const power = clamp((len - DRAG_DEAD) / Math.max(1, maxLen - DRAG_DEAD), 0, 1);
   return { ok: true, putt: { angle: r3(Math.atan2(-dy, -dx)), power: Math.round(Math.max(0.02, power) * 100) / 100 } };
 }
@@ -43,10 +43,10 @@ export function dragToPutt(dx: number, dy: number, maxLen: number): PuttResult {
  * - Richtung: `aimAngle` (Zielpfeil auf der Karte) + kleine Korrektur durch Drehen des Handys (Kompass)
  */
 export function swingToPutt(samples: MotionSample[], aimAngle: number): PuttResult {
-  if (samples.length < 4) return { ok: false, reason: 'Zu kurz – halten, pendeln, dann loslassen!' };
+  if (samples.length < 4) return { ok: false, reason: 'Nochmal!' };
   const t0 = samples[0].t;
   const tEnd = samples[samples.length - 1].t;
-  if (tEnd - t0 < 150) return { ok: false, reason: 'Zu kurz – halten, pendeln, dann loslassen!' };
+  if (tEnd - t0 < 150) return { ok: false, reason: 'Nochmal!' };
   const win = samples.filter((s) => s.t >= tEnd - 1000);
   let peakW = 0;
   let peakA = 0;
@@ -54,7 +54,7 @@ export function swingToPutt(samples: MotionSample[], aimAngle: number): PuttResu
     peakW = Math.max(peakW, Math.hypot(s.rotAlpha, s.rotBeta, s.rotGamma));
     peakA = Math.max(peakA, Math.abs(Math.hypot(s.ax, s.ay, s.az) - 9.81));
   }
-  if (peakW < 25 && peakA < 0.8) return { ok: false, reason: 'Kein Schwung erkannt – pendel das Handy wie einen Putter!' };
+  if (peakW < 25 && peakA < 0.8) return { ok: false, reason: 'Mehr Schwung!' };
   const raw = Math.max((peakW - 25) / 420, (peakA - 0.8) / 14);
   const power = clamp(0.05 + 0.95 * clamp(raw, 0, 1), 0.05, 1);
   const head = samples.slice(0, 3);

@@ -72,9 +72,9 @@ export const FLUNKY_SCALE: SwingScale = {
  * Gezählt wird die Spitze der Drehrate in der letzten Sekunde (ohne Kreisel: Beschleunigung ohne Schwerkraft).
  */
 export function flunkySwing(samples: MotionSample[]): FlunkyThrowResult {
-  if (samples.length < 4) return { ok: false, reason: 'Zu kurz – halten, ausholen, werfen, dann loslassen!' };
+  if (samples.length < 4) return { ok: false, reason: 'Nochmal!' };
   const tEnd = samples[samples.length - 1].t;
-  if (tEnd - samples[0].t < 200) return { ok: false, reason: 'Zu kurz – halten, ausholen, werfen, dann loslassen!' };
+  if (tEnd - samples[0].t < 200) return { ok: false, reason: 'Nochmal!' };
   const win = samples.filter((s) => s.t >= tEnd - FLUNKY_SWING.WINDOW_MS);
   let peakRot = 0;
   let peakAcc = 0;
@@ -84,7 +84,7 @@ export function flunkySwing(samples: MotionSample[]): FlunkyThrowResult {
   }
   const gyro = hasGyro(samples);
   if (gyro ? peakRot < FLUNKY_SWING.W_MIN : peakAcc < FLUNKY_SWING.A_MIN) {
-    return { ok: false, reason: 'Kein Wurf erkannt – Arm richtig durchschwingen!' };
+    return { ok: false, reason: 'Mehr Schwung!' };
   }
   const level = gyro ? peakRot / FLUNKY_SWING.W_REF : peakAcc / FLUNKY_SWING.A_REF;
   const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -96,11 +96,11 @@ export function flunkySwing(samples: MotionSample[]): FlunkyThrowResult {
  * Die Schräge (Grad) kommt mit – schräg gewischt verzieht den Wurf ein wenig (`flunkyDev`).
  */
 export function flunkySwipe(pts: SwipePoint[], padH: number): FlunkyThrowResult {
-  if (pts.length < 2) return { ok: false, reason: 'Nach OBEN wischen!' };
+  if (pts.length < 2) return { ok: false, reason: '⬆ wischen!' };
   const a = pts[0];
   const b = pts[pts.length - 1];
   const up = a.y - b.y;
-  if (up < Math.max(50, padH * FLUNKY_SWIPE.MIN_UP)) return { ok: false, reason: 'Länger nach OBEN wischen!' };
+  if (up < Math.max(50, padH * FLUNKY_SWIPE.MIN_UP)) return { ok: false, reason: '⬆ länger!' };
   const tail = pts.filter((p) => p.t >= b.t - FLUNKY_SWIPE.WINDOW_MS);
   const p0 = tail[0] ?? a;
   const dt = Math.max(16, b.t - p0.t);

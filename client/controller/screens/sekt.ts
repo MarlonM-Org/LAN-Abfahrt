@@ -1,10 +1,11 @@
 import { SEKT, type SektPlayer, type SektState, fmtM, throwText } from '../../../shared/sekt';
-import { type Screen, app, el, handyMode, q, send, store, toast, tvHint } from '../core';
+import { type Screen, app, el, handyMode, q, send, store, toast, tvHint, watchMsg } from '../core';
 import { type StandRow, standingsHtml, standingsPanel } from '../handy';
 import { type MotionSample, enableMotion, motionSupport, onMotion, swingAcc, swingRot } from '../motion';
 import { haptic } from '../haptic';
 import { kick, pluck, unlockAudio } from '../audio';
 import { onInputReset } from '../stick';
+import { SENSOR_ASK, SENSOR_ON, SENSOR_TOAST } from '../throwInput';
 
 /**
  * Sektkorken am Handy (hochkant): großer Korken-Halteknopf, Druckanzeige mit wandernder roter Zone,
@@ -43,13 +44,13 @@ export function pickSekt(s: SektState): Screen {
   ensureStyle();
   const me = s.players[store.playerId!];
   // Handy-Modus (kein TV): Zuschauer sehen die Bestweiten live
-  if (!me) return ['spectate', handyMode() ? buildSpectate : () => buildInfo('Du schaust zu', 'Sektkorken läuft – schau auf den Fernseher!')];
+  if (!me) return ['spectate', handyMode() ? buildSpectate : watchMsg()];
   if (s.sub === 'over') return ['sk-over', () => buildOver(s)];
   if (!mode) {
     if (!motionPossible()) mode = 'touch';
     else return ['sk-ask', buildAsk];
   }
-  if (s.sub === 'intro') return [`sk-intro-${mode}`, () => buildIntro(mode!, s.rounds)];
+  if (s.sub === 'intro') return [`sk-intro-${mode}`, () => buildIntro(mode!)];
   if (s.sub === 'show') return [`sk-show-${s.round}`, () => buildShow(s.round)];
   return [`sk-play-${s.round}-${mode}`, () => buildPlay(s.round, mode!, s.rounds)];
 }
@@ -67,7 +68,7 @@ function bestRows(s: SektState, round = 0): StandRow[] {
 }
 
 function buildSpectate() {
-  const root = el(`<div class="sk"><div class="center"><h2>Du schaust zu</h2><p class="sk-hsub"></p></div></div>`);
+  const root = el(`<div class="sk"><div class="center"><h2>👀</h2><p class="sk-hsub"></p></div></div>`);
   app.append(root);
   const panel = standingsPanel('🏆 Bestweite');
   q(root, '.center').append(panel.root);
@@ -103,9 +104,9 @@ function buildAsk() {
   const root = el(`
     <div class="sk sk-askbox">
       <h2>🍾 Sektkorken</h2>
-      <p>Mit Bewegungssensor schüttelst du das Handy wie eine echte Sektflasche – dein Daumen hält dabei den Korken fest.</p>
-      <button class="bw-enable sk-motion">Bewegungssensor<br/>aktivieren</button>
-      <button class="secondary sk-touch">Lieber reiben (ohne Sensor)</button>
+      <p>${SENSOR_ASK}</p>
+      <button class="bw-enable sk-motion">${SENSOR_ON}</button>
+      <button class="secondary sk-touch">👆 Reiben</button>
     </div>
   `);
   let busy = false;
@@ -114,7 +115,7 @@ function buildAsk() {
     busy = true;
     unlockAudio();
     const ok = await enableMotion();
-    if (!ok) toast('Kein Zugriff auf den Sensor – dann wird gerieben!');
+    if (!ok) toast(SENSOR_TOAST);
     mode = ok ? 'motion' : 'touch';
     busy = false;
     haptic('tap');
@@ -146,7 +147,7 @@ function shakeSource(root: HTMLElement, m: Mode, pad: HTMLElement | null, onLeve
     });
     window.setTimeout(() => {
       if (root.isConnected && !got && mode === 'motion') {
-        toast('Keine Sensordaten – reib stattdessen!');
+        toast(SENSOR_TOAST);
         mode = 'touch';
         rerender();
       }
@@ -192,18 +193,12 @@ function shakeSource(root: HTMLElement, m: Mode, pad: HTMLElement | null, onLeve
 
 // ------------------------------------------------------------------ Intro
 
-/** `rounds`: Durchgänge (Kurzform vom Spielbrett: einer) */
-function buildIntro(m: Mode, rounds = SEKT.ROUNDS) {
+/** Regeln zeigen Regelkarte + TV-Chips – am Handy nur der Schüttel-Test (ausprobieren statt lesen) */
+function buildIntro(m: Mode) {
   const root = el(`
     <div class="sk sk-introbox">
       <h2>Gleich wird geschüttelt!</h2>
-      <ol class="sk-steps">
-        <li><b>${m === 'motion' ? 'Daumen auf den Korken' : 'Finger aufs Etikett'}</b> – halten, solange du willst.</li>
-        <li><b>${m === 'motion' ? 'Schütteln' : 'Schnell reiben'}</b> = Druck. Er sinkt langsam wieder.</li>
-        <li><b>Loslassen = PLOPP!</b> Mehr Druck = weiter. Zu lange im <span class="sk-r">Roten</span> = PENG, 0 m.</li>
-      </ol>
-      ${m === 'motion' ? '<div class="sk-test"><span>Test: schüttel mal!</span><div class="sk-meter"><i></i></div></div>' : ''}
-      <p class="sk-hint">${rounds > 1 ? `${rounds} Durchgänge – der beste Wurf zählt.` : 'Blitz-Runde: ein Wurf entscheidet!'}</p>
+      ${m === 'motion' ? '<div class="sk-test"><span>📳 Test</span><div class="sk-meter"><i></i></div></div>' : ''}
     </div>
   `);
   app.append(root);
@@ -234,9 +229,9 @@ function buildPlay(round: number, m: Mode, rounds = SEKT.ROUNDS) {
         </div>
       </div>
       <div class="sk-pad">
-        ${m === 'motion' ? '<div class="sk-cork"></div><b>DAUMEN DRAUF</b><small>halten &amp; schütteln<br/>loslassen = PLOPP!</small>' : '<b>FINGER DRAUF</b><small>und schnell hoch &amp; runter reiben<br/>loslassen = PLOPP!</small>'}
+        ${m === 'motion' ? '<div class="sk-cork"></div><b>DAUMEN DRAUF</b>' : '<b>FINGER DRAUF ↕</b>'}
       </div>
-      ${m === 'motion' ? '<button class="secondary small sk-switch">Lieber reiben</button>' : motionPossible() ? '<button class="secondary small sk-switch">Mit Bewegungssensor</button>' : ''}
+      ${m === 'motion' ? '<button class="secondary small sk-switch">👆 Reiben</button>' : motionPossible() ? '<button class="secondary small sk-switch">📱 Sensor</button>' : ''}
     </div>
   `);
   app.append(root);
@@ -297,7 +292,7 @@ function buildPlay(round: number, m: Mode, rounds = SEKT.ROUNDS) {
     if (m === 'motion') mode = 'touch';
     else {
       const okay = motionSupport() === 'ok' ? true : await enableMotion();
-      if (!okay) return toast('Kein Zugriff auf den Bewegungssensor.');
+      if (!okay) return toast(SENSOR_TOAST);
       mode = 'motion';
     }
     rerender();
@@ -336,8 +331,8 @@ function buildPlay(round: number, m: Mode, rounds = SEKT.ROUNDS) {
     fill.style.height = `${Math.round(pv * 1000) / 10}%`;
     fill.className = `sk-fill ${p.st === 'burst' || (live && p.danger > 0) ? 'danger' : pv < 0.45 ? '' : pv < 0.7 ? 'mid' : 'high'}`;
     pct.textContent = pv > 0 ? `${Math.round(pv * 100)}%` : '';
-    // Kommt das Schütteln an? (Echo vom Server)
-    ok.textContent = live && s.sub === 'shake' ? (p.s > 0.05 ? '✓ kommt an!' : m === 'motion' ? 'schüttel kräftiger!' : 'reib schneller!') : m === 'motion' ? (level > 0.05 ? 'Sensor ✓' : '') : '';
+    // Kommt das Schütteln an? (Echo vom Server) – ✓ bzw. ⬆ = mehr, der Messbalken daneben zeigt den Rest
+    ok.textContent = live && s.sub === 'shake' ? (p.s > 0.05 ? '✓' : '⬆') : m === 'motion' ? (level > 0.05 ? '📱 ✓' : '') : '';
     ok.classList.toggle('on', live && p.s > 0.05);
 
     // Ansage
@@ -354,10 +349,10 @@ function buildPlay(round: number, m: Mode, rounds = SEKT.ROUNDS) {
       text = 'Pfft … kein Druck';
       cls = 'bad';
     } else if (s.sub === 'countdown') {
-      text = live ? `Gleich geht’s los … ${sec}` : m === 'motion' ? 'Daumen auf den Korken!' : 'Finger aufs Etikett!';
+      text = live ? `Gleich geht’s los … ${sec}` : m === 'motion' ? '👍 DRAUF!' : '👆 DRAUF!';
       cls = live ? 'go' : '';
     } else if (!live) {
-      text = m === 'motion' ? 'Daumen drauf – sonst kein Druck!' : 'Finger drauf und reiben!';
+      text = m === 'motion' ? '👍 DRAUF!' : '👆 DRAUF!';
     } else if (p.danger > 0) {
       text = 'ROT! LOSLASSEN!';
       cls = 'hot';
@@ -373,7 +368,7 @@ function buildPlay(round: number, m: Mode, rounds = SEKT.ROUNDS) {
     const done = p.st === 'pop' || p.st === 'burst' || p.st === 'fizzle';
     pad.classList.toggle('off', done);
     box.classList.toggle('done', done);
-    const padText = done ? 'WARTE …' : live ? 'HALTEN …' : m === 'motion' ? 'DAUMEN DRAUF' : 'FINGER DRAUF';
+    const padText = done ? 'WARTE …' : live ? 'HALTEN …' : m === 'motion' ? 'DAUMEN DRAUF' : 'FINGER DRAUF ↕';
     if (padB.textContent !== padText) padB.textContent = padText;
     switchBtn?.classList.toggle('gone', done || live);
 
@@ -430,10 +425,9 @@ function buildShow(round: number) {
       <div class="center sk-showbox">
         <h2>Durchgang ${round}/${s.rounds}</h2>
         <div class="sk-big ${m < 0 ? 'bad' : ''}">${m < 0 ? 'PENG!' : m > 0 ? fmtM(m) : '–'}</div>
-        <p>${m < 0 ? 'Flasche geplatzt – 0 m.' : m > 0 ? 'So weit flog dein Korken.' : 'Kein Wurf in diesem Durchgang.'}</p>
         <p class="sk-standing">Bestweite: <b>${p.best > 0 ? fmtM(p.best) : '–'}</b> · Platz ${rankOf(s, store.playerId!)} von ${n}</p>
         ${handyMode() ? standingsHtml(bestRows(s, round)) : ''}
-        <p class="sk-hint">${last ? tvHint('Gleich kommt die Siegerehrung – schau auf den Fernseher!', 'Gleich kommt die Siegerehrung!') : tvHint('Schau auf den Fernseher – gleich geht’s weiter. Daumen bereit!', 'Gleich geht’s weiter. Daumen bereit!')}</p>
+        <p class="sk-wait">${last ? tvHint('🏁 📺', '🏁') : tvHint('⏳ 📺', '⏳')}</p>
       </div>
     </div>
   `);
@@ -470,9 +464,8 @@ function ensureStyle() {
 .sk { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; user-select: none; -webkit-user-select: none; }
 .sk .center { margin: auto 0; display: flex; flex-direction: column; gap: 10px; }
 .sk-askbox, .sk-introbox { justify-content: center; gap: 14px; }
-.sk-steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 9px; line-height: 1.7; color: var(--ink); }
-.sk-r { color: #c0392b; }
 .sk-hint { font-size: 8px; }
+.sk-wait { font-size: 20px; text-align: center; }
 .sk-test { display: flex; flex-direction: column; gap: 6px; font-size: 9px; color: var(--ink-soft); text-align: center; }
 .sk-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 8px; color: var(--ink-soft); }
 .sk-best { color: var(--ink); }

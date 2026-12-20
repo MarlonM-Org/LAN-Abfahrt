@@ -1,11 +1,12 @@
 import type { GolfBallPub, GolfState } from '../../../shared/types';
 import { GOLF, type GolfHole, golfAimHit, golfBounds, golfHole, golfIdealPutt, golfOnTee, inSand, moverSeg, spinnerBlades } from '../../../shared/golf';
-import { type Screen, app, el, escapeHtml, me, message, nameOf, q, send, socket, store, timerText, toast, tvBild, tvHint } from '../core';
+import { type Screen, app, el, escapeHtml, iconMessage, me, nameOf, q, send, socket, store, timerText, toast, tvHint, watchMsg } from '../core';
 import { type MotionSample, enableMotion, motionSupport, onMotion } from '../motion';
 import { PUTT_SCALE, dragToPutt, swingToPutt } from '../golfPutt';
 import { failFeedback, feedbackCard, forgetFeedback, lastFeedback, motionInfo, rememberFeedback } from '../motionFeedback';
 import { golfFeedback } from '../throwFeedback';
 import { haptic } from '../haptic';
+import { FAIL_SHOW_MS, SENSOR_ON, SENSOR_TOAST } from '../throwInput';
 import { localPoint } from '../stick';
 import { NEON, golfNeon } from '../../art/golf';
 
@@ -55,19 +56,17 @@ async function askSensor(): Promise<SensorState> {
   sensor = ok ? 'on' : 'denied';
   saveMode(ok ? 'motion' : 'drag');
   if (ok) haptic('win');
-  else toast('Sensor nicht erlaubt – du puttest mit dem Finger.');
+  else toast(SENSOR_TOAST);
   return sensor;
 }
 
-/** Text + Ton für die Sensor-Zeile (aktiv / verweigert → so geht’s / nicht verfügbar) */
+/** Text + Ton für die Sensor-Zeile – nur ⚠ und ✓, sonst leer (der Knopf „📱 Mit Sensor“ sagt den Rest) */
 function sensorStatus(): { text: string; tone: '' | 'ok' | 'bad' } {
   const sup = motionSupport();
-  if (sup === 'unsupported') return { text: 'Kein Bewegungssensor – du puttest mit dem Finger.', tone: '' };
-  if (sup === 'insecure') return { text: tvHint('Sensor geht nur über https:// (QR-Code am TV) – hier wird gezogen.', 'Sensor geht nur über https:// – hier wird gezogen.'), tone: '' };
-  if (sensor === 'denied') return { text: 'Verweigert. Tab schließen, Seite neu öffnen, „Erlauben“ tippen.', tone: 'bad' };
-  if (sensor === 'nodata') return { text: 'Keine Sensordaten – du puttest mit dem Finger.', tone: 'bad' };
-  if (sensor === 'on') return { text: 'Sensor aktiv ✓', tone: 'ok' };
-  return { text: sup === 'needs-permission' ? 'Bewegungssensor: dein Handy fragt einmal nach der Erlaubnis.' : 'Bewegungssensor (optional): putten mit Schwung.', tone: '' };
+  if (sup === 'insecure') return { text: '⚠ Sensor nur per https', tone: '' };
+  if (sensor === 'denied') return { text: '⚠ Verweigert – Tab neu öffnen', tone: 'bad' };
+  if (sensor === 'on') return { text: '📱 ✓', tone: 'ok' };
+  return { text: '', tone: '' };
 }
 const sensorPossible = () => {
   const sup = motionSupport();
@@ -76,29 +75,30 @@ const sensorPossible = () => {
 
 export function pickGolf(s: GolfState): Screen {
   const id = store.playerId!;
-  if (!s.order.includes(id)) return ['spectate', message('Du schaust zu', 'Nächstes Spiel bist du dabei!')];
+  if (!s.order.includes(id)) return ['spectate', watchMsg()];
   if (s.sub === 'intro') {
     forgetFeedback('golf');
     return ['golf-intro', () => buildIntro(s)];
   }
   if (s.sub === 'tee') {
     const h = golfHole(s.hole);
-    return [`golf-tee-${s.hole}`, message(`Loch ${s.hole + 1}: ${h.name}`, tvBild(`Par ${h.par} · Gleich geht's los – Handy quer halten und auf den Fernseher schauen!`))];
+    return [`golf-tee-${s.hole}`, iconMessage('⛳', `Loch ${s.hole + 1}: ${h.name}`, `Par ${h.par}`)];
   }
   if (s.sub === 'play') return [`golf-play-${s.hole}`, () => buildPlay(s.hole)];
   // Scorekarte: „wait“ im Key → kein Dreh-Overlay (zwischen den Löchern darf das Handy liegen, wie es will)
   return [s.sub === 'over' ? 'golf-final-wait' : `golf-card-${s.hole}-wait`, () => buildCard(s)];
 }
 
-// ------------------------------------------------------------------ Erklärung (+ Sensor vorab erlauben)
+// ------------------------------------------------------------------ Start (+ Sensor vorab erlauben)
 
+/** Regeln zeigen Regelkarte + TV-Chips – am Handy nur „⛳ 6 Löcher“ und der Sensor-Knopf */
 function buildIntro(s: GolfState) {
   const possible = sensorPossible();
   const root = el(`
     <div class="center gf-intro">
       <h2>Minigolf!</h2>
-      <p>${s.holes} Löcher, alle putten gleichzeitig. Halte das Handy quer: Finger aufs Feld, vom Ziel weg zurückziehen wie eine Schleuder, loslassen – je weiter, desto fester. Bälle stoßen sich an! Schleim kostet einen Schlag, max. ${GOLF.MAX_STROKES} Schläge pro Loch.</p>
-      ${possible ? '<button class="gf-ask">📱 Bewegungssensor aktivieren</button><small class="gf-sstat"></small>' : `<small class="gf-sstat">${escapeHtml(sensorStatus().text)}</small>`}
+      <p>⛳ ${s.holes}</p>
+      ${possible ? `<button class="gf-ask">${SENSOR_ON}</button><small class="gf-sstat"></small>` : `<small class="gf-sstat">${escapeHtml(sensorStatus().text)}</small>`}
     </div>
   `);
   app.append(root);
@@ -110,7 +110,7 @@ function buildIntro(s: GolfState) {
     stat.className = `gf-sstat ${st.tone}`;
     if (btn) {
       btn.classList.toggle('hidden', sensor === 'on');
-      btn.textContent = sensor === 'denied' ? '📱 Nochmal fragen' : '📱 Bewegungssensor aktivieren';
+      btn.textContent = sensor === 'denied' ? '📱 Nochmal' : SENSOR_ON;
     }
   };
   // „click“ statt pointerdown: nur so zählt der Tipp fürs iPhone als Erlaubnis-Geste
@@ -434,7 +434,7 @@ function buildPlay(hole: number) {
       </div>
       <div class="lx-right gf-side">
         <div class="gf-status"><b class="gf-msg"></b><small class="gf-sub"></small></div>
-        <button class="big-btn bw-swing gf-swing hidden">HALTEN &amp;<br/>SCHWINGEN</button>
+        <button class="big-btn bw-swing gf-swing hidden">✊ HALTEN</button>
         <div class="gf-sensor"><button class="secondary small gf-mode"></button><small class="gf-sstat"></small></div>
         <button class="gf-vip hidden"></button>
       </div>
@@ -467,7 +467,7 @@ function buildPlay(hole: number) {
     rememberFeedback('golf', fb);
     card.set(fb);
   };
-  const vipSync = vipNextButton(q<HTMLButtonElement>(root, '.gf-vip'), () => `Nochmal tippen! Wer noch spielt: +2, mind. ${h.par + 1}`);
+  const vipSync = vipNextButton(q<HTMLButtonElement>(root, '.gf-vip'), () => 'Sicher? Rest +2');
 
   // Karte einpassen (Welt → Bildschirm, nicht gedreht: rechts auf dem Handy = rechts auf dem TV)
   const bounds = golfBounds(h);
@@ -513,6 +513,9 @@ function buildPlay(hole: number) {
   let aim: Aim | null = null;
   let motionAim: number | null = null;
   let aimStroke = -1;
+  /** Fehlgrund („↩ ziehen!“) bleibt so lange im Hinweis bzw. im Knopf stehen */
+  let failUntil = 0;
+  let failTimer: number | undefined;
   /** zuletzt gesendeter Schlag – lehnt der Server ab (Ball wurde gerade angestoßen), gibt es nach 2,5 s frei */
   let sent: { s: number; x: number; y: number; at: number } | null = null;
   let lastAimSend = 0;
@@ -613,7 +616,10 @@ function buildPlay(hole: number) {
     } else {
       aim = null;
       sendAim(null, 0, true);
-      if (!r.ok) hint.textContent = r.reason;
+      if (!r.ok) {
+        hint.textContent = r.reason;
+        failUntil = performance.now() + FAIL_SHOW_MS;
+      }
     }
   };
   pad.addEventListener('pointerup', up);
@@ -647,7 +653,7 @@ function buildPlay(hole: number) {
     window.setTimeout(() => {
       if (root.isConnected && mode === 'motion' && !gotSample) {
         sensor = 'nodata';
-        toast('Kein Bewegungssensor gefunden – zieh stattdessen zurück!');
+        toast(SENSOR_TOAST);
         setMode('drag');
       }
     }, 1500);
@@ -656,18 +662,19 @@ function buildPlay(hole: number) {
     e.preventDefault();
     if (!canPutt()) return;
     swingBtn.setPointerCapture(e.pointerId);
+    clearTimeout(failTimer);
     samples = [];
     recording = true;
     swingBtn.classList.add('holding');
     card.dim();
-    swingBtn.innerHTML = 'PENDELN …<br/><small>und loslassen!</small>';
+    swingBtn.textContent = '💨 SCHWING!';
     haptic('tick');
   });
   const release = () => {
     if (!recording) return;
     recording = false;
     swingBtn.classList.remove('holding');
-    swingBtn.innerHTML = 'HALTEN &amp;<br/>SCHWINGEN';
+    swingBtn.textContent = '✊ HALTEN';
     const aimA = motionAim ?? defaultAim();
     const r = swingToPutt(samples, aimA);
     const info = motionInfo(samples, PUTT_SCALE);
@@ -676,7 +683,11 @@ function buildPlay(hole: number) {
       putt(r.putt.angle, r.putt.power);
       if (fb) showFb(fb);
     } else {
-      hint.textContent = r.reason;
+      // Fehlgrund kurz im Knopf selbst („Nochmal!“), die volle Karte nur mit ?debug
+      swingBtn.textContent = r.reason;
+      failTimer = window.setTimeout(() => {
+        if (!recording && swingBtn.isConnected) swingBtn.textContent = '✊ HALTEN';
+      }, FAIL_SHOW_MS);
       card.set(failFeedback(r.reason, info));
     }
   };
@@ -686,10 +697,10 @@ function buildPlay(hole: number) {
 
   const syncSensor = () => {
     const st = sensorStatus();
-    sensorStat.textContent = mode === 'motion' ? 'Sensor aktiv ✓ – Ziel antippen, Knopf halten, pendeln.' : st.text;
+    sensorStat.textContent = mode === 'motion' ? '📱 ✓' : st.text;
     sensorStat.className = `gf-sstat ${mode === 'motion' ? 'ok' : st.tone}`;
     modeBtn.classList.toggle('hidden', !sensorPossible());
-    modeBtn.textContent = mode === 'motion' ? '✋ Lieber ziehen' : sensor === 'denied' ? '📱 Nochmal fragen' : '📱 Sensor aktivieren';
+    modeBtn.textContent = mode === 'motion' ? '👆 Ziehen' : sensor === 'denied' ? '📱 Nochmal' : '📱 Sensor';
   };
   const setMode = (m: 'drag' | 'motion') => {
     mode = m;
@@ -753,40 +764,35 @@ function buildPlay(hole: number) {
     if (!b.m) lastPos = pos;
     strokesEl.textContent = b.d ? strokesTxt(s.scores[id]?.[hole] ?? b.s) : `Schlag ${b.s + 1}`;
     const others = stillPlaying(s, id);
-    const waitTxt = others.length ? `Noch dran: ${namesList(others)}` : 'Alle fertig – gleich kommt die Scorekarte.';
+    // Text-Diät 2: Symbol + Zahl/Name statt Sätzen – Zielen/Ziehen probiert man aus (Schleuder-Linie + Kraftbalken)
+    const waitTxt = others.length ? `⏳ ${namesList(others)}` : '⏳';
     let m = '';
     let st = '';
     let ht = '';
     if (b.d === 1) {
       const n = s.scores[id]?.[hole] ?? b.s;
       m = n === 1 ? 'HOLE-IN-ONE!' : 'Eingelocht!';
-      st = `${strokesTxt(n)} auf der Karte. ${waitTxt}`;
-      ht = 'Du bist fertig mit diesem Loch – schau den anderen zu.';
+      st = `⛳ ${n} · ${waitTxt}`;
     } else if (b.d === 2) {
-      m = 'Schluss für dieses Loch';
-      st = `${s.scores[id]?.[hole] ?? GOLF.MAX_SCORE} auf der Karte. ${waitTxt}`;
-      ht = 'Nächstes Loch geht gleich los.';
+      m = 'Schluss!';
+      st = `⛳ ${s.scores[id]?.[hole] ?? GOLF.MAX_SCORE} · ${waitTxt}`;
     } else if (b.m) {
-      m = b.k ? 'Angestoßen!' : b.tube ? 'Wusch – durchs Looping!' : 'Ball rollt …';
-      st = b.k ? 'Ein anderer Ball hat deinen getroffen – kostet dich nichts.' : tvBild('Schau auf den Fernseher!');
-      ht = b.k ? 'Gleich kannst du von der neuen Stelle aus putten.' : 'Gleich bist du wieder dran.';
+      m = b.k ? '💥 Angestoßen!' : b.tube ? 'Wusch – durchs Looping!' : 'Ball rollt …';
+      st = b.k ? '' : tvHint('📺');
     } else if (pending(b)) {
       m = 'Schlag unterwegs …';
-      st = tvBild('Schau auf den Fernseher!');
+      st = tvHint('📺');
     } else {
       m = 'Dein Schlag!';
-      st = others.length ? `Alle putten gleichzeitig – ${namesList(others)} auch.` : 'Nur noch du auf diesem Loch.';
-      // Im Sand: der Schlag hat nur gut die Hälfte Tempo (GOLF.SAND_SHOT) – kräftiger ziehen
-      if (inSand(h, b.x, b.y)) st = `🏖️ Im Sand: ${Math.round(GOLF.SAND_SHOT * 100)} % Kraft – fester schlagen! ${st}`;
-      ht =
-        mode === 'motion'
-          ? '🎯 Ziel antippen · 📱 Knopf halten, pendeln, loslassen'
-          : '👆 Vom Ball zurückziehen wie eine Schleuder · weiter = fester';
+      // Im Sand: der Schlag hat nur gut die Hälfte Tempo (GOLF.SAND_SHOT) – kräftiger ziehen (versteckte Regel, kurz)
+      if (inSand(h, b.x, b.y)) st = '🏖️ fester!';
+      // Sensor: Zielen per Antippen ist sonst nicht zu erraten
+      ht = mode === 'motion' ? '🎯 antippen' : '';
     }
-    if (b.auto && !b.d) st = `🤖 Dein Handy war weg – ${b.auto}× hat der Computer für dich geputtet. ${st}`;
+    if (b.auto && !b.d) st = `🤖 ${b.auto}× auto${st ? ` · ${st}` : ''}`;
     msg.textContent = m;
     sub.textContent = st;
-    if (pid === null && !recording) hint.textContent = ht;
+    if (pid === null && !recording && performance.now() > failUntil) hint.textContent = ht;
     pad.classList.toggle('locked', !canPutt());
     swingBtn.disabled = !canPutt();
   };
@@ -803,16 +809,16 @@ function buildCard(s: GolfState) {
   const rel = (n: number) => (n === parSum ? 'Par' : n > parSum ? `+${n - parSum}` : `${n - parSum}`);
   const head = over
     ? rows[0] === id
-      ? 'Du gewinnst!'
-      : 'Endstand'
+      ? '🏆 Gewonnen!'
+      : '🏁 Endstand'
     : mine === 1
       ? 'HOLE-IN-ONE!'
       : mine !== null && mine !== undefined
         ? `Loch ${s.hole + 1}: ${strokesTxt(mine)} (Par ${s.par[s.hole]})`
         : `Loch ${s.hole + 1}`;
-  const note = s.ended && !over ? `<p class="gf-ended">Loch vorzeitig beendet: Wer noch spielte, bekommt Schläge + 2, mindestens ${s.par[s.hole] + 1}.</p>` : '';
+  const note = s.ended && !over ? '<p class="gf-ended">⏭ Rest +2</p>' : '';
   const root = el(`
-    <div class="center gf-cardhead"><h2>${escapeHtml(head)}</h2><p>${over ? `Du: ${strokesTxt(total(s, id))} (${rel(total(s, id))})` : `Gesamt: ${strokesTxt(total(s, id))} (${rel(total(s, id))}) · ${tvBild('Schau auf den Fernseher – gleich geht es weiter!')}`}</p>${note}</div>
+    <div class="center gf-cardhead"><h2>${escapeHtml(head)}</h2><p>${over ? `Du: ${strokesTxt(total(s, id))} (${rel(total(s, id))})` : `Gesamt ${total(s, id)} (${rel(total(s, id))})${tvHint(' · 📺')}`}</p>${note}</div>
     <button class="gf-vip hidden"></button>
     <div class="panel gf-card">
       <div class="gf-row gf-head"><span></span><i></i><span>Spieler</span><span class="gf-this">L${s.hole + 1}</span><b>Ges.</b></div>

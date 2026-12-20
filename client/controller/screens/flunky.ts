@@ -16,11 +16,10 @@ import {
   fmtM,
   fwd,
   missHint,
-  otherTeam,
   teamBeer,
   windLevel,
 } from '../../../shared/flunky';
-import { type Screen, app, el, handyMode, message, nameOf, q, send, store, tapButton, teamBadge, tvHint } from '../core';
+import { type Screen, app, el, handyMode, iconMessage, nameOf, q, send, store, tapButton, teamBadge, tvHint, watchMsg } from '../core';
 import { bottle as bottlePix } from '../../art/objects';
 import type { ThrowResult } from '../bowlingThrow';
 import { mountThrowInput } from '../throwInput';
@@ -34,6 +33,7 @@ import {
   feedbackCard,
   forgetFeedback,
   lastFeedback,
+  motionDebug,
   pct,
   rememberFeedback,
   timingLine,
@@ -44,7 +44,7 @@ import { haptic } from '../haptic';
 export function pickFlunky(f: FlunkyState): Screen {
   const id = store.playerId!;
   const team: Team | null = f.teams.A.includes(id) ? 'A' : f.teams.B.includes(id) ? 'B' : null;
-  if (!team) return ['spectate', message('Du schaust zu', 'Nächstes Spiel bist du dabei!')];
+  if (!team) return ['spectate', watchMsg()];
   if (f.throws.A + f.throws.B === 0 && !f.lastThrow) forgetFeedback('flunky');
   switch (f.sub) {
     case 'aim':
@@ -53,29 +53,26 @@ export function pickFlunky(f: FlunkyState): Screen {
       return ['fk-watch', () => buildWatch(team)];
     case 'chug':
       if (team === f.turnTeam) {
-        return (f.beer[id] ?? 0) > 0 ? ['fk-drink', () => buildDrink(team)] : ['fk-drunk', message('Ausgetrunken!', 'Feuer dein Team an!')];
+        return (f.beer[id] ?? 0) > 0 ? ['fk-drink', () => buildDrink(team)] : ['fk-drunk', iconMessage('🍺', 'Ausgetrunken!')];
       }
       if (f.runnerId === id) return ['fk-run', () => buildRun(team)];
       return ['fk-watch', () => buildWatch(team)];
     case 'reset':
       return ['fk-watch', () => buildWatch(team)];
     case 'over': {
-      if (!f.winner) return ['fk-over', message('UNENTSCHIEDEN!', 'Beide Teams haben gleich viel getrunken.')];
+      if (!f.winner) return ['fk-over', iconMessage('🤝', 'UNENTSCHIEDEN!')];
       const won = f.winner === team;
-      const why = f.reason === 'empty' ? 'Ihr habt zuerst ausgetrunken.' : 'Ihr habt mehr getrunken.';
-      return ['fk-over', message(won ? 'GEWONNEN!' : 'VERLOREN!', won ? why : 'Revanche?')];
+      return ['fk-over', won ? iconMessage('🏆', 'GEWONNEN!') : iconMessage('🍺', 'VERLOREN!')];
     }
   }
 }
 
 const flunky = () => (store.state?.mini?.kind === 'flunky' ? store.state.mini.state : null);
 
-/** Wind in Worten, Richtung wie am TV (▲ = nach oben, ▼ = nach unten) – ohne TV wie auf der Wiese am Handy */
+/** Wind nur ohne TV (mit TV zeigen ihn Pfeil + Pusteblumen dort): „💨 ▲ mittel“ (▲ = treibt nach oben, wie auf der Wiese) */
 function windText(w: number) {
   const n = windLevel(w);
-  if (n === 0) return 'Wind: windstill';
-  const up = w < 0;
-  return tvHint(`Wind: ${WIND_WORD[n]} – treibt den Ball am TV nach ${up ? 'OBEN' : 'UNTEN'}`, `Wind: ${WIND_WORD[n]} – treibt den Ball ${up ? '▲ nach OBEN' : '▼ nach UNTEN'}`);
+  return n === 0 ? '💨 –' : `💨 ${w < 0 ? '▲' : '▼'} ${WIND_WORD[n]}`;
 }
 
 const deg = (rad: number) => (rad * 180) / Math.PI;
@@ -95,22 +92,20 @@ function buildAim(team: Team) {
     <div class="fk-aim">
       ${teamBadge(team)}
       <div class="fk-head"><b>Du wirfst!</b><span>${roundLabel(f0)}</span></div>
-      <p class="fk-info">Abstand zur Flasche: <b>${fmtM(range)}</b></p>
-      ${handyMode() ? `<p class="fk-info fk-hscore">🎯 ${TEAM_INFO.A.dot} ${f0.hits.A} : ${f0.hits.B} ${TEAM_INFO.B.dot}</p>` : ''}
-      <p class="fk-wind"></p>
+      <p class="fk-info">📏 <b>${fmtM(range)}</b></p>
+      ${handyMode() ? `<p class="fk-info fk-hscore">🎯 ${TEAM_INFO.A.dot} ${f0.hits.A} : ${f0.hits.B} ${TEAM_INFO.B.dot}</p><p class="fk-wind"></p>` : ''}
       <div class="fk-aimrow">
         <button class="fk-turn fk-up" aria-label="Pfeil nach oben">▲</button>
         <div class="fk-dialbox"><canvas class="fk-dial${handyMode() ? ' fk-field' : ''}"></canvas><span class="fk-aimtxt"></span></div>
         <button class="fk-turn fk-down" aria-label="Pfeil nach unten">▼</button>
       </div>
-      <p class="fk-aimhint">${tvHint('1. Pfeil-Knöpfe: Pfeil am TV auf die Flasche drehen (Wind vorhalten!)', '1. ▲ ▼: Pfeil auf die 🍾 drehen (Wind vorhalten!)')}<br/>2. Werfen – Schwung = Weite</p>
       <div class="bw-area fk-area"></div>
     </div>
   `);
   app.append(root);
   const area = q(root, '.fk-area');
   const card = feedbackCard(true);
-  q(root, '.fk-aimhint').after(card.root);
+  area.before(card.root);
   card.set(lastFeedback('flunky'));
 
   // ---- Zielen
@@ -142,7 +137,7 @@ function buildAim(team: Team) {
   };
   const drawDial = () => {
     const d = deg(aim);
-    aimTxt.textContent = Math.abs(d) < 0.25 ? 'geradeaus' : `${fmtDeg(d)} nach ${d < 0 ? 'oben' : 'unten'}`;
+    aimTxt.textContent = Math.abs(d) < 0.25 ? '0°' : `${d < 0 ? '▲' : '▼'} ${fmtDeg(d)}`;
     // Ohne TV: Wiese mit Flasche und Wind statt nur des Pfeils
     if (handyMode()) drawField(canvas, { team, from: spot, bottle: f0.bottle, aim, wind: flunky()?.wind ?? f0.wind });
     else drawAimDial(canvas, team, aim);
@@ -221,12 +216,7 @@ function buildAim(team: Team) {
     area,
     root,
     {
-      ask: '◀ ▶ Pfeil auf die 🍾 drehen, dann 📱 Knopf halten, schwingen, loslassen.',
-      motionHint: '📱 Halten · ausholen · loslassen · 💪 = Weite',
-      padText: 'Ball nach oben schnippen!<br/>Schnell = weit · gerade wischen',
       padClass: 'fk-pad',
-      button: 'HALTEN &amp;<br/>WERFEN',
-      holding: 'WERFEN …<br/><small>und loslassen!</small>',
       swing: (s) => adapt(flunkySwing(s)),
       swipe: (p, h) => adapt(flunkySwipe(p, h)),
       scale: FLUNKY_SCALE,
@@ -246,14 +236,15 @@ function buildAim(team: Team) {
       }
       root.classList.add('fk-thrown');
       area.innerHTML = '';
-      area.append(el(`<div class="center"><h2>Wurf!</h2><p>Kraft ${pct(d.power)}${tvHint(' – schau auf den Fernseher!')}</p></div>`));
+      area.append(el(`<div class="center"><h2>Wurf!</h2><p>💪 ${pct(d.power)}${tvHint(' 📺')}</p></div>`));
     },
     { onStart: () => card.dim(), onFail: (reason, info) => card.set(failFeedback(reason, info)) },
   );
 
   return () => {
     const f = flunky();
-    if (f) q(root, '.fk-wind').textContent = windText(f.wind);
+    const wind = root.querySelector('.fk-wind');
+    if (f && wind) wind.textContent = windText(f.wind);
     if (!f || f.sub !== 'aim') {
       input.stop();
       stopHold();
@@ -534,14 +525,14 @@ function shakeToTap(root: HTMLElement, onShake: () => void): string {
       onShake();
     } else if (a < 3) armed = true;
   });
-  return '<p style="text-align: center; color: var(--ink-soft); font-size: 9px">… oder Handy schütteln!</p>';
+  return '<p style="text-align: center; font-size: 16px">📳</p>';
 }
 
 function buildDrink(team: Team) {
   const root = el(`
     ${teamBadge(team)}
     <h2>TREFFER! Trinken!</h2>
-    <p class="fk-sip">So schnell tippen wie du kannst – höchstens ${FLUNKY.SIP_MAX} % pro Treffer!</p>
+    <p class="fk-sip">🍺 max. ${FLUNKY.SIP_MAX} %</p>
     <button class="big-btn drink">TRINKEN!</button>
     <p>Dein Bier</p>
     <div class="meter fk-meter"><div></div><i class="fk-floor"></i></div>
@@ -565,15 +556,14 @@ function buildDrink(team: Team) {
     fill.style.width = `${beer}%`;
     floor.style.left = `${lim}%`;
     const left = Math.max(0, Math.round(beer - lim));
-    sip.textContent = left > 0 ? `So schnell tippen wie du kannst – noch ${left} % in diesem Treffer!` : 'Schluck-Limit erreicht – gleich steht die Flasche wieder.';
+    sip.textContent = left > 0 ? `🍺 noch ${left} %` : '✋ Limit!';
   };
 }
 
 function buildRun(team: Team) {
   const root = el(`
     ${teamBadge(team)}
-    <h2>LAUF! Stell die Flasche auf!</h2>
-    <p>Tippen = Laufen. Je schneller, desto weniger trinken die anderen!</p>
+    <h2>LAUF!</h2>
     <button class="big-btn run">LAUFEN!</button>
     <div class="meter"><div></div></div>
   `);
@@ -665,8 +655,9 @@ function buildWatch(team: Team) {
     <div class="meter"><div class="fk-mine"></div></div>
   `);
   app.append(root);
-  const card = feedbackCard(true);
-  q(root, '.fk-teams').before(card.root);
+  // Auswertung des letzten Wurfs beim Zuschauen nur mit ?debug (sonst nur auf dem eigenen Ziel-Screen)
+  const card = motionDebug() ? feedbackCard(true) : null;
+  if (card) q(root, '.fk-teams').before(card.root);
   q(root, '.fk-tA').style.background = TEAM_INFO.A.color;
   q(root, '.fk-tB').style.background = TEAM_INFO.B.color;
   const field = hm ? watchField(q<HTMLCanvasElement>(root, '.fk-wfield'), () => update()) : null;
@@ -679,18 +670,17 @@ function buildWatch(team: Team) {
     let sub = '';
     if (f.sub === 'aim') {
       head = `${nameOf(f.throwerId)} zielt ...`;
-      sub = f.turnTeam === team ? 'Dein Team ist dran – gebt Tipps!' : 'Hoffentlich daneben!';
     } else if (f.sub === 'flight') {
       const t = f.lastThrow;
       head = t?.throwerId === id ? 'Dein Ball fliegt ...' : `${nameOf(f.throwerId)} wirft ...`;
       // Ohne TV fliegt der Ball oben auf der Wiese – danach Treffer oder wo er vorbeiging
-      sub = tvHint('Schau auf den Fernseher!', !t || field?.flying() ? '' : t.hit ? '🎯 TREFFER!' : `❌ ${missHint(t.along, t.lat)}`);
+      sub = tvHint('📺', !t || field?.flying() ? '' : t.hit ? '🎯 TREFFER!' : `❌ ${missHint(t.along, t.lat)}`);
     } else if (f.sub === 'reset') {
       head = 'Flasche steht wieder!';
       sub = 'Wechsel ...';
     } else {
       head = `${TEAM_INFO[f.turnTeam].name} trinkt!`;
-      sub = `${nameOf(f.runnerId)} läuft für ${TEAM_INFO[otherTeam(f.turnTeam)].name} – anfeuern!`;
+      sub = `🏃 ${nameOf(f.runnerId)}`;
     }
     q(root, '.headline').textContent = head;
     q(root, '.sub').textContent = sub;
@@ -698,10 +688,10 @@ function buildWatch(team: Team) {
       q(root, `.fk-t${t}`).style.width = `${teamBeer(f, t)}%`;
       q(root, `.fk-h${t}`).textContent = `${f.hits[t]}🎯`;
     }
-    q(root, '.fk-round').textContent = `${roundLabel(f)} · Bier im Schnitt (voll = 100 %)`;
+    q(root, '.fk-round').textContent = roundLabel(f);
     q(root, '.fk-mine').style.width = `${f.beer[id] ?? 0}%`;
     const fb = lastFeedback('flunky');
-    if (fb !== card.current) card.set(fb);
+    if (card && fb !== card.current) card.set(fb);
   };
   return update;
 }

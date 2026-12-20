@@ -1,12 +1,13 @@
 import type { Look } from '../../../shared/types';
 import { WP, type WpDuel, type WpSide, type WpistoleState, wpSec, wpTargetAt } from '../../../shared/wpistole';
 import { AV_H, AV_W, drawAvatar, lookKey } from '../../../shared/avatar';
-import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, q, send, store, toast, tvHint } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, iconMessage, nameOf, q, send, store, toast, tvHint, watchMsg } from '../core';
 import { type StandRow, standingsPanel, whoHtml } from '../handy';
 import { enableMotion, motionSupport, onMotion } from '../motion';
 import { type AimCalib, orientToAim, smoothAim } from '../aim';
 import { hat, kick, unlockAudio } from '../audio';
 import { gnome } from '../../art/wpistole';
+import { SENSOR_ASK, SENSOR_ON, SENSOR_TOAST } from '../throwInput';
 
 type Mode = 'ask' | 'motion' | 'touch';
 
@@ -59,28 +60,28 @@ function gestureButton(btn: HTMLElement, fn: () => void) {
 async function switchToMotion() {
   unlockAudio();
   const ok = await enableMotion();
-  if (!ok) toast('Kein Zugriff auf den Sensor – Touch aktiv.');
+  if (!ok) toast(SENSOR_TOAST);
   mode = ok ? 'motion' : 'touch';
   rerender();
 }
 
 export function pickWpistole(s: WpistoleState): Screen {
   const id = store.playerId!;
-  if (!s.players[id]) return ['spectate', message('Du schaust zu')];
+  if (!s.players[id]) return ['spectate', watchMsg()];
   // Handy-Modus (kein TV): Sieger, Zwischenstand, Finalisten und laufende Duelle stehen am Handy
-  if (s.sub === 'over') return ['wp-over', handyMode() ? () => buildHandyInfo('Duell vorbei!') : message('Duell vorbei!', 'Schau auf den Fernseher!')];
+  if (s.sub === 'over') return ['wp-over', handyMode() ? () => buildHandyInfo('Duell vorbei!') : iconMessage('💦', 'Duell vorbei!')];
   const m = currentMode();
   if (m === 'ask') return ['wp-ask', buildAsk];
   if (s.sub === 'table') {
     if (handyMode()) return [s.finalists.includes(id) ? 'wp-table-fin' : 'wp-table', () => buildHandyInfo(s.finalists.includes(id) ? 'Du bist im FINALE!' : 'Zwischenstand')];
     return s.finalists.includes(id)
-      ? ['wp-table-fin', message('Du bist im FINALE!', 'Gleich geht es um den Sheriff-Stern. Hand ans Holster!')]
-      : ['wp-table', message('Zwischenstand', 'Schau auf den Fernseher – gleich kommt das Finale.')];
+      ? ['wp-table-fin', iconMessage('⭐', 'Du bist im FINALE!')]
+      : ['wp-table', iconMessage('⏳', 'Zwischenstand')];
   }
   const inDuel = s.duels.some((d) => d.a.id === id || d.b.id === id);
   if (s.sub !== 'intro' && !inDuel) {
     if (handyMode()) return ['wp-watch', () => buildHandyInfo(s.final ? 'Finale!' : 'Pause')];
-    return ['wp-watch', message(s.final ? 'Finale!' : 'Pause', 'Schau auf den Fernseher und feuere an!')];
+    return ['wp-watch', iconMessage('👀', s.final ? 'Finale!' : 'Pause')];
   }
   return [`wp-${m}`, () => buildDuel(m)];
 }
@@ -144,8 +145,8 @@ function buildHandyInfo(title: string) {
     const [fa, fb] = s.finalists;
     let sub = '';
     if (s.sub === 'over') sub = champ ? (champ === id ? '⭐ Du bist der Sheriff!' : `⭐ ${wpName(champ)} ist Sheriff!`) : '';
-    else if (s.sub === 'table') sub = s.finalists.includes(id) ? 'Gleich geht es um den Sheriff-Stern. Hand ans Holster!' : 'Gleich kommt das Finale.';
-    else sub = s.final ? `Erst ${s.finalTo} Siege = Sheriff` : `Runde ${s.round}/${s.rounds} · Feuer die anderen an!`;
+    else if (s.sub === 'table') sub = s.finalists.includes(id) ? '⭐ Finale!' : '⏳ Finale';
+    else sub = s.final ? `⭐ ${s.finalTo} Siege = Sheriff` : `Runde ${s.round}/${s.rounds}`;
     subEl.textContent = sub;
     // Duelle der Runde bzw. die Finalisten
     const list: WpDuel[] = s.sub === 'table' || s.sub === 'over' ? [] : s.duels;
@@ -176,9 +177,9 @@ function buildHandyInfo(title: string) {
 function buildAsk() {
   const root = el(`
     <h2>Wasserpistolen-Duell</h2>
-    <p>Mit Bewegungssensor hältst du das Handy wie eine Pistole im Holster (Oberkante nach unten) und reißt es bei „ZIEHT!“ hoch.</p>
-    <button class="big-btn wp-ask-motion">Handy als<br/>Wasserpistole</button>
-    <button class="secondary wp-ask-touch">Lieber Touch (halten + tippen)</button>
+    <p>${SENSOR_ASK}</p>
+    <button class="big-btn wp-ask-motion">${SENSOR_ON}</button>
+    <button class="secondary wp-ask-touch">👆 Touch</button>
   `);
   gestureButton(q(root, '.wp-ask-motion'), () => void switchToMotion());
   q(root, '.wp-ask-touch').addEventListener('click', () => {
@@ -219,10 +220,10 @@ function buildDuel(m: 'motion' | 'touch') {
     <div class="wp-info"><span class="wp-tank">${'<i></i>'.repeat(WP.SHOTS)}</span><span class="wp-msg"></span></div>
     ${
       m === 'touch'
-        ? `<div class="wp-pad wp-holster"><b>HOLSTER</b><small>gedrückt halten – bei ZIEHT! loslassen und oben auf den Gegner tippen</small></div>`
-        : `<div class="wp-pad wp-fire"><b>SPRITZ!</b><small>Holster = Oberkante nach unten. Bei ZIEHT! hochreißen, ${tvHint('auf den TV zielen', 'Fadenkreuz auf den Gegner')}, hier tippen</small></div>`
+        ? `<div class="wp-pad wp-holster"><b>HOLSTER</b></div>`
+        : `<div class="wp-pad wp-fire"><b>SPRITZ!</b></div>`
     }
-    ${m === 'motion' || canMotion() ? `<div class="wp-tools"><button class="secondary small wp-switch">${m === 'motion' ? 'Lieber Touch' : 'Bewegungssensor'}</button></div>` : ''}
+    ${m === 'motion' || canMotion() ? `<div class="wp-tools"><button class="secondary small wp-switch">${m === 'motion' ? '👆 Touch' : '📱 Sensor'}</button></div>` : ''}
   `);
   app.append(root);
   const canvas = q<HTMLCanvasElement>(root, '.wp-box');
@@ -398,7 +399,7 @@ function buildDuel(m: 'motion' | 'touch') {
     });
     setTimeout(() => {
       if (root.isConnected && !gotSample) {
-        toast('Keine Sensordaten – Touch aktiv.');
+        toast(SENSOR_TOAST);
         mode = 'touch';
         off();
         rerender();
@@ -522,21 +523,20 @@ function buildDuel(m: 'motion' | 'touch') {
     const opp = c ? (c.other.id === WP.GNOME_ID ? 'Gartenzwerg Gustav' : (store.state?.players.find((x) => x.id === c.other.id)?.name ?? '?')) : '';
     const ready = m === 'touch' ? holding : holstered;
     if (s.sub === 'intro') {
-      call = m === 'touch' ? 'Übe schon mal: Knopf halten!' : 'Übe schon mal: Handy nach unten!';
+      call = m === 'touch' ? 'Übung: ✊ halten' : 'Übung: 📱 ⬇';
       msg = ready ? 'Holster OK' : '';
     } else if (!c) {
-      call = tvHint('Schau auf den TV', 'Pause – gleich weiter');
+      call = tvHint('📺', '⏳ Pause');
     } else if (c.me.foul || fouled) {
       call = 'FRÜHSTART!';
       cls = 'bad';
-      msg = 'Eimer Wasser über den Kopf ...';
     } else if (s.sub === 'arm') {
-      call = ready ? 'Bereit ... Hand am Holster' : m === 'touch' ? 'HOLSTER drücken + halten!' : 'Handy nach unten halten!';
+      call = ready ? 'Bereit ... Hand am Holster' : m === 'touch' ? '✊ HOLSTER!' : '📱 ⬇ runter!';
       cls = ready ? 'ok' : '';
-      msg = `Gegner: ${opp}`;
+      msg = `⚔ ${opp}`;
     } else if (s.sub === 'wait') {
       call = 'Warte auf ZIEHT! ...';
-      msg = 'Nicht zucken – auch nicht bei ZIEGE!';
+      msg = 'Nicht zucken!';
     } else if (s.sub === 'draw' && !c.d.done) {
       call = 'ZIEHT!';
       cls = 'go';

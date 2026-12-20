@@ -338,10 +338,10 @@ export class WpistoleScene extends Phaser.Scene {
       const na = short(playerById(a)?.name ?? '?');
       const nb = short(playerById(b)?.name ?? '?');
       title = `${st.rounds ? 'FINALE' : 'DUELL'}  ${na} ${st.players[a]?.fw ?? 0} : ${st.players[b]?.fw ?? 0} ${nb}`;
-      sub = `wer zuerst ${st.finalTo} Duelle gewinnt`;
+      sub = `bis ${st.finalTo} Siege`;
     } else if (st.sub !== 'intro') {
       title = `Vorrunde ${st.round}/${st.rounds}`;
-      sub = 'die besten zwei kommen ins Finale';
+      sub = 'Top 2 → Finale';
     } else title = 'Wasserpistolen-Duell';
     const hint = st.sub === 'arm' ? 'Hand ans Holster!' : st.sub === 'wait' ? 'Ruhig bleiben ...' : st.sub === 'draw' ? 'ZIEHT!' : sub;
     const key = `${title}|${hint}`;

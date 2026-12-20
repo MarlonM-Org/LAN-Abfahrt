@@ -1,12 +1,13 @@
 import type { AngelnState, AngelPlayer, AngelLost } from '../../../shared/angeln';
 import { ANGELN, FISH, fmtKg, zoneName } from '../../../shared/angeln';
-import { type Screen, app, el, handyMode, message, nameOf, q, send, store, toast, tvHint } from '../core';
+import { type Screen, app, el, handyMode, iconMessage, message, nameOf, q, send, store, toast, watchMsg } from '../core';
 import { type StandRow, standingsPanel } from '../handy';
 import { type MotionSample, enableMotion, motionSupport, onMotion } from '../motion';
 import { type SwipePoint, swingToThrow, swipeToThrow } from '../bowlingThrow';
 import { steerFromRoll, tiltRoll } from '../tilt';
 import { kick, pluck, unlockAudio } from '../audio';
 import { catchSprite } from '../../art/angeln';
+import { FAIL_SHOW_MS, SENSOR_ASK, SENSOR_ON, SENSOR_TOAST } from '../throwInput';
 
 /**
  * Angeln am Handy: Auswerfen (Schwung oder Wischen) → Biss abwarten → Anschlagen (Ruck nach oben oder Tippen)
@@ -42,17 +43,17 @@ function clock(s: AngelnState) {
 
 export function pickAngeln(s: AngelnState): Screen {
   const me = s.players[store.playerId!];
-  // Handy-Modus (kein TV): Rangliste live statt „Schau auf den Fernseher“
-  if (!me) return ['spectate', handyMode() ? () => buildRanking('Du schaust zu', '') : message('Du schaust zu', 'Angeln läuft – schau auf den Fernseher!')];
-  if (s.sub === 'over') return ['an-over', message('Petri Heil!', `Du hast ${me.score} Punkte geangelt.${tvHint(' Schau auf den Fernseher!')}`)];
+  // Handy-Modus (kein TV): Rangliste live statt 👀
+  if (!me) return ['spectate', handyMode() ? () => buildRanking('👀', '') : watchMsg()];
+  if (s.sub === 'over') return ['an-over', iconMessage('🎣', 'Petri Heil!', `⭐ ${me.score}`)];
   if (!mode) {
     if (!motionPossible()) mode = 'touch';
     else return ['an-ask', buildAsk];
   }
   if (s.sub === 'intro') return ['an-intro', buildIntro];
   if (s.sub === 'last' && (me.st === 'idle' || me.st === 'cast' || me.st === 'wait')) {
-    if (handyMode()) return ['an-last', () => buildRanking('Zeit um!', 'Die letzten Drills laufen noch …')];
-    return ['an-last', message('Zeit um!', 'Die letzten Drills laufen noch – schau auf den Fernseher!')];
+    if (handyMode()) return ['an-last', () => buildRanking('Zeit um!', '⏳')];
+    return ['an-last', iconMessage('⏳', 'Zeit um!')];
   }
   switch (me.st) {
     case 'idle':
@@ -133,9 +134,9 @@ function gestureButton(btn: HTMLElement, fn: () => void) {
 function buildAsk() {
   const root = el(`
     <h2>Angeln</h2>
-    <p>Mit Bewegungssensor wirfst du mit echtem Schwung aus, reißt die Rute beim Biss hoch und kippst das Handy gegen den Zug des Fischs.</p>
-    <button class="bw-enable an-motion">Bewegungssensor<br/>aktivieren</button>
-    <button class="secondary an-touch">Lieber wischen &amp; tippen</button>
+    <p>${SENSOR_ASK}</p>
+    <button class="bw-enable an-motion">${SENSOR_ON}</button>
+    <button class="secondary an-touch">👆 Wischen</button>
   `);
   let busy = false;
   gestureButton(q(root, '.an-motion'), async () => {
@@ -143,7 +144,7 @@ function buildAsk() {
     busy = true;
     unlockAudio();
     const ok = await enableMotion();
-    if (!ok) toast('Kein Zugriff auf den Sensor – dann wischen & tippen!');
+    if (!ok) toast(SENSOR_TOAST);
     mode = ok ? 'motion' : 'touch';
     busy = false;
   });
@@ -155,15 +156,11 @@ function buildAsk() {
   return null;
 }
 
+/** Regeln zeigen Regelkarte + TV-Chips (ohne TV die Bild-Leiste) – am Handy nur Uhr und „🎣“ */
 function buildIntro() {
   const root = el(`
     <div class="top-row"><span class="an-clock"></span><span>Angeln</span></div>
-    <h2>Gleich geht’s los!</h2>
-    <ol class="an-steps">
-      <li><b>Auswerfen:</b> ${mode === 'motion' ? 'Knopf halten, Handy nach vorn schwingen, loslassen' : 'Köder nach oben wischen'} – je kräftiger, desto weiter. Weit draußen ist es tief: größere Fische!</li>
-      <li><b>Biss:</b> Die Pose taucht ab, das Handy brummt bzw. piept – sofort ${mode === 'motion' ? 'Handy ruckartig hochreißen oder ' : ''}<b>ANSCHLAGEN</b> tippen. Zu früh verscheucht ihn!</li>
-      <li><b>Drill:</b> Halten = kurbeln. Die Spannung muss im <span class="an-green">grünen</span> Bereich bleiben – zu fest reißt die Schnur, zu locker ist er weg.</li>
-    </ol>
+    <div class="center ico-msg"><div class="ico-big">🎣</div><h2>Gleich geht’s los!</h2></div>
   `);
   app.append(root);
   return () => {
@@ -206,20 +203,19 @@ function buildCast(seq: number) {
     vib(30);
     const ac = unlockAudio();
     if (ac) pluck(392);
-    area.innerHTML = `<div class="center"><h2>Wusch!</h2><p>Weite ${Math.round(power * 100)} %</p></div>`;
+    area.innerHTML = `<div class="center"><h2>Wusch! ${Math.round(power * 100)} %</h2></div>`;
   };
 
   const showMotion = () => {
     stop();
     area.innerHTML = '';
     const box = el(`
-      <p class="bw-hint an-hint">Knopf halten, Handy wie eine Rute nach vorn schwingen und loslassen. Schwung = Weite.</p>
-      <button class="big-btn bw-swing an-swing">HALTEN &amp;<br/>SCHWINGEN</button>
-      <button class="secondary small an-switch">Lieber wischen</button>
+      <button class="big-btn bw-swing an-swing">✊ HALTEN</button>
+      <button class="secondary small an-switch">👆 Wischen</button>
     `);
     area.append(box);
     const btn = q(box, '.an-swing');
-    const hint = q(box, '.an-hint');
+    let failTimer: number | undefined;
     let samples: MotionSample[] = [];
     let recording = false;
     let gotSample = false;
@@ -230,7 +226,7 @@ function buildCast(seq: number) {
     });
     window.setTimeout(() => {
       if (root.isConnected && !gotSample && !done && area.contains(btn)) {
-        toast('Keine Sensordaten – wisch stattdessen!');
+        toast(SENSOR_TOAST);
         mode = 'touch';
         showTouch();
       }
@@ -244,20 +240,27 @@ function buildCast(seq: number) {
         /* egal */
       }
       unlockAudio();
+      clearTimeout(failTimer);
       samples = [];
       recording = true;
       btn.classList.add('holding');
-      btn.innerHTML = 'SCHWINGEN …<br/><small>und loslassen!</small>';
+      btn.textContent = '💨 SCHWING!';
       vib(15);
     });
     const release = () => {
       if (!recording) return;
       recording = false;
       btn.classList.remove('holding');
-      btn.innerHTML = 'HALTEN &amp;<br/>SCHWINGEN';
+      btn.textContent = '✊ HALTEN';
       const r = swingToThrow(samples);
       if (r.ok) cast(r.t.speed, r.t.angle);
-      else hint.textContent = r.reason.replace('nach vorn', 'wie eine Angel nach vorn');
+      else {
+        // Fehlgrund kurz im Knopf selbst („Nochmal!“), dann wieder „✊ HALTEN“
+        btn.textContent = r.reason;
+        failTimer = window.setTimeout(() => {
+          if (!recording && btn.isConnected) btn.textContent = '✊ HALTEN';
+        }, FAIL_SHOW_MS);
+      }
     };
     btn.addEventListener('pointerup', release);
     btn.addEventListener('pointercancel', release);
@@ -273,11 +276,10 @@ function buildCast(seq: number) {
     area.innerHTML = '';
     const box = el(`
       <div class="swipe-pad an-pad">
-        <p class="pad-text">Köder nach OBEN wischen!<br/>Schnell = weit = tief</p>
+        <p class="pad-text">⬆ wischen</p>
         <div class="an-lure"></div>
       </div>
-      ${motionPossible() ? '<button class="secondary small an-switch">Mit Schwung (Sensor)</button>' : ''}
-      ${motionSupport() === 'insecure' ? '<p class="bw-hint">Schwung-Steuerung geht nur über HTTPS – hier wird gewischt.</p>' : ''}
+      ${motionPossible() ? '<button class="secondary small an-switch">📱 Sensor</button>' : ''}
     `);
     area.append(box);
     const pad = q(box, '.an-pad');
@@ -320,7 +322,7 @@ function buildCast(seq: number) {
     pad.addEventListener('pointercancel', up);
     box.querySelector('.an-switch')?.addEventListener('click', async () => {
       const ok = motionSupport() === 'ok' ? true : await enableMotion();
-      if (!ok) return toast('Kein Zugriff auf den Bewegungssensor.');
+      if (!ok) return toast(SENSOR_TOAST);
       mode = 'motion';
       showMotion();
     });
@@ -343,8 +345,7 @@ function buildWait(seq: number) {
     <p class="an-depth"></p>
     <h2 class="an-head">Warte auf einen Biss …</h2>
     <button class="big-btn an-strike">ANSCHLAGEN</button>
-    <p class="hint an-hint">${mode === 'motion' ? 'Biss? Handy ruckartig hochreißen oder tippen!' : 'Biss? Sofort tippen!'} Zu früh verscheucht den Fisch.</p>
-    <button class="secondary small an-in">Einholen &amp; neu auswerfen</button>
+    <button class="secondary small an-in">↩ Neu</button>
   `);
   app.append(root);
   // Handy-Modus (kein TV): beim Warten auf den Biss die Rangliste
@@ -391,7 +392,7 @@ function buildWait(seq: number) {
     const p = mine();
     if (!p) return;
     if (!root.isConnected) unsub?.();
-    q(root, '.an-depth').textContent = p.st === 'cast' ? 'Wusch …' : `Tiefe: ${zoneName(p.depth)} · Weite ${Math.round(p.depth * 100)} %`;
+    q(root, '.an-depth').textContent = p.st === 'cast' ? 'Wusch …' : `🌊 ${zoneName(p.depth)}`;
     if (p.nibbles > nibbles && p.st === 'wait') {
       vib(25);
       const ac = unlockAudio();
@@ -430,7 +431,7 @@ function screenAngle(): number {
   return ((Number(a) % 360) + 360) % 360;
 }
 
-const SIZE_TEXT = ['Fühlt sich leicht an …', 'Ein kleiner Zappler!', 'Der zieht ordentlich!', 'EIN RIESE!'];
+const SIZE_TEXT = ['🐟', '🐟🐟', '🐟🐟🐟', '🐋!'];
 
 function buildReel(seq: number) {
   const root = el(`
@@ -444,9 +445,8 @@ function buildReel(seq: number) {
         <div class="an-needle"></div>
         <span class="an-lbl r">reißt!</span><span class="an-lbl l">locker</span>
       </div>
-      <div class="big-btn an-reel"><b>HALTEN</b><small>= kurbeln</small></div>
+      <div class="big-btn an-reel"><b>HALTEN</b></div>
     </div>
-    ${mode === 'motion' ? '<p class="hint">Zieht der Fisch zur Seite? Handy in die andere Richtung kippen!</p>' : ''}
   `);
   app.append(root);
   const pad = q(root, '.an-reel');
@@ -526,14 +526,15 @@ function buildReel(seq: number) {
       vib(40);
     }
     if (p.pull) {
-      const counter = mode === 'motion' ? (p.pull > 0 ? ' – kipp nach LINKS!' : ' – kipp nach RECHTS!') : '';
-      arrow.textContent = p.pull < 0 ? `◀ zieht nach links${counter}` : `zieht nach rechts ▶${counter}`;
+      // Pfeil statt Satz: wohin der Fisch zieht, mit Sensor dazu die Gegenrichtung zum Kippen
+      const counter = mode === 'motion' ? (p.pull > 0 ? ' · kipp ◀' : ' · kipp ▶') : '';
+      arrow.textContent = p.pull < 0 ? `◀ 🐟${counter}` : `🐟 ▶${counter}`;
       arrow.className = 'an-arrow on';
     } else {
       arrow.textContent = SIZE_TEXT[p.size] ?? '';
       arrow.className = 'an-arrow';
     }
-    head.textContent = high ? 'Zu fest! Loslassen!' : p.slack > 300 ? 'Zu locker! Kurbeln!' : 'Drill!';
+    head.textContent = high ? 'LOSLASSEN!' : p.slack > 300 ? 'KURBELN!' : 'Drill!';
   };
   update();
   return update;
@@ -541,12 +542,13 @@ function buildReel(seq: number) {
 
 // ------------------------------------------------------------------ Ergebnis
 
-const LOST_INFO: Record<Exclude<AngelLost, null>, [string, string]> = {
-  early: ['Zu früh!', 'Du hast angeschlagen, bevor er richtig gebissen hat – der Fisch ist weg.'],
-  late: ['Zu spät!', 'Der Fisch hat den Köder geklaut. Beim nächsten Brummen schneller anschlagen!'],
-  snap: ['Schnur gerissen!', 'Zu fest gekurbelt. Wenn der Balken rot wird: loslassen!'],
-  slack: ['Entwischt!', 'Die Schnur war zu locker – öfter halten!'],
-  time: ['Feierabend!', 'Die Zeit ist um.'],
+/** Verlust: nur der Titel (wie am TV) – Korrektur-Tipps probiert man aus */
+const LOST_INFO: Record<Exclude<AngelLost, null>, string> = {
+  early: 'Zu früh!',
+  late: 'Zu spät!',
+  snap: 'Schnur gerissen!',
+  slack: 'Entwischt!',
+  time: 'Feierabend!',
 };
 
 function buildResult(p: AngelPlayer) {
@@ -572,7 +574,7 @@ function buildResult(p: AngelPlayer) {
     if (ac) [523.25, 659.25, 783.99].forEach((fq, i) => window.setTimeout(() => pluck(fq), i * 90));
     return null;
   }
-  const [title, sub] = LOST_INFO[p.lost ?? 'slack'];
+  const title = LOST_INFO[p.lost ?? 'slack'];
   if (p.lost === 'snap') vib([120, 50, 120]);
-  return message(title, sub)();
+  return message(title)();
 }
