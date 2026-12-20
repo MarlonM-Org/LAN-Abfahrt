@@ -1,11 +1,12 @@
 import type { MiniKind } from '../../shared/types';
 import { MINI_HOWTO } from '../../shared/games';
-import { drawHowTo, howToPicto, howToPlan, howToStep } from '../../shared/howto';
+import { HOWTO_CTRL_COUNT, drawHowTo, howToPicto, howToPlan, howToStep } from '../../shared/howto';
 import { escapeHtml } from './core';
 
 /**
  * Regelkarte am Handy als Bild (gleiche Zeichnung wie am TV, `shared/howto.ts`): Handy-Silhouette mit
- * Daumen-Animation als <canvas>, Ziel-Piktogramme und die Steuer-Zeilen als Liste, deren aktive Zeile mitleuchtet.
+ * Daumen-Animation als <canvas>, Ziel-Piktogramme und (nur im Handy-Modus, sonst stehen sie am TV) die Steuer-Zeilen
+ * als Liste, deren aktive Zeile mitleuchtet.
  */
 
 /** Ziel-Piktogramme „🏃 → 🚩 → 🏆“ als HTML */
@@ -18,7 +19,7 @@ export function pictoHtml(kind: MiniKind, cls = 'ht-picto'): string {
 /** Steuer-Zeilen als Liste (`li.on` = laufender Schritt der Animation) */
 export function controlsHtml(kind: MiniKind, cls = 'ht-ctrls'): string {
   return `<ul class="${cls}">${(MINI_HOWTO[kind]?.controls ?? [])
-    .slice(0, 3)
+    .slice(0, HOWTO_CTRL_COUNT)
     .map((c, i) => `<li${i === 0 ? ' class="on"' : ''}><span>${c.icon}</span><p>${escapeHtml(c.text)}</p></li>`)
     .join('')}</ul>`;
 }

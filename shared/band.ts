@@ -23,7 +23,7 @@ export interface BandInstInfo {
   icon: string;
   /** Schwierigkeit 1–3 (bringt `bonus` Prozentpunkte in der Wertung) */
   stars: 1 | 2 | 3;
-  /** Kurzbeschreibung fürs Handy */
+  /** Kurzbeschreibung fürs Handy: Bahnen als Striche, ✋ = mit Halte-Noten */
   desc: string;
   laneNames: string[];
   /** Mindestabstand zweier Noten (ms) – bestimmt die Dichte */
@@ -37,11 +37,11 @@ export interface BandInstInfo {
 }
 
 export const BAND_INFO: Record<BandInst, BandInstInfo> = {
-  drums: { name: 'Schlagzeug', short: 'Drums', icon: '🥁', stars: 3, desc: 'Bumm und Tschak – 2 Bahnen, flott', laneNames: ['BUMM', 'TSCHAK'], minGap: 200, holdMs: 0, parts: ['kick', 'snare'], color: 0xe0503f },
-  melody: { name: 'Melodie', short: 'Melodie', icon: '🎺', stars: 3, desc: '3 Bahnen nach Tonhöhe + Halten', laneNames: ['TIEF', 'MITTE', 'HOCH'], minGap: 190, holdMs: 520, parts: ['lead'], color: 0xffd25e },
-  bass: { name: 'Bass', short: 'Bass', icon: '🎸', stars: 2, desc: 'Tief und hoch – 2 Bahnen + Halten', laneNames: ['TIEF', 'HOCH'], minGap: 270, holdMs: 560, parts: ['bass'], color: 0x9b5fc0 },
-  chords: { name: 'Ukulele', short: 'Ukulele', icon: '🪕', stars: 2, desc: 'Akkorde schrammeln – 2 Bahnen', laneNames: ['TIEF', 'HOCH'], minGap: 300, holdMs: 640, parts: ['harmony'], color: 0x46b04a },
-  shaker: { name: 'Shaker', short: 'Shaker', icon: '🎶', stars: 1, desc: 'Eine Bahn, ruhiger Takt', laneNames: ['SCHÜTTELN'], minGap: 400, holdMs: 0, parts: ['hat'], color: 0x3fa7e0 },
+  drums: { name: 'Schlagzeug', short: 'Drums', icon: '🥁', stars: 3, desc: '▮▮', laneNames: ['BUMM', 'TSCHAK'], minGap: 200, holdMs: 0, parts: ['kick', 'snare'], color: 0xe0503f },
+  melody: { name: 'Melodie', short: 'Melodie', icon: '🎺', stars: 3, desc: '▮▮▮ ✋', laneNames: ['TIEF', 'MITTE', 'HOCH'], minGap: 190, holdMs: 520, parts: ['lead'], color: 0xffd25e },
+  bass: { name: 'Bass', short: 'Bass', icon: '🎸', stars: 2, desc: '▮▮ ✋', laneNames: ['TIEF', 'HOCH'], minGap: 270, holdMs: 560, parts: ['bass'], color: 0x9b5fc0 },
+  chords: { name: 'Ukulele', short: 'Ukulele', icon: '🪕', stars: 2, desc: '▮▮ ✋', laneNames: ['TIEF', 'HOCH'], minGap: 300, holdMs: 640, parts: ['harmony'], color: 0x46b04a },
+  shaker: { name: 'Shaker', short: 'Shaker', icon: '🎶', stars: 1, desc: '▮', laneNames: ['SCHÜTTELN'], minGap: 400, holdMs: 0, parts: ['hat'], color: 0x3fa7e0 },
 };
 
 /** Reihenfolge beim Verteilen: erst die tragenden Instrumente, ab 6 Spielern doppelt besetzt */

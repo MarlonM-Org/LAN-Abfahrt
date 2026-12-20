@@ -343,7 +343,7 @@ export function entPages(ed: EntEdition): Record<EntModKind, EntPage> {
     draehte: {
       mod: 'draehte',
       title: 'Drähte',
-      lead: 'Genau EINEN Draht schneiden, von OBEN zählen. Erst Drähte zählen, dann gilt die erste passende Regel.',
+      lead: 'EINEN Draht, von OBEN gezählt. Erste passende Regel gilt.',
       blocks: [3, 4, 5, 6].map((n) => ({ head: `${n} Drähte`, rules: WIRE_RULES[n].map((r) => r.text) })),
     },
     knopf: {
@@ -354,13 +354,13 @@ export function entPages(ed: EntEdition): Record<EntModKind, EntPage> {
       table: {
         head: ['Ring leuchtet', 'loslassen bei'],
         rows: ENT_LAMPS.map((c) => [{ color: c, text: LAMP_NAME[c] }, String(ed.release[c])]),
-        note: 'Beim HALTEN leuchtet ein Ring und ein Zähler zählt 1, 2, 3 … – bei der Zahl loslassen.',
+        note: 'HALTEN: Ring-Farbe → bei dieser Zahl loslassen.',
       },
     },
     symbole: {
       mod: 'symbole',
       title: 'Symbol-Tasten',
-      lead: 'Spalte nach der LETZTEN ZIFFER der Seriennr. Die vier Tasten von der kleinsten zur größten Zahl drücken.',
+      lead: 'Spalte = LETZTE ZIFFER der Seriennr. Tasten von KLEIN nach GROSS.',
       table: {
         head: ['', 'Name', 'I (0–3)', 'II (4–6)', 'III (7–9)'],
         rows: ENT_GLYPHS.map((_, i) => [{ sym: i }, ENT_GLYPH_NAMES[i], String(ed.symCols[0][i]), String(ed.symCols[1][i]), String(ed.symCols[2][i])]),
@@ -369,7 +369,7 @@ export function entPages(ed: EntEdition): Record<EntModKind, EntPage> {
     lampen: {
       mod: 'lampen',
       title: 'Lampen-Echo',
-      lead: 'Für JEDE blinkende Farbe die Farbe aus der Tabelle drücken – die ganze Folge. Jede Stufe blinkt eine Farbe mehr.',
+      lead: 'Ganze Folge übersetzen. Jede Stufe +1 Farbe.',
       table: {
         head: ['blinkt', 'Vokal in Seriennr.', 'kein Vokal'],
         rows: ENT_LAMPS.map((c) => [{ color: c, text: LAMP_NAME[c] }, { color: ed.lampMap.vokal[c], text: LAMP_NAME[ed.lampMap.vokal[c]] }, { color: ed.lampMap.ohne[c], text: LAMP_NAME[ed.lampMap.ohne[c]] }]),
@@ -379,16 +379,15 @@ export function entPages(ed: EntEdition): Record<EntModKind, EntPage> {
     morse: {
       mod: 'morse',
       title: 'Funkgerät',
-      lead: 'Auf EMPFANGEN morst das Lämpchen ein Wort (kurz ·, lang –), einmal. Wort finden, Kanal einstellen, FUNKEN.',
+      lead: 'Lämpchen morst 1 Wort (· kurz, – lang). Kanal → FUNKEN.',
       table: { head: ['Wort', 'Kanal'], rows: ed.words.map((w) => [w.word, String(w.ch)]) },
       morse: letters.map((l) => [l, ENT_MORSE[l].replace(/\./g, '·').replace(/-/g, '–')]),
     },
     schacht: {
       mod: 'schacht',
       title: 'Lüftungsschacht',
-      lead: 'Die zwei grünen Ringe verraten den Plan. Weißen Punkt zum roten Dreieck lotsen – Wand = Strike.',
+      lead: '2 grüne Ringe = Plan. ⚪ → 🔺, Wand = ❌',
       mazes: ed.mazes,
-      foot: 'Die Wände sieht nur, wer diese Seite hat.',
     },
   };
 }

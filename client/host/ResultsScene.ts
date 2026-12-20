@@ -164,7 +164,8 @@ export class ResultsScene extends Phaser.Scene {
     if (single) return this.renderSingle(s);
 
     this.layer.add(panel(this, 60, 2, 360, 64));
-    this.layer.add(ink(this, WORLD.W / 2, 9, r.final ? '~ Endstand ~' : '~ Ergebnis ~', { color: '#7a5a3a' }));
+    // Etikett nur, wo es etwas sagt (Endstand) – „~ Ergebnis ~“ über dem Titel ist Füllung
+    if (r.final) this.layer.add(ink(this, WORLD.W / 2, 9, '~ Endstand ~', { color: '#7a5a3a' }));
     this.layer.add(ink(this, WORLD.W / 2, r.title.length > 20 ? 25 : 21, r.title, { size: r.title.length > 20 ? 8 : 16, color: RED_INK }));
     this.layer.add(ink(this, WORLD.W / 2, 40, r.subtitle, { wrap: 340 }));
 
@@ -172,7 +173,8 @@ export class ResultsScene extends Phaser.Scene {
     else if (r.hearts !== undefined) this.renderHearts(s);
     else this.renderList(s);
 
-    const footer = s.drinkActive ? 'VIP: Nächste Runde oder Beenden am Handy' : s.date ? 'Am Handy auf „Weiter“ tippen' : r.final || !s.partyActive ? 'VIP: Am Handy zurück zur Lobby' : 'VIP: Am Handy weiter zum Spielbrett';
+    // Fußzeile als Symbole: 👑📱 = der VIP am Handy
+    const footer = s.drinkActive ? '👑📱 Weiter · Ende' : s.date ? '📱 Weiter' : r.final || !s.partyActive ? '👑📱 → Lobby' : '👑📱 → Brett';
     this.layer.add(ink(this, WORLD.W / 2, 258, footer).setBackgroundColor('#f7e4b5').setPadding(4, 2, 4, 2));
   }
 
@@ -187,7 +189,7 @@ export class ResultsScene extends Phaser.Scene {
     const series = seriesTitle(ses);
     const board = this.stage === 'board';
     this.layer.add(panel(this, 60, 2, 360, 64));
-    this.layer.add(ink(this, WORLD.W / 2, 9, board ? '~ Gesamtstand ~' : '~ Ergebnis ~', { color: '#7a5a3a' }));
+    if (board) this.layer.add(ink(this, WORLD.W / 2, 9, '~ Gesamtstand ~', { color: '#7a5a3a' }));
     const title = series ?? r.title;
     this.layer.add(ink(this, WORLD.W / 2, title.length > 20 ? 25 : 21, title, { size: title.length > 20 ? 8 : 16, color: RED_INK }));
     this.layer.add(ink(this, WORLD.W / 2, 40, board ? this.boardSubtitle(s) : r.subtitle, { wrap: 340 }));
@@ -204,11 +206,7 @@ export class ResultsScene extends Phaser.Scene {
     this.layer.add(ink(this, 412, 56, board ? '○●' : '●○', { origin: [1, 0], color: '#7a5a3a' }));
 
     const n = s.nochmal;
-    const footer = !n
-      ? 'VIP: Am Handy zurück zur Lobby'
-      : n.disabled
-        ? `Nochmal geht nicht: ${n.disabled}`.slice(0, 56)
-        : `VIP am Handy: Nochmal (${n.next}) oder anderes Spiel`;
+    const footer = !n ? '👑📱 → Lobby' : n.disabled ? `Nochmal geht nicht: ${n.disabled}`.slice(0, 56) : '👑📱 Nochmal · Anderes';
     this.layer.add(ink(this, WORLD.W / 2, 258, footer).setBackgroundColor('#f7e4b5').setPadding(4, 2, 4, 2));
   }
 
@@ -223,14 +221,14 @@ export class ResultsScene extends Phaser.Scene {
     const title = board ? `${t.icon} ${t.name}` : r.title;
     this.layer.add(ink(this, WORLD.W / 2, title.length > 20 ? 25 : 21, title, { size: title.length > 20 ? 8 : 16, color: RED_INK }));
     const leader = t.table.rows[0];
-    const sub = board ? (leader && leader.points > 0 ? `${leader.name} führt das Turnier mit ${leader.points} Punkten` : 'Punkte aus allen Spielen des Turniers') : r.subtitle;
+    const sub = board ? (leader && leader.points > 0 ? `🏆 ${leader.name} · ${leader.points}` : '') : r.subtitle;
     this.layer.add(ink(this, WORLD.W / 2, 40, sub, { wrap: 340 }));
     if (board) drawSessionBoard(this, this.layer, t.table, { x: 60, y: 70, w: 360, maxBottom: 246 }, { animate: true, title: `${t.name.toUpperCase()} · NACH ${t.played} VON ${t.kinds.length} SPIELEN` });
     else if (r.hearts !== undefined) this.renderHearts(s);
     else this.renderList(s);
     this.layer.add(ink(this, 412, 56, board ? '○●' : '●○', { origin: [1, 0], color: '#7a5a3a' }));
     const next = t.kinds[t.index + 1];
-    const footer = next ? `VIP am Handy: Weiter – als Nächstes ${MINI_INFO[next].icon} ${MINI_INFO[next].title}`.slice(0, 58) : 'VIP am Handy: Weiter zur Siegerehrung';
+    const footer = next ? `👑📱 → ${MINI_INFO[next].icon} ${MINI_INFO[next].title}`.slice(0, 58) : '👑📱 → 🏆';
     this.layer.add(ink(this, WORLD.W / 2, 258, footer).setBackgroundColor('#f7e4b5').setPadding(4, 2, 4, 2));
   }
 
@@ -239,7 +237,7 @@ export class ResultsScene extends Phaser.Scene {
     const titles = s.evening?.titles ?? [];
     this.layer.add(panel(this, 60, 2, 360, 40));
     this.layer.add(ink(this, WORLD.W / 2, 9, '~ Titel des Abends ~', { color: '#7a5a3a' }));
-    this.layer.add(ink(this, WORLD.W / 2, 22, `${s.evening?.games ?? 0} Spiele heute – und das bleibt hängen:`, { wrap: 340 }));
+    this.layer.add(ink(this, WORLD.W / 2, 22, `🎮 ${s.evening?.games ?? 0} Spiele`, { wrap: 340 }));
     const rowH = titles.length > 4 ? 36 : 40;
     const top = 48;
     // Mit Siegerbühne am Rand bleiben die Kacheln zwischen den Bühnen
@@ -272,7 +270,7 @@ export class ResultsScene extends Phaser.Scene {
       });
     });
     if (animate && titles.length) sfx('drumroll', { delay: 0 });
-    const footer = s.results?.final ? 'VIP: Am Handy zurück zur Lobby' : 'Gleich geht es weiter …';
+    const footer = s.results?.final ? '👑📱 → Lobby' : '⏳';
     this.layer.add(ink(this, WORLD.W / 2, 258, footer).setBackgroundColor('#f7e4b5').setPadding(4, 2, 4, 2));
   }
 
@@ -287,9 +285,9 @@ export class ResultsScene extends Phaser.Scene {
     if (ser && ser.round > 1) {
       // Reihenfolge der Tabelle als Gleichstands-Regel
       const best = [...s.session.rows].sort((a, b) => (ser.totals[b.id] ?? 0) - (ser.totals[a.id] ?? 0))[0];
-      return `${MINI_INFO[ser.kind].title}: ${ser.round} Spiele in Folge – ${best?.name ?? '?'} führt die Serie (${best ? (ser.totals[best.id] ?? 0) : 0} Pkt)`;
+      return `${MINI_INFO[ser.kind].icon} Serie ${ser.round} · 🏆 ${best?.name ?? '?'} · ${best ? (ser.totals[best.id] ?? 0) : 0}`;
     }
-    return leader && leader.points > 0 ? `${leader.name} führt mit ${leader.points} Punkten` : 'Punkte aus allen Einzelspielen des Abends';
+    return leader && leader.points > 0 ? `🏆 ${leader.name} · ${leader.points}` : '';
   }
 
   private renderHearts(s: GameState) {

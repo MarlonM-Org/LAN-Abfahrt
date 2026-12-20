@@ -317,7 +317,7 @@ export class StirnScene extends Phaser.Scene {
       const k = Math.max(0.6, Math.min(1, ...texts.map((t) => colW / t.width)));
       for (const t of texts) this.chart.add(t.setScale(k));
       line(CHART.y + CHART.h - 20, `${st.rounds} Runden je Team`, { color: GREEN_INK });
-      line(CHART.y + CHART.h - 10, 'VIP wählt am Handy ...', { color: SOFT });
+      line(CHART.y + CHART.h - 10, '⏳ VIP', { color: SOFT });
       return;
     }
     if (st.sub === 'over') {
@@ -333,11 +333,9 @@ export class StirnScene extends Phaser.Scene {
       line(top + 14, name.toUpperCase(), { size: 16, color: teamInk(st.active) });
       line(top + 36, `rät für ${TEAM_INFO[st.active].name}`, { color: INK });
       if (st.sub === 'ready') {
-        line(top + 58, 'Handy quer an die Stirn,', { color: SOFT });
-        line(top + 69, 'dann LOS am Handy!', { color: SOFT });
         const team = st.teams[st.active].filter((id) => id !== st.rater).map((id) => tagName(playerById(id)?.name ?? '?'));
         if (team.length) line(top + 86, `Erklärt: ${team.join(', ')}`, { color: GREEN_INK });
-      } else line(top + 60, 'Gleich geht’s los!', { size: 16, color: RED_INK });
+      }
       return;
     }
     // play / done: gewertete Begriffe als Liste
@@ -357,7 +355,7 @@ export class StirnScene extends Phaser.Scene {
       const colW = two ? CHART.w / 2 - 6 : CHART.w - 46;
       this.chart.add(this.entryRow(e, CHART.x + 8 + col * (CHART.w / 2 - 2), listTop + row * LINE_H, colW, st.sub === 'play' && i === shown.length - 1 && e === entries[entries.length - 1]));
     });
-    if (!entries.length) line(listTop + 18, st.sub === 'play' ? 'Noch nichts erraten ...' : 'Kein Begriff gewertet', { color: SOFT });
+    if (!entries.length) line(listTop + 18, '–', { color: SOFT });
     if (st.sub === 'play') {
       const big = ink(this, CHART.x + CHART.w - 8, CHART.y + CHART.h - 20, String(ok), { size: 16, origin: [1, 0], color: GREEN_INK });
       this.chart.add(big);

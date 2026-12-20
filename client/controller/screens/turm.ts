@@ -1,9 +1,9 @@
 import type { TurmState } from '../../../shared/types';
-import { TURM, TURM_SHAPES } from '../../../shared/games';
+import { TURM } from '../../../shared/games';
 import { turmPiece } from '../../art/turm';
 import { haptic } from '../haptic';
 import { onInputReset } from '../stick';
-import { type Screen, app, el, message, q, send, store, tvBild } from '../core';
+import { type Screen, app, el, iconMessage, outMsg, q, send, store, watchMsg } from '../core';
 
 const meters = (h: number) => `${(h / TURM.BLOCK).toFixed(1).replace('.', ',')} m`;
 
@@ -47,10 +47,10 @@ function paintNext(c: HTMLCanvasElement, shape: number, v: number) {
 
 export function pickTurm(s: TurmState): Screen {
   const me = s.lanes.find((l) => l.id === store.playerId);
-  if (!me) return ['spectate', message('Du schaust zu')];
-  if (s.sub === 'over') return ['turm-over', message(me.place ? `Gipfel! Platz ${me.place}` : 'Zeit um!', tvBild(`Dein Turm: ${meters(me.height)}\nSchau auf den Fernseher!`))];
-  if (me.place) return [`turm-done-${me.place}`, message(`Gipfel erreicht – Platz ${me.place}!`, 'Schau zu, wie die anderen wackeln ...')];
-  if (me.frozen) return ['turm-frozen', message('Keine Leben mehr!', `Dein Turm ist eingefroren bei ${meters(me.height)}.`)];
+  if (!me) return ['spectate', watchMsg()];
+  if (s.sub === 'over') return ['turm-over', iconMessage(me.place ? '🏔️' : '🏁', me.place ? `Platz ${me.place}` : '', `🗼 ${meters(me.height)}`)];
+  if (me.place) return [`turm-done-${me.place}`, iconMessage('🏔️', `Platz ${me.place}`)];
+  if (me.frozen) return ['turm-frozen', outMsg(`🗼 ${meters(me.height)}`)];
 
   return ['turm-play', () => {
     // Quer wie ein Tetris-Gamepad: links ◀ ▶ schieben, rechts DREHEN über FALLEN, Mitte Leben/Nächstes/Meldung
@@ -63,7 +63,7 @@ export function pickTurm(s: TurmState): Screen {
         </div>
         <div class="lx-mid turm-info">
           <div class="turm-lives"></div>
-          <div class="turm-next"><small>Nächstes:</small><canvas width="48" height="36"></canvas><small class="next-name"></small></div>
+          <div class="turm-next"><canvas width="48" height="36"></canvas></div>
           <p class="turm-msg"></p>
         </div>
         <div class="lx-right turm-act">
@@ -124,7 +124,6 @@ export function pickTurm(s: TurmState): Screen {
       if (nk !== nextKey) {
         nextKey = nk;
         paintNext(canvas, lane.next[0], lane.next[1]);
-        q(root, '.next-name').textContent = TURM_SHAPES[lane.next[0]].name;
       }
       if (lane.lives !== livesKey) {
         livesKey = lane.lives;
@@ -136,20 +135,19 @@ export function pickTurm(s: TurmState): Screen {
         haptic([60, 40, 60]);
       }
       const msg = q(root, '.turm-msg');
+      // Text-Diät 2: Standard leer, nur Ereignisse als Wort/Symbol
       const text =
         st.sub === 'countdown'
-          ? `Gleich geht’s los! (${Math.max(1, Math.ceil(st.endsIn / 1000))})`
+          ? String(Math.max(1, Math.ceil(st.endsIn / 1000)))
           : performance.now() - lostAt < 1600
-            ? 'Platsch! Teil verloren!'
+            ? 'PLATSCH! −♥'
             : lane.gust
-              ? 'Windböe! Festhalten!'
+              ? '💨 BÖE!'
               : lane.hold > 0
-                ? 'Über dem Ziel – halten!'
-                : st.kurz
-                  ? 'Stapel hoch – die Höhe zählt!'
-                  : 'Stapel bis zum Gipfelkreuz!';
+                ? '⛰ HALTEN!'
+                : '';
       msg.textContent = text;
-      msg.classList.toggle('alert', text !== 'Stapel bis zum Gipfelkreuz!' && text !== 'Stapel hoch – die Höhe zählt!' && st.sub === 'play');
+      msg.classList.toggle('alert', text !== '' && st.sub === 'play');
     };
   }];
 }

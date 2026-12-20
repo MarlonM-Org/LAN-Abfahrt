@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { BoardAward, BoardDuel, BoardFx, BoardRoulette, BoardState, GameState, MiniKind, MiniTeams, Point, Team } from '../../shared/types';
-import { BOARD_TIMING, FINALE_COCKTAILS, FINALE_KINDS, ITEM_INFO, KURZFORM, MINI_INFO, boardMinutes, miniInspired, teamHandicapText } from '../../shared/games';
+import { BOARD_TIMING, DUEL_PENALTY, FINALE_COCKTAILS, FINALE_KINDS, ITEM_INFO, KURZFORM, MINI_INFO, boardMinutes, miniInspired, teamHandicap } from '../../shared/games';
 import { type BoardDef, boardDef } from '../../shared/boards';
 import { TEAM_INFO, WORLD } from '../../shared/flunky';
 import { C } from '../art/palette';
@@ -22,11 +22,15 @@ const { STEP_MS, MOVE_LEAD_MS, TAXI_MS, DUEL_FLIP_MS, ROULETTE_SPIN_MS, BAHN_MS,
 const FOLLOW_ZOOM = 1.3;
 /** Kurzform-Text zu einem Spiel, wenn das Brett Kurzformen spielt */
 const kurzOf = (b: BoardState, kind: MiniKind) => (b.kurzform ? KURZFORM[kind]?.desc : undefined);
-/** „≈ 2 min“ – geschätzte Dauer auf dem Brett */
+/** „≈ 2′“ – geschätzte Dauer auf dem Brett */
 const minLabel = (b: BoardState, kind: MiniKind) => {
   const m = boardMinutes(kind, !!b.kurzform);
-  return m < 1 ? '< 1 min' : `≈ ${Math.round(m * 2) / 2} min`.replace('.5', ',5');
+  return m < 1 ? '< 1′' : `≈ ${Math.round(m * 2) / 2}′`.replace('.5', ',5');
 };
+/** Titel ohne Symbol davor – für den Sprecher („⭐ Minispiel-Star“ → „Minispiel-Star“) */
+const spokenTitle = (t: string) => t.replace(/^[^\p{L}\p{N}]+/u, '');
+/** Teams als Farbpunkt (Team A = Gelb, B = Blau) */
+const TEAM_DOT: Record<Team, string> = { A: '🟡', B: '🔵' };
 const ASK_ICON = { bar: '🍹', shop: '🛒', fork: '⇄', bahn: '🚂', showdown: '🤠' };
 
 const BULB_COLORS = [0xff5a5a, 0xffd25e, 0x6ad06a, 0x6ab0ff, 0xf07aa8];
@@ -254,7 +258,7 @@ export class BoardScene extends Phaser.Scene {
     const missing = here.filter((id) => !(id in b.rolls));
     const short = (id: string) => `${playerById(id)?.connected === false ? '📵' : ''}${tagName(playerById(id)?.name ?? '?').slice(0, 8)}`;
     const names = missing.length && missing.length <= 2 ? ` · ⏳${missing.map(short).join(', ')}` : '';
-    const text = `Würfeln ${here.length - missing.length}/${here.length}${names}`;
+    const text = `🎲 ${here.length - missing.length}/${here.length}${names}`;
     // Nur bei Änderung neu setzen – und höchstens so breit wie neben „Runde 2/3 x2“ Platz ist
     if (text !== this.timerKey) {
       this.timerKey = text;
@@ -707,7 +711,7 @@ export class BoardScene extends Phaser.Scene {
       const x0 = WORLD.W / 2 - w / 2;
       const y0 = 176;
       L.add(panel(this, Math.round(x0), y0, Math.round(w), 88));
-      L.add(ink(this, WORLD.W / 2, y0 + 6, `🛒 KIOSK · ${tagName(playerById(a.playerId)?.name ?? '?').slice(0, 10)} wählt am Handy`, { color: RED_INK }));
+      L.add(ink(this, WORLD.W / 2, y0 + 6, `🛒 KIOSK · ${tagName(playerById(a.playerId)?.name ?? '?').slice(0, 10)}`, { color: RED_INK }));
       offer.forEach((k, i) => {
         const info = ITEM_INFO[k];
         const cx = WORLD.W / 2 + (i - (offer.length - 1) / 2) * 82;
@@ -875,14 +879,16 @@ export class BoardScene extends Phaser.Scene {
       this.juice.shake(2);
       this.juice.flash(0xffffff, 120);
     }
-    if (prev) say(d.result ?? '');
+    // Der Ergebnis-Text ist Symbol + Zahl („😈😈 je −3“) – der Sprecher sagt es als Satz
+    const winner = pa === 'steal' ? na : nb;
+    if (prev) say(pa === pb ? (pa === 'share' ? `Beide teilen! Je ${d.pot / 2} Münzen.` : `Beide klauen! Je minus ${DUEL_PENALTY}.`) : `${spokenName(winner)} klaut alle ${d.pot} Münzen!`);
   }
 
   private duelCard(d: BoardDuel) {
     const bg = this.add.rectangle(0, 0, WORLD.W, WORLD.H, 0x1a0818, 0.5).setOrigin(0);
     const card = this.add.container(WORLD.W / 2, WORLD.H / 2 + 4);
     card.add(panel(this, -160, -78, 320, 156));
-    card.add(ink(this, 0, -66, `~ Duell um ${d.pot} Münzen ~`, { color: RED_INK }));
+    card.add(ink(this, 0, -66, `~ Duell · ${d.pot} 🪙 ~`, { color: RED_INK }));
     card.add(ink(this, 0, -50, 'TEILEN oder KLAUEN?', { size: 16 }));
     [d.a, d.b].forEach((id, i) => {
       const p = playerById(id);
@@ -904,7 +910,9 @@ export class BoardScene extends Phaser.Scene {
       if (d.sub === 'done') back.setVisible(false);
       card.add([back, face]);
     });
-    card.add(ink(this, 0, 64, d.sub === 'done' ? d.result ?? '' : d.sub === 'reveal' ? 'Aufdecken …' : 'Beide wählen geheim am Handy', { color: d.sub === 'done' ? RED_INK : '#7a5a3a', wrap: 300 }));
+    // Beim Wählen die Auszahlung als Symbole (wer schon gewählt hat, zeigen die ✓ auf den Karten), danach das Ergebnis
+    const pay = `🤝🤝 +${d.pot / 2}  ·  😈🤝 +${d.pot}  ·  😈😈 −${DUEL_PENALTY}`;
+    card.add(ink(this, 0, 64, d.sub === 'done' ? d.result ?? '' : d.sub === 'reveal' ? 'Aufdecken …' : pay, { color: d.sub === 'done' ? RED_INK : '#7a5a3a', wrap: 300 }));
     this.duelLayer.add([bg, card]);
     return card;
   }
@@ -918,7 +926,7 @@ export class BoardScene extends Phaser.Scene {
     this.roundSeen = key;
     if (b.double) {
       const last = b.round === b.maxRounds;
-      this.rig.hud(() => this.juice.banner(last ? 'LETZTE RUNDE!' : 'ENDSPURT!', 'Alle Felder zählen doppelt', 1800));
+      this.rig.hud(() => this.juice.banner(last ? 'LETZTE RUNDE!' : 'ENDSPURT!', '🪙 ×2', 1800));
       sfx('drumroll', { vol: 0.7 });
       say(last ? 'Letzte Runde! Doppelte Münzen!' : 'Endspurt! Doppelte Münzen!');
     } else if (!first) {
@@ -1057,12 +1065,12 @@ export class BoardScene extends Phaser.Scene {
     });
   }
 
-  /** Rot gegen Blau: Banner, Blitz, farbige Ringe unter den Figuren und ihr Team über dem Kopf */
+  /** Teams nach Feldfarbe (Gelb gegen Blau): Banner, Blitz, farbige Ringe unter den Figuren und ihr Team über dem Kopf */
   private teamsFx(teams: MiniTeams, layer = this.introLayer) {
     this.juice.flash(0xfff4d6, 220);
     sfx('drumroll', { vol: 0.7 });
-    this.rig.hud(() => this.juice.banner(`${teams.label.toUpperCase()}!`, 'Rot gegen Blau – nach Feldfarbe', 1600));
-    say(`${teams.label}! Rot gegen Blau.`);
+    this.rig.hud(() => this.juice.banner(`${teams.label.toUpperCase()}!`, `${TEAM_DOT.A} vs ${TEAM_DOT.B}`, 1600));
+    say(`${teams.label}! Gelb gegen Blau.`);
     for (const t of ['A', 'B'] as Team[]) {
       for (const id of teams[t]) {
         const tok = this.tokens.get(id);
@@ -1083,25 +1091,27 @@ export class BoardScene extends Phaser.Scene {
     const bg = this.add.rectangle(0, 0, WORLD.W, WORLD.H, 0x1a1008, 0.6).setOrigin(0);
     const card = this.add.container(WORLD.W / 2, WORLD.H / 2);
     card.add(panel(this, -170, -70, 340, 140));
-    const head = isFinale ? `~ FINALE · Sieger +${FINALE_COCKTAILS} Cocktails ~` : teams ? `~ Minispiel · ${teams.label.toUpperCase()} ~` : '~ Minispiel ~';
+    const head = isFinale ? `~ FINALE · 🏆 +${FINALE_COCKTAILS} 🍹 ~` : teams ? `~ Minispiel · ${teams.label.toUpperCase()} ~` : '~ Minispiel ~';
     card.add(ink(this, 0, -54, head, { color: RED_INK }));
     const title = ink(this, 0, -36, `${info.icon} ${info.title}`, { size: 16, wrap: 310 });
     card.add(title);
-    // Lange Titel brechen um → „à la …“ und Tagline darunter anordnen
+    // Lange Titel brechen um → „à la …“ darunter. Kein Untertitel (Text-Diät 2): die Regelkarte folgt gleich. Nach dem
+    // Roulette stand „à la …“ schon auf der Karte – dann nur der Titel
     let y = title.y + title.height + 3;
-    const insp = miniInspired(kind);
+    const roulette = !!b.roulette && b.roulette.pick !== null;
+    const insp = roulette ? '' : miniInspired(kind);
     if (insp) {
       card.add(ink(this, 0, y, insp, { color: '#7a5a3a' }));
       y += 13;
     }
-    const tag = ink(this, 0, Math.max(y + 4, 10), info.tagline, { wrap: 290 });
-    card.add(tag);
     const kurz = isFinale ? undefined : kurzOf(b, kind);
-    // Kurzform unter der Tagline (grün), die Fußzeile rückt bei Bedarf etwas nach unten
-    const ky = Math.max(31, tag.y + tag.height + 3);
-    if (kurz) card.add(ink(this, 0, ky, `⚡ Kurzform: ${kurz}`, { color: GREEN_INK, wrap: 310 }));
-    const hc = teams ? teamHandicapText(teams, kind) : '';
-    card.add(ink(this, 0, kurz ? Math.max(46, ky + 14) : 46, hc ? `Handicap: ${hc}` : 'Schaut auf eure Handys!', { color: '#7a5a3a' }));
+    // Kurzform unter dem Titel (grün), das Handicap rückt bei Bedarf etwas nach unten
+    const ky = Math.max(y + 4, 10);
+    if (kurz) card.add(ink(this, 0, ky, `⚡ ${kurz}`, { color: GREEN_INK, wrap: 310 }));
+    // Handicap bei ungleichen Teams: „⚖️ 🟡 +2“ (das kleinere Team startet mit Vorsprung)
+    const hc = teams ? teamHandicap(teams.A.length, teams.B.length) : null;
+    const hcTeam: Team | null = hc?.A ? 'A' : hc?.B ? 'B' : null;
+    if (hc && hcTeam) card.add(ink(this, 0, kurz ? Math.max(46, ky + 14) : 46, `⚖️ ${TEAM_DOT[hcTeam]} +${hc[hcTeam]}`, { color: '#7a5a3a' }));
     this.introLayer.add([bg, card]);
     card.setScale(0.2);
     this.tweens.add({ targets: card, scale: 1, duration: 450, ease: 'Back.out' });
@@ -1209,8 +1219,8 @@ export class BoardScene extends Phaser.Scene {
       const body = ink(this, 0, y + 2, kurz ? `⚡ ${kurz}` : info.tagline, { color: kurz ? GREEN_INK : INK, wrap: (cw - 14) / 0.75 }).setScale(0.75);
       if (y + 2 + body.displayHeight > 101) body.setScale(Math.max(0.5, (0.75 * (101 - y - 2)) / body.displayHeight));
       c.add(body);
-      const hold = info.orientation === 'landscape' ? ' · quer' : info.orientation === 'portrait' ? ' · hochkant' : '';
-      c.add(ink(this, 0, 104, `${minLabel(b, kind)}${hold}`, { color: '#7a5a3a' }).setScale(0.75));
+      // Haltung erst im Spiel (Regelkarte) – hier nur die Dauer
+      c.add(ink(this, 0, 104, minLabel(b, kind), { color: '#7a5a3a' }).setScale(0.75));
       c.add(this.add.rectangle(-cw / 2 + 8, 115, cw - 16, 1, 0x7a5a3a, 0.5).setOrigin(0));
       // Stimmen: Zahl oben rechts, Porträts unten (baut updateRoulette neu)
       const badge = this.add.container(cw / 2 - 12, 10).setName('badge');
@@ -1223,10 +1233,8 @@ export class BoardScene extends Phaser.Scene {
       L.add(c);
       this.rouletteCards.push(c);
     });
-    // Unten: Zeitbudget knapp bzw. bei Team-Runden, wer zu welchem Team gehört
-    const tight = !!b.budget?.tight;
-    const bottom = tight ? '⏱ Zeit wird knapp – nur noch kurze Spiele' : teams ? 'Rote Felder = Team Gelb · blaue Felder = Team Blau' : '';
-    if (bottom) L.add(ink(this, WORLD.W / 2, 245, bottom, { color: tight ? RED_INK : '#7a5a3a' }).setScale(0.75));
+    // Unten: Zeitbudget knapp (die Teams zeigen Ringe und GELB/BLAU über den Köpfen)
+    if (b.budget?.tight) L.add(ink(this, WORLD.W / 2, 245, '⏱ knapp → nur kurze', { color: RED_INK }).setScale(0.75));
   }
 
   /** Stimmen (Porträts, Zahl), Statuszeile „3/8 haben gestimmt“ – und nach der Auflösung das Rad */
@@ -1259,8 +1267,8 @@ export class BoardScene extends Phaser.Scene {
     const names = (ids: string[]) => ids.map((id) => (playerById(id)?.name ?? '?').replace(/^Bot\s+/, '').slice(0, 8)).join(', ');
     if (r.pick === null) {
       const wait = missing.length && missing.length <= 3 ? `  ·  ⏳ ${names(missing)}` : '';
-      const off = offline.length ? `  ·  📵 ${names(offline)} (zählt nicht)` : '';
-      this.rouletteFoot?.setText(`Stimmt am Handy ab!  ·  ${voted.length}/${here.length}${wait}${off}`);
+      const off = offline.length ? `  ·  📵 ${names(offline)}` : '';
+      this.rouletteFoot?.setText(`📱 ${voted.length}/${here.length}${wait}${off}`);
       if (!first) sfx('select', { vol: 0.5, pitch: 1 + voted.length * 0.04 });
       return;
     }
@@ -1274,7 +1282,7 @@ export class BoardScene extends Phaser.Scene {
     const tie = !!r.tied && r.tied.length > 1;
     const cands = tie ? r.tied! : r.offers.map((_, i) => i);
     const votes = Object.values(r.votes).filter((v) => v === pick).length;
-    this.rouletteFoot?.setText(tie ? 'Gleichstand – das Los entscheidet …' : Object.keys(r.votes).length ? 'Das Rad dreht sich …' : 'Keine Stimmen – das Los entscheidet …');
+    this.rouletteFoot?.setText(tie || !Object.keys(r.votes).length ? '🎲 Los entscheidet …' : 'Das Rad dreht sich …');
     sfx('drumroll', { vol: 0.6 });
     const frame = this.rig.hud(() => this.add.rectangle(-500, -500, 138, 156).setStrokeStyle(3, 0xffd25e).setFillStyle(0xffd25e, 0.12));
     this.rouletteLayer.add(frame);
@@ -1331,7 +1339,7 @@ export class BoardScene extends Phaser.Scene {
     this.bonusKey = key;
     if (bonus.shown === 0) {
       if (!prev) {
-        this.rig.hud(() => this.juice.banner('BONUS-COCKTAILS!', bonus.awards.length ? 'Wer bekommt die Extra-Cocktails?' : 'Heute ohne Bonus', 2000));
+        this.rig.hud(() => this.juice.banner('BONUS-COCKTAILS!', bonus.awards.length ? '+1 🍹 je Preis' : 'Heute ohne Bonus', 2000));
         sfx('cheer', { vol: 0.6 });
         say('Und jetzt: die Bonus-Cocktails!');
       }
@@ -1350,7 +1358,7 @@ export class BoardScene extends Phaser.Scene {
     this.juice.burst(WORLD.W / 2, 110, 'confetti', 60);
     this.cameras.main.shake(180, 0.004);
     const names = award.winners.map((id) => spokenName(playerById(id)?.name));
-    say(`${award.title}: ${names.join(' und ')}! Plus ein Cocktail.`);
+    say(`${spokenTitle(award.title)}: ${names.join(' und ')}! Plus ein Cocktail.`);
     for (const id of award.winners) {
       const t = this.tokens.get(id);
       if (t) this.juice.float(t.x, t.y - 44, '+1 COCKTAIL', '#f07aa8');
@@ -1366,8 +1374,8 @@ export class BoardScene extends Phaser.Scene {
     const card = this.add.container(WORLD.W / 2, WORLD.H / 2 + 6);
     card.add(panel(this, -160, -82, 320, 164));
     card.add(ink(this, 0, -70, `~ Bonus-Cocktail ${idx}/${total} ~`, { color: RED_INK }));
+    // Titel mit Symbol + Wert erklären sich („⭐ Minispiel-Star · 34 🪙“) – ohne Beschreibung
     card.add(ink(this, 0, -54, a.title, { size: 16 }));
-    card.add(ink(this, 0, -32, a.desc, { color: '#7a5a3a' }));
     if (!revealed) {
       const q = ink(this, 0, 0, '? ? ?', { size: 24 });
       card.add(q);
@@ -1388,7 +1396,7 @@ export class BoardScene extends Phaser.Scene {
       });
       if (n > shown.length) card.add(ink(this, 0, 38, `+${n - shown.length} weitere`, { color: '#7a5a3a' }));
       const tie = a.tied?.filter((id) => !a.winners.includes(id)) ?? [];
-      card.add(ink(this, 0, 50, tie.length ? `${a.value} ${a.unit} – Gleichstand mit ${tie.map((id) => playerById(id)?.name.slice(0, 8) ?? '?').join(', ')}, der Rückstand bekommt ihn` : `${a.value} ${a.unit}`, { color: '#7a5a3a', wrap: 300 }));
+      card.add(ink(this, 0, 50, tie.length ? `${a.value} ${a.unit} · = ${tie.map((id) => playerById(id)?.name.slice(0, 8) ?? '?').join(', ')} → Hinterer gewinnt` : `${a.value} ${a.unit}`, { color: '#7a5a3a', wrap: 300 }));
       card.add(txt(this, 0, 64, `+1 COCKTAIL${n > 1 ? ' für jeden' : ''}`, { color: GOLD }));
     }
     this.bonusLayer.add([bg, card]);

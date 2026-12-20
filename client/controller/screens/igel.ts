@@ -1,6 +1,6 @@
 import type { IgelPrivate, IgelPhone, IgelThemeId, IgelWeapon } from '../../../shared/types';
 import { GRENADE, IGEL, IGEL_TAUNTS, IGEL_THEMES, WEAPONS, WEAPON_ORDER, type Mask, applyOp, buildTerrain, isTool, squadOf, stickRearmed, stickUp, surfaceY, windArrows } from '../../../shared/igel';
-import { type Builder, type Screen, app, colorOfId, el, escapeHtml, message, nameOf, q, send, store, tapButton, tvBild } from '../core';
+import { type Builder, type Screen, app, colorOfId, el, escapeHtml, iconMessage, nameOf, overMsg, q, send, store, tapButton, watchMsg } from '../core';
 import { themeIconUrl, uiIconUrl, weaponIconUrl } from '../../art/igelIcons';
 import { haptic } from '../haptic';
 import { onInputReset, localPoint, stickZone } from '../stick';
@@ -22,9 +22,9 @@ const themeLine = (st: IgelPhone) => {
   const th = IGEL_THEMES[st.theme];
   return th ? `${pix(themeIconUrl(st.theme))} ${escapeHtml(th.name)}` : '';
 };
-/** Hochwasser-/Themenzeile unter der Karte (HTML) */
+/** Hochwasser-/Themenzeile unter der Karte (HTML): Symbol + Zahl */
 const sdText = (st: IgelPhone) =>
-  `${themeLine(st)} · ${pix(uiIconUrl('flood'))} ${st.suddenDeath ? 'SUDDEN DEATH – der See steigt!' : `Hochwasser in ${Math.ceil(st.suddenIn / 1000)}s`}`;
+  `${themeLine(st)} · ${pix(uiIconUrl('flood'))} ${st.suddenDeath ? 'STEIGT!' : `${Math.ceil(st.suddenIn / 1000)}s`}`;
 /** innerHTML nur setzen, wenn sich etwas geändert hat (sonst würden die Bilder bei jedem Update neu gebaut) */
 function setHtml(e: HTMLElement, html: string) {
   if (e.dataset.html === html) return;
@@ -32,11 +32,11 @@ function setHtml(e: HTMLElement, html: string) {
   e.innerHTML = html;
 }
 
-/** Countdown: Themenkarte mit Icon, darunter was zu tun ist */
+/** Countdown: Themenkarte (Icon + Name – die Regel dazu zeigen TV-Karte und Sprecher), darunter eigene Waschbären + Team */
 function countdownCard(theme: IgelThemeId, rest: string): Builder {
   return () => {
     const th = IGEL_THEMES[theme];
-    const card = th ? `<p class="ig-card">${pix(themeIconUrl(theme), 'ig-pi ig-pi2')}<span><b>Themenkarte: ${escapeHtml(th.name)}</b><br>${escapeHtml(th.text)}</span></p>` : '';
+    const card = th ? `<p class="ig-card">${pix(themeIconUrl(theme), 'ig-pi ig-pi2')}<span><b>${escapeHtml(th.name)}</b></span></p>` : '';
     app.append(el(`<div class="center ig-count"><h2>Waschbär-Bande!</h2>${card}<p>${escapeHtml(rest)}</p></div>`));
     return null;
   };
@@ -48,19 +48,18 @@ let tauntUntil = 0;
 export function pickIgel(s: IgelPhone): Screen {
   ensureStyle();
   const id = store.playerId!;
-  if (!s.teams.includes(id)) return ['spectate', message('Du schaust zu', 'Nächstes Spiel bist du dabei!')];
+  if (!s.teams.includes(id)) return ['spectate', watchMsg()];
   if (s.sub === 'countdown') {
     const n = s.hogs.filter((h) => h.owner === id).length;
     const sq = squadOf(s, id);
-    // Text-Diät: Symbol + Stichwort statt eines ganzen Absatzes (die Steuerung zeigt die Regelkarte)
-    const team = sq >= 0 ? ` · Team ${s.squads![sq].name}${s.squads![sq].members.length > 1 ? ` mit ${s.squads![sq].members.filter((m) => m !== id).map(nameOf).join(', ')}` : ''}` : '';
-    const mode = s.simul ? '👥 ALLE GLEICHZEITIG zielen → FEUER' : '🕹 laufen · 🎯 Zielfeld ziehen → FEUER';
-    return ['ig-count', countdownCard(s.theme, `🦝 ×${n}${team} · ${mode} · ☂️ Leine/Schirm/Schaufel: Zug geht weiter · 🌊 See = raus!`)];
+    // Text-Diät 2: nur eigene Waschbären + Team – Steuerung zeigt die Regelkarte, die Themen-Regel TV-Karte + Sprecher
+    const team = sq >= 0 ? ` · Team ${s.squads![sq].name}` : '';
+    return ['ig-count', countdownCard(s.theme, `🦝 ×${n}${team}`)];
   }
-  if (s.sub === 'replay') return ['ig-over-replay', message('Schuss des Abends!', tvBild('Die Wiederholung läuft am Fernseher.'))];
+  if (s.sub === 'replay') return ['ig-over-replay', iconMessage('🎬', 'Schuss des Abends!')];
   if (s.sub === 'over') {
     const alive = s.hogs.some((h) => h.owner === id && h.state === 'ok');
-    return ['ig-over', message(alive ? 'Überlebt!' : 'Vorbei!', tvBild('Schau auf den Fernseher!'))];
+    return ['ig-over', alive ? iconMessage('🦝', 'Überlebt!') : overMsg()];
   }
   if (s.simul) return myHog(s, id) ? [`ig-sim-${s.turn}`, () => buildActive(s.turn)] : ['ig-watch', buildWatch];
   if (s.active === id) return [`ig-me-${s.turn}`, () => buildActive(s.turn)];
@@ -262,7 +261,7 @@ function buildActive(turn: number) {
     drag.y = p.y;
     draw();
     const v = vec()!;
-    padText.textContent = aimKind() === 'dir' ? 'Richtung …' : `Kraft ${Math.round(v.power * 100)}%`;
+    padText.textContent = aimKind() === 'dir' ? '➤' : `💪 ${Math.round(v.power * 100)}%`;
     const now = performance.now();
     if (now - lastSent > 90 && v.len > 12) {
       lastSent = now;
@@ -425,27 +424,26 @@ function buildActive(turn: number) {
     setHtml(q(root, '.ig-sd'), sdText(st));
     if (!drag) {
       const shotgun2 = st.sub === 'aim' && st.shotsLeft > 0;
-      padText.textContent = onRope
-        ? 'An der Leine: Stick ▲ ▼ = klettern,\n◀ ▶ = schwingen · LOSLASSEN = abspringen'
-        : locked
+      // Text-Diät 2: Zielen probiert man aus – im Pad nur Zahl/Symbol (Waffenname + Kurzwert stehen in .ig-winfo)
+      padText.textContent = onRope || locked
         ? ''
         : aiming
           ? shotgun2
-            ? 'Zweiter Schuss! Ziehen = zielen, FEUER'
+            ? '2. Schuss!'
             : kind === 'map'
               ? target === null
-                ? 'Tippe auf der Karte das Ziel an!'
-                : `Ziel gesetzt – TAUBEN LOS!\nKarte antippen = neues Ziel`
-              : weapon === 'parasol'
-                ? `${WEAPONS[weapon].hint}\nSCHIRM AUF – dann mit dem Stick steuern`
+                ? '👆 Karte'
+                : ''
               : kind === 'none'
-                ? `${WEAPONS[weapon].hint}\nABLEGEN drücken, dann weglaufen`
+                ? ''
                 : ready
-                  ? `${kind === 'dir' ? 'Richtung steht' : `Kraft ${Math.round(ready.power * 100)}%`} – FEUER drücken!\nNeu ziehen = neu zielen`
-                  : `${WEAPONS[weapon].hint}\nZiehen = zielen, dann FEUER`
+                  ? kind === 'dir'
+                    ? '➤ ✓'
+                    : `💪 ${Math.round(ready.power * 100)}%`
+                  : '🎯'
           : retreat
-            ? 'Rückzug: lauf oder spring in Deckung!'
-            : tvBild('Schau auf den Fernseher!');
+            ? '🏃 Rückzug!'
+            : '';
     }
     const moveOk = st.simul ? (st.sub === 'aimAll' && !locked) || st.sub === 'retreatAll' : st.sub === 'aim' || st.sub === 'retreat';
     q<HTMLButtonElement>(root, '.ig-jump').disabled = !moveOk || !hog || hog.state !== 'ok';
@@ -475,7 +473,7 @@ function tauntRow(box: HTMLElement, cd: HTMLElement) {
   return () => {
     const left = Math.max(0, tauntUntil - performance.now());
     for (const b of btns) b.disabled = left > 0;
-    cd.textContent = left > 0 ? `Nächster Spruch in ${Math.ceil(left / 1000)} s` : 'Ruf was rüber!';
+    cd.textContent = left > 0 ? `⏳ ${Math.ceil(left / 1000)} s` : '📣';
   };
 }
 
@@ -516,21 +514,21 @@ function buildWatch() {
     const what = q(root, '.ig-what');
     if (st.simul) {
       const alive = st.hogs.filter((h) => h.state === 'ok').length;
-      who.textContent = st.sub === 'aimAll' ? 'Alle zielen!' : st.sub === 'flightAll' ? 'Achtung, Einschläge!' : st.sub === 'retreatAll' ? 'Rückzug ...' : 'Gleich geht’s weiter ...';
+      who.textContent = st.sub === 'aimAll' ? 'Alle zielen!' : st.sub === 'flightAll' ? '💥' : st.sub === 'retreatAll' ? '🏃 Rückzug' : '⏳';
       who.style.color = '';
       setHtml(what, st.sub === 'aimAll' ? `Bereit: ${st.locked.length}/${alive}` : '');
     } else {
       const ctrlHog = st.activeHog !== null ? st.hogs[st.activeHog] : null;
-      who.textContent = st.active ? `${nameOf(st.active)} ist dran` : 'Gleich geht’s weiter ...';
+      who.textContent = st.active ? `${nameOf(st.active)} ist dran` : '⏳';
       who.style.color = st.active ? teamColor(st, st.active) : '';
       setHtml(
         what,
         st.sub === 'aim'
           ? `${ctrlHog && st.active && ctrlHog.owner !== st.active ? `mit ${escapeHtml(nameOf(ctrlHog.owner))}s Waschbär · ` : ''}zielt mit: ${pix(weaponIconUrl(st.weapon))} ${escapeHtml(WEAPONS[st.weapon].name)}`
           : st.sub === 'flight'
-            ? 'Achtung, Einschlag!'
+            ? '💥'
             : st.sub === 'retreat'
-              ? 'Rückzug ...'
+              ? '🏃 Rückzug'
               : '',
       );
     }
@@ -539,9 +537,9 @@ function buildWatch() {
     const teamAlive = sq >= 0 && st.hogs.some((h) => h.state === 'ok' && st.squads![sq].members.includes(h.owner));
     const next = q(root, '.ig-next');
     next.textContent = !mineAlive
-      ? teamAlive
-        ? `Dein Waschbär ist raus – Team ${st.squads![sq].name} kämpft weiter${st.simul ? '' : ', du steuerst bald einen Mitspieler'}!`
-        : 'Deine Waschbären sind raus – feuer die anderen an!'
+      ? teamAlive && !st.simul
+        ? '💀 Raus – gleich steuerst du mit'
+        : '💀 Raus'
       : st.next === me
         ? 'Gleich bist du dran!'
         : '';

@@ -92,7 +92,7 @@ export class SpionGame implements MiniGame {
     this.throws = [];
     this.tags = [];
     this.winner = null;
-    this.news = { seq: ++this.seq, text: `Runde ${this.round}: Maske auf, mischt euch unters Volk!` };
+    this.news = { seq: ++this.seq, text: `🎭 Runde ${this.round}` };
     const n = SPION.guests(this.ids.length);
     const now = Date.now();
     this.guests = [];
@@ -113,12 +113,11 @@ export class SpionGame implements MiniGame {
       const p = this.ps.get(id)!;
       Object.assign(p, { g: slots[k], out: false, outBy: null, balloons: SPION.BALLOONS, done: STATIONS.map(() => false), shown: 0, cooldownUntil: 0, note: null });
       this.guests[p.g].owner = id;
-      this.note(p, `Du bist Gast Nr. ${p.g + 1} – unauffällig bleiben!`);
     });
     this.setPhase('intro', SPION.INTRO_MS);
     this.timers.later(SPION.INTRO_MS, () => {
       this.setPhase('play', this.roundMs);
-      this.news = { seq: ++this.seq, text: 'Der Ball ist eröffnet – Spione, ans Werk!' };
+      this.news = { seq: ++this.seq, text: '🎻 Der Ball beginnt!' };
     });
   }
 
@@ -156,7 +155,7 @@ export class SpionGame implements MiniGame {
           ? alive.length
             ? `${this.ctx.nameOf(alive[0])} ist als letzter Spion übrig!`
             : 'Alle Spione sind enttarnt!'
-          : 'Die Uhr schlägt! Wer noch unerkannt ist, bekommt Punkte.';
+          : '🕛 Zeit! Unerkannte +⭐';
     this.news = { seq: ++this.seq, text };
     this.setPhase('reveal', SPION.REVEAL_MS);
     this.timers.later(SPION.REVEAL_MS, () => {
@@ -320,8 +319,8 @@ export class SpionGame implements MiniGame {
     this.stand(g, now, rand(600, 2500));
     const p = g.owner ? this.ps.get(g.owner) : null;
     if (!p || p.out || st < 0 || !this.ctx.isConnected(p.id)) return;
-    if (p.done[st]) return this.note(p, `${STATIONS[st].name} hattest du schon – gut getarnt!`);
-    if (now < p.cooldownUntil) return this.note(p, `Zählt nicht – erst in ${Math.ceil((p.cooldownUntil - now) / 1000)} s wieder!`);
+    if (p.done[st]) return this.note(p, '✅ schon erledigt');
+    if (now < p.cooldownUntil) return this.note(p, `⏳ ${Math.ceil((p.cooldownUntil - now) / 1000)}s`);
     p.done[st] = true;
     p.cooldownUntil = now + SPION.TASK_COOLDOWN_MS;
     p.score += SPION.POINTS.TASK;
@@ -332,11 +331,11 @@ export class SpionGame implements MiniGame {
       p.wins += 1;
       p.shown = count;
       this.winner = p.id;
-      this.note(p, 'Alle Aufträge erledigt!');
+      this.note(p, `✅ ${count}/${STATIONS.length}!`);
       this.endRound('tasks');
       return;
     }
-    this.note(p, `${STATIONS[st].name} erledigt! (${count}/${STATIONS.length})`);
+    this.note(p, `✅ ${count}/${STATIONS.length}`);
     // Öffentlich erst etwas später – sonst wäre sofort klar, wer gerade dort stand
     const round = this.round;
     this.timers.later(rand(...SPION.PROGRESS_DELAY_MS), () => {
@@ -358,7 +357,7 @@ export class SpionGame implements MiniGame {
     if (action === 'goto') {
       const x = Number(pl.x), y = Number(pl.y);
       if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-      if (!this.goTo(g, x, y, now)) this.note(p, 'Da kommst du nicht hin.');
+      if (!this.goTo(g, x, y, now)) this.note(p, '🚫');
     } else if (action === 'stop') {
       if (g.a === SP_A.WALK) this.stand(g, now, 0);
     } else if (action === 'chat') {
@@ -375,7 +374,7 @@ export class SpionGame implements MiniGame {
     } else if (action === 'use') {
       if (g.a === SP_A.USE || g.a === SP_A.WET) return;
       const st = stationAt(g.x, g.y);
-      if (st < 0) return this.note(p, 'Hier gibt es nichts zu tun.');
+      if (st < 0) return this.note(p, '🚫');
       this.startUse(g, st, now);
     } else if (action === 'throw') {
       const t = Math.floor(Number(pl.g));
@@ -429,8 +428,8 @@ export class SpionGame implements MiniGame {
       this.tags = this.tags.filter((t) => !(t.why === 'miss' && t.id === thrower.id));
       this.tags.push({ g: thrower.g, id: thrower.id, why: 'miss', until: now + SPION.EXPOSE_MS });
     }
-    this.note(thrower, 'Daneben – ein echter Gast! Du bist kurz aufgeflogen ...');
-    this.news = { seq: ++this.seq, text: `Daneben! ${this.ctx.nameOf(thrower.id)} hat einen echten Gast erwischt – und fliegt auf!` };
+    this.note(thrower, '❌ Daneben – aufgeflogen!');
+    this.news = { seq: ++this.seq, text: `❌ ${this.ctx.nameOf(thrower.id)} daneben – aufgeflogen!` };
     this.ctx.onChange();
   }
 

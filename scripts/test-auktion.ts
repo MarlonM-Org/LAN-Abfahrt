@@ -34,7 +34,7 @@ function seeded(seed: number) {
   console.log('\nEintrag');
   const info = MINI_INFO.auktion;
   ok('MINI_INFO: Icon, Vorbild nur als „à la“, hochkant, 3–8 Spieler', !!info.icon && info.inspiredBy === 'Kuhhandel' && !info.title.includes('Kuhhandel') && info.orientation === 'portrait' && info.minPlayers === 3 && info.maxPlayers === 8);
-  ok('MINI_HOWTO: Ziel ≤ 70 Zeichen, 2–3 Steuer-Zeilen ≤ 32 Zeichen', MINI_HOWTO.auktion.goal.length <= 70 && MINI_HOWTO.auktion.controls.length >= 2 && MINI_HOWTO.auktion.controls.length <= 3 && MINI_HOWTO.auktion.controls.every((c) => c.text.length <= 32));
+  ok('MINI_HOWTO: Ziel ≤ 50 Zeichen, 1–2 Steuer-Zeilen ≤ 32 Zeichen', MINI_HOWTO.auktion.goal.length <= 50 && MINI_HOWTO.auktion.controls.length >= 1 && MINI_HOWTO.auktion.controls.length <= 2 && MINI_HOWTO.auktion.controls.every((c) => c.text.length <= 32));
 }
 
 // ---------------------------------------------------------------- Fundstücke
@@ -115,7 +115,7 @@ function seeded(seed: number) {
   ok(`Gleichmäßig verteilt: Hinweise pro Spieler höchstens 1 auseinander (${spread}), genaue Werte auch (${exactSpread})`, spread <= 1 && exactSpread <= 1);
   ok('Alle Arten kommen vor', ['exact', 'range', 'min', 'max', 'fake', 'echt'].every((k) => kinds[k] > 0), JSON.stringify(kinds));
   console.log(`    Arten: ${Object.entries(kinds).map(([t, c]) => `${t} ${c}`).join(', ')}`);
-  eq('Texte', [hintText({ item: 0, kind: 'range', lo: 20, hi: 40 }), hintText({ item: 0, kind: 'fake', lo: null, hi: 4 }, false), hintText({ item: 0, kind: 'exact', lo: 45, hi: 45 })], ['Zwischen 20 und 40 € wert', 'Plunder – fast nichts wert!', 'Genau 45 € wert']);
+  eq('Texte', [hintText({ item: 0, kind: 'range', lo: 20, hi: 40 }), hintText({ item: 0, kind: 'fake', lo: null, hi: 4 }, false), hintText({ item: 0, kind: 'exact', lo: 45, hi: 45 })], ['20–40 €', 'Plunder!', '= 45 €']);
 }
 
 // ---------------------------------------------------------------- Ablauf mit Schein-Spielern

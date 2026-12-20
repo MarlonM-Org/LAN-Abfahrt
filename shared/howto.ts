@@ -16,13 +16,14 @@ import { BALANCE_KINDS } from './balance';
  *
  * Neue Spiele brauchen nichts weiter als ihren `MINI_HOWTO`-Eintrag: Die Art jeder Zeile wird aus Icon + Text
  * abgeleitet (`controlKind`), Knöpfe aus „KNOPF: …“ bzw. „A / B: …“ (`controlKeys`). Nur wo das danebenliegt, setzt
- * der Eintrag `kind` bzw. `keys`.
+ * der Eintrag `kind` bzw. `keys`. Den Stick links zeigt auch `stick: true` ohne eigene Zeile – er kreist dann die ganze
+ * Zeit mit (Text-Diät 2: „Stick: laufen“ muss niemand lesen).
  */
 
-/** Längen-Grenzen der Regelkarte (`npm run check:texte`) */
-export const HOWTO_GOAL_MAX = 70;
+/** Längen-Grenzen der Regelkarte (`npm run check:texte`): Ziel ein Blick, höchstens 2 Stichpunkte */
+export const HOWTO_GOAL_MAX = 50;
 export const HOWTO_CTRL_MAX = 32;
-export const HOWTO_CTRL_COUNT = 3;
+export const HOWTO_CTRL_COUNT = 2;
 /** Dauer eines Animations-Schritts (eine Steuer-Zeile) */
 export const HOWTO_STEP_MS = 2200;
 
@@ -67,7 +68,7 @@ export interface HowToPlan {
   /** Fläche für Schritt-Inhalte (Tastatur, Liste, Icon …) */
   content: Rect;
   keys: PadKey[];
-  /** Stick-Mitte + Radius (null = kein Stick) */
+  /** Stick-Mitte + Radius (null = kein Stick); `step` -1 = Stick ohne eigene Zeile (`HowTo.stick`) */
   stick: { x: number; y: number; r: number; step: number } | null;
   /** Ruheplatz des (rechten) Daumens */
   rest: { x: number; y: number };
@@ -138,8 +139,11 @@ function controlDir(c: HowToControl, kind: HowToKind): HowToDir {
   if (kind === 'lean') {
     if (/spring/.test(t)) return 'jump';
     if (/mittig|mitte|ruhig/.test(t)) return 'center';
-    if (/vorn/.test(t)) return 'up';
-    if (/hinten/.test(t)) return 'down';
+    // „Hinten = steigen, vorn = sinken“: die zuerst genannte Richtung zählt
+    const vorn = t.search(/vorn/);
+    const hinten = t.search(/hinten/);
+    if (vorn >= 0 && (hinten < 0 || vorn < hinten)) return 'up';
+    if (hinten >= 0) return 'down';
     return 'side';
   }
   if (/oben|hoch|schwung|wurf/.test(t)) return 'up';
@@ -166,6 +170,8 @@ export function howToPlan(kind: MiniKind): HowToPlan {
     return { kind: k, icon: c.icon, text: c.text, keys: k === 'button' || k === 'hold' ? controlKeys(c) : [], dir: controlDir(c, k) };
   });
   const stickStep = steps.findIndex((s) => s.kind === 'stick');
+  // Stick ohne eigene Zeile (`stick: true`): kreist immer, leuchtet nie als eigener Schritt (Schritt -1)
+  const hasStick = !board && (stickStep >= 0 || !!how?.stick);
   // Knopf-Reihen: eine Reihe je Steuer-Zeile, „A / B“ nebeneinander
   const rows: { step: number; labels: string[]; hold: boolean; side: 'L' | 'R' }[] = [];
   // Quer: zwei Knöpfe nebeneinander nur, wenn beide Beschriftungen in die halbe Breite passen – sonst untereinander
@@ -177,7 +183,7 @@ export function howToPlan(kind: MiniKind): HowToPlan {
   steps.forEach((s, i) => {
     if (!s.keys.length) return;
     const hold = s.kind === 'hold';
-    if (land && stickStep < 0) {
+    if (land && !hasStick) {
       // Quer ohne Stick: ◀ ▶ (Wackelturm) bzw. LINKS links, alles andere rechts (Kurven-Duell: RECHTS rechts)
       const left = s.keys.filter((k) => /^(◀|▶|LINKS)$/.test(k));
       const right = s.keys.filter((k) => !left.includes(k));
@@ -211,7 +217,7 @@ export function howToPlan(kind: MiniKind): HowToPlan {
     const h = 84;
     const body = { x: 2, y: 2, w: 172, h: 80 };
     const screen = { x: 14, y: 7, w: 148, h: 70 };
-    const hasL = stickStep >= 0 || rows.some((r) => r.side === 'L');
+    const hasL = hasStick || rows.some((r) => r.side === 'L');
     const hasR = rows.some((r) => r.side === 'R');
     // Rechts breiter, wenn zwei Knöpfe nebeneinander stehen (SCHLAG / SPEZIAL) – die Mitte zeigt dann nur wenig
     const rw = !hasR ? 0 : rows.some((r) => r.side === 'R' && r.labels.length > 1) ? 76 : 56;
@@ -223,7 +229,7 @@ export function howToPlan(kind: MiniKind): HowToPlan {
     const rl = rows.filter((r) => r.side === 'L');
     placeRows(R, rr, Math.min(24, Math.floor((R.h - (rr.length - 1) * 4) / Math.max(1, rr.length))), 4);
     placeRows(L, rl, Math.min(28, Math.floor((L.h - (rl.length - 1) * 4) / Math.max(1, rl.length))), 4);
-    const stick = stickStep >= 0 ? { x: L.x + L.w / 2, y: L.y + L.h * 0.55, r: 16, step: stickStep } : null;
+    const stick = hasStick ? { x: L.x + L.w / 2, y: L.y + L.h * 0.55, r: 16, step: stickStep } : null;
     return { kind, device: 'phone', land, steps, w, h, body, screen, content, keys, stick, rest: { x: hasR ? R.x + R.w * 0.7 : screen.x + screen.w * 0.75, y: screen.y + screen.h + 10 } };
   }
 
@@ -234,10 +240,10 @@ export function howToPlan(kind: MiniKind): HowToPlan {
   const screen = { x: body.x + 3, y: body.y + 9, w: body.w - 6, h: body.h - 18 };
   const rowH = rows.length ? Math.max(12, Math.min(20, Math.floor((screen.h * 0.5 - (rows.length - 1) * 3) / rows.length))) : 0;
   const padH = rows.length ? rows.length * rowH + (rows.length - 1) * 3 + 6 : 0;
-  const stickH = stickStep >= 0 ? 30 : 0;
+  const stickH = hasStick ? 30 : 0;
   const content = { x: screen.x + 3, y: screen.y + 3, w: screen.w - 6, h: screen.h - 6 - padH - stickH };
   placeRows({ x: screen.x + 3, y: screen.y + screen.h - padH, w: screen.w - 6, h: padH - 3 }, rows, rowH, 3);
-  const stick = stickStep >= 0 ? { x: screen.x + screen.w / 2, y: content.y + content.h + stickH / 2, r: 12, step: stickStep } : null;
+  const stick = hasStick ? { x: screen.x + screen.w / 2, y: content.y + content.h + stickH / 2, r: 12, step: stickStep } : null;
   return { kind, device: 'phone', land: false, steps, w, h, body, screen, content, keys, stick, rest: { x: screen.x + screen.w * 0.72, y: screen.y + screen.h + 12 } };
 }
 

@@ -285,7 +285,7 @@ export class SkisprungGame extends BalanceTurnGame<SkiState> {
       this.ctx.finish({
         groups: groupByScore(this.ids, (id) => s.points[id]),
         details: Object.fromEntries(this.ids.map((id) => [id, `${s.points[id].toFixed(1)} P · ${best(id).toFixed(1)} m`])),
-        subtitle: s.best ? `Schanzenrekord: ${this.ctx.nameOf(s.best.id)} mit ${s.best.dist.toFixed(1)} m` : 'Ski heil!',
+        subtitle: s.best ? `🏆 ${this.ctx.nameOf(s.best.id)} · ${s.best.dist.toFixed(1).replace('.', ',')} m` : 'Ski heil!',
       });
     });
   }

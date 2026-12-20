@@ -739,7 +739,7 @@ export class SektScene extends Phaser.Scene {
     const waiting = st.order.filter((id) => st.players[id]?.st === 'wait').length;
     const call =
       st.sub === 'countdown' ? (waiting ? `Daumen auf den Korken! (${waiting} fehlen)` : 'Alle Daumen drauf!')
-      : st.sub === 'shake' ? '📳 Schütteln · 👍 los = PLOPP · 🟥 = PENG'
+      : st.sub === 'shake' ? '📳 SCHÜTTELN!'
       : '';
     if (this.call.text !== call) this.call.setText(call);
     this.big.setText(st.sub === 'countdown' && sec > 0 ? String(sec) : '');

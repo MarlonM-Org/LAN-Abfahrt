@@ -194,7 +194,7 @@ export class FliegerGame implements MiniGame {
     s.fuel = Math.max(0, s.fuel - cost);
     s.missCount += 1;
     s.ticker = { text: `Anweisung verpasst! -${cost} Treibstoff`, ok: false, seq: ++this.seq };
-    this.feedback.set(o.owner, { ok: false, text: 'Zu spät! Treibstoff verloren', seq: this.seq });
+    this.feedback.set(o.owner, { ok: false, text: '⛽ −', seq: this.seq });
     if (s.fuel <= 0) this.end('crash');
   }
 
@@ -240,8 +240,8 @@ export class FliegerGame implements MiniGame {
     s.progress += 1;
     s.okCount += 1;
     s.ticker = { text: `${this.ctx.nameOf(actor)}: ${what}`, ok: true, seq: ++this.seq };
-    this.feedback.set(actor, { ok: true, text: actor === o.owner ? 'Erledigt!' : `Treffer! ${c.name} war gefragt`, seq: this.seq });
-    if (actor !== o.owner) this.feedback.set(o.owner, { ok: true, text: `${this.ctx.nameOf(actor)} hat's erledigt!`, seq: this.seq });
+    this.feedback.set(actor, { ok: true, text: actor === o.owner ? 'Erledigt!' : '✅ Treffer!', seq: this.seq });
+    if (actor !== o.owner) this.feedback.set(o.owner, { ok: true, text: `✅ ${this.ctx.nameOf(actor)}`, seq: this.seq });
     if (s.progress >= s.target) this.stageCleared();
     this.ctx.onChange();
   }

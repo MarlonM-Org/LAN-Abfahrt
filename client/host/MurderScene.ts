@@ -154,7 +154,7 @@ export class MurderScene extends Phaser.Scene {
     } else {
       this.layer.add(ink(this, WORLD.W / 2, 140, 'Niemand ist gestorben ... noch.'));
     }
-    this.layer.add(ink(this, WORLD.W / 2, 204, '🗣️ Wer war wo?\n(VIP: weiter zur Abstimmung)', { color: '#7a5a3a', wrap: 310 }));
+    this.layer.add(ink(this, WORLD.W / 2, 204, '🗣️ Wer war wo?', { color: '#7a5a3a', wrap: 310 }));
   }
 
   private renderVote(s: GameState, m: MurderState) {
@@ -179,7 +179,7 @@ export class MurderScene extends Phaser.Scene {
   private renderEjected(m: MurderState) {
     const p = playerById(m.ejected);
     if (!p) {
-      this.card('Niemand fliegt raus.', 'Gleichstand oder übersprungen ...');
+      this.card('Niemand fliegt raus.', '', 60);
       return;
     }
     this.card(`${tagName(p.name)} fliegt raus!`, '', 190);

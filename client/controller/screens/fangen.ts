@@ -3,12 +3,11 @@ import { AV_H, AV_W, drawAvatar, lookKey } from '../../../shared/avatar';
 import { FANGEN, HEAT_LABELS } from '../../../shared/fangen';
 import { PHANTOM_H, PHANTOM_W, paintSchlossgarten, phantomBadge, phantomFigure, phantomPrints } from '../../art/schlossgarten';
 import type { Pix } from '../../art/pix';
-import { type Screen, app, el, message, nameOf, q, send, store, tapButton, tvBild } from '../core';
+import { type Screen, app, el, iconMessage, nameOf, overMsg, q, send, store, tapButton, watchMsg } from '../core';
 import { stickZone } from '../stick';
 import { haptic } from '../haptic';
 
 const HEAT_CSS = ['#5aa0e8', '#f2e05a', '#f0973a', '#e0402f'];
-const HEAT_TEXT = ['Kalt ... hier ist niemand.', 'Lau – irgendwo in der Nähe?', 'Warm! Es ist ganz nah!', 'HEISS! Direkt neben dir!'];
 
 const cur = () => (store.state?.mini?.kind === 'fangen' ? store.state.mini.state : null);
 const runnersOf = (s: FangenState) => (s.runners?.length ? s.runners : [s.runner]);
@@ -17,11 +16,11 @@ const runnerNames = (s: FangenState) => runnersOf(s).map((id) => nameOf(id)).joi
 export function pickFangen(s: FangenState): Screen {
   const id = store.playerId!;
   const isRunner = runnersOf(s).includes(id);
-  if (!isRunner && !s.hunters[id]) return ['spectate', message('Du schaust zu')];
-  if (s.sub === 'over') return ['fg-over', message('Fangen vorbei!', tvBild('Schau auf den Fernseher!'))];
+  if (!isRunner && !s.hunters[id]) return ['spectate', watchMsg()];
+  if (s.sub === 'over') return ['fg-over', overMsg()];
   const myOutcome = (s.outcomes ?? []).find((o) => o.runner === id);
   if (s.sub === 'chase' && myOutcome?.caught) {
-    return [`fg-caught-${s.round}`, message('Du wurdest geschnappt!', `${nameOf(myOutcome.by)} hat dich nach ${Math.round(myOutcome.survivedMs / 1000)}s erwischt. Dein Kollege läuft noch – Daumen drücken!`)];
+    return [`fg-caught-${s.round}`, iconMessage('🫳', 'Geschnappt!', `${nameOf(myOutcome.by)} · ⏱ ${Math.round(myOutcome.survivedMs / 1000)} s`)];
   }
   if (s.sub === 'roundEnd' && s.outcome) {
     const o = (isRunner ? myOutcome : null) ?? s.outcome;
@@ -29,12 +28,12 @@ export function pickFangen(s: FangenState): Screen {
     if (!isRunner && all.length > 1) {
       const caught = all.filter((x) => x.caught);
       const mine = caught.some((x) => x.by === id) ? 'Du hast ein Phantom gefangen!' : caught.length === all.length ? 'Beide geschnappt!' : caught.length ? 'Einer ist euch entwischt!' : 'Beide sind euch entwischt!';
-      const detail = all.map((x) => (x.caught ? `${nameOf(x.by)} fängt ${nameOf(x.runner)}` : `${nameOf(x.runner)} entkommt`)).join(' · ');
-      return [`fg-end-${s.round}`, message(mine, `${detail}. Gleich: nächste Runde.`)];
+      const detail = all.map((x) => (x.caught ? `🫳 ${nameOf(x.runner)}` : `👻 ${nameOf(x.runner)}`)).join(' · ');
+      return [`fg-end-${s.round}`, iconMessage(caught.length ? '🫳' : '👻', mine, detail, false)];
     }
     const mine = isRunner ? (o.caught ? 'Du wurdest geschnappt!' : 'Du bist entkommen!') : o.caught ? (o.by === id ? 'Du hast das Phantom gefangen!' : 'Euer Team hat es!') : 'Es ist euch entwischt!';
-    const detail = o.caught ? `${nameOf(o.by)} hat ${nameOf(o.runner)} nach ${Math.round(o.survivedMs / 1000)}s gefangen.` : `${nameOf(o.runner)} war ${Math.round(o.survivedMs / 1000)}s unsichtbar.`;
-    return [`fg-end-${s.round}`, message(mine, `${detail} Gleich: nächste Runde.`)];
+    const detail = o.caught ? `🫳 ${nameOf(o.by)} · ⏱ ${Math.round(o.survivedMs / 1000)} s` : `⏱ ${Math.round(o.survivedMs / 1000)} s`;
+    return [`fg-end-${s.round}`, iconMessage(o.caught ? '🫳' : '👻', mine, detail, false)];
   }
   return isRunner ? [`fg-run-${s.round}`, buildRunner] : [`fg-hunt-${s.round}`, buildHunter];
 }
@@ -78,7 +77,7 @@ function buildRunner() {
       <div class="lx-head"><span class="lx-tag fg-role runner">PHANTOM</span><span class="timer"></span><span class="fg-round"></span><span class="hint fg-hint grow"></span></div>
       <div class="lx-left fg-stick"><span class="st-label">LAUFEN</span></div>
       <div class="lx-mid"><div class="fg-map"><canvas width="480" height="${FANGEN.ROWS * FANGEN.TILE}"></canvas></div></div>
-      <div class="lx-right"><button class="big-btn fg-decoy">ABLENKUNG<br/><small>falsche Spur</small></button></div>
+      <div class="lx-right"><button class="big-btn fg-decoy">👣 ABLENKUNG</button></div>
     </div>
   `);
   stickZone(q(root, '.fg-stick'), (x, y) => send('stick', { x, y }));
@@ -105,13 +104,13 @@ function buildRunner() {
     q(root, '.fg-round').textContent = `Runde ${st.round}/${st.rounds}${runnersOf(st).length > 1 ? ' · zu zweit' : ''}`;
     const heat = Math.max(0, ...Object.values(st.hunters).map((h) => h.heat));
     q(root, '.fg-hint').textContent =
-      st.sub === 'intro' ? 'Lauf los! Die Fänger warten noch. Nur DU siehst die Karte.' : heat >= 3 ? 'Achtung – ein Fänger ist ganz nah!' : heat === 2 ? 'Ein Fänger wird warm ...' : 'Bleib in Bewegung – deine Spuren sind kurz zu sehen!';
+      st.sub === 'intro' ? '🏃 Lauf los!' : heat >= 3 ? '🔥 NAH!' : heat === 2 ? '🌡 warm' : '';
     if (heat >= 2 && heat > lastHeat) haptic(heat === 3 ? [40, 40, 40] : 25);
     lastHeat = heat;
     if (priv) {
       const ready = priv.decoyLeft <= 0 && !priv.decoyActive && st.sub === 'chase';
       decoy.disabled = !ready;
-      decoy.innerHTML = priv.decoyActive ? 'ABLENKUNG<br/><small>läuft ...</small>' : priv.decoyLeft > 0 ? `ABLENKUNG<br/><small>${Math.ceil(priv.decoyLeft / 1000)}s</small>` : 'ABLENKUNG<br/><small>falsche Spur</small>';
+      decoy.innerHTML = priv.decoyActive ? '👣 ABLENKUNG<br/><small>…</small>' : priv.decoyLeft > 0 ? `👣 ABLENKUNG<br/><small>${Math.ceil(priv.decoyLeft / 1000)}s</small>` : '👣 ABLENKUNG';
     }
 
     // Karte zeichnen
@@ -184,7 +183,6 @@ function buildHunter() {
       <div class="lx-left fg-stick"><span class="st-label">LAUFEN</span></div>
       <div class="lx-mid">
         <div class="fg-heat"><b></b><small></small></div>
-        <p class="hint">Das Phantom ist ${tvBild('auf dem TV')} unsichtbar! Achtet auf Fußspuren – und ruft euch zu, bei wem es warm wird.</p>
       </div>
       <div class="lx-right"><button class="big-btn dash fg-sprint">SPRINT</button></div>
     </div>
@@ -210,13 +208,13 @@ function buildHunter() {
       box.style.background = '#3b3b4f';
       box.style.color = '#fff4d6';
       q(box, 'b').textContent = `Augen zu! ${Math.max(1, Math.ceil(st.endsIn / 1000))}`;
-      q(box, 'small').textContent = `${runnerNames(st)} ${runnersOf(st).length > 1 ? 'verstecken sich' : 'versteckt sich'} ...`;
+      q(box, 'small').textContent = `👻 ${runnerNames(st)}`;
 
     } else {
       box.style.background = HEAT_CSS[me.heat];
       box.style.color = '';
       q(box, 'b').textContent = HEAT_LABELS[me.heat].toUpperCase();
-      q(box, 'small').textContent = HEAT_TEXT[me.heat];
+      q(box, 'small').textContent = '';
       if (me.heat >= 2 && me.heat > lastHeat) haptic(me.heat === 3 ? [50, 30, 50] : 30);
       lastHeat = me.heat;
     }

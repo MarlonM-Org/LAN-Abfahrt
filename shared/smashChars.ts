@@ -1,5 +1,5 @@
 /**
- * Smash-Arena: Figuren-Register. Namen, Kurztexte für die Auswahl am Handy, Balken (Tempo/Kraft/Gewicht),
+ * Smash-Arena: Figuren-Register. Namen, Kurznamen (Pfeil-Zeile am SPEZIAL-Knopf), Balken (Tempo/Kraft/Gewicht),
  * normale Schläge und die vier Spezialmoves (SPEZIAL + Stick-Richtung) jeder Figur samt Trefferwerten.
  * Körperwerte stehen in `SMASH_BODY` (`shared/smash.ts`), die Move-Logik in `server/smashFiguren.ts`,
  * die Pixelfiguren in `shared/smashFiguren.ts` (Finsterfürst: `shared/smashFuerst.ts`).
@@ -44,8 +44,8 @@ export type SmashMoveId =
 
 export interface MoveInfo {
   name: string;
+  /** Kurzname neben dem Richtungspfeil am SPEZIAL-Knopf (Erklärtexte gibt es nicht mehr – ausprobieren) */
   short: string;
-  text: string;
   /** Abklingzeit in ms (0 = keine; Rückkehr-Moves gehen dafür nur einmal pro Sprung) */
   cooldown: number;
 }
@@ -56,25 +56,25 @@ export const SMASH_MOVES: Record<SmashMoveId, MoveInfo> = {
   sprung: FUERST_MOVES.sprung,
   tritt: FUERST_MOVES.tritt,
 
-  stern: { name: 'Wurfstern', short: 'Stern', text: 'Schneller Wurfstern geradeaus – wenig Schaden, aber kaum Pause.', cooldown: 650 },
-  schnitt: { name: 'Windschnitt', short: 'Schnitt', text: 'Zischt nach vorn und schneidet durch alle hindurch. In der Luft einmal pro Sprung.', cooldown: 1100 },
-  blink: { name: 'Windsprung', short: 'Teleport', text: 'Verschwindet und taucht ein Stück weiter in Stick-Richtung wieder auf. Einmal pro Sprung.', cooldown: 0 },
-  wirbel: { name: 'Wirbelwind', short: 'Wirbel', text: 'Dreht sich und trifft mehrmals rundum – in der Luft bremst er den Fall.', cooldown: 1400 },
+  stern: { name: 'Wurfstern', short: 'Stern', cooldown: 650 },
+  schnitt: { name: 'Windschnitt', short: 'Schnitt', cooldown: 1100 },
+  blink: { name: 'Windsprung', short: 'Teleport', cooldown: 0 },
+  wirbel: { name: 'Wirbelwind', short: 'Wirbel', cooldown: 1400 },
 
-  kugel: { name: 'Sternkugel', short: 'Kugel', text: 'SPEZIAL halten = aufladen, loslassen = Schuss. Voll geladen fliegt sie groß und hart.', cooldown: 600 },
-  funke: { name: 'Funkenbogen', short: 'Funke', text: 'Wirft einen hüpfenden Funken im Bogen – er zerplatzt beim Treffer.', cooldown: 1200 },
-  besen: { name: 'Besenflug', short: 'Besen', text: 'Fliegt auf dem Besen nach oben, mit dem Stick lenken. Einmal pro Sprung.', cooldown: 0 },
-  bann: { name: 'Bannkreis', short: 'Bann', text: 'Sternenring rundum – schleudert alle nahen Gegner weg.', cooldown: 1200 },
+  kugel: { name: 'Sternkugel', short: 'Kugel', cooldown: 600 },
+  funke: { name: 'Funkenbogen', short: 'Funke', cooldown: 1200 },
+  besen: { name: 'Besenflug', short: 'Besen', cooldown: 0 },
+  bann: { name: 'Bannkreis', short: 'Bann', cooldown: 1200 },
 
-  rfaust: { name: 'Raketenfaust', short: 'Faust', text: 'Schießt die Faust ab – startet langsam, haut aber gewaltig rein.', cooldown: 2200 },
-  ramme: { name: 'Rammbock', short: 'Ramme', text: 'Stürmt gepanzert nach vorn und steckt dabei Treffer weg.', cooldown: 2000 },
-  duese: { name: 'Düsenhub', short: 'Düse', text: 'Fußdüsen heben ihn langsam, aber weit nach oben – mit dem Stick lenken. Einmal pro Sprung.', cooldown: 0 },
-  stampf: { name: 'Bodenwelle', short: 'Welle', text: 'Stampft auf: zwei Druckwellen laufen über den Boden. Aus der Luft erst ein Sturzstampfer.', cooldown: 1800 },
+  rfaust: { name: 'Raketenfaust', short: 'Faust', cooldown: 2200 },
+  ramme: { name: 'Rammbock', short: 'Ramme', cooldown: 2000 },
+  duese: { name: 'Düsenhub', short: 'Düse', cooldown: 0 },
+  stampf: { name: 'Bodenwelle', short: 'Welle', cooldown: 1800 },
 
-  konter: { name: 'Konter', short: 'Konter', text: 'Kurze Abwehrhaltung: Wer jetzt zuschlägt, kriegt es stärker zurück.', cooldown: 1400 },
-  karten: { name: 'Kartenfächer', short: 'Karten', text: 'Wirft drei Spielkarten im Fächer.', cooldown: 1100 },
-  ballon: { name: 'Ballonflug', short: 'Ballon', text: 'Ein Ballon zieht ihn hoch, mit dem Stick lenken – am Ende platzt er. Einmal pro Sprung.', cooldown: 0 },
-  falle: { name: 'Springfalle', short: 'Falle', text: 'Legt eine Falle vor sich: Wer drauftritt, fliegt hoch. Immer nur eine.', cooldown: 900 },
+  konter: { name: 'Konter', short: 'Konter', cooldown: 1400 },
+  karten: { name: 'Kartenfächer', short: 'Karten', cooldown: 1100 },
+  ballon: { name: 'Ballonflug', short: 'Ballon', cooldown: 0 },
+  falle: { name: 'Springfalle', short: 'Falle', cooldown: 900 },
 };
 
 export interface CharInfo {
@@ -85,8 +85,6 @@ export interface CharInfo {
   short: string;
   /** Was für einer (Untertitel) */
   title: string;
-  /** Ein Satz zur Spezialität (Figuren-Leiste am Handy) */
-  tagline: string;
   /** Balken 1–5 in der Auswahl */
   stats: { tempo: number; kraft: number; gewicht: number };
   /** Spezialmoves je Richtung – fehlt beim eigenen Avatar (ein zugelostes Gadget für alle Richtungen) */
@@ -104,25 +102,25 @@ const tempo = (c: SmashCharId) => clamp5(1 + (SMASH_BODY[c].run - 85) / 20);
 const gewicht = (c: SmashCharId) => clamp5(1 + (1 / SMASH_BODY[c].weight - 0.78) / 0.16);
 
 export const SMASH_CHARS: Record<SmashCharId, CharInfo> = {
-  self: { id: 'self', name: 'Du', short: 'Du', title: 'Du selbst', tagline: 'Allrounder mit Zufalls-Gadget', stats: { tempo: tempo('self'), kraft: 3, gewicht: gewicht('self') }, accent: '#3f8fe0' },
+  self: { id: 'self', name: 'Du', short: 'Du', title: 'Du selbst', stats: { tempo: tempo('self'), kraft: 3, gewicht: gewicht('self') }, accent: '#3f8fe0' },
   fuerst: {
-    id: 'fuerst', name: FUERST.name, short: FUERST.short, title: 'Dunkelritter', tagline: 'Schwer, packt zu, Rüstungsfaust',
+    id: 'fuerst', name: FUERST.name, short: FUERST.short, title: 'Dunkelritter',
     stats: { tempo: tempo('fuerst'), kraft: 5, gewicht: gewicht('fuerst') }, moves: { n: 'faust', s: 'griff', u: 'sprung', d: 'tritt' }, accent: '#b77cff',
   },
   flitz: {
-    id: 'flitz', name: 'Flitz', short: 'Flitz', title: 'Wind-Ninja', tagline: 'Federleicht, 3 Luftsprünge, Teleport',
+    id: 'flitz', name: 'Flitz', short: 'Flitz', title: 'Wind-Ninja',
     stats: { tempo: tempo('flitz'), kraft: 2, gewicht: gewicht('flitz') }, moves: { n: 'stern', s: 'schnitt', u: 'blink', d: 'wirbel' }, accent: '#8fe0d0',
   },
   mira: {
-    id: 'mira', name: 'Mira', short: 'Mira', title: 'Sternhexe', tagline: 'Fernkampf: Sternkugel aufladen',
+    id: 'mira', name: 'Mira', short: 'Mira', title: 'Sternhexe',
     stats: { tempo: tempo('mira'), kraft: 3, gewicht: gewicht('mira') }, moves: { n: 'kugel', s: 'funke', u: 'besen', d: 'bann' }, accent: '#ffd25e',
   },
   bolzen: {
-    id: 'bolzen', name: 'Bolzen', short: 'Bolzen', title: 'Schrottkoloss', tagline: 'Tonnenschwer, Rammbock, Bodenwelle',
+    id: 'bolzen', name: 'Bolzen', short: 'Bolzen', title: 'Schrottkoloss',
     stats: { tempo: tempo('bolzen'), kraft: 5, gewicht: gewicht('bolzen') }, moves: { n: 'rfaust', s: 'ramme', u: 'duese', d: 'stampf' }, accent: '#f0973a',
   },
   kniff: {
-    id: 'kniff', name: 'Kniff', short: 'Kniff', title: 'Gaukler', tagline: 'Trickser: Konter und Springfalle',
+    id: 'kniff', name: 'Kniff', short: 'Kniff', title: 'Gaukler',
     stats: { tempo: tempo('kniff'), kraft: 3, gewicht: gewicht('kniff') }, moves: { n: 'konter', s: 'karten', u: 'ballon', d: 'falle' }, accent: '#f07aa8',
   },
 };

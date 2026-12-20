@@ -63,7 +63,7 @@ export function installArcadePicker(socket: Socket, say: (text: string) => void)
       <h3>Arcade – Spiel wählen</h3>
       <button class="act" data-act="random">Zufall</button>
       <button class="act" data-act="top">Meiste Stimmen</button>
-      <span class="hint">Pfeile + Enter = starten · F = Favorit ☆ · A/Esc = schließen</span>
+      <span class="hint">↵ starten · F ☆ · Esc</span>
     </div>
     <div class="info hint"></div>
     <div class="msg"></div>
@@ -77,7 +77,7 @@ export function installArcadePicker(socket: Socket, say: (text: string) => void)
 
   // Turnier: Playlists laufen nacheinander mit Gesamtwertung (Siegerehrung am Ende)
   const tourHead = document.createElement('h4');
-  tourHead.textContent = 'Turnier (Playlist, Gesamtwertung, Siegerehrung)';
+  tourHead.textContent = 'Turnier';
   const tour = document.createElement('div');
   tour.className = 'tour';
   const tourBtns: { btn: HTMLButtonElement; kinds: MiniKind[] }[] = [];
@@ -206,7 +206,7 @@ export function installArcadePicker(socket: Socket, say: (text: string) => void)
     const lobby = (s?.phase ?? 'lobby') === 'lobby';
     const counts = new Map<MiniKind, number>();
     for (const k of Object.values(s?.arcadeVote?.votes ?? {})) counts.set(k, (counts.get(k) ?? 0) + 1);
-    const modeName = s?.mode === 'arcade' ? 'Arcade (Punkte zählen fürs Leaderboard)' : 'Einzelspiel';
+    const modeName = s?.mode === 'arcade' ? 'Arcade' : 'Einzelspiel';
     info.textContent = lobby
       ? `${n} Spieler online · ${modeName}${s?.arcadeVote ? ' · Abstimmung läuft' : ''}`
       : 'Gerade läuft ein Spiel – erst abbrechen (Esc 2× bzw. „Spiel abbrechen“).';

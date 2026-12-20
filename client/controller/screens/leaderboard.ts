@@ -36,7 +36,7 @@ export function sessionTableHtml(s: SessionState, withSeries = !!s.series && s.s
 /** Überschrift: „Leaderboard heute · 4 Spiele“ (+ Serie) */
 export function sessionTitle(s: SessionState): string {
   const ser = s.series && s.series.round > 1 ? ` · ${MINI_INFO[s.series.kind].icon} ${escapeHtml(s.series.label)}` : '';
-  return `Leaderboard heute · ${s.games} ${s.games === 1 ? 'Spiel' : 'Spiele'}${ser}`;
+  return `📅 Heute · 🎮 ${s.games}${ser}`;
 }
 
 /** Eigene Gesamtplatzierung in einer Zeile */

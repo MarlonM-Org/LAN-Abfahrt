@@ -1,6 +1,7 @@
 import type { TourPrivate, TourState } from '../../../shared/types';
 import { TOUR_LOCATIONS, tourOutcomeText } from '../../../shared/tourist';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, secondsLeft, send, store, timerText } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, overMsg, q, secondsLeft, send, store, timerText, watchMsg } from '../core';
+import { secretCard } from '../secretCard';
 
 const tour = () => (store.state?.mini?.kind === 'tourist' ? store.state.mini.state : null);
 const priv = (): TourPrivate | null => (store.priv?.kind === 'tourist' ? store.priv.state : null);
@@ -19,9 +20,9 @@ const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padSt
 
 export function pickTourist(t: TourState): Screen {
   const id = store.playerId!;
-  if (!(id in t.points)) return ['tour-spectate', message('Du schaust zu', 'Hört gut zu – wer ist der Tourist?')];
+  if (!(id in t.points)) return ['tour-spectate', watchMsg()];
   const p = priv();
-  if (t.sub === 'over') return ['tour-over', message('Spiel vorbei!', 'Gleich gibt’s die Punkte ...')];
+  if (t.sub === 'over') return ['tour-over', overMsg(`⭐ ${t.points[id] ?? 0}`)];
   if (!p || p.round !== t.round) return ['tour-wait', message('Moment ...')];
   switch (t.sub) {
     case 'intro':
@@ -33,7 +34,7 @@ export function pickTourist(t: TourState): Screen {
       return [`tour-vote-${t.phaseNo}-${role}-${p.myVote !== null}-${v.passed !== null}`, () => buildVote(role)];
     }
     case 'reveal':
-      return [`tour-reveal-${t.round}`, buildReveal];
+      return [`tour-reveal-${t.round}${handyMode() ? '-h' : ''}`, buildReveal];
   }
 }
 
@@ -43,10 +44,7 @@ function buildPlay() {
   const root = el(`
     <div class="top-row"><span class="tour-round"></span><span class="timer"></span></div>
     <div class="tour-turn panel"></div>
-    <div class="tour-card" role="button">
-      <div class="tour-card-back"><b>DEINE KARTE</b><small>Antippen zum Aufdecken – niemand darf mitlesen!</small></div>
-      <div class="tour-card-front hidden"></div>
-    </div>
+    <div class="tour-card-slot"></div>
     <div class="tour-head"><span class="tour-head-text"></span><button class="secondary small tour-cancel hidden">Abbrechen</button></div>
     <div class="tour-list"></div>
     <div class="tour-pick hidden"></div>
@@ -56,38 +54,28 @@ function buildPlay() {
   let mode: 'tick' | 'guess' | 'accuse' = 'tick';
   let turnKey = '';
 
-  // --- Karte (aufdecken / verdecken)
-  const card = q(root, '.tour-card');
-  const back = q(root, '.tour-card-back');
-  const front = q(root, '.tour-card-front');
-  let open = false;
-  const setOpen = (o: boolean) => {
-    open = o;
-    back.classList.toggle('hidden', open);
-    front.classList.toggle('hidden', !open);
-    card.classList.toggle('open', open);
-    if (open) renderFront();
-  };
-  const renderFront = () => {
-    const p = priv();
-    if (!p) return;
-    front.innerHTML = p.tourist
-      ? `<b class="tour-big pink">DU BIST DER TOURIST!</b>
-         <span>Finde heraus, wo ihr seid – und lass dir nichts anmerken.</span>
-         <button class="danger tour-know">ICH WEISS ES!</button>
-         <small>Antippen zum Verdecken</small>`
-      : `<span>Ihr seid hier:</span>
-         <b class="tour-big">${escapeHtml(p.location ?? '?')}</b>
-         <span>Deine Rolle: <b class="pink">${escapeHtml(p.role ?? '?')}</b></span>
-         <small>Antippen zum Verdecken</small>`;
-    front.querySelector('.tour-know')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      setMode('guess');
-      setOpen(false);
-      navigator.vibrate?.(30);
-    });
-  };
-  card.addEventListener('click', () => setOpen(!open));
+  // --- Karte: gedrückt halten = aufdecken (gemeinsamer Baustein). Vorderseite für alle zwei Zeilen – der Tourist hat
+  // dazu „ICH WEISS ES!“ (Finger daraufziehen und loslassen oder mit zweitem Finger antippen)
+  const card = secretCard({
+    cls: 'tour-card',
+    render: (front) => {
+      const p = priv();
+      if (!p) return;
+      front.innerHTML = p.tourist
+        ? `<b class="tour-big pink">🧳 DU BIST DER TOURIST!</b>
+           <span>🎯 Ort erraten · 🤫</span>
+           <button class="danger tour-know">ICH WEISS ES!</button>`
+        : `<b class="tour-big">📍 ${escapeHtml(p.location ?? '?')}</b>
+           <span>🎭 <b class="pink">${escapeHtml(p.role ?? '?')}</b></span>`;
+      front.querySelector('.tour-know')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setMode('guess');
+        card.close();
+        navigator.vibrate?.(30);
+      });
+    },
+  });
+  q(root, '.tour-card-slot').replaceWith(card.root);
 
   // --- Ortsliste (für alle gleich, damit man den Touristen nicht am Bildschirm erkennt)
   const ticks = tourTickSet(tour()?.round ?? 0);
@@ -99,7 +87,7 @@ function buildPlay() {
     b.classList.toggle('off', ticks.has(i));
     b.addEventListener('click', () => {
       if (mode === 'guess') {
-        if (!confirm(`Seid ihr hier: ${loc.name}?\nFalsch geraten = die Einheimischen gewinnen!`)) return;
+        if (!confirm(`${loc.name}? Falsch = verloren!`)) return;
         send('guess', { loc: i });
         setMode('tick');
         return;
@@ -126,7 +114,7 @@ function buildPlay() {
     pick.classList.toggle('hidden', m !== 'accuse');
     q(root, '.tour-cancel').classList.toggle('hidden', m === 'tick');
     q(root, '.tour-head-text').textContent =
-      m === 'guess' ? 'Wo seid ihr? Tippe den Ort!' : m === 'accuse' ? 'Wen klagst du an?' : 'Mögliche Orte – antippen zum Abhaken';
+      m === 'guess' ? '🎯 Welcher Ort?' : m === 'accuse' ? 'Wen klagst du an?' : '📋 Orte abhaken';
     pick.innerHTML = '';
     if (m === 'accuse' && t) {
       const grid = el(`<div class="btn-grid"></div>`);
@@ -136,7 +124,7 @@ function buildPlay() {
         b.className = 'danger small';
         b.textContent = p.name;
         b.addEventListener('click', () => {
-          if (!confirm(`${p.name} anklagen?\nDas geht nur einmal pro Runde.`)) return;
+          if (!confirm(`${p.name} anklagen? (1× pro Runde)`)) return;
           send('accuse', { target: p.id });
           setMode('tick');
         });
@@ -154,12 +142,12 @@ function buildPlay() {
     const asker = t.asker;
     const last = t.lastAsk;
     if (t.sub === 'intro') {
-      turn.append(el(`<h2>Runde ${t.round} beginnt!</h2><p>Deck heimlich deine Karte auf. ${escapeHtml(nameOf(asker))} stellt die erste Frage.</p>`));
+      turn.append(el(`<h2>Runde ${t.round}</h2><p>❓ ${escapeHtml(nameOf(asker))} fängt an</p>`));
       return;
     }
     if (asker === me) {
-      const intro = last ? `<h2 class="pink">${escapeHtml(nameOf(last.from))} fragt dich!</h2><p>Antworte laut – dann bist du dran:</p>` : `<h2 class="pink">Du stellst die erste Frage!</h2>`;
-      turn.append(el(`${intro}<p class="label-left">Wen fragst du?</p>`));
+      const intro = last ? `<h2 class="pink">❓ ${escapeHtml(nameOf(last.from))} fragt dich</h2><p class="label-left">🗣️ Antworten → wen fragst du?</p>` : `<h2 class="pink">Du stellst die erste Frage!</h2><p class="label-left">Wen fragst du?</p>`;
+      turn.append(el(intro));
       const grid = el(`<div class="btn-grid"></div>`);
       const back = last?.to === me ? last.from : null;
       for (const p of store.state?.players ?? []) {
@@ -180,9 +168,9 @@ function buildPlay() {
       }
       turn.append(grid);
     } else if (last) {
-      turn.append(el(`<h2>${escapeHtml(nameOf(last.from))} fragt ${escapeHtml(nameOf(last.to))}</h2><p>Hör gut zu ...</p>`));
+      turn.append(el(`<h2>${escapeHtml(nameOf(last.from))} fragt ${escapeHtml(nameOf(last.to))}</h2>`));
     } else {
-      turn.append(el(`<h2>${escapeHtml(nameOf(asker))} stellt die erste Frage</h2><p>Hör gut zu ...</p>`));
+      turn.append(el(`<h2>${escapeHtml(nameOf(asker))} stellt die erste Frage</h2>`));
     }
   };
 
@@ -225,7 +213,7 @@ function buildVote(role: 'accused' | 'accuser' | 'voter') {
       el(
         v.passed
           ? `<h1>EINSTIMMIG!</h1><h2>${accused} wird überprüft ...</h2>`
-          : `<h1>NICHT EINSTIMMIG</h1><h2>${v.yes} ja · ${v.no} nein</h2><p>Die Runde geht weiter!</p>`,
+          : `<h1>NICHT EINSTIMMIG</h1><h2>${v.yes} ja · ${v.no} nein</h2>`,
       ),
     );
     app.append(root);
@@ -234,13 +222,13 @@ function buildVote(role: 'accused' | 'accuser' | 'voter') {
 
   box.append(el(`<h1>ANKLAGE!</h1><p class="timer"></p>`));
   if (role === 'accused') {
-    box.append(el(`<h2 class="pink">${accuser} hält dich für den Touristen!</h2><p>Verteidige dich – laut!</p>`));
+    box.append(el(`<h2 class="pink">☝️ ${accuser} klagt dich an!</h2><p>🗣️ Verteidige dich!</p>`));
   } else if (role === 'accuser') {
-    box.append(el(`<h2>Du klagst ${accused} an.</h2><p>Überzeug die anderen!</p>`));
+    box.append(el(`<h2>Du klagst ${accused} an.</h2>`));
   } else if (p?.myVote !== null && p?.myVote !== undefined) {
     box.append(el(`<h2>${accuser} klagt ${accused} an.</h2><h2 class="pink">Deine Stimme: ${p.myVote ? 'JA' : 'NEIN'}</h2>`));
   } else {
-    box.append(el(`<h2>${accuser} klagt ${accused} an.</h2><p>Ist ${accused} der Tourist? Nur einstimmig fliegt der Verdacht auf!</p>`));
+    box.append(el(`<h2>${accuser} klagt ${accused} an.</h2><p>${accused} der Tourist? · nur einstimmig</p>`));
     const row = el(`<div class="tour-yesno"><button class="danger tour-yes">JA</button><button class="tour-no">NEIN</button></div>`);
     let sent = false;
     const vote = (yes: boolean) => {
@@ -260,7 +248,7 @@ function buildVote(role: 'accused' | 'accuser' | 'voter') {
     if (!s?.vote) return;
     q(root, '.timer').textContent = timerText();
     const need = Object.keys(s.points).length - 2;
-    q(root, '.tour-count').textContent = `${s.vote.voted.length}/${need} haben abgestimmt`;
+    q(root, '.tour-count').textContent = `🗳 ${s.vote.voted.length}/${need}`;
   };
 }
 
@@ -273,19 +261,20 @@ function buildReveal() {
   const me = store.playerId!;
   const gain = r.gains[me] ?? 0;
   const wasTourist = r.touristen.includes(me);
+  // Ort + Tourist(en) zeigt der TV groß – am Handy nur im Handy-Modus (kein TV)
+  const panel = handyMode()
+    ? `<div class="panel tour-reveal">
+          <h2>📍 ${escapeHtml(r.location)}</h2>
+          <h2 class="pink">🧳 ${escapeHtml(r.touristen.map(nameOf).join(' & '))}</h2>
+          ${!wasTourist && p?.role ? `<p>🎭 ${escapeHtml(p.role)}</p>` : ''}
+        </div>`
+    : '';
   app.append(
     el(`
-      <div class="center">
+      <div class="center tour-result">
         <h1>${escapeHtml(tourOutcomeText(r, nameOf))}</h1>
-        <div class="panel tour-reveal">
-          <p>Ihr wart hier:</p>
-          <h2>${escapeHtml(r.location)}</h2>
-          <p>${r.touristen.length > 1 ? 'Touristen' : 'Tourist'}:</p>
-          <h2 class="pink">${escapeHtml(r.touristen.map(nameOf).join(' & '))}</h2>
-          ${wasTourist ? '<p>Du warst der Tourist!</p>' : p?.role ? `<p>Deine Rolle: ${escapeHtml(p.role)}</p>` : ''}
-        </div>
-        <h2 class="${gain ? 'yellow' : ''}">${gain ? `+${gain} ${gain === 1 ? 'Punkt' : 'Punkte'}!` : 'Keine Punkte diesmal'}</h2>
-        <p>Deine Punkte: ${t.points[me] ?? 0}${t.round < t.rounds ? ' · gleich kommt die nächste Runde' : ''}</p>
+        ${panel}
+        <h2 class="${gain ? 'yellow' : ''}">${gain ? `+${gain} ⭐` : '+0 ⭐'} (${t.points[me] ?? 0})</h2>
       </div>
     `),
   );

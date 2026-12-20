@@ -307,10 +307,10 @@ export class GeistGame implements MiniGame {
     // --- Rundenende?
     const hunters = [...this.hunters.values()];
     if ([...this.ghostMap.values()].every((g) => g.out || g.health <= 0)) {
-      return this.endRound('hunters', this.ghostMap.size > 1 ? 'Beide Geister sind gebannt – die Jäger gewinnen!' : 'Der Geist ist erschöpft – die Jäger gewinnen!');
+      return this.endRound('hunters', this.ghostMap.size > 1 ? '👻👻 gebannt' : '👻 gebannt');
     }
-    if (hunters.length && hunters.every((h) => h.down)) return this.endRound('ghost', 'Alle Jäger liegen vor Schreck am Boden!');
-    if (now >= this.deadline) return this.endRound('ghost', 'Zeit um – der Geist hat durchgehalten!');
+    if (hunters.length && hunters.every((h) => h.down)) return this.endRound('ghost', '😱 alle am Boden');
+    if (now >= this.deadline) return this.endRound('ghost', '⏱ Zeit um');
     this.ctx.onChange();
   }
 

@@ -1059,7 +1059,7 @@ console.log('Figurenauswahl (alle Figuren):');
   const byWeight = [...SMASH_CHAR_IDS].sort((x, y) => SMASH_BODY[y].weight - SMASH_BODY[x].weight);
   check(byRun.every((c, i) => i === 0 || SMASH_CHARS[c].stats.tempo >= SMASH_CHARS[byRun[i - 1]].stats.tempo), 'Tempo-Balken nach Laufgeschwindigkeit');
   check(byWeight.every((c, i) => i === 0 || SMASH_CHARS[c].stats.gewicht >= SMASH_CHARS[byWeight[i - 1]].stats.gewicht), 'Gewicht-Balken nach Rückstoß-Faktor');
-  check(SMASH_CHAR_IDS.every((c) => c === 'self' || SPEC_DIRS.every((d) => SMASH_MOVES[SMASH_CHARS[c].moves![d]])), 'jede Figur hat vier Spezialmoves mit Text');
+  check(SMASH_CHAR_IDS.every((c) => c === 'self' || SPEC_DIRS.every((d) => !!SMASH_MOVES[SMASH_CHARS[c].moves![d]]?.short)), 'jede Figur hat vier Spezialmoves mit Kurzname');
 }
 
 console.log('Körperwerte:');

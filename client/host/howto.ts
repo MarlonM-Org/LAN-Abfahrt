@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { MiniKind } from '../../shared/types';
 import { WORLD } from '../../shared/flunky';
-import { HOWTO_STEP_MS, drawHowTo, howToPicto, howToPlan, howToStep, type HowToPlan } from '../../shared/howto';
+import { HOWTO_CTRL_COUNT, HOWTO_STEP_MS, drawHowTo, howToPicto, howToPlan, howToStep, type HowToPlan } from '../../shared/howto';
 import { MINI_HOWTO } from '../../shared/games';
 import { GOLD, LIGHT, fitText, txt } from './ui';
 
@@ -106,7 +106,7 @@ export function pictoRow(scene: Phaser.Scene, kind: MiniKind, x: number, y: numb
  * Animations-Schritts leuchtet (goldener Rand), die anderen sind gedämpft. `setStep` schaltet um.
  */
 export function controlRows(scene: Phaser.Scene, kind: MiniKind, x: number, y: number, maxW: number, maxH: number) {
-  const rows = (MINI_HOWTO[kind]?.controls ?? []).slice(0, 3);
+  const rows = (MINI_HOWTO[kind]?.controls ?? []).slice(0, HOWTO_CTRL_COUNT);
   const gap = 4;
   const rh = Math.min(20, Math.floor((maxH - gap * (rows.length - 1)) / Math.max(1, rows.length)));
   const top = y + Math.round((maxH - (rh * rows.length + gap * (rows.length - 1))) / 2);
@@ -138,5 +138,5 @@ export function controlRows(scene: Phaser.Scene, kind: MiniKind, x: number, y: n
 }
 
 /** Wie lange eine volle Runde der Daumen-Animation dauert (alle Steuer-Zeilen einmal) */
-export const howToCycleMs = (kind: MiniKind) => Math.max(1, Math.min(3, MINI_HOWTO[kind]?.controls.length ?? 1)) * HOWTO_STEP_MS;
+export const howToCycleMs = (kind: MiniKind) => Math.max(1, Math.min(HOWTO_CTRL_COUNT, MINI_HOWTO[kind]?.controls.length ?? 1)) * HOWTO_STEP_MS;
 

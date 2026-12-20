@@ -139,9 +139,9 @@ export function twistGauge(ballColor = '#e46e98'): TwistGauge {
     }
     hub.setAttribute('transform', `rotate(${f1(shown)} ${CX} ${CY})`);
     const a = Math.abs(spin);
-    // Zwei Zeilen: Zustand groß, darunter Stärke bzw. Hinweis (die Drehpfeile stehen am Bogen)
-    const [big, small] = a >= 0.05 ? [spin < 0 ? 'Linksdrall' : 'Rechtsdrall', `${Math.round(a * 100)} %`] : live ? ['gerade', 'kein Drall'] : ['Drall', 'Handgelenk drehen'];
-    label.innerHTML = `<b>${big}</b><small>${small}</small>`;
+    // Text-Diät 2: nur Symbol + Zahl – Bogen, drehende Kugel und Mini-Bahn erklären den Drall (Ruhe: ↺ ↻, gehalten gerade: –)
+    const big = a >= 0.05 ? `${spin < 0 ? '↺' : '↻'} ${Math.round(a * 100)} %` : live ? '–' : '↺ ↻';
+    label.innerHTML = `<b>${big}</b>`;
     label.style.color = a < 0.05 ? '' : col;
     if (spin !== spinNow) {
       spinNow = spin;

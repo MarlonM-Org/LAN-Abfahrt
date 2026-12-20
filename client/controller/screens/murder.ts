@@ -1,8 +1,9 @@
 import type { MurderPrivate, MurderState } from '../../../shared/types';
 import { MURDER, ROOMS } from '../../../shared/games';
-import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, playerButtons, q, send, socket, store, tapButton, timerText } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, iconMessage, message, nameOf, playerButtons, q, send, socket, store, tapButton, timerText, waitLine } from '../core';
 import { haptic } from '../haptic';
 import { standingsPanel } from '../handy';
+import { secretCard } from '../secretCard';
 
 const murder = () => (store.state?.mini?.kind === 'murder' ? store.state.mini.state : null);
 const priv = (): MurderPrivate | null => (store.priv?.kind === 'murder' ? store.priv.state : null);
@@ -24,8 +25,8 @@ function pickInner(m: MurderState, vip: boolean): Screen {
     case 'meeting':
       return [`m-meeting-${m.phaseNo}-${vip}`, () => buildMeeting(vip)];
     case 'vote':
-      if (!p.alive) return [`m-vote-dead-${m.phaseNo}`, message('Abstimmung läuft', 'Tote stimmen nicht ab. Psst!')];
-      if (p.myVote) return handyMode() ? [`m-voted-${m.phaseNo}-h`, buildVotedHandy] : [`m-voted-${m.phaseNo}`, message('Abgestimmt!', 'Warte auf die anderen ...')];
+      if (!p.alive) return [`m-vote-dead-${m.phaseNo}`, iconMessage('👻', 'Abstimmung läuft')];
+      if (p.myVote) return handyMode() ? [`m-voted-${m.phaseNo}-h`, buildVotedHandy] : [`m-voted-${m.phaseNo}`, buildVoted];
       return [`m-vote-${m.phaseNo}`, buildVote];
     case 'ejected':
       return [`m-ejected-${m.phaseNo}`, () => buildEjected(m)];
@@ -38,38 +39,27 @@ function pickInner(m: MurderState, vip: boolean): Screen {
   }
 }
 
-/** Rolle nur sichtbar, solange man den Button gedrückt hält – damit niemand mitliest. */
+/** Rolle: verdeckte Karte, gedrückt halten = aufdecken (gemeinsamer Baustein) */
 function roleHold(container: HTMLElement) {
-  const btn = el(`<button class="secondary role-btn">Rolle ansehen (gedrückt halten)</button>`).firstElementChild as HTMLButtonElement;
-  const show = () => {
-    const p = priv();
-    if (!p) return;
-    const partners = p.partners.length ? ` – Komplize: ${p.partners.map(nameOf).join(', ')}` : '';
-    btn.textContent = p.role === 'murderer' ? `MÖRDER${partners}` : 'Gast';
-    btn.classList.toggle('danger', p.role === 'murderer');
-  };
-  const hide = () => {
-    btn.textContent = 'Rolle ansehen (gedrückt halten)';
-    btn.classList.remove('danger');
-  };
-  btn.addEventListener('pointerdown', (e) => (e.preventDefault(), show()));
-  btn.addEventListener('pointerup', hide);
-  btn.addEventListener('pointerleave', hide);
-  btn.addEventListener('pointercancel', hide);
-  btn.addEventListener('contextmenu', (e) => e.preventDefault());
-  container.append(btn);
+  const card = secretCard({
+    cls: 'm-card',
+    label: 'ROLLE',
+    render: (front) => {
+      const p = priv();
+      if (!p) return;
+      const partners = p.partners.length ? `<span>🤝 ${escapeHtml(p.partners.map(nameOf).join(', '))}</span>` : '';
+      front.innerHTML = p.role === 'murderer' ? `<b>🔪 MÖRDER</b>${partners}` : '<b>🎩 Gast</b>';
+    },
+    onToggle: (open) => card.root.classList.toggle('killer', open && priv()?.role === 'murderer'),
+  });
+  container.append(card.root);
 }
 
 function buildRoles() {
   const root = el(`
     <h1>MORD IM<br/>HERRENHAUS</h1>
-    <p>Halte den Knopf gedrückt, damit niemand mitliest.</p>
     <div class="slot center"></div>
-    <div class="panel">
-      <p class="label-left">Gäste: Erledigt Aufgaben in den Räumen. Findet ihr eine Leiche, meldet sie!</p>
-      <p class="label-left">Mörder: Bist du mit genau einer Person allein im Raum, kannst du zuschlagen.</p>
-      <p class="label-left">Tote reden nicht!</p>
-    </div>
+    <p class="m-rule">👥 Zu zweit allein = 🔪 · 💀 schweigen</p>
   `);
   roleHold(q(root, '.slot'));
   app.append(root);
@@ -79,7 +69,7 @@ function buildRoles() {
 function buildTasks() {
   const root = el(`
     <div class="top-row"><span class="timer"></span><span class="status"></span></div>
-    <div class="dead-banner hidden">Du bist tot! Psst – nicht verraten. Als Geist kannst du weiter Aufgaben machen.</div>
+    <div class="dead-banner hidden">👻 Tot – Aufgaben zählen weiter 🤫</div>
     <div class="rooms"></div>
     <div class="panel task-panel">
       <p class="task-text"></p>
@@ -161,7 +151,7 @@ function buildTasks() {
       taskBtn.disabled = true;
       taskBtn.textContent = '---';
     } else if (p.doneRooms.includes(p.room)) {
-      taskText.textContent = `${ROOMS[p.room].name}: erledigt! Geh in einen anderen Raum.`;
+      taskText.textContent = `✅ ${ROOMS[p.room].name} → nächster Raum`;
       taskBtn.disabled = true;
       taskBtn.textContent = 'FERTIG';
     } else {
@@ -184,7 +174,6 @@ function buildMeeting(vip: boolean) {
       <h1>BESPRECHUNG</h1>
       <h2>${reporter}</h2>
       <p>${deaths}</p>
-      <p>Diskutiert am Tisch: Wer war wo? Wer lügt?</p>
       <p class="timer"></p>
     </div>
   `);
@@ -226,7 +215,7 @@ function buildEjected(m: MurderState) {
     el(`
       <div class="center">
         <h1>${name ? `${escapeHtml(name)} fliegt raus!` : 'Niemand fliegt raus.'}</h1>
-        ${isMe ? '<h2 class="pink">Das bist du! Ab jetzt bist du ein Geist.</h2>' : ''}
+        ${isMe ? '<h2 class="pink">👻 Du bist jetzt Geist</h2>' : ''}
         ${name ? `<h2>${m.ejectedWasMurderer ? 'Das war der Mörder!' : 'Unschuldig ...'}</h2>` : ''}
       </div>
     `),
@@ -251,9 +240,21 @@ function buildOverHandy(won: boolean, m: MurderState) {
   return null;
 }
 
+/** Abgestimmt (mit TV): ✅ + wie viele noch fehlen */
+function buildVoted() {
+  app.append(el(`<div class="center"><h2>✅ Abgestimmt</h2><p class="m-wait"></p><p class="timer"></p></div>`));
+  return () => {
+    const m = murder();
+    if (!m) return;
+    q(app, '.timer').textContent = timerText();
+    const alive = (store.state?.players ?? []).filter((pl) => m.alive[pl.id] && pl.connected).length;
+    q(app, '.m-wait').textContent = waitLine(Math.max(0, alive - m.voted.length));
+  };
+}
+
 /** Handy-Modus: wer schon abgestimmt hat (am TV grüne Namen – ohne Ziel) */
 function buildVotedHandy() {
-  app.append(el(`<div class="center"><h2>Abgestimmt!</h2><p>Warte auf die anderen ...</p><p class="timer"></p></div>`));
+  app.append(el(`<div class="center"><h2>✅ Abgestimmt</h2><p class="timer"></p></div>`));
   const stand = standingsPanel('🗳 Abgestimmt');
   app.append(stand.root);
   return () => {

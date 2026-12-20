@@ -100,8 +100,7 @@ export class LexikonScene extends Phaser.Scene {
     else if (st.sub === 'scores') this.renderScores(st);
     else {
       this.layer.add(panel(this, 120, 100, 240, 50));
-      this.layer.add(ink(this, WORLD.W / 2, 112, 'Das war das Lügen-Lexikon!', { color: RED_INK }));
-      this.layer.add(ink(this, WORLD.W / 2, 130, 'Gleich gibt’s die Auswertung ...'));
+      this.layer.add(ink(this, WORLD.W / 2, 120, 'Das war das Lügen-Lexikon!', { color: RED_INK }));
     }
   }
 
@@ -111,7 +110,7 @@ export class LexikonScene extends Phaser.Scene {
       if (st.sub === 'write') {
         sfx('select');
         if (st.mult > 1) {
-          this.juice.banner('LETZTE FRAGE', `Alle Punkte ×${st.mult}!`, 1700);
+          this.juice.banner('LETZTE FRAGE', `×${st.mult}`, 1700);
           sfx('powerup', { delay: 0.2 });
         }
         const sayKey = `w-${st.round}`;
@@ -161,8 +160,7 @@ export class LexikonScene extends Phaser.Scene {
     this.timerY = bottom + 4;
     const hint = this.add.container(WORLD.W / 2, bottom + 22);
     hint.add(this.add.rectangle(0, 0, 376, 28, 0x2d1b12, 0.82).setStrokeStyle(2, 0xffd25e));
-    hint.add(txt(this, 0, -10, 'Erfindet am Handy eine glaubwürdige Antwort!', { color: GOLD }));
-    hint.add(txt(this, 0, 2, 'Zu nah an der Wahrheit? Dann neu lügen!'));
+    hint.add(txt(this, 0, -4, '✍️ Lüge am Handy!', { color: GOLD }));
     this.layer.add(hint);
     if (fresh) {
       hint.setScale(0.4).setAlpha(0);
@@ -195,7 +193,7 @@ export class LexikonScene extends Phaser.Scene {
         this.tweens.add({ targets: b, y: by - 9, duration: 500 + (i % 3) * 90, yoyo: true, repeat: -1 });
       }
     });
-    this.layer.add(ink(this, WORLD.W / 2, 258, `${st.written.length}/${n} Lügen abgegeben`).setBackgroundColor('#f7e4b5').setPadding(4, 2, 4, 2));
+    this.layer.add(ink(this, WORLD.W / 2, 258, `✍ ${st.written.length}/${n}`).setBackgroundColor('#f7e4b5').setPadding(4, 2, 4, 2));
   }
 
   // ---------------------------------------------------------------- Antwort-Raster
@@ -254,7 +252,7 @@ export class LexikonScene extends Phaser.Scene {
     });
     if (st.endsIn > 0) this.timerY = bottom + 2;
     this.layer.add(
-      ink(this, WORLD.W / 2, 252, `Welche ist die Wahrheit? Tippt am Handy! (${st.voted.length}/${st.players.length})`)
+      ink(this, WORLD.W / 2, 252, `Wahrheit? 🗳 ${st.voted.length}/${st.players.length}`)
         .setBackgroundColor('#f7e4b5')
         .setPadding(4, 2, 4, 2),
     );
@@ -281,7 +279,7 @@ export class LexikonScene extends Phaser.Scene {
     const lieNo = st.steps.filter((x) => !x.truth).length;
     const lies = st.stepCount - 1;
     const top = bottom + 8;
-    this.layer.add(txt(this, WORLD.W / 2, top, cur.truth ? 'UND DIE WAHRHEIT IST ...' : `LÜGE ${lieNo}/${lies} – WER IST REINGEFALLEN?`, { color: GOLD }));
+    this.layer.add(txt(this, WORLD.W / 2, top, cur.truth ? 'UND DIE WAHRHEIT IST ...' : `LÜGE ${lieNo}/${lies}`, { color: GOLD }));
     // Große Karte
     const cy = top + 42;
     const big = this.add.container(WORLD.W / 2, cy);
@@ -313,8 +311,8 @@ export class LexikonScene extends Phaser.Scene {
       if (st.why) info.push(txt(this, WORLD.W / 2, ay, st.why, { wrap: 440, color: '#fff4d6' }));
     } else if (cur.by.length) {
       const names = cur.by.map((id) => tagName(playerById(id)?.name ?? '?')).join(' & ');
-      info.push(txt(this, WORLD.W / 2, ay, `Gelogen von ${names}  +${cur.points}`, { color: GOLD }));
-    } else info.push(txt(this, WORLD.W / 2, ay, 'Haus-Lüge – das Lexikon war’s!', { color: '#ffb3a8' }));
+      info.push(txt(this, WORLD.W / 2, ay, `✍ ${names}  +${cur.points}`, { color: GOLD }));
+    } else info.push(txt(this, WORLD.W / 2, ay, '🏠 Haus-Lüge', { color: '#ffb3a8' }));
     this.layer.add(info);
     if (!fresh) return;
     this.stepFx(st, cur, text, big, stamp, pics, info);
@@ -389,7 +387,6 @@ export class LexikonScene extends Phaser.Scene {
         this.tweens.add({ targets: g, alpha: 1, duration: 300, delay: 300 + i * 120 });
       }
     });
-    if (final) this.layer.add(ink(this, WORLD.W / 2, top + h - 12, 'Gleich gibt’s die Auswertung ...', { color: SOFT }));
   }
 }
 

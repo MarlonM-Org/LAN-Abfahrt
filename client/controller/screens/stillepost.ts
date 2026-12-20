@@ -1,6 +1,6 @@
 import type { PostDrawing, PostEntry, PostStroke, StillepostPrivate, StillepostState } from '../../../shared/types';
 import { POST, POST_BRUSHES, POST_COLORS, POST_ERASER, POST_PAPER, drawingPoints, paintDrawing, paintStroke } from '../../../shared/stillepost';
-import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, q, send, socket, store, tapButton, timerText, toast, tvHint } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, nameOf, overMsg, q, send, socket, store, tapButton, timerText, toast, waitLine, watchMsg } from '../core';
 import { whoHtml } from '../handy';
 
 /** Lokaler Entwurf – überlebt einen Neuaufbau des Screens (z. B. kurzer WLAN-Aussetzer) */
@@ -25,7 +25,7 @@ export function pickStillepost(s: StillepostState, vip: boolean): Screen {
   if (!(id in s.likes)) {
     if (hm && s.sub === 'reveal') return [`sp-spectate-reveal-${s.chain}`, () => buildRevealHandy(false)];
     if (hm && (s.sub === 'vote' || s.sub === 'tally')) return [`sp-spectate-${s.sub}-${s.chain}`, () => buildChainView(s)];
-    return [`sp-spectate${hm}`, message('Du schaust zu', tvHint('Schau auf den Fernseher!', 'Gleich zeigen alle ihre Ketten.'))];
+    return [`sp-spectate${hm}`, watchMsg()];
   }
   switch (s.sub) {
     case 'write':
@@ -40,7 +40,7 @@ export function pickStillepost(s: StillepostState, vip: boolean): Screen {
     case 'tally':
       return [`sp-tally-${s.chain}-${vip}${hm}`, () => buildTally(s, vip)];
     default:
-      return ['sp-over', message('Das war Stille Post!', 'Gleich gibt’s die Auswertung ...')];
+      return ['sp-over', overMsg()];
   }
 }
 
@@ -64,7 +64,7 @@ function doneControls(root: HTMLElement, onDone: () => boolean) {
   let done = false;
   const set = (d: boolean) => {
     done = d;
-    btn.textContent = d ? 'Doch noch ändern' : 'Fertig!';
+    btn.textContent = d ? 'Ändern' : 'Fertig!';
     btn.classList.toggle('secondary', d);
     root.classList.toggle('sp-locked', d);
   };
@@ -84,8 +84,7 @@ function doneControls(root: HTMLElement, onDone: () => boolean) {
     update(s: StillepostState, p: StillepostPrivate | null) {
       if (p && p.done !== done) set(p.done);
       q(root, '.timer').textContent = timerText();
-      const missing = s.order.length - s.done.length;
-      wait.textContent = done ? (missing > 0 ? `Warte noch auf ${missing} ...` : 'Alle fertig!') : `${s.done.length}/${s.order.length} fertig`;
+      wait.textContent = done ? waitLine(s.order.filter((p) => !s.done.includes(p)).map(nameOf)) : `✓ ${s.done.length}/${s.order.length}`;
     },
   };
 }
@@ -97,10 +96,10 @@ function buildText(s: StillepostState) {
   const write = s.sub === 'write';
   const root = el(`
     ${header(s)}
-    <h2>${write ? 'Schreib einen Satz, den jemand malen soll!' : 'Was ist auf dem Bild zu sehen?'}</h2>
+    <h2>${write ? '✍️ Satz zum Malen' : 'Was ist das?'}</h2>
     ${write ? '' : '<canvas class="sp-canvas view"></canvas>'}
-    <textarea class="sp-input" rows="3" maxlength="${POST.MAX_TEXT}" placeholder="${write ? 'z. B. Ein Ritter hat Angst vor einer Maus' : 'Beschreib das Bild ...'}"></textarea>
-    ${write ? '<button class="secondary small" data-act="rand">Zufällig</button>' : ''}
+    <textarea class="sp-input" rows="3" maxlength="${POST.MAX_TEXT}" placeholder="…"></textarea>
+    ${write ? '<button class="secondary small" data-act="rand" aria-label="Zufällig" title="Zufällig">🎲</button>' : ''}
     <button data-act="done">Fertig!</button>
     <p class="wait"></p>
   `);
@@ -119,7 +118,7 @@ function buildText(s: StillepostState) {
   });
   const ctl = doneControls(root, () => {
     if (input.value.trim().length < 2) {
-      toast(write ? 'Schreib etwas – oder tippe auf „Zufällig“.' : 'Schreib, was du siehst!');
+      toast(write ? 'Leer? 🎲' : 'Leer!');
       return false;
     }
     input.blur();
@@ -214,8 +213,9 @@ function buildDraw(s: StillepostState) {
     tools.append(b);
     return b;
   });
-  const undo = el(`<button class="secondary small">Zurück</button>`).firstElementChild as HTMLButtonElement;
-  const clear = el(`<button class="secondary small">Leeren</button>`).firstElementChild as HTMLButtonElement;
+  // Werkzeuge als Symbole (Text-Diät 2) – Name über aria-label/title
+  const undo = el(`<button class="secondary small" aria-label="Zurück" title="Zurück">↶</button>`).firstElementChild as HTMLButtonElement;
+  const clear = el(`<button class="secondary small" aria-label="Leeren" title="Leeren">🗑</button>`).firstElementChild as HTMLButtonElement;
   tapButton(undo, () => {
     if (ctl.done || !local.strokes.length) return;
     local.strokes.pop();
@@ -284,7 +284,7 @@ function buildDraw(s: StillepostState) {
     if (n && !force && Math.hypot(qx - current.p[n - 2], qy - current.p[n - 1]) < 1.5) return;
     if (n && qx === current.p[n - 2] && qy === current.p[n - 1]) return;
     if (used() >= POST.MAX_POINTS) {
-      if (!warned) toast('Das Bild ist voll – nimm „Zurück“, um Platz zu machen.');
+      if (!warned) toast('⚠ Bild voll – ↶');
       warned = true;
       return;
     }
@@ -401,7 +401,7 @@ function buildReveal(vip: boolean) {
   const root = el(`
     <h2 class="sp-chain"></h2>
     <p class="sp-step"></p>
-    <div class="center"><p>${tvHint('Schau auf den Fernseher!')}</p></div>
+    <div class="center"></div>
   `);
   const btn = vip ? nextButton('Weiter') : null;
   if (btn) q(root, '.center').append(btn);
@@ -420,7 +420,7 @@ function buildVote(s: StillepostState, vip: boolean) {
   const root = el(`
     <div class="top-row"><span class="timer"></span><span>Kette ${s.chain + 1}/${s.chains}</span></div>
     <h2>Was war am besten?</h2>
-    <p class="wait">Tippe auf deinen Favoriten (nicht deinen eigenen).</p>
+    <p class="wait"></p>
     <div class="sp-votes"></div>
   `);
   const list = q(root, '.sp-votes');
@@ -454,7 +454,8 @@ function buildVote(s: StillepostState, vip: boolean) {
       b.disabled = s.entries[i].by === store.playerId || (picked !== null && picked !== i);
       b.classList.toggle('active', picked === i);
     });
-    if (picked !== null) q(root, '.wait').textContent = 'Danke! Warte auf die anderen ...';
+    const st = post();
+    if (picked !== null) q(root, '.wait').textContent = st ? waitLine(st.order.filter((x) => !st.voted.includes(x)).map(nameOf)) : '✓';
   };
   app.append(root);
   refresh();
@@ -472,8 +473,8 @@ function buildTally(s: StillepostState, vip: boolean) {
   const root = el(`
     <div class="center">
       <h2>Kette von ${escapeHtml(nameOf(s.order[s.chain]))}</h2>
-      <h1>${mine ? `+${mine} Like${mine === 1 ? '' : 's'} für dich!` : 'Keine Likes diesmal'}</h1>
-      <p>Insgesamt: ${s.likes[id] ?? 0} Likes</p>
+      <h1>${mine ? `+${mine}` : '0'} ❤</h1>
+      <p>❤ ${s.likes[id] ?? 0}</p>
     </div>
   `);
   // Handy-Modus: Likes je Eintrag wie am TV

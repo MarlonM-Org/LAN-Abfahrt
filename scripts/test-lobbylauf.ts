@@ -781,6 +781,8 @@ hall.reset();
 eq('Lobby verlassen: keine Figuren mehr', Object.keys(hall.snapshot(true).walk!.figs).length, 0);
 
 // ---------------------------------------------------------------- Im echten Raum (Socket.IO)
+// Kein TV im Test-Raum → ohne das schaltet er nach `HANDY.GRACE_MS` in den Handy-Modus, und dort läuft niemand am Turm
+process.env.HANDY_MODUS ??= '0';
 const httpServer = http.createServer();
 const ioServer = new Server(httpServer);
 await new Promise<void>((r) => httpServer.listen(0, '127.0.0.1', () => r()));

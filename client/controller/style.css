@@ -235,8 +235,7 @@ button:disabled { opacity: 0.45; filter: grayscale(0.4); cursor: default; }
 .fk-dialbox { display: flex; flex-direction: column; gap: 2px; align-items: stretch; }
 .fk-dial { width: 100%; height: 46px; border: 3px solid var(--wood-darker); touch-action: none; image-rendering: pixelated; }
 .fk-aimtxt { font-size: 8px; text-align: center; color: var(--ink); }
-.fk-aimhint { margin: 0; font-size: 7px; line-height: 1.6; color: var(--ink-soft); text-align: center; }
-.fk-aim.fk-thrown .fk-aimrow, .fk-aim.fk-thrown .fk-aimhint { opacity: 0.4; pointer-events: none; }
+.fk-aim.fk-thrown .fk-aimrow { opacity: 0.4; pointer-events: none; }
 .fk-aim .big-btn.bw-swing { min-height: calc(30 * var(--vh)); }
 .fk-aim .bw-pad.fk-pad { min-height: calc(32 * var(--vh)); background: repeating-linear-gradient(0deg, #5a9e35 0 18px, #4f9231 18px 36px); }
 .fk-pad .bw-ball { background: radial-gradient(circle at 35% 35%, #ffffff 0 5px, #e8e4da 7px, #b9b3a6); }
@@ -248,6 +247,10 @@ button:disabled { opacity: 0.45; filter: grayscale(0.4); cursor: default; }
 .fk-trow b { font-weight: normal; text-align: right; }
 .fk-round { margin: 0; font-size: 7px; color: var(--ink-soft); text-align: center; }
 .center { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+/* Text-Diät 2: Symbol-Screens (iconMessage/watchMsg/outMsg/overMsg in core.ts) */
+.center.ico-msg { gap: 10px; text-align: center; }
+.ico-msg .ico-big { font-size: 64px; line-height: 1; }
+.ico-msg .ico-tv { font-size: 28px; opacity: 0.8; }
 
 .toast {
   position: fixed;
@@ -269,7 +272,6 @@ button:disabled { opacity: 0.45; filter: grayscale(0.4); cursor: default; }
 .yellow { color: #b9770e; }
 .pink { color: var(--pink); }
 .label-left { text-align: left; margin-bottom: 4px; color: var(--ink); }
-.online-invite .invite-text { font-size: 9px; line-height: 1.6; text-align: left; margin: 0; }
 .online-invite .invite-url { font-size: 9px; word-break: break-all; user-select: all; -webkit-user-select: all; color: var(--ink); margin: 0; }
 .row-center { display: flex; justify-content: center; }
 .menu { display: flex; flex-direction: column; gap: 10px; }
@@ -633,15 +635,14 @@ body:has(#app .fl-panel), body:has(#app .fl-msg) {
 .bw-area { flex: 1; display: flex; flex-direction: column; gap: 10px; }
 .bw-ask { display: flex; flex-direction: column; gap: 12px; flex: 1; justify-content: center; }
 .bw-enable { background: #2fb5a5; padding: 20px 10px; box-shadow: inset 0 4px 0 #6fdccd, inset 0 -6px 0 #1f7f73, 0 3px 0 var(--outline); }
-.bw-hint { color: var(--ink); }
 /* Bowling: Live-Anzeige der Handgelenk-Drehung (Bogen-Pfeil + Mini-Bahn) */
 .tg { display: flex; align-items: center; justify-content: center; gap: 8px; background: rgba(255, 244, 214, 0.7); border: 2px solid var(--paper-dark); border-radius: 6px; padding: 2px 6px; }
 .tg svg { height: 62px; width: auto; flex: 0 0 auto; }
-.tg-label { color: var(--ink); min-width: 9em; text-align: center; }
+.tg-label { color: var(--ink); min-width: 5em; text-align: center; }
 .tg-label b { display: block; font-size: 10px; line-height: 1.6; }
 .tg-label small { display: block; font-size: 8px; line-height: 1.5; opacity: 0.8; }
 .tg.live { border-color: #e46e98; }
-.mf:not(.hidden) + .bw-area .tg svg { height: 48px; }
+.mf:not(.hidden):not(.mf-lite) + .bw-area .tg svg { height: 48px; }
 .big-btn.bw-swing { min-height: calc(46 * var(--vh)); font-size: 18px; background: #e46e98; box-shadow: inset 0 4px 0 #f59ab9, inset 0 -6px 0 #b0306a, 0 3px 0 var(--outline); }
 .big-btn.bw-swing small { font-size: 10px; }
 .big-btn.bw-swing.holding { background: #f2a33a; transform: translateY(2px); box-shadow: inset 0 4px 0 #ffd27a, inset 0 -6px 0 #c06a1f, 0 1px 0 var(--outline); }
@@ -673,7 +674,6 @@ body:has(#app .fl-panel), body:has(#app .fl-msg) {
 .bo-style button { flex: 1; padding: 10px 4px; opacity: 0.55; }
 .bo-style button.on { opacity: 1; outline: 3px solid var(--outline); }
 .bo-schiessen { background: #d8473c; }
-.bo-style-hint { font-size: 8px; }
 .bo-area .bw-pad { min-height: calc(34 * var(--vh)); background: radial-gradient(circle, #9f968a 0 1px, transparent 1.5px) 0 0 / 11px 9px, radial-gradient(circle, #f1ebdf 0 1px, transparent 1.5px) 5px 4px / 13px 11px, radial-gradient(circle, #cba982 0 1px, transparent 1.5px) 3px 7px / 17px 14px, #d9cfbb; }
 .bo-area .big-btn.bw-swing { min-height: calc(34 * var(--vh)); }
 .bo-area .bw-ball { background: radial-gradient(circle at 35% 35%, #ffffff 0 4px, #b9bcc4 6px, #6c707a 18px); }
@@ -746,7 +746,6 @@ body:has(#app .fl-panel), body:has(#app .fl-msg) {
 .da-pad.bust b { color: #fff4d6; background: var(--red); text-shadow: none; }
 .da-pad.done, .da-pad.skip, .da-pad.out, .da-pad.bust, .da-pad.fly { outline-style: dotted; opacity: 0.9; }
 .da-tools { display: flex; gap: 6px; justify-content: center; }
-.da-note { font-size: 8px; color: #e2cfa6; }
 .da-intro h2 { color: #f3d977; }
 .da-intro p { line-height: 1.7; color: #e9dcc0; }
 .da-intro b { color: #fff4d6; }
@@ -776,7 +775,7 @@ body:has(#app .fl-panel), body:has(#app .fl-msg) {
   border: 4px solid var(--wood-dark); box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.35), 0 3px 0 var(--outline);
   display: flex; align-items: flex-end; justify-content: center;
 }
-.en-pad span { font-size: 8px; color: #f3e6e0; padding: 4px; pointer-events: none; }
+.en-pad span { font-size: 16px; color: #f3e6e0; padding: 4px; pointer-events: none; }
 .en-pad-dot {
   position: absolute; left: 59%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
   border: 3px solid var(--outline); pointer-events: none;
@@ -838,6 +837,7 @@ canvas.vs-prop { width: 40px; height: 44px; image-rendering: pixelated; }
 .vs-hint.ok { background: #b9e39a; }
 .vs-hint.warn { background: #f7d77a; }
 .vs-hint.bad { background: #f0928a; }
+.vs-hint:empty { background: none; min-height: 1.6em; }
 .vs-hide .vs-btns { grid-template-columns: 1fr 1.25fr; grid-template-rows: 1fr 1fr; }
 .vs-hide .vs-btns .vs-lock { grid-column: 2; grid-row: 1 / 3; font-size: 12px; }
 .vs-btns .big-btn { font-size: 9px; padding: 4px 2px; }
@@ -852,6 +852,7 @@ canvas.vs-prop { width: 40px; height: 44px; image-rendering: pixelated; }
 .vs-blind h1 { color: #ffd25e; font-size: 24px; }
 .vs-blind p { color: #a8b3d6; }
 .vs-count { font-size: 48px; color: #fff4d6; text-align: center; }
+.vs-blind .vs-buzz { font-size: 28px; text-align: center; }
 
 /* ---------------------------------------------------------------- Fallen-Parcours (durchgehend quer: Wählen, Platzieren, Laufen) */
 #app:has(.pcq) { padding: 0; border: 0; box-shadow: none; min-height: 0; }
@@ -1032,14 +1033,7 @@ canvas.vs-prop { width: 40px; height: 44px; image-rendering: pixelated; }
 .k3-btn.down { transform: translateY(3px); filter: brightness(1.15); box-shadow: inset 0 2px 0 rgba(0,0,0,0.25), 0 0 0 var(--outline); }
 .k3.drifting .k3-drift { box-shadow: inset 0 2px 0 rgba(0,0,0,0.25), 0 0 0 4px #93d3f3; }
 .k3.charged .k3-drift { background: #f0973a; box-shadow: inset 0 2px 0 rgba(0,0,0,0.25), 0 0 0 4px #ffd25e; }
-.k3-intro { position: absolute; inset: 0; z-index: 9; background: rgba(20,12,8,0.96); color: #fff4d6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px 20px; text-align: left; }
-.k3.introing .k3-hud, .k3.introing .k3-center { visibility: hidden; }
-.k3-intro h2 { color: var(--gold); font-size: 14px; }
-.k3-intro p { color: #cfc1a8; font-size: 7px; }
-.k3-intro-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; font-size: 7.5px; line-height: 1.7; max-width: 640px; }
-.k3-intro b { color: #ffd25e; }
 /* war: @media (orientation: portrait) – jetzt Klasse von orientation.ts (gilt auch bei Pseudo-Quer) */
-:where(html:not(.land)) .k3-intro-grid { grid-template-columns: 1fr; }
 :where(html:not(.land)) .k3-left { width: 50%; }
 :where(html:not(.land)) .k3-right { width: 50%; }
 :where(html:not(.land)) .k3 { --bw: clamp(72px, 20vmin, 100px); }
@@ -1109,7 +1103,7 @@ canvas.vs-prop { width: 40px; height: 44px; image-rendering: pixelated; }
 }
 .turm-next small { font-size: 7px; color: var(--ink); }
 .turm-next canvas { width: 80px; height: 60px; image-rendering: pixelated; }
-.lx-mid .turm-msg { min-height: 3.2em; color: var(--ink); font-size: 8px; }
+.lx-mid .turm-msg { min-height: 2.6em; color: var(--ink); font-size: 10px; }
 .turm-msg.alert { color: var(--red); animation: shake 0.25s infinite; }
 .big-btn.turm-btn { min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 4px; font-size: 10px; touch-action: none; }
 .big-btn.turm-btn.shift { background: #3f8fe0; box-shadow: inset 0 4px 0 #7fbcf0, inset 0 -6px 0 #2d64a8, 0 3px 0 var(--outline); }
@@ -1199,7 +1193,6 @@ canvas.vs-prop { width: 40px; height: 44px; image-rendering: pixelated; }
   background: repeating-linear-gradient(45deg, rgba(141, 86, 41, 0.08) 0 8px, transparent 8px 16px), var(--paper-dark);
   border: 3px dashed var(--wood-dark);
 }
-.sm-zone-label { position: absolute; left: 6px; right: 6px; bottom: 6px; font-size: 7px; line-height: 1.5; color: var(--ink-soft); text-align: center; pointer-events: none; }
 .sm-ring {
   position: absolute; left: 50%; top: 50%; width: 104px; height: 104px; margin: -52px 0 0 -52px; border-radius: 50%;
   background: radial-gradient(circle, rgba(255, 246, 220, 0.9) 0 55%, rgba(230, 200, 138, 0.9) 56%);
@@ -1226,6 +1219,10 @@ canvas.vs-prop { width: 40px; height: 44px; image-rendering: pixelated; }
   box-shadow: inset 0 4px 0 #6fdccd, inset 0 -6px 0 #1f7f73, 0 3px 0 var(--outline);
 }
 .sm-btn .cd { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: rgba(45, 27, 18, 0.55); pointer-events: none; }
+/* SPEZIAL der Figuren: je Stick-Richtung Pfeil + Kurzname als kleine Symbol-Zeile im Knopf (Text-Diät 2) */
+.sm-btn.b.has-moves { flex-direction: column; gap: 3px; }
+.sm-moves { font-size: 5px; line-height: 1.9; white-space: nowrap; opacity: 0.95; pointer-events: none; }
+.sm-moves i { font-style: normal; font-size: 8px; margin-right: 1px; vertical-align: -1px; }
 .sm-btn.b.cooling { color: #d8c8e8; }
 /* SCHLAG gehalten = aufladen: glüht mit der Ladung immer stärker gelb auf (SPEZIAL genauso beim Laden der Sternkugel) */
 .sm-btn.b.loading {
@@ -1624,7 +1621,7 @@ body:has(#app .k3) .pl-fab { right: auto; left: calc(50% + 50px); top: calc(var(
 .gr-carry-txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .gr-carry-txt small { font-size: 6px; color: var(--ink-soft); }
 .gr-what { font-size: 8px; line-height: 1.4; font-weight: normal; }
-.lx-mid .gr-hint { min-height: 3.2em; margin: 0; font-size: 7px; line-height: 1.5; }
+.lx-mid .gr-hint { min-height: 1.6em; margin: 0; font-size: 12px; line-height: 1.5; }
 .gr.fire .gr-hint { color: #c0392b; }
 .gr-orders { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
 .gr-order { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; background: var(--paper-light); border: 2px solid var(--wood-dark); padding: 1px; }
@@ -1635,7 +1632,7 @@ body:has(#app .k3) .pl-fab { right: auto; left: calc(50% + 50px); top: calc(var(
 .gr-order b.mid { background: #f2c33a; }
 .gr-order b.low { background: #e0503f; }
 .gr-btns .big-btn { font-size: 13px; user-select: none; }
-.gr-btns .big-btn small { font-size: 6px; line-height: 1.4; }
+.gr-btns .big-btn small { font-size: 12px; line-height: 1.4; }
 .big-btn.gr-grab { background: #46b04a; box-shadow: inset 0 4px 0 #7fd47f, inset 0 -6px 0 #2f7d32, 0 3px 0 var(--outline); }
 .big-btn.gr-act { background: #f0973a; box-shadow: inset 0 4px 0 #ffb867, inset 0 -6px 0 #c06a1f, 0 3px 0 var(--outline); }
 .big-btn.gr-act.held { transform: translateY(3px); filter: brightness(1.15); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.3), 0 0 0 var(--outline); }
@@ -1654,7 +1651,7 @@ body:has(#app .k3) .pl-fab { right: auto; left: calc(50% + 50px); top: calc(var(
 
 /* ---------------------------------------------------------------- Wer ist der Tourist? */
 /* Kulisse Bahnhofshalle: außen Bahnsteigplatten statt Gras, Kartenrückseite wie die Fallblatt-Tafel am TV */
-body:has(.tour-card), body:has(.tour-vote), body:has(.tour-reveal) {
+body:has(.tour-card), body:has(.tour-vote), body:has(.tour-result) {
   background-color: #7b8695;
   background-image: linear-gradient(90deg, #6e7988 2px, transparent 2px), linear-gradient(#6e7988 2px, transparent 2px);
   background-size: 48px 22px;
@@ -1752,7 +1749,6 @@ body:has(.tour-card), body:has(.tour-vote), body:has(.tour-reveal) {
 /* Feedback-Karte in der schmalen Spalte: Kraft-Balken + Tipp reichen (Details per Antippen) */
 .gf-side .mf-title { font-size: 8px; }
 .gf-side .mf-barlbl { display: none; }
-.gf-side .mf-barrow { grid-template-columns: 1fr; }
 .gf-side .mf-bartxt, .gf-side .mf-tip { font-size: 7px; }
 .gf-side .big-btn.gf-swing { flex: 1 1 auto; min-height: 64px; font-size: 12px; }
 .gf-side .big-btn.gf-swing small { font-size: 7px; }
@@ -1784,6 +1780,26 @@ button.gf-vip.armed { background: var(--red); box-shadow: inset 0 3px 0 #e86a5c,
 .gf-row.gf-head { font-size: 8px; color: var(--ink-soft); }
 .gf-row.gf-head b { font-size: 8px; color: var(--ink-soft); }
 
+/* ---------------------------------------------------------------- Verdeckte Karte (secretCard.ts, alle Geheimrollen-Spiele) */
+/* Gedrückt halten = aufdecken: beim Halten nichts scrollen/markieren/Lupe; Rückseite „🃏 TITEL“ + „👆🤫“ */
+.secret-card { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+.secret-card .sc-gest { font-size: 20px; line-height: 1.2; opacity: 1; letter-spacing: 2px; font-family: system-ui, sans-serif; }
+.secret-card .sc-hot { filter: brightness(1.15); transform: translateY(2px); }
+.secret-card:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+/* Mord im Herrenhaus: kleine Rollenkarte (wie der frühere Halte-Knopf), Mörder rot */
+.m-card {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  min-height: 64px; width: 100%; padding: 8px; text-align: center;
+  background: repeating-linear-gradient(45deg, #4a3326 0 8px, #563c2c 8px 16px); color: #fff4d6; text-shadow: 1px 1px 0 var(--outline);
+  border: 3px solid var(--outline); box-shadow: inset 0 0 0 3px #8d5629, 0 3px 0 var(--outline);
+}
+.m-card-back, .m-card-front { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.m-card b { font-weight: normal; font-size: 12px; }
+.m-card span { font-size: 9px; }
+.m-card.open { background: var(--paper-light); color: var(--ink); text-shadow: none; box-shadow: inset 0 0 0 3px var(--gold), 0 3px 0 var(--outline); }
+.m-card.open.killer { background: #c0392b; color: #fff4d6; box-shadow: inset 0 3px 0 #e86a5c, inset 0 -4px 0 #8a2419, 0 3px 0 var(--outline); }
+.m-rule { text-align: center; font-size: 9px; line-height: 1.7; }
+
 /* ---------------------------------------------------------------- Werwölfe im Dorf */
 .ww-card {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
@@ -1812,7 +1828,7 @@ button.gf-vip.armed { background: var(--red); box-shadow: inset 0 3px 0 #e86a5c,
 .ww-night .top-row { color: #b9c3ff; }
 .ww-night .ww-prompt { background: #1f2a5e; border-color: #0b1030; box-shadow: inset 0 0 0 2px #2b3a72; }
 .ww-night .ww-prompt h2 { color: #ffd25e; }
-.ww-night .ww-prompt p { color: #d6dcff; font-size: 9px; line-height: 1.6; }
+.ww-night .ww-prompt p { color: #d6dcff; font-size: 9px; line-height: 1.6; min-height: 1.6em; }
 .ww-night .ww-prompt .ww-red { color: #ff8a7a; }
 .ww-night .ww-prompt .ww-green { color: #7fd47f; }
 .ww-night .player-btn { background: #2b3a72; color: #e6eaff; border-color: #0b1030; box-shadow: inset 0 -3px 0 #1f2a5e, 0 3px 0 #0b1030; }
@@ -1884,7 +1900,6 @@ button.wr-win-liebe { background: #e46e98; box-shadow: inset 0 3px 0 #f59ab9, in
 .wr-steal { display: flex; flex-direction: column; gap: 6px; width: 100%; margin-top: 4px; }
 .wr-steal span { font-size: 9px; }
 .wr-steal button { font-size: 9px; padding: 10px 4px; }
-.wr-hint { color: #b9c3ff; font-size: 9px; }
 
 /* ---------------------------------------------------------------- Pixel-Galerie */
 .px-theme { color: var(--red); }
@@ -1898,7 +1913,7 @@ button.wr-win-liebe { background: #e46e98; box-shadow: inset 0 3px 0 #f59ab9, in
 .px-swatch { padding: 0; height: 30px; border: 3px solid var(--wood-darker); box-shadow: 0 2px 0 var(--outline); font-size: 0; }
 .px-swatch.active { outline: 3px solid var(--red); outline-offset: 1px; transform: translateY(-2px); }
 .px-tools { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
-.px-tools button { padding: 6px 1px; font-size: 7px; min-height: 36px; }
+.px-tools button { padding: 6px 1px; font-size: 16px; min-height: 36px; }
 .px-tools button.active { background: var(--gold); }
 @media (max-height: 680px) {
   .px-canvas { width: min(100%, calc(41 * var(--vh))); }
@@ -1938,9 +1953,10 @@ button.wr-win-liebe { background: #e46e98; box-shadow: inset 0 3px 0 #f59ab9, in
 .mf-title { font-weight: normal; font-size: 10px; color: var(--ink); }
 .mf-src { font-size: 7px; color: var(--ink-soft); }
 .mf-graph { display: block; width: 100%; height: 46px; image-rendering: pixelated; background: var(--paper); border: 2px solid var(--paper-dark); }
-.mf-barrow { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; }
+.mf-barrow { display: flex; gap: 8px; align-items: center; }
 .mf-barlbl { font-size: 8px; color: var(--ink); }
-.mf-bar { position: relative; height: 12px; border: 2px solid var(--outline); background: var(--paper-dark); }
+.mf-bar { flex: 1; position: relative; height: 12px; border: 2px solid var(--outline); background: var(--paper-dark); }
+.mf-badge { font-weight: normal; font-size: 10px; color: var(--ink); white-space: nowrap; }
 .mf-zone { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(90deg, #7fd47f 0 3px, #46b04a 3px 6px); }
 .mf-mark { position: absolute; top: -6px; bottom: -6px; width: 4px; margin-left: -2px; background: var(--outline); box-shadow: 0 0 0 1px var(--paper-light); }
 .mf-mark.off { background: var(--red); }
@@ -1960,12 +1976,13 @@ button.wr-win-liebe { background: #e46e98; box-shadow: inset 0 3px 0 #f59ab9, in
 .mf.mf-compact .mf-graph { height: 28px; }
 .mf.mf-compact:not(.open) .mf-lines { display: none; }
 .mf.mf-compact .mf-tip { font-size: 8px; padding: 3px 5px; }
-/* mit Feedback-Karte: Wurf-Knopf/Wischfeld etwas kleiner, damit alles auf den Bildschirm passt */
-.mf:not(.hidden) + .bw-area .big-btn.bw-swing,
-.mf:not(.hidden) + .bw-area .bw-pad { min-height: calc(26 * var(--vh)); }
-/* Boule: der Tipp der Karte ersetzt den langen Hinweis über dem Knopf */
-.mf:not(.hidden) + .bo-area .bw-hint { display: none; }
-.mf:not(.hidden) + .big-btn.gf-swing { min-height: calc(16 * var(--vh)); }
+/* Text-Diät 2: ohne ?debug nur der Kraftbalken (grüne Zone + Marker), ohne Rahmen, Titel, Kurve, Messzeilen und Tipp */
+.mf.mf-lite { padding: 2px 4px; gap: 0; background: none; border: 0; box-shadow: none; }
+.mf.mf-lite .mf-head, .mf.mf-lite .mf-graph, .mf.mf-lite .mf-barlbl, .mf.mf-lite .mf-bartxt, .mf.mf-lite .mf-lines, .mf.mf-lite .mf-tip { display: none; }
+/* mit (voller) Feedback-Karte: Wurf-Knopf/Wischfeld etwas kleiner, damit alles auf den Bildschirm passt */
+.mf:not(.hidden):not(.mf-lite) + .bw-area .big-btn.bw-swing,
+.mf:not(.hidden):not(.mf-lite) + .bw-area .bw-pad { min-height: calc(26 * var(--vh)); }
+.mf:not(.hidden):not(.mf-lite) + .big-btn.gf-swing { min-height: calc(16 * var(--vh)); }
 
 /* Kipp-Lenkung: gemessener Winkel über dem Lenkrad */
 .k3-tiltdeg {
@@ -1974,14 +1991,13 @@ button.wr-win-liebe { background: #e46e98; box-shadow: inset 0 3px 0 #f59ab9, in
 }
 
 /* Ententeich (Sensor): Live-Mini-Anzeige des Ziels */
-.en-mini { display: flex; align-items: center; gap: 10px; }
+.en-mini { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .en-mini-field {
   position: relative; flex: none; width: 96px; height: 64px; overflow: hidden;
   background: linear-gradient(#a3a2bb 0, #e8bebd 45%, #4a6356 45%, #263d31 84%, #3c4a2c 84%);
   border: 3px solid var(--wood-dark); box-shadow: 0 2px 0 var(--outline);
 }
 .en-mini-field .en-pad-dot { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-width: 2px; }
-.en-mini-txt { flex: 1; font-size: 9px; color: var(--ink); text-align: left; }
 
 /* ---------------------------------------------------------------- Arcade-Kacheln + Abstimmung */
 .vote-toggle { font-size: 9px; }
@@ -2090,8 +2106,6 @@ button.fav-star:active { transform: scale(1.2); box-shadow: none; }
 .bf-card.big span { font-size: 34px; }
 .bf-card.big small { font-size: 32px; }
 @keyframes bf-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-.bf-stake { font-size: 9px; }
-.bf-stake b { color: var(--red); font-weight: normal; }
 .bf-opts { flex: 1; display: grid; gap: 10px; grid-auto-rows: 1fr; }
 .bf-opts.n2 { grid-template-columns: 1fr 1fr; }
 .big-btn.bf-opt { min-height: calc(13 * var(--vh)); font-size: 15px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px 6px; }
@@ -2184,6 +2198,17 @@ button.nochmal-other { font-size: 12px; padding: 16px 12px; }
 .lb-panel { margin-top: 10px; }
 .lb-panel .lb-toggle { width: 100%; text-align: left; font-size: 9px; }
 .lb-panel .lb-body { margin-top: 8px; }
+/* Text-Diät 2: zugeklappte Lobby-Kästen (Eigene Fragen, Ewige Tabelle, 🎨 Farbmodus) – Knopf wie beim Leaderboard */
+.fold-panel .fold-toggle { width: 100%; text-align: left; font-size: 9px; }
+.fold-panel .fold-body { display: flex; flex-direction: column; gap: 8px; }
+.fold-panel .fold-body[hidden] { display: none; }
+.fold-panel > .btn-danger { width: 100%; margin-top: 8px; }
+.fold-panel > [hidden] { display: none; }
+.q-kind .q-n { white-space: nowrap; }
+/* Lobby: eigene Figur + Farb-Chip des Abends nebeneinander (statt „Hi Name! Du bist …“) */
+.row-center.me-row { align-items: center; gap: 12px; }
+.me-row canvas.avatar { margin: 0; }
+.me-row .hello { font-size: 11px; }
 table.lb-session td:nth-child(2) { text-align: left; }
 table.lb tr.lb-head td { color: var(--ink-soft); font-size: 8px; }
 table.lb tr.off td { opacity: 0.55; }
@@ -2239,8 +2264,6 @@ button.hocke-btn.pressed, button.hocke-btn:active {
 .wp-ask-motion { background: var(--sea); min-height: calc(30 * var(--vh)); font-size: 16px; }
 
 /* ------------------------------------------------------------------ Angeln */
-.an-steps { margin: 0; padding-left: 28px; display: flex; flex-direction: column; gap: 12px; font-size: 10px; }
-.an-green { color: var(--green); }
 .an-cast { flex: 1; display: flex; flex-direction: column; gap: 10px; }
 .an-pad { min-height: calc(50 * var(--vh)); justify-content: flex-start; padding-top: 18px; background: linear-gradient(#2b6ba6, #3f95d0 55%, #5fb4e2 80%, #c99a5e 80%, #b8783f); color: #fff4d6; }
 .swipe-pad.an-pad .pad-text { color: #fff4d6; text-align: center; text-shadow: 1px 1px 0 var(--outline); pointer-events: none; }
@@ -2581,6 +2604,8 @@ button.rl-opt:disabled { opacity: 0.6; }
 .rl-wait { line-height: 1.6; }
 /* Party 3.0 Stufe 3/4: Bar-Entfernung, Gartenbahn, Showdown-Gegner, Blitz-Spiel, Zwischenstand/Rangliste */
 .roll-bar { text-align: center; margin: -6px 0 0; font-size: 9px; color: var(--ink-soft); }
+/* Text-Diät 2: Ziel der Party unter dem Würfel-Titel (1. Runde und Nachzügler) */
+.roll-sub { text-align: center; margin: -6px 0 0; font-size: 9px; line-height: 1.6; }
 .ask .ask-hint { font-size: 8px; color: var(--ink-soft); margin: -4px 0 0; }
 .sd-pick .player-btn small.sd-meta { font-size: 7px; opacity: 0.8; }
 .blitz { flex: 1; display: flex; flex-direction: column; gap: 10px; justify-content: center; text-align: center; }
@@ -2712,6 +2737,7 @@ body:has(#app .ent) {
 .ent-led { width: 10px; height: 10px; background: #b02a20; border: 2px solid #0d0f11; }
 .ent-led.done { background: #45e04f; box-shadow: 0 0 8px #45e04f; }
 .ent .ent-hint { font-size: 8px; line-height: 1.6; color: #8a9372; }
+.ent .ent-hint.ent-goal { font-size: 14px; font-family: system-ui, sans-serif; color: inherit; }
 
 /* Drähte */
 .ent-wires { display: flex; flex-direction: column; gap: 10px; }

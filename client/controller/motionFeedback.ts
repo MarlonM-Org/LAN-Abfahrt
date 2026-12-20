@@ -1,8 +1,10 @@
 /**
- * Bewegungs-Feedback am Handy (Bowling, Boule, Darts, Minigolf …):
- * Nach jedem Wurf/Schwung zeigt eine Karte, was der Sensor bzw. die Wischgeste wahrgenommen hat –
- * Verlauf der Schwungstärke mit markierter Spitze, Kraft-Balken mit Idealbereich, Werte in Klartext
- * und ein Tipp für den nächsten Versuch. Die Karte bleibt stehen, bis der nächste Wurf beginnt.
+ * Bewegungs-Feedback am Handy (Bowling, Boule, Flunkyball, Minigolf):
+ * Nach jedem Wurf/Schwung zeigt die Karte den Kraftbalken mit grüner Zone + Marker (Bowling zusätzlich „↺ 30 %“) –
+ * nur auf dem eigenen Ziel-Screen, bis der nächste Wurf beginnt (Text-Diät 2: ausprobieren statt erklären).
+ * Mit `?debug` in der Adresse (`motionDebug()`) bleibt die volle Mess-Karte zum Abstimmen der Sensoren:
+ * Verlauf der Schwungstärke mit markierter Spitze, Balken mit Idealbereich, Werte in Klartext, Tipp und
+ * Karten für Fehlversuche – auch beim Zuschauen.
  *
  * Aufbau:
  * - `motionInfo()` / `swipeInfo()` fassen die Rohdaten eines Versuchs zusammen (reine Funktionen)
@@ -12,6 +14,11 @@
 import { el, q } from './core';
 import { type MotionSample, type SwingScale } from './motion';
 import { SWIPE_WINDOW_MS, type SwipePoint, swipeLevel, wrapDeg } from './bowlingThrow';
+
+/** Volle Mess-Karte (Kurve, ms, Winkel, Tipp) nur mit `?debug` in der Adresse – sonst nur der Kraftbalken */
+export function motionDebug(): boolean {
+  return typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug');
+}
 
 // ------------------------------------------------------------------ Rohdaten zusammenfassen
 
@@ -138,9 +145,11 @@ export interface Feedback {
   info?: ThrowInfo;
   bar?: FeedbackBar;
   lines: FeedbackLine[];
-  /** Ein-Satz-Tipp für das nächste Mal */
+  /** Ein-Satz-Tipp für das nächste Mal (nur mit `?debug` sichtbar) */
   tip: string;
   tone: Tone;
+  /** Symbol + Zahl neben dem Balken, auch ohne `?debug` (Bowling: Drall „↺ 30 %“) */
+  badge?: string;
 }
 
 // ------------------------------------------------------------------ Merken über Screen-Wechsel
@@ -167,14 +176,18 @@ const GRAPH_MS = 1600;
 /** Kompakte Karten (Darts, Minigolf): Details erst nach Antippen – Zustand gilt für alle Karten */
 let compactOpen = false;
 
-/** `compact` = platzsparend (Details-Zeilen aufklappbar), z. B. wenn der Wurf-Knopf sonst aus dem Bild rutscht */
+/**
+ * `compact` = platzsparend (Details-Zeilen aufklappbar), z. B. wenn der Wurf-Knopf sonst aus dem Bild rutscht.
+ * Ohne `?debug` (`mf-lite`): nur der Balken (+ `badge`), Karten ohne Balken (Fehlversuch) bleiben unsichtbar.
+ */
 export function feedbackCard(compact = false): FeedbackCard {
-  const extraClass = compact ? 'mf-compact' : '';
+  const lite = !motionDebug();
+  const extraClass = lite ? 'mf-lite' : compact ? 'mf-compact' : '';
   const wrap = el(`
     <div class="mf hidden ${extraClass}">
       <div class="mf-head"><b class="mf-title"></b><span class="mf-src"></span><span class="mf-more"></span></div>
       <canvas class="mf-graph"></canvas>
-      <div class="mf-barrow"><span class="mf-barlbl"></span><div class="mf-bar"><i class="mf-zone"></i><i class="mf-mark"></i></div></div>
+      <div class="mf-barrow"><span class="mf-barlbl"></span><div class="mf-bar"><i class="mf-zone"></i><i class="mf-mark"></i></div><b class="mf-badge"></b></div>
       <p class="mf-bartxt"></p>
       <div class="mf-lines"></div>
       <p class="mf-tip"></p>
@@ -183,7 +196,7 @@ export function feedbackCard(compact = false): FeedbackCard {
   const root = q(wrap, '.mf');
   const canvas = q<HTMLCanvasElement>(root, '.mf-graph');
   let current: Feedback | null = null;
-  if (compact) {
+  if (compact && !lite) {
     const more = q(root, '.mf-more');
     const sync = () => {
       root.classList.toggle('open', compactOpen);
@@ -199,7 +212,7 @@ export function feedbackCard(compact = false): FeedbackCard {
   const set = (fb: Feedback | null) => {
     current = fb;
     root.classList.remove('dim');
-    root.classList.toggle('hidden', !fb);
+    root.classList.toggle('hidden', !fb || (lite && !fb.bar));
     if (!fb) return;
     root.className = root.className.replace(/\bmf-(ok|warn|bad)\b/g, '').trim() + ` mf-${fb.tone}`;
     q(root, '.mf-title').textContent = fb.title;
@@ -217,6 +230,9 @@ export function feedbackCard(compact = false): FeedbackCard {
       mark.className = `mf-mark ${bar.value < bar.lo || bar.value > bar.hi ? 'off' : 'in'}`;
       q(root, '.mf-bartxt').textContent = bar.text;
     }
+    const badge = q(root, '.mf-badge');
+    badge.textContent = fb.badge ?? '';
+    badge.classList.toggle('hidden', !fb.badge);
     const lines = q(root, '.mf-lines');
     lines.replaceChildren(
       ...fb.lines.map((l) => {
@@ -231,8 +247,8 @@ export function feedbackCard(compact = false): FeedbackCard {
       }),
     );
     q(root, '.mf-tip').textContent = fb.tip;
-    // ohne nennenswerte Bewegung gibt es nichts zu zeigen
-    const hasGraph = !!fb.info && fb.info.trace.length > 1 && fb.info.peak > 0.02;
+    // ohne nennenswerte Bewegung gibt es nichts zu zeigen (ohne `?debug` nie)
+    const hasGraph = !lite && !!fb.info && fb.info.trace.length > 1 && fb.info.peak > 0.02;
     canvas.classList.toggle('hidden', !hasGraph);
     if (hasGraph) {
       // Breite steht erst fest, wenn die Karte im DOM hängt

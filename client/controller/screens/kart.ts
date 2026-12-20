@@ -4,7 +4,7 @@ import { itemIcon } from '../../art/kartsprites';
 import { Mode7Renderer } from '../../kart3d/render';
 import { KartWorld } from '../../kart3d/world';
 import { onInputReset, localPoint } from '../stick';
-import { type Screen, LS, app, colorOfId, el, message, q, secondsLeft, send, socket, store, toast, tvBild, tvHint } from '../core';
+import { type Screen, LS, app, colorOfId, el, iconMessage, overMsg, q, secondsLeft, send, socket, store, toast, tvHint, watchMsg } from '../core';
 import { enableMotion, motionSupport, onMotion } from '../motion';
 import { steerFromRoll, tiltLabel, tiltRoll } from '../tilt';
 import { haptic } from '../haptic';
@@ -13,23 +13,20 @@ import { haptic } from '../haptic';
  * Kart-Rennen am Handy (quer halten):
  *   links  – schwebender Stick (Daumen irgendwo aufsetzen, nach links/rechts schieben) oder Kipp-Lenkung
  *   rechts – DRIFT (groß, unten rechts) und ITEM darüber, GAS links neben DRIFT, BREMSE über GAS.
- *            GAS rastet ein: einmal antippen = fährt von allein (Knopf leuchtet), BREMSE löst es wieder
+ *            GAS rastet ein: einmal antippen = fährt von allein (Knopf leuchtet, „GAS ●“), BREMSE löst es wieder
  *            (bremst, im Stand rückwärts). So bleibt der rechte Daumen frei für DRIFT und ITEM.
+ *            Text-Diät 2: Knöpfe ein Wort, kein „So fährst du“ mehr vor dem Rennen (Aufwärmrunde + Regelkarte zeigen es).
  * Ansicht „Handy“: das Handy rendert seine eigene Verfolger-Ansicht (Mode 7) hinter den Knöpfen.
  * Ansicht „TV“: der TV zeigt den Splitscreen, das Handy nur Platz/Runde/Item.
  * Bis 4 Spieler wählt jeder selbst (Knopf oben in der Mitte, gespeichert für die nächsten Rennen) – das Umschalten
  * baut den Screen nicht neu, damit gehaltene Finger (GAS, Stick) nicht verloren gehen. Ab 5 Spielern immer „Handy“.
  */
 
-const OFFROAD = { city: 'Gehweg bremst!', harbor: 'Pflaster bremst!', pass: 'Schotter bremst!' };
 const ITEM_LABEL: Record<KartItem, string> = { coconut: 'Bombe', banana: 'Banane', ice: 'Turbo-Eis', gull: 'Krähe' };
 const LS_TILT = 'lanabfahrt.kartTilt';
 
 /** Kipp-Lenkung bleibt über Bildschirmwechsel hinweg aktiv (auch für Auto-Fußball) */
 export const tilt = { on: false, center: 0, roll: 0, smooth: 0, lastSample: 0, unsub: null as (() => void) | null };
-
-/** „So fährst du“ nur einmal pro Rennen */
-let introFor = 0;
 
 /** Rückmeldung (Android: Vibration, iPhone: Klick + Rand-Blitz) – auch von Auto-Fußball genutzt */
 export const vibrate = (pattern: number | number[]) => haptic(pattern);
@@ -76,11 +73,11 @@ export function stopTilt() {
 
 export function pickKart(s: KartPhone): Screen {
   const car = s.karts[store.playerId!];
-  if (!car) return ['spectate', message('Du schaust zu')];
+  if (!car) return ['spectate', watchMsg()];
   // Vollbild/Quer-Sperre bleibt nach dem Rennen bestehen (orientation.ts) – kein Verlassen mehr pro Rennen
-  if (s.sub === 'over') return ['kart-over', message('Rennen vorbei!', tvBild('Schau auf den Fernseher!'))];
+  if (s.sub === 'over') return ['kart-over', overMsg()];
   if (car.finished) {
-    return [`kart-fin-${car.place}`, message(`Im Ziel – Platz ${car.place}!`, tvBild('Ehrenrunde fährt von allein. Schau auf den Fernseher!'))];
+    return [`kart-fin-${car.place}`, iconMessage('🏁', `Platz ${car.place}!`)];
   }
   const mode = tilt.on ? 'tilt' : 'touch';
   // Die Ansicht (TV/Handy) gehört absichtlich nicht in den Key – sie wird im laufenden Screen umgeschaltet.
@@ -102,7 +99,7 @@ function buildDrive(mode: 'tilt' | 'touch', rerender: () => void) {
       <div class="k3-hud">
         <div class="k3-place">–</div>
         <div class="k3-lap"></div>
-        <p class="k3-tv">Dein Kart läuft auf dem TV</p>
+        <p class="k3-tv">📺</p>
         <div class="k3-msg"></div>
       </div>
       <div class="k3-center"></div>
@@ -114,25 +111,15 @@ function buildDrive(mode: 'tilt' | 'touch', rerender: () => void) {
       <div class="k3-left">
         ${
           mode === 'tilt'
-            ? '<div class="k3-wheel"><div class="k3-wheel-in"></div><b class="k3-tiltdeg">0°</b></div><div class="k3-leftlabel">Handy kippen = lenken<br/>Tippen = Mitte setzen</div>'
-            : '<div class="k3-stick"><div class="k3-base"></div><div class="k3-knob"></div></div><div class="k3-leftlabel">◀ Daumen schieben ▶</div>'
+            ? '<div class="k3-wheel"><div class="k3-wheel-in"></div><b class="k3-tiltdeg">0°</b></div><div class="k3-leftlabel">👆 = Mitte</div>'
+            : '<div class="k3-stick"><div class="k3-base"></div><div class="k3-knob"></div></div><div class="k3-leftlabel">◀ ▶</div>'
         }
       </div>
       <div class="k3-right">
-        <div class="k3-btn k3-drift" data-b="drift">DRIFT<small>halten + lenken</small></div>
-        <div class="k3-btn k3-brake" data-b="brake">BREMSE<small>Gas aus</small></div>
-        <div class="k3-btn k3-gas" data-b="gas"><span class="k3-gas-l">GAS</span><small>antippen</small></div>
+        <div class="k3-btn k3-drift" data-b="drift">DRIFT</div>
+        <div class="k3-btn k3-brake" data-b="brake">BREMSE</div>
+        <div class="k3-btn k3-gas" data-b="gas"><span class="k3-gas-l">GAS</span></div>
         <button class="k3-item" disabled><canvas width="16" height="16"></canvas><small>ITEM</small></button>
-      </div>
-      <div class="k3-intro hidden">
-        <h2>So fährst du</h2>
-        <div class="k3-intro-grid">
-          <div><b>◀ ▶</b> Links: Daumen schieben = lenken${canTilt ? ' – oder KIPPEN antippen und das Handy wie ein Lenkrad drehen' : ''}</div>
-          <div><b>GAS</b> einmal antippen = fährt von allein – <b>BREMSE</b> macht das Gas aus (im Stand rückwärts)</div>
-          <div><b>DRIFT</b> halten + lenken → Funken blau → orange → loslassen = Mini-Turbo!</div>
-          <div><b>ITEM</b> über DRIFT antippen</div>
-        </div>
-        <p>Tippen zum Weiter</p>
       </div>
     </div>
   `);
@@ -229,7 +216,6 @@ function buildDrive(mode: 'tilt' | 'touch', rerender: () => void) {
       stopTilt();
       rerender();
     } else if (await startTilt()) {
-      toast('Handy wie ein Lenkrad drehen!');
       rerender();
     }
   }
@@ -260,14 +246,11 @@ function buildDrive(mode: 'tilt' | 'touch', rerender: () => void) {
     return best;
   };
   const gasLabel = q(root, '.k3-gas-l');
-  const gasHint = q(root, '.k3-gas small');
   const showAuto = () => {
     btns.gas.classList.toggle('auto', autoGas);
     rootEl.classList.toggle('k3-auto', autoGas);
     const l = autoGas ? 'GAS\u00a0●' : 'GAS';
     if (gasLabel.textContent !== l) gasLabel.textContent = l;
-    const h = autoGas ? 'läuft' : 'antippen';
-    if (gasHint.textContent !== h) gasHint.textContent = h;
   };
   const setAuto = (on: boolean, feel = true) => {
     if (on === autoGas) return;
@@ -338,23 +321,6 @@ function buildDrive(mode: 'tilt' | 'touch', rerender: () => void) {
     send('item');
     vibrate(25);
   });
-
-  // Intro „So fährst du“ (3 s, einmal pro Rennen)
-  const intro = q(root, '.k3-intro');
-  if (st0.sub === 'countdown' && introFor !== store.endsAt) {
-    introFor = store.endsAt;
-    intro.classList.remove('hidden');
-    rootEl.classList.add('introing');
-    const hide = () => {
-      intro.classList.add('hidden');
-      rootEl.classList.remove('introing');
-    };
-    intro.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      hide();
-    });
-    setTimeout(hide, 3200);
-  }
 
   // ---- Ansicht am Handy: Mode-7-Renderer + Vorhersage (die Vorhersage läuft immer – auch für Haptik/Drift-Anzeige)
   const world = new KartWorld(st0.track, store.playerId!);
@@ -565,18 +531,18 @@ function buildDrive(mode: 'tilt' | 'touch', rerender: () => void) {
     const msg =
       st.sub === 'countdown'
         ? mode === 'tilt'
-          ? 'Handy gerade halten – links tippen setzt die Mitte'
+          ? 'Gerade halten'
           : autoGas
-            ? 'Gas ist drin – gleich geht’s los!'
-            : 'Gleich geht’s los – GAS antippen!'
+            ? ''
+            : 'GAS!'
         : c.spin > 0
-          ? 'Uiii – du drehst dich!'
+          ? '💫'
           : charged
-            ? 'Turbo bereit – DRIFT loslassen!'
+            ? '🔥 LOSLASSEN!'
             : drifting
-              ? 'Drift …'
+              ? ''
               : c.offroad
-                ? OFFROAD[KART_TRACKS[st.track]?.theme ?? 'city']
+                ? '🐌'
                 : st.closing
                   ? `Noch ${Math.ceil(st.endsIn / 1000)}s!`
                   : '';

@@ -139,13 +139,13 @@ export function spectatorBar(root: HTMLElement): () => void {
     if (!stand) return;
     if (stand.kind === 'teams') {
       avKey = '';
-      title.textContent = 'Spielstand';
+      title.textContent = '📊';
       avs.innerHTML = stand.teams.map((t) => `<span class="spec-team" style="--team:${TEAM_INFO[t.team].color}">${escapeHtml(TEAM_INFO[t.team].name)} <b>${t.score}</b></span>`).join('');
       return;
     }
     if (stand.kind === 'points') {
       avKey = '';
-      title.textContent = 'Vorn liegen';
+      title.textContent = '🏆';
       avs.innerHTML = stand.top.map((t, i) => `<span class="spec-pts">${i + 1}. ${escapeHtml(nameOf(t.id))} <b>${t.pts}</b></span>`).join('');
       return;
     }
@@ -186,13 +186,13 @@ export function spectatorBar(root: HTMLElement): () => void {
     }
     bar.classList.toggle('betting', betting);
     const n = stand.alive.size;
-    let t = `${n} von ${stand.ids.length} noch dabei`;
+    let t = `👥 ${n}/${stand.ids.length}`;
     if (spec) {
       const won = spec.roundWinner;
       const bonus = own(spec, myId).bonus;
-      if (won !== undefined && myBet) t = won === myBet ? 'Richtig getippt! +1 🎲' : `Daneben – ${won ? `${nameOf(won)} gewinnt` : 'Unentschieden'}`;
-      else if (myBet) t = `Dein Tipp: ${nameOf(myBet)} 🎲`;
-      else if (betting) t = '🎲 Wer gewinnt die Runde? Tippe!';
+      if (won !== undefined && myBet) t = won === myBet ? '✓ +1 🎲' : `✗ ${won ? `🏆 ${nameOf(won)}` : '🤝'}`;
+      else if (myBet) t = `🎲 ${nameOf(myBet)}`;
+      else if (betting) t = '🎲 Wer gewinnt? Tipp!';
       if (bonus && !(won !== undefined && myBet)) t += ` · Bonus +${bonus}`;
       // Treffer frisch aufgelöst → kurz jubeln
       const fx = spec.fx[spec.fx.length - 1];

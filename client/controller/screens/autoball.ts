@@ -2,14 +2,14 @@ import type { Team } from '../../../shared/types';
 import type { AfbState } from '../../../shared/autoball';
 import { TEAM_INFO } from '../../../shared/flunky';
 import { onInputReset, stickZone } from '../stick';
-import { type Screen, app, el, message, q, secondsLeft, send, store, tvBild } from '../core';
+import { type Screen, app, el, iconMessage, q, secondsLeft, send, store, watchMsg } from '../core';
 import { haptic } from '../haptic';
 
 /**
  * Auto-Fußball am Handy (quer halten, gemeinsames Querlayout `.lx`):
  *   links  – Lenk-Stick (`stickZone`, nur links/rechts) relativ zum Auto wie im Kart: rechts = aus Fahrersicht
  *            rechts einlenken, egal wohin das Auto auf dem TV zeigt (Marlon 03.12.). Loslassen = geradeaus.
- *   Mitte  – Spielstand, Countdown, Hinweise
+ *   Mitte  – Spielstand, Countdown, Ereignisse (Tor, Turbo) – keine Dauer-Tipps (Text-Diät 2)
  *   rechts – BREMSE (hoch, links), BOOST oben + GAS unten (Daumen von GAS hochrutschen); man kann zwischen den
  *            Knöpfen rutschen, ohne abzusetzen.
  * Der TV zeigt das Spielfeld, das Handy nur Spielstand, Uhr und Boost-Tank.
@@ -22,10 +22,11 @@ const fmtClock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart
 
 export function pickAutoball(s: AfbState): Screen {
   const car = s.cars[store.playerId!];
-  if (!car) return ['spectate', message('Du schaust zu', tvBild('Schau auf den Fernseher!'))];
+  if (!car) return ['spectate', watchMsg()];
   if (s.sub === 'over') {
-    const res = s.winner ? (s.winner === car.t ? 'Gewonnen!' : 'Verloren ...') : 'Unentschieden!';
-    return ['afb-over', message(`Abpfiff – ${res}`, tvBild(`${s.score.A}:${s.score.B} · Schau auf den Fernseher!`))];
+    const score = `${s.score.A}:${s.score.B}`;
+    if (!s.winner) return ['afb-over', iconMessage('🤝', 'Unentschieden', score)];
+    return ['afb-over', s.winner === car.t ? iconMessage('🏆', 'Gewonnen!', score) : iconMessage('🏁', 'Verloren', score)];
   }
   return ['afb-drive', () => buildDrive(car.t)];
 }
@@ -33,7 +34,7 @@ export function pickAutoball(s: AfbState): Screen {
 function buildDrive(team: Team) {
   const st0 = store.state?.mini?.kind === 'autoball' ? store.state.mini.state : null;
   if (!st0) return null;
-  const dirText = team === 'A' ? 'spielt nach rechts →' : '← spielt nach links';
+  const dirText = team === 'A' ? 'Tor →' : '← Tor';
   const root = el(`
     <div class="lx afb-lx afb-${team}">
       <div class="lx-head">
@@ -41,14 +42,14 @@ function buildDrive(team: Team) {
         <span class="afb-dir grow">${dirText}</span>
         <span class="timer afb-clock">3:00</span>
       </div>
-      <div class="lx-left afb-stick"><span class="st-label">◀ ▶ lenken wie im Auto</span></div>
+      <div class="lx-left afb-stick"></div>
       <div class="lx-mid afb-mid">
         <div class="afb-score"><span class="sa">0</span><i>:</i><span class="sb">0</span></div>
         <div class="afb-center"></div>
         <div class="afb-msg"></div>
       </div>
       <div class="lx-right afb-pad">
-        <div class="afb-btn afb-brake" data-b="brake">BREMSE<small>im Stand<br/>rückwärts</small></div>
+        <div class="afb-btn afb-brake" data-b="brake">BREMSE</div>
         <div class="afb-btn afb-boost" data-b="boost">BOOST<div class="afb-bar"><i></i></div></div>
         <div class="afb-btn afb-gas" data-b="gas">GAS</div>
       </div>
@@ -198,7 +199,7 @@ function buildDrive(team: Team) {
     const now = performance.now();
     if (st.sub === 'countdown') {
       const s = secondsLeft();
-      center.textContent = s > 3 ? (st.overtime ? 'Golden Goal!' : 'Gleich ist Anstoß') : String(Math.max(1, s));
+      center.textContent = s > 3 ? (st.overtime ? 'Golden Goal!' : '⏳ Anstoß') : String(Math.max(1, s));
       center.className = `afb-center ${s > 3 ? 'small' : 'count'}`;
     } else if (st.sub === 'play' && lastSub === 'countdown') {
       flash('LOS!', 'go', 800);
@@ -210,9 +211,7 @@ function buildDrive(team: Team) {
     const name = g?.scorer ? store.state?.players.find((p) => p.id === g.scorer)?.name : null;
     const msg =
       st.sub === 'countdown'
-        ? st.first
-          ? 'Lenken wie im Auto: ◀ ▶ aus Fahrersicht. GAS halten = fahren!'
-          : 'GAS gedrückt halten – gleich geht’s los!'
+        ? 'GAS!'
         : st.sub === 'goal' && g
           ? g.own
             ? `Eigentor${name ? ` von ${name}` : ''}!`
@@ -220,12 +219,8 @@ function buildDrive(team: Team) {
               ? `${name} trifft!`
               : ''
           : c.ch
-            ? 'Turbo bereit – BREMSE loslassen!'
-            : c.d
-              ? 'Drift …'
-              : c.b < 3 && inp.boost
-                ? 'Boost leer – lädt sich auf'
-                : '';
+            ? '🔥 LOSLASSEN!'
+            : '';
     if (msgEl.textContent !== msg) msgEl.textContent = msg;
   };
 }

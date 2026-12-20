@@ -282,9 +282,8 @@ export class SpruecheGame implements MiniGame {
     this.deadline = 0;
     this.ctx.onChange();
     const best = this.best;
-    const subtitle = best
-      ? `Bester Spruch: „${shorten(best.text, 34)}“ von ${this.ctx.nameOf(best.by)}`
-      : 'Punkte gab’s für jede Stimme.';
+    // Ergebnis-Muster „😂 Name · „Spruch““ (Text-Diät 2)
+    const subtitle = best ? `😂 ${this.ctx.nameOf(best.by)} · „${shorten(best.text, 34)}“` : '🗳 Keine Stimmen';
     this.timers.later(600, () =>
       this.ctx.finish({
         groups: groupByScore(this.ids, (id) => s.points[id] ?? 0),

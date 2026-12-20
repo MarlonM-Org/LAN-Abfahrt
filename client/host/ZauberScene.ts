@@ -330,7 +330,7 @@ export class ZauberScene extends Phaser.Scene {
 
     if (st.sudden && !this.suddenShown) {
       this.suddenShown = true;
-      this.flash('EINSTURZ!', 'Die letzte Insel zerfällt …');
+      this.flash('EINSTURZ!', '');
       this.juice.shake(3);
       sfx('boom', { pitch: 0.6 });
       sfx('drumroll', { delay: 0.3 });

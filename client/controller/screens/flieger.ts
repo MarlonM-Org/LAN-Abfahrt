@@ -17,14 +17,14 @@ export function pickFlieger(s: FliegerState): Screen {
   const next = s.route[s.stage + 1] ?? '';
   switch (s.sub) {
     case 'cleared':
-      return [`fl-cleared-${s.stage}`, cockpitMessage('ETAPPE GESCHAFFT!', `Angedockt: ${next}. Gleich gibt’s ein neues Cockpit!`)];
+      return [`fl-cleared-${s.stage}`, cockpitMessage('ETAPPE GESCHAFFT!', `🛬 ${next}`)];
     // Handy-Modus (kein TV): Flugbericht am Handy – Etappen, Anweisungen, Crew (sonst Flugbahn + Crew-Leiste am TV)
     case 'crash':
-      if (handyMode()) return ['fl-crash-h', () => buildReport('ABSTURZ!', 'Der Treibstoff ist alle ...')];
-      return ['fl-crash', cockpitMessage('ABSTURZ!', `Der Treibstoff ist alle ... ${tvHint('Schau auf den Fernseher!')}`)];
+      if (handyMode()) return ['fl-crash-h', () => buildReport('ABSTURZ!', '⛽ leer')];
+      return ['fl-crash', cockpitMessage('ABSTURZ!', `⛽ leer${tvHint(' 📺')}`)];
     case 'arrived':
-      if (handyMode()) return ['fl-arrived-h', () => buildReport('GELANDET!', `Ziel erreicht: ${s.route[s.route.length - 1]}!`)];
-      return ['fl-arrived', cockpitMessage('GELANDET!', `Ziel erreicht: ${s.route[s.route.length - 1]}! ${tvHint('Schau auf den Fernseher!')}`)];
+      if (handyMode()) return ['fl-arrived-h', () => buildReport('GELANDET!', `🛬 ${s.route[s.route.length - 1]}`)];
+      return ['fl-arrived', cockpitMessage('GELANDET!', `🛬 ${s.route[s.route.length - 1]}${tvHint(' 📺')}`)];
     default:
       if (!p || !p.panel.length) return ['fl-wait', cockpitMessage('An Bord gehen ...')];
       // Panel-ID im Key: neues Cockpit → neu bauen (auch wenn "private" nach "state" ankommt)
@@ -146,7 +146,7 @@ function buildCockpit(panel: FliegerControl[]) {
     }
     const box = q(root, '.fl-order');
     if (s.sub === 'intro') {
-      orderText.textContent = s.stage === 0 ? 'Anschnallen! Lies dir dein Cockpit durch – gleich kommen die Anweisungen.' : 'Neues Cockpit! Schnell alles durchlesen ...';
+      orderText.textContent = s.stage === 0 ? '🧑‍✈️ Cockpit ansehen …' : '🆕 Neues Cockpit!';
       fill.style.width = '100%';
       box.classList.remove('urgent');
       box.classList.add('idle');
@@ -163,14 +163,14 @@ function buildCockpit(panel: FliegerControl[]) {
       box.classList.toggle('urgent', frac < 0.3);
       box.classList.remove('idle');
     } else {
-      orderText.textContent = 'Warte auf die nächste Anweisung ...';
+      orderText.textContent = '⏳';
       fill.style.width = '0%';
       box.classList.remove('urgent');
       box.classList.add('idle');
     }
-    q(root, '.fl-stage').textContent = `Etappe ${s.stage + 1}/${s.route.length - 1} · ${s.progress}/${s.target}`;
+    q(root, '.fl-stage').textContent = `🛰 ${s.stage + 1}/${s.route.length - 1} · ✅ ${s.progress}/${s.target}`;
     const fuel = q(root, '.fl-fuel');
-    fuel.textContent = `Sprit ${Math.round(s.fuel)}%`;
+    fuel.textContent = `⛽ ${Math.round(s.fuel)} %`;
     fuel.classList.toggle('low', s.fuel <= 30);
   };
 }

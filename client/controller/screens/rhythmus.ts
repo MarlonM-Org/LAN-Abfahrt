@@ -2,7 +2,7 @@ import {
   RH, type RhEnde, type RhythmState, endeAt, feinAbgleich, haltenVorbei, halteListe, loslassenWerten, markAt, rhBeatMs, rhSong, rhStepMs, rhWertungen,
   rhythmusNoten, spielerVersatz, tippWerten, trefferQuote, verpassteNoten, wettkampfWert,
 } from '../../../shared/rhythmus';
-import { type Screen, app, el, handyMode, message, nameOf, q, send, socket, store } from '../core';
+import { type Screen, app, el, handyMode, nameOf, overMsg, q, send, socket, store, tvHint, waitLine, watchMsg } from '../core';
 import { type HapticKind, haptic } from '../haptic';
 import { type StandRow, standingsPanel } from '../handy';
 import { HandyKlang, tonAn, tonBereit, tonKnopf } from '../handyTon';
@@ -49,38 +49,28 @@ export function pickRhythm(s: RhythmState, vip: boolean): Screen {
   const id = store.playerId!;
   const me = s.players[id];
   const handy = handyMode();
-  if (!me) return [`spectate-${handy}`, handyMode() ? () => buildStand(false) : message('Du schaust zu', 'Schau auf den Fernseher!')];
+  if (!me) return [`spectate-${handy}`, handyMode() ? () => buildStand(false) : watchMsg()];
   if (s.sub === 'ready') {
     return me.ready ? [`rh-wait-${s.kalAt}-${vip}-${handy}`, () => buildWait(vip)] : [`rh-kal-${s.kalAt}-${vip}-${handy}`, () => buildKal(vip)];
   }
   if (s.sub === 'play') return [`rh-play-${s.playSeq}`, () => buildPlay(s)];
-  return [`rh-over-${handy}`, handyMode() ? () => buildStand(true) : message('Gespräch vorbei', 'Schau auf den Fernseher!')];
+  return [`rh-over-${handy}`, handyMode() ? () => buildStand(true) : overMsg()];
 }
 
 // ------------------------------------------------------------------ Soundcheck
 
-function versatzText(s: RhythmState) {
-  if (handyMode()) {
-    const t = s.players[store.playerId!]?.ton;
-    return t ? `🔊 Dein Ton +${t} ms` : '🔊 Ton am Handy';
-  }
-  if (s.versatzQuelle === 'keiner') return 'TV noch nicht eingemessen';
-  return `TV-Versatz ${s.versatz} ms${s.versatzQuelle === 'gespeichert' ? ' (gespeichert)' : ''}`;
-}
-
 function buildKal(vip: boolean) {
   const handy = handyMode();
-  const info = handy
-    ? `🔊 Handy laut! Tippe im Takt zum <b>Klick aus deinem Handy</b> – mind. ${RH.KAL_MIN}-mal. So passt das Spiel zu deinem Ton (auch mit Kopfhörern).`
-    : `Hör auf den <b>Klick vom Fernseher</b> (oder schau auf den Blitz dort) und tippe im Takt mit – mindestens ${RH.KAL_MIN}-mal. So weiß das Spiel, wie spät der Ton am TV ankommt.`;
+  // Die eine Zeile bleibt: ohne sie tippt man ins Leere und der Ton-Versatz wird falsch (Versatz-Werte zeigt nur der TV)
+  const info = tvHint('👂 Klick am TV → mittippen', '🔊 Laut! Zum Klick tippen');
   const root = el(`
-    <div class="rh-top"><span>💬 Soundcheck</span><span class="rh-v"></span></div>
+    <div class="rh-top"><span>💬 Soundcheck</span></div>
     <p class="rh-info">${info}</p>
     <button class="rh-pad">TIPP</button>
     <p class="rh-stat">&nbsp;</p>
     <button class="rh-ok">Bereit!</button>
-    <button class="secondary rh-ohne">Ohne Einmessen weiter</button>
-    ${vip ? '<button class="secondary small rh-neu">Für alle neu einmessen</button>' : ''}
+    <button class="secondary rh-ohne">Überspringen</button>
+    ${vip ? '<button class="secondary small rh-neu">↻ Alle neu</button>' : ''}
   `);
   const pad = q<HTMLButtonElement>(root, '.rh-pad');
   const ok = q<HTMLButtonElement>(root, '.rh-ok');
@@ -130,12 +120,11 @@ function buildKal(vip: boolean) {
     const s = st();
     const me = s?.players[store.playerId!];
     if (!s || !me) return;
-    q(root, '.rh-v').textContent = versatzText(s);
     const k = me.kal;
-    if (k.stabil && k.wert !== null) stat.textContent = `Dein Takt: ${k.wert} ms ✓`;
-    else if (k.n >= RH.KAL_MIN) stat.textContent = `Noch ungleichmäßig (±${Math.round(k.streu / 2)} ms) – weiter im Takt tippen`;
-    else if (k.n) stat.textContent = `${k.n} / ${RH.KAL_MIN} Tipps …`;
-    else stat.textContent = s.pflicht ? 'Bitte neu einmessen: im Takt tippen.' : s.versatzQuelle === 'keiner' || handy ? 'Noch keine Tipps.' : 'Tippen misst neu – oder gleich „Bereit!“';
+    if (k.stabil && k.wert !== null) stat.textContent = '✓';
+    else if (k.n >= RH.KAL_MIN) stat.textContent = `± ${Math.round(k.streu / 2)} – weiter`;
+    else if (k.n) stat.textContent = `${k.n}/${RH.KAL_MIN}`;
+    else stat.textContent = s.pflicht ? '↻ neu tippen' : s.versatzQuelle === 'keiner' || handy ? `0/${RH.KAL_MIN}` : '\u00a0';
     // Handy-Modus: der gespeicherte TV-Versatz gilt nicht – „Bereit!“ nach eigener Messung, sonst „ohne“ (Versatz 0)
     const can = k.stabil || (!handy && s.versatzQuelle !== 'keiner' && !s.pflicht);
     ok.disabled = !can;
@@ -147,10 +136,9 @@ function buildWait(vip: boolean) {
   const root = el(`
     <div class="center">
       <h2>Bereit!</h2>
-      <p class="rh-v"></p>
       <p class="rh-wait"></p>
     </div>
-    ${vip ? '<button class="secondary small rh-neu">Für alle neu einmessen</button>' : ''}
+    ${vip ? '<button class="secondary small rh-neu">↻ Alle neu</button>' : ''}
   `);
   root.querySelector('.rh-neu')?.addEventListener('click', () => socket.emit('vip:mini', 'kalibrieren'));
   // Handy-Modus nach Neuladen: Ton ist noch gesperrt → großer Knopf (verschwindet, sobald der Ton läuft)
@@ -161,9 +149,8 @@ function buildWait(vip: boolean) {
     const s = st();
     if (!s) return;
     knopf?.update();
-    q(root, '.rh-v').textContent = versatzText(s);
     const missing = s.order.filter((id) => !s.players[id].ready).map((id) => nameOf(id));
-    q(root, '.rh-wait').textContent = missing.length ? `Warte auf ${missing.join(', ')} …` : 'Gleich geht’s los!';
+    q(root, '.rh-wait').textContent = waitLine(missing, false);
   };
 }
 
@@ -576,8 +563,6 @@ function buildPlay(s: RhythmState) {
       g.fillStyle = '#3d2414';
       g.font = '32px "Press Start 2P", monospace';
       if (left <= RH.COUNT_IN) g.fillText(String(left), W / 2, H * 0.4);
-      g.font = '8px "Press Start 2P", monospace';
-      g.fillText(left <= RH.COUNT_IN ? 'Im Takt bleiben …' : 'Gleich geht’s los!', W / 2, H * 0.4 + 34);
     }
     // Rückmeldung
     const age = pnow - fb.at;
@@ -594,8 +579,8 @@ function buildPlay(s: RhythmState) {
     if (cur) {
       const ph = cur.phrases.find((p) => now >= p.from && now < p.to);
       if (cur.wettkampf) talk.textContent = now < 0 ? `♪ ${cur.songTitle}` : '💬 Wer trifft am besten?';
-      else if (now < 0) talk.textContent = 'Gleich geht’s los …';
-      else if (ph) talk.textContent = ph.speaker === id ? `Du redest: „${ph.topic}“` : `${nameOf(ph.speaker)} redet – nick mit!`;
+      else if (now < 0) talk.textContent = '';
+      else if (ph) talk.textContent = ph.speaker === id ? `💬 Du: ${ph.topic}` : `👂 ${nameOf(ph.speaker)}`;
       else talk.textContent = '';
       const p = cur.players[id];
       const judged = p ? p.perfect + p.good + p.miss : 0;

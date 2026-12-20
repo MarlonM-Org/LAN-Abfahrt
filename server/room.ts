@@ -85,7 +85,7 @@ import { TeppichGame } from './teppich';
 import { KugelGame } from './kugel';
 import { type BalanceKind, isBalanceKind, parseSample } from '../shared/balance';
 import { Records } from './records';
-import { Profiles } from './profiles';
+import { Profiles, eveningKey } from './profiles';
 import type { ProfileResponse, ProfileWelcome } from '../shared/profile';
 import { TttGame } from './ttt';
 import { WweGame } from './wwe';
@@ -983,8 +983,13 @@ export class Room {
     outSince: number;
   } | null = null;
   private introSeq = 0;
-  /** Spiele, die heute (seit Serverstart) schon liefen → kürzere Ansage auf der Regelkarte */
-  private introSeen = new Set<MiniKind>();
+  /**
+   * Wer welches Spiel heute schon gespielt hat (Abend wie bei den Profilen: Tageswechsel 6 Uhr) → danach nur noch die
+   * Schnellkarte (`IntroState.short`: Icon, Titel, Piktogramme, BEREIT). Pro Spieler, damit Nachzügler beim ersten Mal
+   * trotzdem die volle Karte sehen.
+   */
+  private introSeen = new Map<MiniKind, Set<string>>();
+  private introSeenEvening = '';
   /** Smash-Arena: gewählte Figur pro Spieler (Aufwärmrunde → echtes Spiel → „Nochmal“, gilt den ganzen Abend) */
   private smashPicks = new Map<string, SmashCharId>();
   /** Wackel-Prügelei: Bühnenwahl (VIP/Laptop in der Aufwärmrunde; gilt den Abend über, `mix` = alle im Wechsel) */
@@ -1028,7 +1033,7 @@ export class Room {
     const again = this.singleResults() && this.lastKind === kind;
     this.endIntro();
     if (this.dateRun || this.drinkRun || again) {
-      this.introSeen.add(kind);
+      this.markIntroSeen(kind, this.gameIds());
       return this.launchMini(kind, opts);
     }
     const ids = this.gameIds();
@@ -1050,7 +1055,7 @@ export class Room {
       opts,
       ready: new Set(),
       seq: ++this.introSeq,
-      short: this.introSeen.has(kind),
+      short: this.introKnown(kind, ids),
       // Schaut regelmäßig, ob die Letzten inzwischen offline/entfernt sind – auf die wird dann nicht mehr gewartet
       timer: setInterval(() => this.introCheck(), 250),
       warm,
@@ -1085,8 +1090,32 @@ export class Room {
     // Übungsspiel weg, gehaltene Eingaben vergessen – das echte Spiel startet frisch mit Countdown
     this.endIntro();
     this.holds.clear();
-    this.introSeen.add(it.kind);
+    this.markIntroSeen(it.kind, this.gameIds());
     this.launchMini(it.kind, it.opts);
+  }
+
+  /** Gesehene Regelkarten dieses Abends (neuer Abend ab 6 Uhr → alle wieder voll) */
+  private seenIntros() {
+    const ev = eveningKey(Date.now());
+    if (ev !== this.introSeenEvening) {
+      this.introSeenEvening = ev;
+      this.introSeen.clear();
+    }
+    return this.introSeen;
+  }
+
+  private markIntroSeen(kind: MiniKind, ids: string[]) {
+    const seen = this.seenIntros();
+    const set = seen.get(kind) ?? new Set<string>();
+    for (const id of ids) set.add(id);
+    seen.set(kind, set);
+  }
+
+  /** Schnellkarte, wenn das Spiel heute schon lief und jeder Mensch, der jetzt mitspielt, es dabei schon gesehen hat */
+  private introKnown(kind: MiniKind, ids: string[]) {
+    const set = this.seenIntros().get(kind);
+    if (!set?.size) return false;
+    return ids.every((id) => set.has(id) || !!this.players.get(id)?.isBot);
   }
 
   private endIntro() {

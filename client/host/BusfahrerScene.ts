@@ -4,7 +4,7 @@ import { AV_W } from '../../shared/avatar';
 import { WORLD } from '../../shared/flunky';
 import { cardLabel } from '../../shared/games';
 import {
-  BUS, BUS_TIPP_TEXT, type BusCard, type BusLay, type BusPyr, type BusState, busCardSpoken, busFrageText, busPyrPos, busPyrSips, busRankArtikel,
+  BUS, BUS_TIPP_TEXT, type BusCard, type BusLay, type BusPyr, type BusState, busCardSpoken, busFrageKurz, busFrageText, busPyrPos, busPyrSips,
   busRankEine, busRed, busSchluecke, sipText,
 } from '../../shared/busfahrer';
 import { C } from '../art/palette';
@@ -916,22 +916,20 @@ export class BusfahrerScene extends Phaser.Scene {
     if (s.sub === 'over') return;
     if (s.sub === 'deal') {
       const one = (y: number, text: string, color = INK, size: 8 | 16 = 8) => L.add(fitText(ink(this, PX, y, text, { size, color }), wrap, 0.6));
+      // Text-Diät 2: drei Symbol-Zeilen statt sechs Sätzen (Schlücke je Reihe stehen links an der Pyramide)
       one(top, 'PYRAMIDE!', RED_INK, 16);
-      one(top + 22, `Jeder hat ${BUS.HAND} Karten – nur am Handy`);
-      one(top + 37, 'Gleicher Wert aufgedeckt?', GREEN_INK);
-      one(top + 49, 'Ablegen und Schlücke verteilen');
-      one(top + 61, 'unten 1 … Spitze 4', muted);
-      one(top + 80, 'Meiste Karten am Ende = BUSFAHRER', RED_INK);
+      one(top + 26, `🃏×${BUS.HAND} am Handy`);
+      one(top + 44, 'Gleiche Karte → 🍺 verteilen', GREEN_INK);
+      one(top + 62, '🚌 = meiste Karten', RED_INK);
       return;
     }
     if (s.sub === 'pyr' && s.pyr) {
       const p = s.pyr;
       const card = p.cards[p.idx];
-      const row = busPyrPos(p.idx, p.rows).row + 1;
       const n = busPyrSips(p.idx, p.rows);
-      line(top, `Reihe ${row} · Karte ${p.idx + 1} von ${p.cards.length}`, { color: RED_INK });
+      line(top, `${p.idx + 1}/${p.cards.length}`, { color: RED_INK });
       if (card) L.add(fitText(ink(this, PX, top + 13, `Wer hat ${busRankEine(card.rank)}?`, { size: 16 }), wrap, 0.6));
-      line(top + 33, `Ablegen = ${sipText(n)} verteilen`, { color: muted });
+      line(top + 33, `Ablegen → 🍺${n}`, { color: muted });
       const now = p.lays.filter((l) => l.idx === p.idx);
       const shown = now.length > 3 ? now.slice(-2) : now;
       shown.forEach((l, i) => {
@@ -941,9 +939,7 @@ export class BusfahrerScene extends Phaser.Scene {
         L.add(ink(this, PANEL.x + PANEL.w - 26, y, String(l.sips), { origin: [0, 0], color: RED_INK }));
       });
       if (now.length > 3) line(top + 47 + 2 * 11, `+${now.length - 2} weitere`, { color: muted });
-      const wait = p.next
-        ? p.idx + 1 < p.cards.length ? 'Gleich die nächste Karte …' : 'Gleich: Endstation!'
-        : p.waiting ? `${p.waiting === 1 ? 'Einer überlegt' : `${p.waiting} überlegen`} noch …` : '';
+      const wait = p.next ? (p.idx + 1 < p.cards.length ? '⏳' : '⏳ 🚌') : p.waiting ? `⏳ ${p.waiting}` : '';
       if (wait) line(top + 84, wait, { color: p.next ? GREEN_INK : muted });
       return;
     }
@@ -951,30 +947,30 @@ export class BusfahrerScene extends Phaser.Scene {
     if (s.sub === 'guess') {
       line(top, head, { color: RED_INK });
       // Frage groß (kurz), darunter klein die Bezugskarten
-      const q = ink(this, PX, 0, this.frageKurz(s), { size: 16, wrap: PANEL.w - 14 });
+      const q = ink(this, PX, 0, busFrageKurz(s.fragen[s.step], s.options, s.cards), { size: 16, wrap: PANEL.w - 14 });
       if (q.height > 40) q.setFontSize(8);
       q.setY(top + 13 + Math.round((38 - q.height) / 2));
       L.add(q);
       this.frageDetail(s, top + 55);
-      line(top + 68, `Falsch = ${sipText(busSchluecke(s.step))}`, { color: RED_INK });
-      const wait = missing.length && missing.length <= 3 ? `Warte auf ${missing.map((id) => this.name(id)).join(', ')}` : `Getippt: ${s.chosen.length}/${ids.length}`;
+      line(top + 68, `✗ = 🍺${busSchluecke(s.step)}`, { color: RED_INK });
+      const wait = missing.length && missing.length <= 3 ? `⏳ ${missing.map((id) => this.name(id)).join(', ')}` : `✓ ${s.chosen.length}/${ids.length}`;
       L.add(fitText(ink(this, PX, top + 81, wait, { color: muted }), wrap, 0.6));
       return;
     }
     // Auflösung
     const objs: Phaser.GameObjects.GameObject[] = [];
+    // Ohne Begründungssatz („9 ist höher als 7“) – Karte + Antwort reichen, der Sprecher sagt den Rest
     const ans = line(top, `${s.answer ? BUS_TIPP_TEXT[s.answer] : ''}!`, { size: 16, color: GREEN_INK });
-    const why = line(top + 20, s.answerText);
-    objs.push(ans, why);
+    objs.push(ans);
     const sips = busSchluecke(s.step);
     const drinkers = ids.filter((id) => (s.roundSips?.[id] ?? 0) > 0);
     const safe = ids.filter((id) => !drinkers.includes(id) && !s.out.includes(id));
     const names = (list: string[]) => list.map((id) => this.name(id)).join(', ');
-    let y = top + 36;
+    let y = top + 26;
     if (!drinkers.length) {
-      objs.push(line(y, 'Alle sicher – keiner trinkt!', { color: GREEN_INK }));
+      objs.push(line(y, '✓ Alle sicher', { color: GREEN_INK }));
     } else {
-      const t1 = line(y, drinkers.length === ids.length ? `ALLE trinken ${sipText(sips)}!` : `Trinken ${sips === 1 ? '1 Schluck' : `je ${sipText(sips)}`}:`, { color: RED_INK });
+      const t1 = line(y, drinkers.length === ids.length ? `ALLE 🍺${sips}!` : `🍺${sips}:`, { color: RED_INK });
       objs.push(t1);
       y += 12;
       if (drinkers.length < ids.length) {
@@ -982,7 +978,7 @@ export class BusfahrerScene extends Phaser.Scene {
         objs.push(t2);
         y += t2.height + 6;
         if (safe.length && y < PANEL.y + PANEL.h - 14) {
-          const t3 = fitText(ink(this, PX, y, `Sicher: ${names(safe)}`, { color: GREEN_INK }), wrap, 0.5);
+          const t3 = fitText(ink(this, PX, y, `✓ ${names(safe)}`, { color: GREEN_INK }), wrap, 0.5);
           L.add(t3);
           objs.push(t3);
         }
@@ -1026,22 +1022,6 @@ export class BusfahrerScene extends Phaser.Scene {
     });
   }
 
-  /** Kurze Frage für die große Schrift am TV (passt in zwei Zeilen) */
-  private frageKurz(s: BusState) {
-    const frage = s.fragen[s.step];
-    if (frage === 'farbe') return 'Rot oder Schwarz?';
-    if (frage === 'hoehe') {
-      const ref = s.cards[s.cards.length - 1]?.rank ?? 8;
-      return ref >= 14 ? 'Tiefer oder gleich?' : ref <= 2 ? 'Höher oder gleich?' : 'Höher, tiefer oder gleich?';
-    }
-    if (frage === 'zwischen') {
-      if (!s.options.includes('zwischen')) return 'Außerhalb oder gleich?';
-      if (!s.options.includes('ausserhalb')) return 'Dazwischen oder gleich?';
-      return 'Dazwischen oder außerhalb?';
-    }
-    return 'Symbol schon dabei?';
-  }
-
   /** Kleine Zeile unter der Frage: wogegen verglichen wird (Symbole als Pixel-Icons) */
   private frageDetail(s: BusState, y: number) {
     const L = this.panelLayer;
@@ -1053,14 +1033,14 @@ export class BusfahrerScene extends Phaser.Scene {
     }
     if (frage === 'hoehe') {
       const ref = s.cards[s.cards.length - 1];
-      if (ref) L.add(fitText(ink(this, PX, y, `als ${busRankArtikel(ref.rank)} · Ass ist hoch`, { color: muted }), PANEL.w - 22, 0.6));
+      if (ref) L.add(fitText(ink(this, PX, y, `vs. ${cardLabel(ref.rank)} · A hoch`, { color: muted }), PANEL.w - 22, 0.6));
       return;
     }
     if (frage === 'zwischen') {
       const a = s.cards[s.cards.length - 2]?.rank ?? 2;
       const b = s.cards[s.cards.length - 1]?.rank ?? 14;
       const [lo, hi] = [Math.min(a, b), Math.max(a, b)];
-      const text = lo === hi ? `Grenze ${cardLabel(lo)} · gleich = noch eine ${cardLabel(lo)}` : `Grenzen ${cardLabel(lo)} und ${cardLabel(hi)} · gleich = ${cardLabel(lo)} oder ${cardLabel(hi)}`;
+      const text = lo === hi ? `↔ ${cardLabel(lo)}` : `${cardLabel(lo)} ↔ ${cardLabel(hi)}`;
       L.add(fitText(ink(this, PX, y, text, { color: muted }), PANEL.w - 22, 0.6));
       return;
     }
@@ -1311,7 +1291,7 @@ export class BusfahrerScene extends Phaser.Scene {
     }
     if (s.sub === 'deal' && prev.sub !== 'deal') {
       sfx('whistle');
-      this.juice.banner('PYRAMIDE!', `Jeder bekommt ${BUS.HAND} Karten`, 1400);
+      this.juice.banner('PYRAMIDE!', '', 1400);
       say(`Pyramide! Jeder bekommt ${BUS.HAND} Karten.`);
       return;
     }

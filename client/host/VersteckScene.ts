@@ -416,7 +416,7 @@ export class VersteckScene extends Phaser.Scene {
       }
       const seekersWon = m.winner === 'seekers';
       const title = m.sub === 'over' ? 'Spiel vorbei!' : seekersWon ? 'Alle gefunden!' : 'Zeit um – Verstecker gewinnen!';
-      const sub = m.sub === 'over' ? 'Gleich kommt die Wertung ...' : seekersWon ? m.seekers.length > 1 ? 'Die Sucher haben gute Augen!' : `${names(m.seekers)} hat gute Augen!` : 'Die Pfeile zeigen, wer wo war.';
+      const sub = m.sub === 'over' ? '' : seekersWon ? m.seekers.length > 1 ? 'Die Sucher haben gute Augen!' : `${names(m.seekers)} hat gute Augen!` : '';
       // Karte dorthin, wo sie keine Auflösung verdeckt
       const cy = (m.reveal ?? []).some((r) => r.y > 196) ? 40 : 220;
       this.overlay.add(panel(this, 90, cy, 300, 44));

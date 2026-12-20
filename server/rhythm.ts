@@ -404,9 +404,9 @@ export class RhythmGame implements MiniGame {
     const groups = groupByScore(this.ids, (id) => wettkampfWert(s.players[id].perfect, s.players[id].good, total(id), s.players[id].teil));
     const top = groups[0] ?? [];
     const q = top.length ? quote(top[0]) : 0;
-    const flavor = q >= 90 ? 'Taktgefühl pur!' : q >= 70 ? 'Da springt der Funke über.' : q >= 45 ? 'Ein bisschen holprig – aber charmant.' : 'Ähm ... schönes Wetter heute, oder?';
+    // Text-Diät 2: Ergebnis als „🏆 Name · Zahl“ statt Spruch (die Story-Sprüche oben bleiben – Date Night)
     const names = top.map((id) => this.ctx.nameOf(id)).join(' & ');
-    const subtitle = this.ids.length === 1 ? `${q} % Treffer – ${flavor}` : `${names} ${top.length > 1 ? 'treffen' : 'trifft'} ${q} % – ${flavor}`;
+    const subtitle = this.ids.length === 1 ? `🎯 ${q} %` : `🏆 ${names} · 🎯 ${q} %`;
     this.ctx.finish({
       groups,
       details: Object.fromEntries(this.ids.map((id) => [id, `${quote(id)} % Treffer`])),

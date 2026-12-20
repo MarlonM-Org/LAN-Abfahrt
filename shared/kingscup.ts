@@ -38,19 +38,19 @@ export const KINGS = {
 export type KingsAction = 'pick' | 'self' | 'race' | 'show' | 'mate' | 'chain' | 'rule' | 'qm' | 'waterfall';
 
 export const KINGS_RULES: Record<number, { title: string; text: string; action: KingsAction }> = {
-  2: { title: 'Zwei ist du', text: 'Wer gezogen hat, sucht sich jemanden aus – der trinkt.', action: 'pick' },
-  3: { title: 'Drei ist ich', text: 'Wer gezogen hat, trinkt selbst.', action: 'self' },
-  4: { title: 'Vier ist Boden', text: 'Hand auf den Boden – und am Handy auf BODEN tippen! Wer zuletzt ist, trinkt.', action: 'race' },
+  2: { title: 'Zwei ist du', text: 'Du wählst, wer trinkt.', action: 'pick' },
+  3: { title: 'Drei ist ich', text: 'Du trinkst.', action: 'self' },
+  4: { title: 'Vier ist Boden', text: 'Hand auf den Boden + tippen! Letzter trinkt.', action: 'race' },
   5: { title: 'Fünf sind Jungs', text: 'Alle Jungs trinken!', action: 'show' },
   6: { title: 'Sechs sind Mädels', text: 'Alle Mädels trinken!', action: 'show' },
-  7: { title: 'Sieben ist Himmel', text: 'Hände hoch – und am Handy auf HIMMEL tippen! Wer zuletzt ist, trinkt.', action: 'race' },
-  8: { title: 'Acht ist Kumpel', text: 'Such dir einen Trink-Kumpel: Trinkt einer von euch, trinkt der andere mit.', action: 'mate' },
-  9: { title: 'Neun ist Reim', text: 'Ein Wort vorgeben – reihum muss jeder darauf reimen. Wer hängt, trinkt.', action: 'chain' },
-  10: { title: 'Zehn ist Kategorie', text: 'Eine Kategorie vorgeben – reihum nennt jeder etwas dazu. Wer hängt, trinkt.', action: 'chain' },
-  11: { title: 'Bube ist Regel', text: 'Denk dir eine neue Regel aus – sie gilt bis zum Spielende.', action: 'rule' },
-  12: { title: 'Dame ist Fragenmeister', text: 'Wer dem Fragenmeister eine Frage beantwortet, trinkt. Konter: „Du bist der Fragenmeister!“', action: 'qm' },
-  13: { title: 'König ist Wikingerkönig', text: 'Der König macht ein Geweih mit den Händen – alle anderen rudern! Wer zuletzt rudert, trinkt.', action: 'race' },
-  14: { title: 'Ass ist Wasserfall', text: 'Alle trinken gleichzeitig. Aufhören darf nur, wer vor dir (im Uhrzeigersinn) aufgehört hat.', action: 'waterfall' },
+  7: { title: 'Sieben ist Himmel', text: 'Hände hoch + tippen! Letzter trinkt.', action: 'race' },
+  8: { title: 'Acht ist Kumpel', text: 'Kumpel wählen – trinkt einer, trinkt ihr beide.', action: 'mate' },
+  9: { title: 'Neun ist Reim', text: 'Reihum reimen. Wer hängt, trinkt.', action: 'chain' },
+  10: { title: 'Zehn ist Kategorie', text: 'Reihum was nennen. Wer hängt, trinkt.', action: 'chain' },
+  11: { title: 'Bube ist Regel', text: 'Neue Regel – gilt bis zum Schluss.', action: 'rule' },
+  12: { title: 'Dame ist Fragenmeister', text: 'Beantwortest du seine Frage: trinken.', action: 'qm' },
+  13: { title: 'König ist Wikingerkönig', text: 'König: Geweih! Alle rudern + tippen. Letzter trinkt.', action: 'race' },
+  14: { title: 'Ass ist Wasserfall', text: 'Alle trinken. Stopp erst nach deinem Vordermann.', action: 'waterfall' },
 };
 
 export type KingsRace = 'boden' | 'himmel' | 'rudern';

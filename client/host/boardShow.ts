@@ -106,7 +106,7 @@ export class BlitzShow {
     // Kopf: Blitz bzw. Showdown, Spiel, Ziel
     card.add(ink(s, 0, -92, sd ? '🤠 SHOWDOWN 🤠' : '⚡ BLITZ-SPIEL ⚡', { color: sd ? '#b0306a' : RED_INK }));
     card.add(ink(s, 0, -80, `${info.icon} ${info.title}`, { size: 16 }));
-    const goal = sd ? `${info.goal}  ·  um 1 🍹 (sonst ${SHOWDOWN_COINS} Münzen)` : `${info.goal}  ·  +${BLITZ_COINS.join('/+')}`;
+    const goal = sd ? `${info.goal}  ·  🏆 1 🍹 / ${SHOWDOWN_COINS} 🪙` : `${info.goal}  ·  +${BLITZ_COINS.join('/+')} 🪙`;
     card.add(fitText(ink(s, 0, -60, goal, { color: SOFT }), 390));
     L.add(card);
     if (fresh && z.sub === 'ready') {
@@ -236,7 +236,7 @@ export class BlitzShow {
         c.img.setAlpha(playerById(id)?.connected === false ? 0.45 : 1);
       }
       const missing = need.filter((id) => !z.ready.includes(id));
-      this.sub?.setText(missing.length ? `BEREIT am Handy! ${z.ready.length}/${need.length}${missing.length <= 3 ? `  ·  ⏳ ${missing.map((id) => name(id, 8)).join(', ')}` : ''}` : 'Gleich geht’s los!');
+      this.sub?.setText(missing.length ? `📱 ✓ ${z.ready.length}/${need.length}${missing.length <= 3 ? `  ·  ⏳ ${missing.map((id) => name(id, 8)).join(', ')}` : ''}` : '✓');
       if (this.sub) fitText(this.sub, 380);
       return;
     }
@@ -345,10 +345,10 @@ export class BlitzShow {
       if (c) L.add(ink(s, x0 + 240, y + 2, `+${c}`, { origin: [0, 0], color: GREEN_INK }));
       if (c) L.add(s.add.image(x0 + 268, y + 7, ensureTex(s, 'coin', O.coinIcon)));
     });
-    if (!rows.length) L.add(ink(s, WORLD.W / 2, 150, 'Niemand hat getroffen.', { color: SOFT }));
+    if (!rows.length) L.add(ink(s, WORLD.W / 2, 150, '–', { color: SOFT, size: 16 }));
     if (rows.length > shown.length) L.add(ink(s, WORLD.W / 2, 226, `+${rows.length - shown.length} weitere`, { color: SOFT }));
     const out = z.ids.filter((id) => !rows.some((r) => r.id === id));
-    if (out.length && rows.length <= 5) L.add(fitText(ink(s, WORLD.W / 2, 240, `Ohne Wertung: ${out.map((id) => name(id, 8)).join(', ')}`, { color: SOFT }), 390));
+    if (out.length && rows.length <= 5) L.add(fitText(ink(s, WORLD.W / 2, 240, `✗ ${out.map((id) => name(id, 8)).join(', ')}`, { color: SOFT }), 390));
     const top = places[0] ?? [];
     if (top.length) {
       sfx('fanfare', { vol: 0.8 });
@@ -373,7 +373,7 @@ export function standingsCard(scene: Phaser.Scene, L: Phaser.GameObjects.Contain
   const s = scene;
   L.add(s.add.rectangle(0, 0, WORLD.W, WORLD.H, 0x1a1008, 0.55).setOrigin(0));
   L.add(panel(s, 30, 62, 420, 200));
-  L.add(ink(s, WORLD.W / 2, 68, `~ Zwischenstand nach Runde ${st.round}/${maxRounds} ~`, { color: RED_INK }));
+  L.add(ink(s, WORLD.W / 2, 68, `~ 📊 Runde ${st.round}/${maxRounds} ~`, { color: RED_INK }));
   const arrow = (prev: number | null, place: number) => (prev === null || prev === place ? '' : prev > place ? '▲' : '▼');
   const arrowColor = (prev: number | null, place: number) => (prev !== null && prev > place ? GREEN_INK : RED_INK);
   // Podest: 2 – 1 – 3

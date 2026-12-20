@@ -1,5 +1,5 @@
 import type { BombState, NhieState } from '../../../shared/types';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, send, store, tapButton, timerText } from '../core';
+import { type Screen, app, el, escapeHtml, message, nameOf, overMsg, q, send, store, tapButton, timerText, waitLine, watchMsg } from '../core';
 
 const sipText = (n: number) => (n === 1 ? '1 Schluck' : `${n} Schlücke`);
 
@@ -7,9 +7,19 @@ const sipText = (n: number) => (n === 1 ? '1 Schluck' : `${n} Schlücke`);
 
 export function pickNhie(s: NhieState): Screen {
   const id = store.playerId!;
-  if (!(id in s.sips)) return ['spectate', message('Du schaust zu')];
+  if (!(id in s.sips)) return ['spectate', watchMsg()];
   if (s.sub === 'question') {
-    if (s.answered.includes(id)) return [`nh-wait-${s.round}`, message('Antwort gespeichert', 'Warte auf die anderen ...')];
+    if (s.answered.includes(id)) {
+      return [`nh-wait-${s.round}`, () => {
+        const root = el(`<div class="center"><h2>✓</h2><p class="nh-wait"></p></div>`);
+        app.append(root);
+        const wait = q(root, '.nh-wait');
+        return () => {
+          const now = store.state?.mini?.kind === 'nhie' ? store.state.mini.state : s;
+          wait.textContent = waitLine(Object.keys(now.sips).filter((p) => !now.answered.includes(p)).map(nameOf), false);
+        };
+      }];
+    }
     return [`nh-q-${s.round}`, () => {
       const root = el(`
         <p>Runde ${s.round}/${s.rounds}<span class="timer"></span></p>
@@ -33,24 +43,23 @@ export function pickNhie(s: NhieState): Screen {
     const have = s.have ?? [];
     const mine = have.includes(id);
     const sips = mine ? (have.length === 1 ? 2 : 1) : 0;
-    return [`nh-r-${s.round}`, message(mine ? `Trink ${sipText(sips)}!` : 'Glück gehabt!', have.length === 1 ? `Nur ${nameOf(have[0])} – erzähl!` : `${have.length} haben es schon getan.`)];
+    return [`nh-r-${s.round}`, message(mine ? `Trink ${sipText(sips)}!` : 'Glück gehabt!', have.length === 1 ? `Nur ${nameOf(have[0])} – erzähl!` : `🍻 ${have.length}`)];
   }
-  return ['nh-over', message('Runde vorbei')];
+  return ['nh-over', overMsg()];
 }
 
 // ------------------------------------------------------------------ Tick-Tack-Bumm
 
 export function pickBomb(s: BombState): Screen {
   const id = store.playerId!;
-  if (!(id in s.sips)) return ['spectate', message('Du schaust zu')];
+  if (!(id in s.sips)) return ['spectate', watchMsg()];
   if (s.sub === 'boom') return [`bo-boom-${s.round}`, message('BUMM!', s.holder === id ? 'Erwischt – trink 3 Schlücke!' : `${nameOf(s.holder)} trinkt 3 Schlücke.`)];
-  if (s.sub === 'over') return ['bo-over', message('Runde vorbei')];
+  if (s.sub === 'over') return ['bo-over', overMsg()];
   if (s.holder === id) {
     return [`bo-hold-${s.passSeq}`, () => {
       const root = el(`
-        <p>Kategorie</p>
+        <p>🗣️ Laut sagen:</p>
         <h1>${escapeHtml(s.category)}</h1>
-        <p>Sag laut einen Begriff – dann schnell weitergeben!</p>
         <button class="big-btn boom">WEITERGEBEN!</button>
       `);
       const btn = q<HTMLButtonElement>(root, '.big-btn');
@@ -66,5 +75,5 @@ export function pickBomb(s: BombState): Screen {
       return null;
     }];
   }
-  return [`bo-watch-${s.passSeq}`, message(`${nameOf(s.holder)} hat die Bombe!`, `Kategorie: ${s.category}`)];
+  return [`bo-watch-${s.passSeq}`, message(`💣 ${nameOf(s.holder)}`, s.category)];
 }

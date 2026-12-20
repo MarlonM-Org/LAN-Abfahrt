@@ -1,6 +1,7 @@
 /**
  * Spielspezifische Auswertung für die Feedback-Karte (siehe motionFeedback.ts):
  * übersetzt das Ergebnis der (unveränderten) Wurf-Umrechnung plus Rohdaten in Klartext und einen Tipp.
+ * Am Handy sichtbar ist davon nur der Balken (+ Bowling-Drall als `badge`); Messzeilen und Tipp nur mit `?debug`.
  * Reine Funktionen ohne DOM.
  */
 import { BOULE } from '../../shared/boule';
@@ -88,6 +89,7 @@ export function bowlingFeedback(t: BowlThrow, info: ThrowInfo): Feedback {
     lines,
     tip,
     tone: worst(low || high ? 'warn' : 'ok', ...lines.map((l) => l.tone)),
+    badge: noSpin ? undefined : `${t.spin < 0 ? '↺' : '↻'} ${pct(Math.abs(t.spin))}`,
   };
 }
 

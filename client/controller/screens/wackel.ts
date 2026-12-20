@@ -1,16 +1,16 @@
 import { WACKEL_PICKS, WACKEL_STAGE_IDS, type WackelPhone, type WackelPrivate, isWackelStage, wackelStage } from '../../../shared/wackel';
 import { wackelMixPreview, wackelPreview } from '../../art/wackelStages';
 import { haptic } from '../haptic';
-import { type Screen, app, avatarCanvas, el, me, message, myColor, nameOf, q, secondsLeft, send, socket, store, tvBild } from '../core';
+import { type Screen, app, avatarCanvas, el, iconMessage, me, myColor, nameOf, overMsg, q, secondsLeft, send, socket, store, watchMsg } from '../core';
 import { floatingStick, holdButton } from './smash';
 import { type StageCardItem, stageCards } from '../stageCards';
 
-/** Sudden Death je Bühne: Kürzel am Timer und Hinweis */
+/** Sudden Death je Bühne: Kürzel am Timer und Titel (die Erklärung bringen TV-Banner und Sprecher) */
 const SUDDEN = {
-  wave: { tag: 'FLUT', title: 'DAS WASSER STEIGT!', hint: 'Hoch hinaus – wer zuletzt trocken ist, gewinnt.' },
-  hook: { tag: 'FLUT', title: 'DAS WASSER STEIGT!', hint: 'Hoch hinaus – wer zuletzt trocken ist, gewinnt.' },
-  wind: { tag: 'STURM', title: 'STURM!', hint: 'Böen ohne Pause, Bretter brechen weg – ducken und festhalten!' },
-  bridge: { tag: 'FINALE', title: 'ABGEKOPPELT!', hint: 'Hinten lösen sich die Waggons – ab nach vorn!' },
+  wave: { tag: 'FLUT', title: 'DAS WASSER STEIGT!' },
+  hook: { tag: 'FLUT', title: 'DAS WASSER STEIGT!' },
+  wind: { tag: 'STURM', title: 'STURM!' },
+  bridge: { tag: 'FINALE', title: 'ABGEKOPPELT!' },
 } as const;
 
 /** Vorschaubilder der Bühnenwahl (einmal pro Handy gezeichnet) */
@@ -39,19 +39,16 @@ export function pickWackel(s: WackelPhone): Screen {
   const mine = s.players[id];
   const stage = wackelStage(s.stage);
   const abyss = stage.fallY !== undefined;
-  if (!mine) return ['spectate', message('Du schaust zu', tvBild('Wackel-Prügelei läuft – schau auf den Fernseher!'))];
+  if (!mine) return ['spectate', watchMsg()];
   if (s.sub === 'over') {
     const best = Math.max(...Object.values(s.players).map((p) => p.wins));
     const won = mine.wins === best && Object.values(s.players).filter((p) => p.wins === best).length === 1;
-    return [`wk-over-${won}`, message(won ? 'Wackel-Champion!' : 'Wackel-Prügelei vorbei!', won ? (abyss ? 'Du hast dich als Einzige(r) oben gehalten!' : 'Du bist als Einzige(r) trocken geblieben!') : tvBild('Schau auf den Fernseher!'))];
+    return [`wk-over-${won}`, won ? iconMessage('🏆', 'Wackel-Champion!') : overMsg()];
   }
   if (!mine.alive && s.sub === 'play') {
     const swept = !!wackelMine()?.swept;
-    const msg = !abyss
-      ? message('PLATSCH!', 'Du dümpelst im Schwimmring – feuer die anderen an!')
-      : swept
-        ? message('ABGERÄUMT!', 'Die Brücke hat dich erwischt – nächstes Mal ducken (Stick nach unten)!')
-        : message('ABGESTÜRZT!', 'Ab in die Tiefe – feuer die anderen an!');
+    // Raus: Titel reicht – nur bei der Brücke die versteckte Regel als Symbol-Zeile
+    const msg = !abyss ? iconMessage('💦', 'PLATSCH!') : swept ? iconMessage('🚇', 'ABGERÄUMT!', '▼ = ducken') : iconMessage('💀', 'ABGESTÜRZT!');
     return [`wk-dead-${s.round}`, () => {
       haptic([60, 40, 140]);
       return msg();
@@ -72,11 +69,10 @@ export function pickWackel(s: WackelPhone): Screen {
         <div class="sm-pad">
           <div class="sm-zone">
             <div class="sm-ring"><div class="sm-knob"></div></div>
-            <span class="sm-zone-label">Torkeln · Richtung = Schlag / Wurf</span>
           </div>
           <div class="wk-btns">
             <button class="sm-btn wk-jump">SPRINGEN</button>
-            <button class="sm-btn wk-grab">GREIFEN<small>halten</small></button>
+            <button class="sm-btn wk-grab">GREIFEN</button>
             <button class="sm-btn wk-punch">HAUEN<i class="cd"></i></button>
           </div>
         </div>
@@ -117,12 +113,9 @@ export function pickWackel(s: WackelPhone): Screen {
         lastHud = hud;
         q(root, '.wk-wins').innerHTML = `R${st.round} ${Array.from({ length: st.winRounds }, (_, i) => `<i class="bg-pip${i < p.wins ? ' on' : ''}"></i>`).join('')} <span class="wk-outs">${p.outs}× raus</span>`;
       }
-      const zl = stg.duck ? 'Torkeln · ▼ = ducken · Richtung = Schlag / Wurf' : 'Torkeln · Richtung = Schlag / Wurf';
-      const zone = q(root, '.sm-zone-label');
-      if (zone.textContent !== zl) zone.textContent = zl;
       const secs = Math.ceil(st.endsIn / 1000);
       // endsIn 0 im Spiel = Aufwärmrunde ohne Zeitlimit
-      q(root, '.wk-timer').textContent = st.sub === 'countdown' ? `Start in ${Math.max(1, secondsLeft())}` : st.sudden ? `${sd.tag} ${secs}` : st.sub === 'play' && st.endsIn <= 0 ? '' : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+      q(root, '.wk-timer').textContent = st.sub === 'countdown' ? `${Math.max(1, secondsLeft())}` : st.sudden ? `${sd.tag} ${secs}` : st.sub === 'play' && st.endsIn <= 0 ? '' : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
       (q(root, '.wk-punch .cd') as HTMLElement).style.height = `${Math.min(100, (p.cd / 520) * 100)}%`;
       q(root, '.wk-punch').classList.toggle('cooling', p.cd > 0);
       grabBtn.classList.toggle('holding', p.grab === 1);
@@ -133,44 +126,37 @@ export function pickWackel(s: WackelPhone): Screen {
       const wind = st.sub === 'play' ? st.wind : null;
       const alert = br ? 'bridge' : wind ? `wind${wind[0]}` : '';
       root.querySelector('.wackel')!.classList.toggle('alarm', !!alert);
+      // Text-Diät 2: Titel je Zustand, darunter höchstens die versteckte Regel als Symbol-Zeile – keine Dauer-Tipps
       let title = 'Wackel-Prügelei';
       let hint = '';
       if (st.sub === 'countdown') {
         title = `Runde ${st.round}`;
-        hint = stg.hazard === 'bridge'
-          ? 'Gleich geht’s los … Brücken kommen – dann Stick nach unten = ducken!'
-          : stg.hazard === 'wind'
-            ? 'Gleich geht’s los … Böen kommen – dagegenhalten oder ducken (Stick nach unten)!'
-            : 'Gleich geht’s los … HAUEN betäubt, GREIFEN halten packt – an der Kante loslassen = Wurf!';
+        if (stg.hazard === 'bridge') hint = '🚇 ▼ = ducken';
       } else if (st.sub === 'roundOver') {
         title = 'Runde vorbei';
-        hint = st.roundWinner === id ? (abyss ? 'Rundensieg! Du hast dich als Letzte(r) oben gehalten!' : 'Rundensieg! Du bist als Letzte(r) trocken geblieben!') : st.roundWinner ? `${nameOf(st.roundWinner)} gewinnt die Runde.` : abyss ? 'Alle abgestürzt – Unentschieden!' : 'Alle baden gegangen – Unentschieden!';
+        hint = st.roundWinner === id ? '🏆 Rundensieg!' : st.roundWinner ? `🏆 ${nameOf(st.roundWinner)}` : '🤝 Unentschieden';
       } else if (br && !p.stun) {
         title = p.duck ? 'Geduckt – bleib unten!' : 'BRÜCKE! DUCKEN!';
-        hint = p.duck ? 'Stick unten halten, bis die Brücke durch ist.' : 'Stick nach unten halten – sonst räumt sie dich ab!';
+        hint = p.duck ? '' : '▼ halten!';
       } else if (wind && !p.stun) {
         title = wind[1] > 0 ? `BÖE VON ${wind[0] > 0 ? 'LINKS' : 'RECHTS'}!` : 'STURMBÖE!';
-        hint = p.duck ? 'Geduckt schiebt sie dich kaum – oder lauf dagegen.' : `Dagegenlaufen (Stick nach ${wind[0] > 0 ? 'links' : 'rechts'}) oder ducken (Stick runter)!`;
+        hint = p.duck ? '' : `${wind[0] > 0 ? '◀' : '▶'} dagegen · ▼ ducken`;
       } else if (p.stun) {
-        title = 'Benommen!';
-        hint = 'Autsch – deine Puppe sackt zusammen. Gleich stehst du wieder …';
+        title = '💫 Benommen!';
       } else if (p.held) {
         title = 'Festgehalten!';
-        hint = 'Zappeln und HAUEN – wer zuschlägt, kommt frei!';
+        hint = 'HAUEN = frei!';
       } else if (p.grab === 2) {
         title = 'Du hängst!';
-        hint = 'SPRINGEN zieht dich hoch – GREIFEN loslassen = fallen.';
+        hint = 'SPRINGEN ⬆';
       } else if (p.grab === 1) {
         title = 'Gepackt!';
-        hint = 'Zur Kante schleppen, Stick nach außen und GREIFEN loslassen = Wurf!';
+        hint = 'Loslassen = Wurf!';
       } else if (st.sudden) {
         title = sd.title;
-        hint = sd.hint;
       } else if (p.duck) {
         title = 'Geduckt';
-        hint = 'Unten bist du sicher vor Brücken und Böen – aber langsam.';
-      } else if (warm && st.choose) hint = me()?.isVip ? 'Oben die Bühne wählen – die Übung startet dann dort.' : 'Der VIP wählt oben die Bühne · Joystick torkeln · HAUEN · GREIFEN';
-      else hint = stg.duck ? '🕹 torkeln · ▼ ducken · 👊 HAUEN · 🤲 GREIFEN halten' : '🕹 torkeln · SPRINGEN · 👊 HAUEN · 🤲 GREIFEN halten';
+      } else if (warm && st.choose && me()?.isVip) hint = '⬆ Bühne wählen';
       q(root, '.wk-title').textContent = title;
       q(root, '.wk-hint').textContent = hint;
       if (alert && alert !== lastAlert) haptic(alert === 'bridge' ? [90, 50, 90, 50, 90] : [70, 40, 70]);

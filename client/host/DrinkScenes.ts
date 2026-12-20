@@ -177,7 +177,7 @@ export class BombScene extends DrinkScene {
     const bomb = this.add.image(x, 140, ensureTex(this, 'bomb', bombPix)).setScale(2);
     this.layer.add(bomb);
     this.tweens.add({ targets: bomb, scale: 2.2, duration: 220, yoyo: true, repeat: -1 });
-    this.layer.add(txt(this, WORLD.W / 2, 104, 'Begriff sagen – weitergeben!', { color: '#fff4d6' }));
+    this.layer.add(txt(this, WORLD.W / 2, 104, '🗣️ → 💣', { color: '#fff4d6' }));
   }
   protected onChange(s: GameState) {
     if (s.mini?.kind !== 'bomb') return;

@@ -63,11 +63,11 @@ interface Run {
   stoppedSeen: boolean;
 }
 
-/** Die drei Schritte eines Sprungs – oben als Leiste, der aktuelle leuchtet */
+/** Die drei Schritte eines Sprungs – oben als Leiste (Symbol statt Satz), der aktuelle leuchtet */
 const STEPS: [string, string][] = [
-  ['inrun', '1 ANLAUF: ruhig mittig'],
-  ['takeoff', '2 TISCH: abspringen'],
-  ['flight', '3 FLUG: leicht vorn'],
+  ['inrun', '1 ⚖️'],
+  ['takeoff', '2 ⤴️'],
+  ['flight', '3 🛫'],
 ];
 
 export class SkisprungScene extends Phaser.Scene {
@@ -329,14 +329,14 @@ export class SkisprungScene extends Phaser.Scene {
     let step = '';
     const v = Math.max(1, st.kmh / 3.6);
     const nowJump = st.sub === 'inrun' && -st.px / v < 0.45 && st.takeoff === null;
+    // Text-Diät 2: Die Leiste zeigt den Schritt – als Text nur noch der Zeitpunkt zum Springen und die Kipp-Warnung
     if (st.sub === 'countdown') {
-      hint = 'Hocke – ruhig mittig!';
       step = 'inrun';
     } else if (st.sub === 'inrun') {
-      hint = nowJump ? 'JETZT ABSPRINGEN!' : 'Mittig – noch nicht!';
+      hint = nowJump ? 'JETZT ABSPRINGEN!' : '';
       step = nowJump ? 'takeoff' : 'inrun';
     } else if (st.sub === 'flight') {
-      hint = st.q < 0.4 ? 'Nicht kippen!' : 'Leicht nach vorn!';
+      hint = st.q < 0.4 ? 'Nicht kippen!' : '';
       step = 'flight';
     } else if (st.sub === 'landed') hint = st.last?.fall || st.stopped ? '' : 'Gelandet!';
     if (nowJump && this.hint.text !== 'JETZT ABSPRINGEN!' && this.time.now >= this.hintUntil) sfx('tick', { pitch: 1.6 });

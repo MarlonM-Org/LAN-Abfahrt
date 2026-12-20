@@ -1,7 +1,7 @@
 import type { ZauberState } from '../../../shared/types';
 import { ZAUBER } from '../../../shared/zauber';
 import { haptic } from '../haptic';
-import { type Screen, app, avatarCanvas, el, me, message, myColor, nameOf, q, secondsLeft, send, store, tvBild } from '../core';
+import { type Screen, app, avatarCanvas, el, iconMessage, me, myColor, nameOf, outMsg, overMsg, q, secondsLeft, send, store, watchMsg } from '../core';
 import { floatingStick, holdButton } from './smash';
 
 /**
@@ -14,14 +14,14 @@ import { floatingStick, holdButton } from './smash';
 export function pickZauber(s: ZauberState): Screen {
   const id = store.playerId!;
   const mine = s.players[id];
-  if (!mine) return ['spectate', message('Du schaust zu', tvBild('Zauber-Arena läuft – schau auf den Fernseher!'))];
+  if (!mine) return ['spectate', watchMsg()];
   if (s.sub === 'over') {
     const best = Math.max(...Object.values(s.players).map((p) => p.wins));
     const won = mine.wins === best && Object.values(s.players).filter((p) => p.wins === best).length === 1;
-    return [`zb-over-${won}`, message(won ? 'Erzmagier!' : 'Zauber-Arena vorbei!', won ? 'Du hast die Zauber-Arena gewonnen!' : tvBild('Schau auf den Fernseher!'))];
+    return [`zb-over-${won}`, won ? iconMessage('🏆', 'Erzmagier!') : overMsg()];
   }
   if (!mine.alive && s.sub === 'play') {
-    const msg = message('Verpufft!', 'Puff – du bist für diese Runde raus. Feuer die anderen an!');
+    const msg = outMsg();
     return [`zb-dead-${s.round}`, () => {
       haptic([60, 40, 140]);
       return msg();
@@ -43,7 +43,6 @@ export function pickZauber(s: ZauberState): Screen {
           <div class="sm-zone">
             <div class="sm-ring"><div class="sm-knob"></div></div>
             <span class="zb-aim">➤</span>
-            <span class="sm-zone-label">Laufen · Laufrichtung = Zielrichtung</span>
           </div>
           <div class="zb-btns">
             <button class="sm-btn zb-sprint">EILE<i class="cd"></i></button>
@@ -95,23 +94,18 @@ export function pickZauber(s: ZauberState): Screen {
         q(hpEl, 'b').textContent = `${p.hp}`;
         q(root, '.zb-wins').innerHTML = `R${st.round} ${Array.from({ length: st.winRounds }, (_, i) => `<i class="bg-pip${i < p.wins ? ' on' : ''}"></i>`).join('')}`;
       }
+      // Text-Diät 2: Titel + Ereignis, keine Dauer-Tipps (Aufwärmrunde + Regelkarte zeigen die Knöpfe)
       let title = 'Zauber-Arena';
       let hint = '';
       if (st.sub === 'countdown') {
         title = `Runde ${st.round}`;
-        hint = `Gleich geht’s los … ${secondsLeft()} · Feuerbälle schleudern weg – ab in die Lava mit ihnen!`;
+        hint = `${secondsLeft()}`;
       } else if (st.sub === 'roundOver') {
         title = 'Runde vorbei';
-        hint = st.roundWinner === id ? 'Rundensieg! Du hast als Letzte(r) durchgehalten!' : st.roundWinner ? `${nameOf(st.roundWinner)} gewinnt die Runde.` : 'Alle verpufft – Unentschieden!';
-      } else if (p.lava) {
-        title = 'LAVA! Raus da!';
-        hint = 'Lava frisst deine Lebenspunkte – zurück auf den Stein, EILE hilft!';
-      } else if (st.sudden) {
-        title = 'EINSTURZ!';
-        hint = 'Die letzte Insel zerfällt – halte durch!';
-      } else if (p.stun) hint = 'Getroffen! Du fliegst …';
-      else if (p.sprint) hint = 'Eilzauber! Schnell weg – oder ran an den Gegner.';
-      else hint = 'ANGRIFF wirft einen Feuerball, der Gegner verfolgt. EILE = kurz rennen und ausweichen.';
+        hint = st.roundWinner === id ? '🏆 Rundensieg!' : st.roundWinner ? `🏆 ${nameOf(st.roundWinner)}` : '🤝 Unentschieden';
+      } else if (p.lava) title = 'LAVA! Raus da!';
+      else if (st.sudden) title = 'EINSTURZ!';
+      else if (p.stun) hint = '💥';
       q(root, '.zb-title').textContent = title;
       q(root, '.zb-hint').textContent = hint;
       const cast = q(root, '.zb-cast');

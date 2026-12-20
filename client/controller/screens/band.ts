@@ -2,7 +2,7 @@ import {
   BAND, BAND_INFO, BAND_INSTS, type BandInst, type BandNote, type BandPart, type BandState, bandBeatMs, bandBonus, bandChart, bandMaxScore, bandSong, bandStars,
   bandStepMs,
 } from '../../../shared/band';
-import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, q, send, store, timerText, tvHint } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, iconMessage, nameOf, overMsg, q, send, store, timerText, tvHint, watchMsg } from '../core';
 import { haptic } from '../haptic';
 import { type StandRow, standingsPanel } from '../handy';
 import { HandyKlang, tonAn, tonBereit, tonKnopf } from '../handyTon';
@@ -31,10 +31,10 @@ export function pickBand(s: BandState): Screen {
   const id = store.playerId!;
   const me = s.players[id];
   const handy = handyMode();
-  if (!me) return [`spectate-${handy}`, handyMode() ? () => buildStand(false) : message('Du hörst zu', 'Die Band spielt – schau auf den Fernseher!')];
+  if (!me) return [`spectate-${handy}`, handyMode() ? () => buildStand(false) : watchMsg()];
   if (s.sub === 'pick') return me.ready ? ['bd-ready', buildReady] : ['bd-pick', buildPick];
   if (s.sub === 'play') return [`bd-play-${s.playSeq}-${me.inst}`, () => buildPlay(s, me.inst)];
-  return [`bd-over-${handy}`, handyMode() ? () => buildStand(true) : message('Applaus!', 'Die Band hat ausgespielt – schau auf den Fernseher!')];
+  return [`bd-over-${handy}`, handyMode() ? () => buildStand(true) : overMsg('', '👏')];
 }
 
 // ------------------------------------------------------------------ Instrument wählen
@@ -43,7 +43,7 @@ function buildPick() {
   const s = st()!;
   const root = el(`
     <div class="top-row"><span>🎸 Garagen-Band</span><span class="timer"></span></div>
-    <p class="bd-song">Heute auf der Bühne: „${escapeHtml(s.title)}“ · ${s.bpm} BPM</p>
+    <p class="bd-song">🎵 ${escapeHtml(s.title)}</p>
     <h2>Dein Instrument</h2>
     <div class="bd-insts">
       ${BAND_INSTS.map((k) => {
@@ -53,7 +53,7 @@ function buildPick() {
       }).join('')}
     </div>
     <button class="bd-ok">Bereit!</button>
-    <p class="bd-hint">★ leicht · ★★★ schwer (Bonus in der Wertung). ${tvHint('Ton am TV aufdrehen!', '🔊 Handy laut: Jedes Handy spielt mit, deins am lautesten.')}</p>
+    <p class="bd-hint">${tvHint('', '🔊 laut!')}</p>
   `);
   // Handy-Modus: jeder Tipp hier schaltet den Ton fürs Handy frei (der Song startet gleich ohne weiteren Tipp)
   if (handyMode()) root.addEventListener('click', tonAn);
@@ -93,7 +93,7 @@ function buildReady() {
     <div class="top-row"><span>🎸 Garagen-Band</span><span class="timer"></span></div>
     <div class="center">
       <h2 class="bd-mine"></h2>
-      <p>Bereit! Gleich zählt die Band ein – Noten fallen von oben, tippe sie an der Linie.</p>
+      <p>✓ Bereit</p>
       <div class="bd-band"></div>
     </div>
   `);
@@ -126,7 +126,7 @@ interface Hold {
 
 function buildPlay(s: BandState, inst: BandInst) {
   const song = bandSong(s.song);
-  if (!song) return message('Song fehlt', 'Seite neu laden.')();
+  if (!song) return iconMessage('⚠', 'Song fehlt', '↻ neu laden', false)();
   const info = BAND_INFO[inst];
   const notes: BandNote[] = bandChart(song, inst);
   const lanes = info.laneNames.length;
@@ -405,8 +405,6 @@ function buildPlay(s: BandState, inst: BandInst) {
       g.fillStyle = '#fff4d6';
       g.font = '32px "Press Start 2P", monospace';
       if (left <= BAND.COUNT_IN) g.fillText(String(left), W / 2, H * 0.4);
-      g.font = '8px "Press Start 2P", monospace';
-      g.fillText(left <= BAND.COUNT_IN ? 'Die Band zählt ein …' : 'Gleich geht’s los!', W / 2, H * 0.4 + 34);
     }
     // Rückmeldung
     const age = performance.now() - fb.at;

@@ -161,8 +161,9 @@ export class LiederScene extends Phaser.Scene {
     else if (st.sub === 'reveal') this.renderReveal(st, fresh);
     else {
       this.layer.add(panel(this, 120, 100, 240, 50));
-      this.layer.add(ink(this, W / 2, 112, st.note ?? 'Das war Guess the Song!', { color: RED_INK }));
-      this.layer.add(ink(this, W / 2, 130, st.note ? 'MP3s nach data/lieder/ legen' : 'Gleich gibt’s die Auswertung ...'));
+      this.layer.add(ink(this, W / 2, st.note ? 112 : 120, st.note ?? 'Das war Guess the Song!', { color: RED_INK }));
+      // Einrichtungs-Hinweis nur am TV/Laptop (nicht am Handy)
+      if (st.note) this.layer.add(ink(this, W / 2, 130, 'MP3s nach data/lieder/ legen'));
     }
   }
 
@@ -386,7 +387,7 @@ export class LiederScene extends Phaser.Scene {
   private renderPick(s: GameState, st: LiederState) {
     this.layer.add(panel(this, 16, 8, 448, 44));
     this.layer.add(ink(this, W / 2, 15, '🎶 Guess the Song', { size: 16, color: RED_INK }));
-    this.layer.add(fitText(ink(this, W / 2, 36, `Wählt am Handy ${st.perPlayer === 1 ? 'euer Genre' : `je ${st.perPlayer} Genres`} – reihum kommt eins von jedem dran!`), 432));
+    this.layer.add(fitText(ink(this, W / 2, 36, '🎛️ Genres am Handy wählen'), 432));
     this.timerY = 56;
     // Genre-Kacheln
     const cols = st.genres.length <= 6 ? 3 : 4;
@@ -444,9 +445,6 @@ export class LiederScene extends Phaser.Scene {
         this.tweens.add({ targets: chip, alpha: 1, duration: 220, delay: 150 + (i * per + k) * 90 });
       });
     });
-    const first = playerById(st.plan?.[0]?.owner);
-    const g0 = st.genres.find((x) => x.id === st.plan?.[0]?.genre);
-    if (first) this.layer.add(fitText(ink(this, W / 2, top + h - 16, `Los geht’s mit einem Genre von ${tagName(first.name)}${g0 ? `: ${g0.name}` : ''}!`, { color: RED_INK }), 424));
   }
 
   // ---------------------------------------------------------------- Runde
@@ -467,10 +465,10 @@ export class LiederScene extends Phaser.Scene {
     this.layer.add(big);
     this.tweens.add({ targets: big, scale: 1.1, duration: 420, yoyo: true, repeat: -1 });
     const sub = !audioReady()
-      ? 'Ton aus? Einmal ins TV-Fenster klicken!'
+      ? '🔇 Ins TV-Bild klicken!'
       : st.note ?? (st.audio ? 'Gleich geht’s los ...' : 'Lied wird gesucht ...');
     this.layer.add(txt(this, (168 + 466) / 2, 112, sub, { size: 8, color: !audioReady() || st.note ? '#ffb3a8' : '#e9d7ff', wrap: 280 }));
-    this.layer.add(txt(this, W / 2, OPT_TOP + 40, `${liederOptions(st.round, st.rounds)} Antworten am Handy – schnell sein lohnt sich!`, { size: 8, color: '#bfa8ff' }));
+    this.layer.add(txt(this, W / 2, OPT_TOP + 40, `👆 ${liederOptions(st.round, st.rounds)} · ⚡`, { size: 8, color: '#bfa8ff' }));
   }
 
   private renderPlay(st: LiederState) {
@@ -478,7 +476,7 @@ export class LiederScene extends Phaser.Scene {
     this.timerY = 54;
     this.renderOptions(st, false, false);
     this.renderAnswered(st);
-    if (!audioReady() || this.loadFailed) this.layer.add(txt(this, 316, 64, this.loadFailed ? 'Ton hakt ...' : 'Ton aus? Ins TV-Fenster klicken!', { size: 8, color: '#ffb3a8' }));
+    if (!audioReady() || this.loadFailed) this.layer.add(txt(this, 316, 64, this.loadFailed ? 'Ton hakt ...' : '🔇 Ins TV-Bild klicken!', { size: 8, color: '#ffb3a8' }));
     if (st.credit) this.layer.add(txt(this, 466, 140, st.credit, { size: 8, color: '#bfa8ff', origin: [1, 0] }).setScale(0.75));
   }
 

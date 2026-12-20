@@ -1,12 +1,12 @@
 import { type KletterPhone, type KletterPrivate, klMap, klTime } from '../../../shared/kletter';
 import { onInputReset, stickZone } from '../stick';
 import { haptic } from '../haptic';
-import { type Screen, app, avatarCanvas, el, me, message, nameOf, q, secondsLeft, send, store, tvBild } from '../core';
+import { type Screen, app, avatarCanvas, el, iconMessage, me, nameOf, q, secondsLeft, send, store, watchMsg } from '../core';
 
 /**
  * Gipfelsturm am Handy (quer, gemeinsames Querlayout `.lx`):
  *   links  – schwebender Stick (`stickZone`): laufen; an Leitern hoch/runter
- *   Mitte  – eigene Höhe als kleiner Turm, Platz, Hinweis (Hechtsprung frei, benommen, Wiedereinstieg)
+ *   Mitte  – eigene Höhe als kleiner Turm, Platz, Ereignisse (benommen, Wiedereinstieg, Endspurt) – keine Dauer-Tipps
  *   rechts – großer SPRUNG-Knopf: gehalten = höher, in der Luft nochmal drücken = Hechtsprung nach vorn
  * Eigene Werte (Höhe, Platz, Fähnchen, Hechtsprung frei …) kommen per `private` – nur bei Änderung.
  * Oben angekommen bzw. vorbei: Zuschauer-Screen (`kl-over`) mit Zuschauer-Leiste (Höhen der Spitze, Emotes).
@@ -19,14 +19,14 @@ export function pickKletter(s: KletterPhone): Screen {
   const id = store.playerId!;
   const p = mine();
   // Nicht im Rennen (kam später dazu): eigene Werte gibt es dann keine
-  if (!p || (store.state?.inGame && !store.state.inGame.includes(id))) return ['spectate', message('Du schaust zu', tvBild('Gipfelsturm läuft – schau auf den Fernseher!'))];
+  if (!p || (store.state?.inGame && !store.state.inGame.includes(id))) return ['spectate', watchMsg()];
   const done = p?.done ?? 0;
   if (!s.practice && (done > 0 || s.sub === 'over')) {
-    const title = done === 1 ? '🏆 Erster oben!' : done > 1 ? `🏁 Platz ${done}` : 'Zeit um!';
-    const sub = done > 0 ? tvBild(`⏱ ${klTime(p?.ms ?? 0)} · Schau auf den Fernseher!`) : tvBild(`⬆ ${p?.best ?? 0} m · Schau auf den Fernseher!`);
+    const time = `⏱ ${klTime(p?.ms ?? 0)}`;
+    const msg = done === 1 ? iconMessage('🏆', 'Erster oben!', time) : done > 1 ? iconMessage('🏁', `Platz ${done}`, time) : iconMessage('⏱', 'Zeit um!', `⬆ ${p?.best ?? 0} m`);
     return [`kl-over-${done}`, () => {
       haptic(done === 1 ? 'win' : done > 1 ? [40, 40, 80] : 'tap');
-      return message(title, sub)();
+      return msg();
     }];
   }
   return ['kl-play', buildPad];
@@ -44,7 +44,7 @@ function buildPad() {
         <span class="grow kl-map">${map.icon} ${map.name}</span>
         <span class="timer kl-clock"></span>
       </div>
-      <div class="lx-left kl-stick"><span class="st-label">LAUFEN · ▲▼ = Leiter</span></div>
+      <div class="lx-left kl-stick"><span class="st-label">▲▼ Leiter</span></div>
       <div class="lx-mid kl-mid">
         <div class="kl-row">
           <div class="kl-tower"><i class="kl-top">🏁</i><i class="kl-me"></i></div>
@@ -117,7 +117,7 @@ function buildPad() {
     const now = performance.now();
     mEl.textContent = `⬆ ${p.m} m`;
     cpEl.textContent = `🚩 ${p.cp}/${p.cps}`;
-    clock.textContent = st.practice ? 'Aufwärmen' : st.sub === 'countdown' ? `Start ${Math.max(1, secondsLeft())}` : `${st.final ? '🏁 ' : ''}${fmtClock(secondsLeft())}`;
+    clock.textContent = st.practice ? 'Aufwärmen' : st.sub === 'countdown' ? `${Math.max(1, secondsLeft())}` : `${st.final ? '🏁 ' : ''}${fmtClock(secondsLeft())}`;
     clock.classList.toggle('final', st.final);
     // Turm: eigene Höhe (beste gestrichelt wäre zu viel – nur die aktuelle)
     meDot.style.bottom = `${Math.max(0, Math.min(100, (p.m / Math.max(1, p.top)) * 100))}%`;
@@ -147,11 +147,12 @@ function buildPad() {
     wasDone = !!p.done;
     if (now < flashUntil) return;
     let text: string;
-    if (st.sub === 'countdown') text = 'Gleich geht’s los …';
+    // Hechtsprung frei zeigt der leuchtende Knopf (Klasse `dive`) – das Feld meldet nur Ereignisse
+    if (st.sub === 'countdown') text = '⏳';
     else if (p.respawn) text = '🚩 Weiter am Fähnchen!';
     else if (p.stun) text = '💫';
-    else if (p.dive) text = 'Nochmal SPRUNG = 🤸 Hechtsprung!';
-    else if (st.final) text = st.first ? `🏁 ${nameOf(st.first).replace(/^Bot\s+/, '')} ist oben – schnell!` : '🏁 Endspurt!'; else text = Math.floor(Date.now() / 5000) % 2 ? 'Länger halten = höher' : 'In der Luft nochmal = 🤸 Hecht';
+    else if (st.final) text = st.first ? `🏁 ${nameOf(st.first).replace(/^Bot\s+/, '')} ist oben – schnell!` : '🏁 Endspurt!';
+    else text = '';
     if (msg.textContent !== text) msg.textContent = text;
   };
 }

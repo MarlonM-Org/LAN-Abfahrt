@@ -96,8 +96,7 @@ export class PixelScene extends Phaser.Scene {
     else if (st.sub === 'scores') this.renderScores(st);
     else {
       this.layer.add(panel(this, 120, 100, 240, 50));
-      this.layer.add(ink(this, WORLD.W / 2, 112, 'Die Galerie schließt!', { color: RED_INK }));
-      this.layer.add(ink(this, WORLD.W / 2, 130, 'Gleich gibt’s die Auswertung ...'));
+      this.layer.add(ink(this, WORLD.W / 2, 120, 'Die Galerie schließt!', { color: RED_INK }));
     }
   }
 
@@ -115,11 +114,6 @@ export class PixelScene extends Phaser.Scene {
     this.layer.add(ink(this, WORLD.W / 2, 74, 'Das Thema:', { color: SOFT }));
     const big = fitInk(this, WORLD.W / 2, 108, st.prompt, 310, 40);
     this.layer.add(big);
-    const rule =
-      st.round === 1
-        ? 'Malt am Handy auf 16 × 16 Pixeln. Danach stimmt ihr in der Vernissage für euer Lieblingsbild!'
-        : 'Neues Thema, neues Glück – Pinsel bereit!';
-    this.layer.add(ink(this, WORLD.W / 2, 140, rule, { wrap: 300 }));
     if (fresh) {
       big.setScale(0.2);
       this.tweens.add({ targets: big, scale: 1, duration: 420, ease: 'Back.Out' });
@@ -192,7 +186,7 @@ export class PixelScene extends Phaser.Scene {
     }
     const votable = st.voters.filter((id) => s.players.find((p) => p.id === id)?.connected).length;
     this.layer.add(
-      ink(this, WORLD.W / 2, 22, reveal ? 'Die Künstler! VIP: Weiter am Handy' : `Stimmt am Handy für euer Lieblingsbild! (${st.voted.length}/${votable})`, { color: SOFT }),
+      ink(this, WORLD.W / 2, 22, reveal ? 'Die Künstler!' : `❤ am Handy · ${st.voted.length}/${votable}`, { color: SOFT }),
     );
     if (!reveal) this.timerY = 41;
 

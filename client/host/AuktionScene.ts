@@ -158,8 +158,7 @@ export class AuktionScene extends Phaser.Scene {
     else {
       this.lupeTo(-40, false);
       this.layer.add(panel(this, 120, 100, 240, 50));
-      this.layer.add(ink(this, WORLD.W / 2, 112, 'Die Auktion ist vorbei!', { color: RED_INK }));
-      this.layer.add(ink(this, WORLD.W / 2, 130, 'Gleich gibt’s die Auswertung ...'));
+      this.layer.add(ink(this, WORLD.W / 2, 120, 'Die Auktion ist vorbei!', { color: RED_INK }));
     }
   }
 
@@ -197,8 +196,8 @@ export class AuktionScene extends Phaser.Scene {
 
   private itemLine(st: AuktionState, it: AuktionItem) {
     const serie = serieById(it.set);
-    const base = `FUNDSTÜCK ${st.round}/${st.rounds}`;
-    return serie ? `${base} · SERIE ${serie.short.toUpperCase()} ${it.piece}/${AUKTION.SET_SIZE} · 2 = +${setBonus(2)} €, 3 = +${setBonus(3)} €` : base;
+    if (!serie) return `FUNDSTÜCK ${st.round}/${st.rounds}`;
+    return `${st.round}/${st.rounds} · ${serie.icon} ${it.piece}/${AUKTION.SET_SIZE} · +${setBonus(2)}/+${setBonus(3)} €`;
   }
 
   // ---------------------------------------------------------------- Bieterreihe
@@ -347,7 +346,7 @@ export class AuktionScene extends Phaser.Scene {
     if (fresh && res.tie.length) {
       this.later(tFlip + 100, () => {
         sfx('drumroll', { vol: 0.6 });
-        this.juice.banner('GLEICHSTAND!', 'Das Los entscheidet ...', 1200);
+        this.juice.banner('GLEICHSTAND!', '🎲', 1200);
       });
       const ring = this.add.ellipse(0, ROW_Y - 1, 34, 10, 0xffd25e, 0.55).setVisible(false);
       this.layer.add(ring);
@@ -361,7 +360,7 @@ export class AuktionScene extends Phaser.Scene {
       }
     }
     if (!res.winner) {
-      this.bubble('Keiner? Na gut – Ladenhüter!', fresh ? tFlip + 200 : 0, fresh);
+      this.bubble('Ladenhüter!', fresh ? tFlip + 200 : 0, fresh);
       if (!fresh) {
         item.setAlpha(0.35);
         return;
@@ -374,7 +373,6 @@ export class AuktionScene extends Phaser.Scene {
       return;
     }
     const name = tagName(winner?.name ?? '?');
-    this.bubble(`Verkauft an ${name} für ${euro(res.price)}!`, fresh ? tHammer : 0, fresh);
     const w = row.get(res.winner)!;
     const glow = this.add.ellipse(w.x, ROW_Y - 1, 36, 10, 0xffd25e, 0.6);
     this.layer.addAt(glow, 0);
@@ -503,7 +501,7 @@ export class AuktionScene extends Phaser.Scene {
     if (owner && diff !== null) {
       sign.add(txt(this, 0, 8, `${diff >= 0 ? '+' : '−'}${euro(Math.abs(diff))}`, { color: diff >= 0 ? '#9ee08a' : '#ff8a7a' }));
       sign.add(fitText(txt(this, 0, 20, `bezahlt ${euro(it.price ?? 0)}`, { color: '#d8c8b0' }), 86).setOrigin(0.5, 0));
-    } else sign.add(fitText(txt(this, 0, 12, 'keiner wollte es', { color: '#d8c8b0' }), 86).setOrigin(0.5, 0));
+    }
     this.layer.add(sign);
     if (it.verdict) this.stamp(it.verdict, HOF.PED_X, STAMP_Y, fresh);
     if (owner) {
@@ -545,7 +543,7 @@ export class AuktionScene extends Phaser.Scene {
       }
     });
     const winners = st.players.filter((id) => (st.bonus?.[id] ?? 0) > 0);
-    if (!winners.length) this.layer.add(txt(this, HOF.PED_X, 64, 'Keiner hat zwei Teile – kein Bonus!', { color: '#ffb3a8' }).setOrigin(0.5, 0));
+    if (!winners.length) this.layer.add(txt(this, HOF.PED_X, 64, 'Kein Bonus', { color: '#ffb3a8' }).setOrigin(0.5, 0));
     if (!fresh) return;
     this.later(700, () => {
       for (const id of winners) {
@@ -572,7 +570,7 @@ export class AuktionScene extends Phaser.Scene {
     const top = Math.max(4, Math.round((WORLD.H - h) / 2) - 6);
     this.layer.add(this.add.rectangle(0, 0, WORLD.W, WORLD.H, 0x1a0f0a, 0.55).setOrigin(0, 0));
     this.layer.add(panel(this, 56, top, 368, h + (h % 2)));
-    this.layer.add(ink(this, WORLD.W / 2, top + 9, 'Endstand: Kasse + Ware + Serie', { color: RED_INK }));
+    this.layer.add(ink(this, WORLD.W / 2, top + 9, 'ENDSTAND', { color: RED_INK }));
     const cols = { cash: 250, goods: 300, bonus: 348, total: 404 };
     const head = top + 24;
     for (const [k, label] of [['cash', 'Kasse'], ['goods', 'Ware'], ['bonus', 'Serie'], ['total', 'Gesamt']] as const) this.layer.add(ink(this, cols[k], head, label, { origin: [1, 0], color: '#7a5a3a' }).setScale(0.75));

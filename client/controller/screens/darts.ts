@@ -15,12 +15,13 @@ import {
   dartsTarget,
 } from '../../../shared/darts';
 import type { Point } from '../../../shared/types';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, send, store, toast, tvHint } from '../core';
+import { type Screen, app, el, escapeHtml, nameOf, q, send, store, toast, watchMsg } from '../core';
 import { type AimCalib, smoothAim } from '../aim';
 import { enableMotion, motionSupport, onMotion } from '../motion';
 import { haptic } from '../haptic';
 import { serverNow } from '../../timesync';
 import { AimTrail, DARTS_AIM, clampAim, dragToMm, sensorAim } from '../dartsThrow';
+import { SENSOR_TOAST } from '../throwInput';
 
 const darts = () => (store.state?.mini?.kind === 'darts' ? store.state.mini.state : null);
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
@@ -75,7 +76,7 @@ function rememberMode(m: AimMode) {
 
 export function pickDarts(s: DartsState): Screen {
   const id = store.playerId!;
-  if (!s.players.some((p) => p.id === id)) return ['spectate', message('Du schaust zu', 'Nächstes Spiel bist du dabei!')];
+  if (!s.players.some((p) => p.id === id)) return ['spectate', watchMsg()];
   if (s.sub === 'intro') {
     resetAim();
     return ['da-intro', () => buildIntro(s)];
@@ -84,15 +85,13 @@ export function pickDarts(s: DartsState): Screen {
   return ['da-watch', () => buildWatch()];
 }
 
+/** Regeln zeigen Regelkarte + TV-Chips – am Handy nur „🎯 301 → 0“ (Zielen probiert man aus) */
 function buildIntro(s: DartsState) {
   app.append(
     el(`
       <div class="center da-intro">
-        <h2>Darts – ${s.start} Single Out</h2>
-        <p>Jeder startet bei ${s.start} und muss <b>genau auf 0</b>. Alle werfen gleichzeitig, ${DARTS.DARTS_PER_ROUND} Darts pro Runde.</p>
-        <p>👆 Finger aufs Handy halten, <b>ziehen = zielen</b>, <b>loslassen = werfen</b>.<br/>📱 Oder Sensor-Modus: Handy bewegen, tippen = werfen.</p>
-        <p>Das Fadenkreuz atmet – ruhig halten, im richtigen Moment werfen!</p>
-        <p>Unter 0 = <b>überworfen</b>: die Runde zählt nicht. Höchstens ${s.rounds} Runden.</p>
+        <h2>Darts!</h2>
+        <p>🎯 <b>${s.start} → 0</b></p>
       </div>
     `),
   );
@@ -171,7 +170,7 @@ function dartText(d: DartsDart): { text: string; cls: string } {
   if (d.bust) return { text: `ÜBERWORFEN! (${d.label}) · Rest bleibt ${d.rest}`, cls: 'big bad' };
   if (d.ring === 'miss') return { text: `DANEBEN! · Rest ${d.rest}`, cls: '' };
   const big = d.ring === 'bull' || d.ring === 'triple';
-  return { text: `${d.ring === 'single' ? 'Single ' : ''}${d.label}${big ? '!' : ''} · -${d.points} → Rest ${d.rest}${d.auto ? ' (automatisch)' : ''}`, cls: big ? 'big' : '' };
+  return { text: `${d.ring === 'single' ? 'S' : ''}${d.label}${big ? '!' : ''} −${d.points} → ${d.rest}${d.auto ? ' 🤖' : ''}`, cls: big ? 'big' : '' };
 }
 
 // ------------------------------------------------------------------ Werfen
@@ -309,15 +308,12 @@ function buildRound(s0: DartsState) {
     const at = trail.at(now - DARTS_AIM.RELEASE_LOOKBACK_MS) ?? aimState.aim;
     aimState.aim = at;
     if (held < DARTS_AIM.MIN_HOLD_MS) {
-      setResult('Gedrückt halten, ziehen – erst Loslassen wirft.');
+      setResult('Halten + ziehen!');
       syncPad();
       return;
     }
-    if (!canThrow()) {
-      setResult('Moment – der letzte Dart fliegt noch.');
-      syncPad();
-      return;
-    }
+    // der letzte Dart fliegt noch: das Fadenkreuz steht gelb – kein Satz nötig
+    if (!canThrow()) return syncPad();
     throwNow(at, now);
   };
   const cancel = (e: PointerEvent) => {
@@ -373,7 +369,7 @@ function buildRound(s0: DartsState) {
     });
     window.setTimeout(() => {
       if (root.isConnected && mode === 'sensor' && run === sensorRun && !got) {
-        toast('Keine Sensordaten – zurück zum Touch-Zielen.');
+        toast(SENSOR_TOAST);
         setMode('touch');
       }
     }, 2500);
@@ -388,28 +384,21 @@ function buildRound(s0: DartsState) {
     const sup = motionSupport();
     quick.classList.toggle('hidden', m === 'sensor');
     if (m === 'sensor') {
-      tools.innerHTML = '<button class="small secondary da-center">Mitte</button><button class="small secondary da-switch">👆 Touch</button>';
+      tools.innerHTML = '<button class="small secondary da-center">⊕ Mitte</button><button class="small secondary da-switch">👆 Touch</button>';
       q(tools, '.da-center').addEventListener('click', () => {
         aimState.calib = null; // nächste Messung = Bull
         haptic('tick');
-        setResult('Mitte gesetzt: Handy zeigt jetzt aufs Bull.');
+        setResult('✓ Mitte');
       });
       if (calibrate) aimState.calib = null;
       startSensor();
     } else {
-      tools.innerHTML =
-        sup === 'ok' || sup === 'needs-permission'
-          ? '<button class="small secondary da-switch">📱 Sensor-Modus</button>'
-          : sup === 'insecure'
-            ? '<p class="da-note">Sensor-Modus geht nur über HTTPS.</p>'
-            : '';
+      tools.innerHTML = sup === 'ok' || sup === 'needs-permission' ? '<button class="small secondary da-switch">📱 Sensor</button>' : '';
     }
-    // Kurzanleitung, solange noch kein eigener Dart steckt
-    if (!shown) setResult(m === 'sensor' ? 'Handy bewegen = zielen · tippen = werfen' : 'Finger halten + ziehen = zielen · loslassen = werfen');
     tools.querySelector('.da-switch')?.addEventListener('click', async () => {
       if (mode === 'sensor') return setMode('touch');
       const ok = motionSupport() === 'ok' ? true : await enableMotion();
-      if (!ok) return toast('Kein Zugriff auf den Bewegungssensor.');
+      if (!ok) return toast(SENSOR_TOAST);
       setMode('sensor', true);
     });
     syncPad();
@@ -426,22 +415,23 @@ function buildRound(s0: DartsState) {
     padKey = key;
     pad.className = `da-pad ${state}`;
     const dart = `Dart ${Math.min(DARTS.DARTS_PER_ROUND, (p?.thrown ?? 0) + 1)}/${DARTS.DARTS_PER_ROUND}`;
+    // Text-Diät 2: ein Wort im Feld, darunter nur „Dart 1/3“ bzw. ⏳ – Zielen probiert man aus
     const [big, small] =
       state === 'out'
-        ? ['AUSGECHECKT!', 'Warte, ob noch jemand in dieser Runde auscheckt …']
+        ? ['AUSGECHECKT!', '⏳']
         : state === 'bust'
-          ? ['ÜBERWORFEN!', `Die Runde zählt nicht – nächste Runde wieder ab ${p?.rest}.`]
+          ? ['ÜBERWORFEN!', `Rest ${p?.rest}`]
           : state === 'skip'
-            ? ['Runde beendet', 'Deine restlichen Darts verfallen.']
+            ? ['Runde beendet', '']
             : state === 'done'
-              ? ['Fertig!', 'Warte auf die anderen …']
+              ? ['Fertig!', '⏳']
               : state === 'fly'
                 ? ['Wurf!', '']
                 : state === 'sensor'
-                  ? ['TIPPEN = WERFEN', `${dart} · ${tvHint('Handy wie eine Fernbedienung auf den TV richten', 'Handy wie eine Fernbedienung geradeaus halten')}`]
+                  ? ['TIPPEN!', dart]
                   : state === 'hold'
-                    ? ['LOSLASSEN = WERFEN', 'ziehen = zielen · ruhig halten = ruhiger']
-                    : ['FINGER DRAUF', `${dart} · halten + ziehen = zielen, loslassen = werfen`];
+                    ? ['LOSLASSEN!', dart]
+                    : ['👆 ZIELEN', dart];
     padBig.textContent = big;
     padSmall.textContent = small;
   }
@@ -550,7 +540,7 @@ function buildRound(s0: DartsState) {
     const left = dartsLeft(p);
     const way = left ? dartsCheckout(p.rest, left) : null;
     const co = left ? dartsCheckoutText(p.rest, left) : null;
-    hint.textContent = left ? (co ? `Checkout: ${co}` : `Noch ${left} ${left === 1 ? 'Dart' : 'Darts'} in dieser Runde`) : '';
+    hint.textContent = left && co ? `🏁 ${co}` : '';
     // dritte Schnellwahl: erstes Feld des Checkout-Wegs, sonst T19
     const f = way && p.rest <= DARTS.HINT_FROM ? way[0].short : 'T19';
     if (q3.dataset.t !== f) {
@@ -584,17 +574,16 @@ function buildWatch() {
     let head = '';
     let sub = '';
     if (s.sub === 'over') {
-      head = me && s.winners.includes(id) ? 'Du hast gewonnen!' : 'Spiel vorbei!';
-      sub = me ? `${me.out ? `Ausgecheckt nach ${me.out} Darts` : `Rest ${me.rest}`} – Platz ${place}` : '';
+      head = me && s.winners.includes(id) ? '🏆 Gewonnen!' : '🏁 Vorbei!';
+      sub = me ? `${me.out ? `🎯 ${me.out} Darts` : `Rest ${me.rest}`} · Platz ${place}` : '';
     } else {
       head = `Runde ${s.round} vorbei`;
       if (me) {
-        sub = me.bust ? `ÜBERWORFEN – Rest bleibt ${me.rest}` : `Diese Runde: -${me.scored} → Rest ${me.rest}`;
-        sub += `\nPlatz ${place}`;
+        sub = `${me.bust ? `ÜBERWORFEN → ${me.rest}` : `−${me.scored} → ${me.rest}`} · Platz ${place}`;
         const co = dartsCheckoutText(me.rest);
-        if (co) sub += `\nCheckout: ${co}`;
+        if (co) sub += `\n🏁 ${co}`;
       }
-      if (s.round + 1 === s.rounds) sub += '\nGleich LETZTE Runde – danach gewinnt der niedrigste Rest!';
+      if (s.round + 1 === s.rounds) sub += '\n⚠ Letzte Runde!';
     }
     q(root, '.headline').textContent = head;
     q(root, '.sub').textContent = sub;

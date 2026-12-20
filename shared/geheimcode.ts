@@ -206,12 +206,12 @@ export function gcCheckClue(raw: unknown, covered: readonly string[]): GcCheck {
   const word = gcCleanClue(raw);
   if (!word) return { ok: false, text: 'Erst ein Wort eintippen!' };
   if (/\s/.test(word)) return { ok: false, text: 'Nur EIN Wort – ohne Leerzeichen!' };
-  if (/\d/.test(word)) return { ok: false, text: 'Keine Ziffern – die Zahl kommt extra.' };
+  if (/\d/.test(word)) return { ok: false, text: 'Keine Ziffern!' };
   if (!/^\p{L}[\p{L}'-]*$/u.test(word)) return { ok: false, text: 'Nur Buchstaben (und Bindestrich).' };
   if (word.length < 2) return { ok: false, text: 'Zu kurz!' };
   if (word.length > GEHEIM.MAX_CLUE) return { ok: false, text: `Höchstens ${GEHEIM.MAX_CLUE} Buchstaben.` };
   const hit = covered.find((w) => gcTooClose(word, w));
-  if (hit) return { ok: false, text: `Zu nah an „${hit.toLocaleUpperCase('de-DE')}“ – das liegt auf dem Tisch!` };
+  if (hit) return { ok: false, text: `Zu nah an „${hit.toLocaleUpperCase('de-DE')}“!` };
   return { ok: true, word };
 }
 

@@ -1,5 +1,5 @@
 import { LEXIKON, LEX_CAT, type LexPrivate, type LexState, lexShow } from '../../../shared/lexikon';
-import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, q, send, socket, store, timerText, toast, tvHint } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, overMsg, q, send, socket, store, timerText, toast, waitLine, watchMsg } from '../core';
 import { haptic } from '../haptic';
 import { dotHtml, standingsHtml } from '../handy';
 
@@ -29,7 +29,7 @@ const hk = () => (handyMode() ? '-h' : '');
 export function pickLexikon(s: LexState, vip: boolean): Screen {
   injectCss();
   const id = store.playerId!;
-  if (!s.players.includes(id)) return ['lx-spectate', message('Du schaust zu', tvHint('Schau auf den Fernseher!', 'Beim nächsten Spiel bist du dabei!'))];
+  if (!s.players.includes(id)) return ['lx-spectate', watchMsg()];
   const r = s.round;
   switch (s.sub) {
     case 'write': {
@@ -45,7 +45,7 @@ export function pickLexikon(s: LexState, vip: boolean): Screen {
     case 'scores':
       return [`lx-scores-${r}-${vip}${hk()}`, () => buildScores(s, vip)];
     default:
-      return ['lx-over', message('Das war das Lügen-Lexikon!', 'Gleich gibt’s die Auswertung ...')];
+      return ['lx-over', overMsg()];
   }
 }
 
@@ -66,12 +66,12 @@ function buildWrite(s: LexState) {
     local.text = '';
   }
   const root = el(`
-    ${head(s, true, 'Erfinde eine glaubwürdige Antwort:')}
+    ${head(s)}
     <textarea class="sp-input sq-input" rows="2" maxlength="${LEXIKON.MAX_TEXT}" placeholder="Deine Lüge ..." autocomplete="off" autocapitalize="sentences"></textarea>
     <p class="sq-count"></p>
     <p class="lx-reject hidden"></p>
-    <button class="secondary small" data-act="suggest">🎲 Lüge vorschlagen</button>
-    <button data-act="done">Lüge abgeben</button>
+    <button class="secondary small" data-act="suggest">🎲 Vorschlag</button>
+    <button data-act="done">Abgeben</button>
     <p class="wait"></p>
   `);
   const input = q<HTMLTextAreaElement>(root, '.sq-input');
@@ -108,7 +108,7 @@ function buildWrite(s: LexState) {
   btn.addEventListener('click', () => {
     if (sent) return;
     const text = input.value.trim();
-    if (!text) return toast('Schreib etwas – oder lass dir eine Lüge vorschlagen.');
+    if (!text) return toast('Leer? 🎲');
     sent = true;
     clearTimeout(draftTimer);
     input.blur();
@@ -149,7 +149,7 @@ function buildWrite(s: LexState) {
       showCount();
       sendDraft();
     }
-    q(root, '.wait').textContent = `${st.written.length}/${st.players.length} Lügen abgegeben`;
+    q(root, '.wait').textContent = `✍ ${st.written.length}/${st.players.length}`;
   };
 }
 
@@ -161,7 +161,6 @@ function buildWritten() {
       <p>Deine Lüge:</p>
       <h2 class="lx-mylie"></h2>
       <p class="wait"></p>
-      <p>${tvHint('Gleich stehen alle Antworten auf dem Fernseher – such die Wahrheit!', 'Gleich kommen alle Antworten – such die Wahrheit!')}</p>
     </div>
   `);
   app.append(root);
@@ -170,8 +169,7 @@ function buildWritten() {
     if (!st) return;
     tickTimer(root);
     q(root, '.lx-mylie').textContent = `„${priv()?.lie ?? '…'}“`;
-    const missing = st.players.length - st.written.length;
-    q(root, '.wait').textContent = missing > 0 ? `Warte noch auf ${missing} ...` : 'Alle fertig!';
+    q(root, '.wait').textContent = waitLine(st.players.filter((p) => !st.written.includes(p)).map(nameOf), false);
   };
 }
 
@@ -199,7 +197,7 @@ function buildVote(s: LexState) {
     buttons.forEach((b, i) => b.classList.toggle('active', picked === i));
     const st = lex();
     const n = st ? `${st.voted.length}/${st.players.length}` : '';
-    wait.textContent = picked === null ? `Tippe auf die Wahrheit! (${n})` : `Getippt – umentscheiden geht noch. (${n})`;
+    wait.textContent = picked === null ? `Wahrheit? ${n}` : `✓ ${n}`;
   };
   buttons.forEach((b) =>
     b.addEventListener('click', () => {
@@ -240,7 +238,7 @@ function buildReveal(vip: boolean) {
   const root = el(`
     ${head(s, handy)}
     <div class="center">
-      ${handy ? '<div class="hm-step"></div>' : `<h2>${tvHint('Schau auf den Fernseher!')}</h2>`}
+      ${handy ? '<div class="hm-step"></div>' : '<h2>📺</h2>'}
       <div class="lx-status"></div>
     </div>
   `);
@@ -262,22 +260,20 @@ function buildReveal(vip: boolean) {
     const lines: string[] = [];
     if (myPick !== null && opts[myPick] !== undefined) lines.push(`<p>Dein Tipp: <b>„${escapeHtml(lexShow(opts[myPick]))}“</b></p>`);
     if (cur) {
-      const text = escapeHtml(lexShow(opts[cur.idx] ?? ''));
       if (cur.truth) {
         const right = cur.pickers.includes(id);
-        if (!handy) lines.push(`<p>Die Wahrheit:</p><h2 class="lx-truth">„${text}“</h2>`);
-        lines.push(right ? `<h1>Richtig! +${cur.points}</h1>` : '<h2 class="pink">Leider daneben!</h2>');
+        lines.push(right ? `<h1>Richtig! +${cur.points}</h1>` : '<h2 class="pink">✗ Daneben</h2>');
         const gain = st.gain[id] ?? 0;
-        lines.push(`<p>Diese Frage: <b>+${gain}</b> · Gesamt: ${st.points[id] ?? 0} Punkte</p>`);
+        lines.push(`<p><b>+${gain}</b> · ⭐ ${st.points[id] ?? 0}</p>`);
         if (felt !== st.steps.length) haptic(right ? 'win' : 'bad');
       } else if (cur.by.includes(id)) {
-        lines.push(`<h1>+${cur.points}</h1><h2 class="yellow">${cur.pickers.length} ${cur.pickers.length === 1 ? 'ist' : 'sind'} auf deine Lüge reingefallen!</h2>`);
+        lines.push(`<h1>+${cur.points}</h1><h2 class="yellow">🎣 ${cur.pickers.length} reingefallen</h2>`);
         if (felt !== st.steps.length) haptic('win');
       } else if (cur.pickers.includes(id)) {
-        const by = cur.by.length ? `von ${cur.by.map((x) => escapeHtml(short(nameOf(x)))).join(' & ')}` : 'vom Lexikon (Haus-Lüge)';
-        lines.push(`<h2 class="pink">Reingefallen!</h2>${handy ? '' : `<p>„${text}“ war gelogen – ${by}.</p>`}`);
+        const by = cur.by.length ? cur.by.map((x) => escapeHtml(short(nameOf(x)))).join(' & ') : '🏠';
+        lines.push(`<h2 class="pink">🪤 Reingefallen!</h2>${handy ? '' : `<p>(${by})</p>`}`);
         if (felt !== st.steps.length) haptic('bad');
-      } else if (!handy) lines.push(`<p>Gerade aufgedeckt: „${text}“</p>`);
+      }
       felt = st.steps.length;
     }
     q(root, '.lx-status').innerHTML = lines.join('');
@@ -292,10 +288,10 @@ function buildScores(s: LexState, vip: boolean) {
   const handy = handyMode();
   const root = el(`
     <div class="center">
-      <p>${final ? 'Endstand' : `Zwischenstand nach Frage ${s.round}/${s.rounds}`}</p>
+      <p>${final ? 'Endstand' : `Frage ${s.round}/${s.rounds}`}</p>
       <h1>Platz ${place}</h1>
-      <h2>${s.points[id] ?? 0} Punkte</h2>
-      <p>${s.gain[id] ? `+${s.gain[id]} in dieser Frage` : 'Diese Frage gab’s keine Punkte.'}</p>
+      <h2>⭐ ${s.points[id] ?? 0}</h2>
+      <p>+${s.gain[id] ?? 0}</p>
       ${handy ? standingsHtml(ranked.map((pid) => ({ id: pid, text: `${s.gain[pid] ? `+${s.gain[pid]} · ` : ''}⭐ ${s.points[pid] ?? 0}` })), '⭐ Punkte') : ''}
     </div>
   `);

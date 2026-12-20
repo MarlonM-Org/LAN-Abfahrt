@@ -1,12 +1,12 @@
 import type { BusCard, BusPrivate, BusPyr, BusState, BusTipp } from '../../../shared/busfahrer';
-import { BUS_SUIT_CHARS, BUS_TIPP_TEXT, busFrageText, busMatches, busPyrPos, busPyrSips, busRankEine, busRed, busSchluecke, busTippHint, sipText } from '../../../shared/busfahrer';
+import { BUS_SUIT_CHARS, BUS_TIPP_TEXT, busFrageKurz, busMatches, busPyrPos, busPyrSips, busRankEine, busRed, busSchluecke, busTippHint, sipText } from '../../../shared/busfahrer';
 import { cardLabel } from '../../../shared/games';
-import { type Screen, app, el, escapeHtml, nameOf, playerButtons, q, send, store, tapButton, toast } from '../core';
+import { type Screen, app, el, escapeHtml, nameOf, playerButtons, q, send, store, tapButton, toast, waitLine, watchMsg } from '../core';
 import { haptic } from '../haptic';
 
 /**
  * Busfahrer (MiniKind `hilo`) am Handy: Kartenreihe oben, die Frage, große Tipp-Knöpfe.
- * Ein Tipp gilt sofort (kein Ändern), dann „Warte auf die anderen“. Auflösung groß: „Trink 2!“ bzw. „Sicher!“.
+ * Ein Tipp gilt sofort (kein Ändern), dann „✓ HÖHER · ⏳ 2“. Auflösung groß: „Trink 2!“ bzw. „Sicher!“.
  * Pyramide: kleine Pyramide oben, darunter groß die eigenen Handkarten (nur per `private`) – passt eine,
  * leuchtet sie: ABLEGEN → (welche, falls mehrere Symbole) → an wen? Sonst PASSEN bzw. warten.
  */
@@ -35,7 +35,8 @@ function rowHtml(s: BusState) {
   return `<div class="bf-row">${cells.join('')}</div>`;
 }
 
-const ACE_NOTE = '<p class="bf-note">Ass ist hoch: 2 … 10 · B 11 · D 12 · K 13 · A 14</p>';
+/** Hausregel, die viele anders kennen – als Kurzform (Marlon, Text-Diät 2) */
+const ACE_NOTE = '<p class="bf-note">A = höchste</p>';
 
 // ---------------------------------------------------------------- Pyramide: Bausteine
 
@@ -77,7 +78,7 @@ function handHtml(hand: BusCard[], match: number[], cls = '') {
 function pyrHead(s: BusState) {
   const p = s.pyr!;
   const n = busPyrSips(Math.max(0, p.idx), p.rows);
-  return `<p class="bf-head">Pyramide · Karte ${p.idx + 1}/${p.cards.length} · Reihe ${busPyrPos(Math.max(0, p.idx), p.rows).row + 1} = ${n}🍺</p>`;
+  return `<p class="bf-head">🔺 ${p.idx + 1}/${p.cards.length} · ${n}🍺</p>`;
 }
 
 /** Letzte Ablagen dieser Karte als kurze Zeilen („Anton → Ben 2🍺“) */
@@ -112,17 +113,13 @@ function notifyLays(s: BusState) {
 
 export function pickBusfahrer(s: BusState): Screen {
   const id = store.playerId!;
-  if (!(id in s.sips)) return ['spectate', () => {
-    app.append(el(`<div class="center"><h2>Du schaust zu</h2><p>Der Bus ist schon voll – beim nächsten Spiel fährst du mit.</p></div>`));
-    return null;
-  }];
+  if (!(id in s.sips)) return ['spectate', watchMsg()];
   notifyLays(s);
   if (s.sub === 'deal') return pickDeal(s);
   if (s.sub === 'pyr') return pickPyr(s);
   if (s.sub === 'over') return pickOver(s);
 
   const frage = s.fragen[s.step];
-  const sips = busSchluecke(s.step);
   const head = `<p class="bf-head">Karte ${s.step + 1}/${s.fragen.length}${s.passes > 1 ? ` · Durchgang ${s.pass}/${s.passes}` : ''}</p>`;
 
   if (s.sub === 'guess' && !s.chosen.includes(id)) {
@@ -133,8 +130,7 @@ export function pickBusfahrer(s: BusState): Screen {
       const root = el(`
         ${head}
         ${rowHtml(s)}
-        <h2>${escapeHtml(busFrageText(frage, s.cards))}</h2>
-        <p class="bf-stake">Falsch = <b>${sipText(sips)}</b></p>
+        <h2>${escapeHtml(busFrageKurz(frage, s.options, s.cards))}</h2>
         <div class="bf-opts n${s.options.length}">${btns}</div>
         ${frage === 'hoehe' || frage === 'zwischen' ? ACE_NOTE : ''}
       `);
@@ -162,7 +158,7 @@ export function pickBusfahrer(s: BusState): Screen {
         ${head}
         ${rowHtml(s)}
         <div class="center">
-          <h2>${t ? `Dein Tipp: ${BUS_TIPP_TEXT[t]}` : 'Getippt!'}</h2>
+          <h2>✓ ${t ? BUS_TIPP_TEXT[t] : ''}</h2>
           <p class="bf-wait"></p>
         </div>
       `);
@@ -170,8 +166,8 @@ export function pickBusfahrer(s: BusState): Screen {
       const wait = q(root, '.bf-wait');
       return () => {
         const now = cur() ?? s;
-        const total = Object.keys(now.sips).length;
-        wait.textContent = `Warte auf die anderen … (${now.chosen.length}/${total})`;
+        const missing = Object.keys(now.sips).filter((p) => !now.chosen.includes(p) && !now.out.includes(p));
+        wait.textContent = waitLine(missing.map(nameOf), false);
       };
     }];
   }
@@ -182,15 +178,14 @@ export function pickBusfahrer(s: BusState): Screen {
     const g = s.guesses?.[id];
     const card = s.cards[s.step];
     const title = out ? 'Ausgesetzt' : n ? `Trink ${n}!` : 'Sicher!';
-    const mineLine = out ? 'Dein Handy war weg – diese Karte zählt nicht.' : g ? `Dein Tipp: ${BUS_TIPP_TEXT[g]}` : 'Kein Tipp abgegeben';
+    const mineLine = out ? '📵 zählt nicht' : g ? `du: ${BUS_TIPP_TEXT[g]} ${g === s.answer ? '✓' : '✗'}` : 'du: –';
     const root = el(`
       ${head}
       <div class="center bf-result ${out ? 'out' : n ? 'drink' : 'safe'}">
         ${cardHtml(card ?? null, 'big flip')}
         <h1>${title}</h1>
-        <p>${escapeHtml(s.answerText)} → <b>${s.answer ? BUS_TIPP_TEXT[s.answer] : ''}</b></p>
-        <p>${escapeHtml(mineLine)}</p>
-        <p class="bf-total">Bisher: ${sipText(s.sips[id] ?? 0)}</p>
+        <p><b>${s.answer ? BUS_TIPP_TEXT[s.answer] : ''}</b> · ${escapeHtml(mineLine)}</p>
+        <p class="bf-total">🍺 ${s.sips[id] ?? 0}</p>
       </div>
     `);
     app.append(root);
@@ -209,8 +204,8 @@ function pickDeal(s: BusState): Screen {
       ${pyrHtml(s.pyr!, s.sub)}
       <h2>Deine Karten</h2>
       ${p ? handHtml(p.hand, [], 'deal') : '<p class="bf-wait">Karten kommen …</p>'}
-      <p class="bf-rule">Gleicher Wert aufgedeckt?<br>Ablegen &amp; Schlücke verteilen!</p>
-      <p class="bf-note">Meiste Karten am Ende = Busfahrer 🚌</p>
+      <p class="bf-rule">Gleiche Karte → ablegen, 🍺 verteilen</p>
+      <p class="bf-note">🚌 = meiste Karten</p>
     `));
     haptic('tap');
     return null;
@@ -247,7 +242,7 @@ function buildPyrInfo(s: BusState, priv: BusPrivate | null, title: string) {
     const now = cur();
     if (!now?.pyr) return;
     lays.innerHTML = laysHtml(now);
-    wait.textContent = now.pyr.next ? 'Gleich die nächste Karte …' : now.pyr.waiting ? `${now.pyr.waiting === 1 ? 'Einer überlegt' : `${now.pyr.waiting} überlegen`} noch …` : '';
+    wait.textContent = now.pyr.next ? '⏳' : now.pyr.waiting ? waitLine(now.pyr.waiting, false) : '';
   };
   update();
   return update;
@@ -272,8 +267,8 @@ function buildLay(s: BusState, priv: BusPrivate, card: BusCard) {
       <h2 class="bf-yes">Du hast ${escapeHtml(busRankEine(card.rank))}!</h2>
       ${handHtml(priv.hand, priv.match)}
       <div class="bf-lay-btns">
-        <button class="big-btn bf-drop">ABLEGEN<small>${sips}🍺 verteilen</small></button>
-        <button class="secondary bf-pass">PASSEN<small>behalten</small></button>
+        <button class="big-btn bf-drop">ABLEGEN<small>${sips}🍺</small></button>
+        <button class="secondary bf-pass">PASSEN</button>
       </div>
     `;
     tapButton(q(box, '.bf-drop'), () => (choices.length > 1 ? which() : target(priv.hand[choices[0]])));
@@ -312,7 +307,7 @@ function buildLay(s: BusState, priv: BusPrivate, card: BusCard) {
         sent = true;
         haptic('win');
         send('lay', { idx: p.idx, to, suit: c.suit });
-        box.innerHTML = `<div class="center"><h1>Abgelegt!</h1><p>${escapeHtml(nameOf(to))} trinkt ${sipText(sips)}.</p></div>`;
+        box.innerHTML = `<div class="center"><h1>✓ Abgelegt</h1><p>${escapeHtml(nameOf(to))} 🍺${sips}</p></div>`;
       }),
     );
     tapButton(q(box, '.bf-back'), start);

@@ -1,12 +1,13 @@
 import type { WrPrivate, WrRole, WrState } from '../../../shared/wolfrunde';
 import { WR_MIN_CARDS, WR_ORDER, WR_ROLES, WR_SPECIALS, WR_WINNER, wrDeckSize, wrFits, wrSummary, wrWakeOrder } from '../../../shared/wolfrunde';
-import { type Screen, app, avatarCanvas, el, escapeHtml, handyMode, message, nameOf, q, send, socket, store } from '../core';
+import { type Screen, app, avatarCanvas, el, escapeHtml, handyMode, message, nameOf, q, send, socket, store, watchMsg } from '../core';
 import { standingsPanel } from '../handy';
+import { secretCard } from '../secretCard';
 
 /**
  * Werwolf mit Erzähler (Handy).
  * - setup: VIP wählt den Erzähler per Dropdown, der Erzähler stellt den Stapel zusammen und teilt aus
- * - play: Spieler sehen nur ihre verdeckte Karte (antippen = kurz aufdecken), der Erzähler eine Übersicht aller
+ * - play: Spieler sehen nur ihre verdeckte Karte (gedrückt halten = aufdecken), der Erzähler eine Übersicht aller
  *   Karten mit 💀-Knopf pro Spieler (nochmal tippen = wiederbeleben) und Nacht/Tag-Umschalter
  * Screen-Keys bewusst ohne „over“/„dead“ & Co. – sonst hängt main.ts die Zuschauer-Leiste (Emotes, Wetten) an.
  */
@@ -26,8 +27,8 @@ export function pickWolfrunde(w: WrState, vip: boolean): Screen {
   if (w.sub === 'over') return [`wr-ende-${w.deal}${h}`, buildEnd];
   if (w.narrator === id) return [`wr-buch-${w.deal}`, buildBook];
   if (!w.players.includes(id)) {
-    if (h) return ['wr-zuschauer-h', () => withVillage(message('Du schaust zu', 'Diese Runde leitet der Erzähler.')())];
-    return ['wr-zuschauer', message('Du schaust zu', 'Diese Runde leitet der Erzähler – beim nächsten Spiel bist du dabei.')];
+    if (h) return ['wr-zuschauer-h', () => withVillage(watchMsg(w.narrator ? `🎙️ ${nameOf(w.narrator)}` : '')())];
+    return ['wr-zuschauer', watchMsg(w.narrator ? `🎙️ ${nameOf(w.narrator)}` : '')];
   }
   const p = priv();
   if (!p?.card || p.deal !== w.deal) return ['wr-mischen', message('Karten werden gemischt ...')];
@@ -106,7 +107,7 @@ function buildSetupWait(vip: boolean) {
     pick?.update();
     q(app, '.wr-who').textContent = w.narrator ? `🎙️ ${nameOf(w.narrator)} erzählt` : vip ? 'Wähle oben den Erzähler.' : 'Der VIP wählt den Erzähler ...';
     // Handy-Modus: welche Rollen im Stapel sind (sonst am TV)
-    q(app, '.wr-sub').textContent = w.narrator ? (handyMode() ? `🃏 ${wrSummary(w.config, w.players.length)}` : 'Gleich gibt’s Karten.') : '';
+    q(app, '.wr-sub').textContent = w.narrator ? (handyMode() ? `🃏 ${wrSummary(w.config, w.players.length)}` : '🃏 …') : '';
   };
 }
 
@@ -156,7 +157,7 @@ function buildNarratorSetup(vip: boolean) {
       b.disabled = !on && !wrFits(c, n, { role: r });
     }
     const extra = wrDeckSize(c, n) - n;
-    q(app, '.wr-sum').textContent = `${n} Spieler: ${wrSummary(c, n)}${extra ? ` (${extra} bleiben für den Dieb übrig)` : ''}`;
+    q(app, '.wr-sum').textContent = `${n} Spieler: ${wrSummary(c, n)}${extra ? ` (+${extra} für 🦹)` : ''}`;
     go.disabled = n < WR_MIN_CARDS;
     go.textContent = n < WR_MIN_CARDS ? `Mindestens ${WR_MIN_CARDS} Spieler` : '🃏 Karten verteilen';
   };
@@ -263,69 +264,61 @@ function buildBook() {
 
 // ---------------------------------------------------------------- Eigene Karte (Spieler)
 
-/** Verdeckte Karte – sieht für alle gleich aus; antippen = 8 s aufdecken. Der Dieb tauscht auf der Vorderseite. */
+/**
+ * Verdeckte Karte – sieht für alle gleich aus; gedrückt halten = aufdecken (gemeinsamer Baustein). Der Dieb tauscht auf
+ * der Vorderseite (Finger auf den Knopf ziehen und loslassen oder mit zweitem Finger antippen).
+ */
 function buildCard() {
   app.append(
     el(`
     <div class="ww-night wr-me">
       <div class="top-row"><span>🌕 Werwolf</span><span class="wr-phase"></span></div>
       <div class="dead-banner wr-tot hidden">💀 Du bist raus</div>
-      <div class="ww-card big" role="button">
-        <div class="ww-card-back"><b>DEINE KARTE</b><small>Antippen zum Aufdecken – niemand darf mitlesen!</small></div>
-        <div class="ww-card-front hidden"></div>
-      </div>
-      <p class="wr-hint">Rolle merken – dann Handy weglegen.</p>
+      <div class="wr-cardslot"></div>
     </div>`),
   );
-  const card = q(app, '.ww-card');
-  const back = q(app, '.ww-card-back');
-  const front = q(app, '.ww-card-front');
-  let open = false;
-  let closeTimer: number | undefined;
-  const render = () => {
-    const p = priv();
-    if (!p?.card) return;
-    const info = WR_ROLES[p.card];
-    front.innerHTML = `<span class="wr-big">${info.icon}</span><b class="ww-role" style="color:${info.color}">${escapeHtml(info.name.toUpperCase())}</b><span>${escapeHtml(info.text)}</span>${p.wasDieb ? '<small>(vorher Dieb)</small>' : ''}`;
-    if (p.steal) {
-      // Dieb: eine der zwei übrigen Karten nehmen – liegen zwei Werwölfe da, muss er einen nehmen
-      const must = p.steal.every((r) => r === 'werwolf');
-      const box = el(`<div class="wr-steal"><span>Tauschen gegen:</span></div>`).firstElementChild as HTMLElement;
-      p.steal.forEach((r, i) => {
-        const b = el(`<button class="small">${roleLabel(r)}</button>`).firstElementChild as HTMLButtonElement;
-        b.addEventListener('click', (e) => {
-          e.stopPropagation();
-          send('steal', { pick: i });
+  const card = secretCard({
+    cls: 'ww-card big',
+    render: (front) => {
+      const p = priv();
+      if (!p?.card) return;
+      const info = WR_ROLES[p.card];
+      front.innerHTML = `<span class="wr-big">${info.icon}</span><b class="ww-role" style="color:${info.color}">${escapeHtml(info.name.toUpperCase())}</b><span>${escapeHtml(info.text)}</span>${p.wasDieb ? '<small>(vorher 🦹)</small>' : ''}`;
+      if (p.steal) {
+        // Dieb: eine der zwei übrigen Karten nehmen – liegen zwei Werwölfe da, muss er einen nehmen
+        const must = p.steal.every((r) => r === 'werwolf');
+        const box = el(`<div class="wr-steal"><span>🔀</span></div>`).firstElementChild as HTMLElement;
+        p.steal.forEach((r, i) => {
+          const b = el(`<button class="small">${roleLabel(r)}</button>`).firstElementChild as HTMLButtonElement;
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            send('steal', { pick: i });
+          });
+          box.append(b);
         });
-        box.append(b);
-      });
-      const keep = el(`<button class="secondary small">Dieb behalten</button>`).firstElementChild as HTMLButtonElement;
-      keep.disabled = must;
-      keep.addEventListener('click', (e) => {
-        e.stopPropagation();
-        send('steal', { pick: -1 });
-      });
-      box.append(keep);
-      front.append(box);
-    }
-    front.append(el(`<small>Antippen zum Verdecken</small>`));
-  };
-  const setOpen = (o: boolean) => {
-    open = o;
-    back.classList.toggle('hidden', open);
-    front.classList.toggle('hidden', !open);
-    card.classList.toggle('open', open);
-    clearTimeout(closeTimer);
-    if (open) {
-      render();
-      // Der Dieb braucht etwas länger zum Entscheiden
-      closeTimer = window.setTimeout(() => setOpen(false), priv()?.steal ? 20000 : 8000);
-    }
-  };
-  card.addEventListener('click', () => setOpen(!open));
+        const keep = el(`<button class="secondary small">🦹 behalten</button>`).firstElementChild as HTMLButtonElement;
+        keep.disabled = must;
+        keep.addEventListener('click', (e) => {
+          e.stopPropagation();
+          send('steal', { pick: -1 });
+        });
+        box.append(keep);
+        front.append(box);
+      }
+    },
+  });
+  q(app, '.wr-cardslot').replaceWith(card.root);
+  let sig = '';
   return withVillage(() => {
     const w = wrState();
     if (!w) return;
+    // Dieb hat getauscht (zweiter Finger, Karte noch offen) → Vorderseite neu
+    const p = priv();
+    const now = `${p?.card}|${p?.steal?.join() ?? ''}`;
+    if (now !== sig) {
+      sig = now;
+      card.refresh();
+    }
     const alive = !!w.alive[store.playerId!];
     q(app, '.wr-tot').classList.toggle('hidden', alive);
     q(app, '.wr-phase').textContent = w.time === 'dusk' ? '' : w.time === 'night' ? `🌙 Nacht ${w.round}` : `☀️ Tag ${w.round}`;
@@ -338,7 +331,7 @@ function buildEnd() {
   const w = wrState()!;
   const p = priv();
   const mine = p?.card ? `Du warst: ${roleLabel(p.card)}` : '';
-  app.append(el(`<div class="center"><h1>${escapeHtml(w.winner ? WR_WINNER[w.winner].title : 'Spiel vorbei')}</h1><h2>${escapeHtml(mine)}</h2><p>Gleich kommt das Ergebnis.</p></div>`));
+  app.append(el(`<div class="center"><h1>${escapeHtml(w.winner ? WR_WINNER[w.winner].title : '🏁')}</h1><h2>${escapeHtml(mine)}</h2></div>`));
   // Handy-Modus: alle Karten (am TV unter den Namen) – erst jetzt, mit `roles` im Stand
   return withVillage(null);
 }

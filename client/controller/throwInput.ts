@@ -1,6 +1,8 @@
 /**
  * Wurf-Eingabe am Handy (Bowling, Boule …): Schwung mit dem Bewegungssensor (Knopf halten, schwingen, loslassen)
  * oder Wischen als Touch-Alternative. Die Wahl wird gespeichert und gilt für alle Wurfspiele.
+ * Text-Diät 2: ausprobieren statt erklären – eine Frage „📱 Sensor?“, Knopf „✊ HALTEN“ → „💨 SCHWING!“,
+ * Fehlgrund ein Wort und nur einmal (im Knopf bzw. im Wischfeld).
  */
 import { el, q, toast } from './core';
 import { type MotionSample, type SwingScale, enableMotion, motionSupport, onMotion } from './motion';
@@ -11,17 +13,13 @@ const PREF_KEY = 'lanabfahrt.bowlMode';
 type Mode = 'motion' | 'touch' | 'ask';
 
 export interface ThrowInputTexts {
-  /** Erklärung beim ersten Mal (Sensor oder Wischen?) */
-  ask: string;
-  /** Hinweis über dem Schwung-Knopf */
-  motionHint: string;
-  /** Text im Wisch-Feld (HTML erlaubt) */
-  padText: string;
+  /** Text im Wisch-Feld (HTML erlaubt), Standard „⬆ wischen“ */
+  padText?: string;
   /** zusätzliche CSS-Klasse für das Wisch-Feld */
   padClass?: string;
-  /** Beschriftung des Sensor-Knopfs (HTML), Standard „HALTEN & SCHWINGEN“ */
+  /** Beschriftung des Sensor-Knopfs (HTML), Standard „✊ HALTEN“ */
   button?: string;
-  /** Beschriftung, solange der Knopf gehalten wird (HTML) */
+  /** Beschriftung, solange der Knopf gehalten wird (HTML), Standard „💨 SCHWING!“ */
   holding?: string;
   /** Umrechnung der Sensordaten (Standard: Bowling-Schwung) – z. B. Darts: kurzes Schnippen */
   swing?: (samples: MotionSample[]) => ThrowResult;
@@ -32,6 +30,13 @@ export interface ThrowInputTexts {
   /** Zusatz-Anzeige über dem Schwung-Knopf (nur mit Sensor), z. B. Bowling: Live-Anzeige des Dralls */
   motionWidget?: HTMLElement;
 }
+
+/** Gemeinsame Sensor-Frage aller Wurf-/Schwung-Spiele (auch Angeln, Sekt, Ententeich, Wasserpistole, Minigolf) */
+export const SENSOR_ASK = '📱 Sensor?';
+export const SENSOR_ON = '📱 Mit Sensor';
+export const SENSOR_TOAST = '⚠ Kein Sensor → 👆';
+/** wie lange der Fehlgrund („Nochmal!“) im Knopf steht */
+export const FAIL_SHOW_MS = 1200;
 
 /** Rückmeldungen für die Feedback-Karte (siehe motionFeedback.ts) */
 export interface ThrowInputHooks {
@@ -86,15 +91,15 @@ export function mountThrowInput(
   const showAsk = () => {
     const box = el(`
       <div class="bw-ask">
-        <p>${texts.ask}</p>
-        <button class="bw-enable">Bewegungssensor aktivieren</button>
-        <button class="secondary small bw-touch">Lieber wischen</button>
+        <p>${SENSOR_ASK}</p>
+        <button class="bw-enable">${SENSOR_ON}</button>
+        <button class="secondary small bw-touch">👆 Wischen</button>
       </div>
     `);
     q(box, '.bw-enable').addEventListener('click', async () => {
       const ok = await enableMotion();
       if (!ok) {
-        toast('Kein Zugriff auf den Bewegungssensor – dann wischen!');
+        toast(SENSOR_TOAST);
         localStorage.setItem(PREF_KEY, 'touch');
         return show('touch');
       }
@@ -108,17 +113,16 @@ export function mountThrowInput(
     area.append(box);
   };
 
-  const btnText = texts.button ?? 'HALTEN &amp;<br/>SCHWINGEN';
+  const btnText = texts.button ?? '✊ HALTEN';
   const showMotion = () => {
     const box = el(`
-      <p class="bw-hint">${texts.motionHint}</p>
       <button class="big-btn bw-swing">${btnText}</button>
-      <button class="secondary small bw-switch">Lieber wischen</button>
+      <button class="secondary small bw-switch">👆 Wischen</button>
     `);
     area.append(box);
     const btn = q<HTMLButtonElement>(box, '.bw-swing');
     if (texts.motionWidget) btn.before(texts.motionWidget);
-    const hint = q(box, '.bw-hint');
+    let failTimer: number | undefined;
     let samples: MotionSample[] = [];
     let recording = false;
     let gotSample = false;
@@ -133,7 +137,7 @@ export function mountThrowInput(
     // Kommen gar keine Sensordaten (z. B. Laptop), auf Wischen umschalten
     window.setTimeout(() => {
       if (root.isConnected && !gotSample && !thrown && area.contains(btn)) {
-        toast('Kein Bewegungssensor gefunden – wisch stattdessen!');
+        toast(SENSOR_TOAST);
         show('touch');
       }
     }, 1500);
@@ -141,11 +145,12 @@ export function mountThrowInput(
       e.preventDefault();
       if (thrown) return;
       btn.setPointerCapture(e.pointerId);
+      clearTimeout(failTimer);
       samples = [];
       recording = true;
       btn.classList.add('holding');
       hooks.onStart?.();
-      btn.innerHTML = texts.holding ?? 'SCHWINGEN …<br/><small>und loslassen!</small>';
+      btn.innerHTML = texts.holding ?? '💨 SCHWING!';
       navigator.vibrate?.(15);
     });
     const release = () => {
@@ -157,7 +162,11 @@ export function mountThrowInput(
       const info = motionInfo(samples, texts.scale ?? BOWL_SCALE);
       if (r.ok) doThrow(r.t, { ...info, ...r.info });
       else {
-        hint.textContent = r.reason;
+        // Fehlgrund kurz im Knopf selbst („Nochmal!“), dann wieder „✊ HALTEN“
+        btn.textContent = r.reason;
+        failTimer = window.setTimeout(() => {
+          if (!recording && btn.isConnected) btn.innerHTML = btnText;
+        }, FAIL_SHOW_MS);
         hooks.onFail?.(r.reason, info);
       }
     };
@@ -174,11 +183,10 @@ export function mountThrowInput(
     const sup = motionSupport();
     const box = el(`
       <div class="swipe-pad bw-pad ${texts.padClass ?? ''}">
-        <p class="pad-text">${texts.padText}</p>
+        <p class="pad-text">${texts.padText ?? '⬆ wischen'}</p>
         <div class="bw-ball"></div>
       </div>
-      ${sup === 'ok' || sup === 'needs-permission' ? '<button class="secondary small bw-switch">Mit Schwung werfen (Sensor)</button>' : ''}
-      ${sup === 'insecure' ? '<p class="bw-hint">Schwung-Steuerung geht nur über HTTPS – hier wird gewischt.</p>' : ''}
+      ${sup === 'ok' || sup === 'needs-permission' ? '<button class="secondary small bw-switch">📱 Sensor</button>' : ''}
     `);
     area.append(box);
     const pad = q(box, '.bw-pad');
@@ -222,7 +230,7 @@ export function mountThrowInput(
     pad.addEventListener('pointercancel', up);
     box.querySelector('.bw-switch')?.addEventListener('click', async () => {
       const ok = motionSupport() === 'ok' ? true : await enableMotion();
-      if (!ok) return toast('Kein Zugriff auf den Bewegungssensor.');
+      if (!ok) return toast(SENSOR_TOAST);
       localStorage.setItem(PREF_KEY, 'motion');
       show('motion');
     });

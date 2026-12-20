@@ -338,7 +338,7 @@ export class SpionScene extends Phaser.Scene {
 
   /** Die Konfetti-Bombe platzt: Treffer = Maske fliegt (siehe syncTags), daneben = ein Gast voller Konfetti */
   private burst(x: number, y: number, hit: boolean, victim: string | null) {
-    const label = hit ? `ENTTARNT: ${short(playerById(victim)?.name ?? '?', 10)}!` : 'KONFETTI! NUR EIN GAST';
+    const label = hit ? `ENTTARNT: ${short(playerById(victim)?.name ?? '?', 10)}!` : '❌ NUR EIN GAST';
     const t = txt(this, Phaser.Math.Clamp(x, 90, SPION.W - 90), Math.max(30, y - 44), label, { color: hit ? C.gold : '#ff8a7a' }).setDepth(1450);
     this.tweens.add({ targets: t, y: t.y - 10, alpha: 0, delay: 1300, duration: 700, onComplete: () => t.destroy() });
     sfx('pop', { x, vol: 0.8 });

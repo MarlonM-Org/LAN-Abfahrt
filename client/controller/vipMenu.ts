@@ -37,7 +37,7 @@ export function initVipMenu() {
   });
   q(sheet, '[data-act=close]').addEventListener('click', () => setOpen(false));
   q(sheet, '[data-act=abort]').addEventListener('click', () => {
-    if (confirm('Spiel wirklich abbrechen und zurück in die Lobby?')) {
+    if (confirm('Spiel abbrechen?')) {
       socket.emit('vip:lobby');
       setOpen(false);
     }

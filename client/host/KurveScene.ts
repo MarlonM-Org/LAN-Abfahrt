@@ -210,7 +210,7 @@ export class KurveScene extends Phaser.Scene {
       this.tweens.add({ targets: t, y: t.y - 14, alpha: 0, delay: 500, duration: 900, onComplete: () => t.destroy() });
     }
     if (st.storm && !this.wasStorm) {
-      this.stormText.setText('STURM! Alle werden schneller ...').setAlpha(1);
+      this.stormText.setText('🌪 STURM!').setAlpha(1);
       this.tweens.add({ targets: this.stormText, alpha: 0, delay: 2200, duration: 600 });
     }
     this.wasStorm = st.storm;

@@ -64,7 +64,6 @@ export interface IgelWeaponInfo {
   short: string;
   /** Startmunition, −1 = unbegrenzt */
   ammo: number;
-  hint: string;
   /** Kurzinfo im Raster (Schaden · Besonderheit) */
   info: string;
   /** Wie wird gezielt? drag = Winkel + Kraft, dir = nur Richtung, map = Ziel auf der Minikarte, none = gleich los */
@@ -74,21 +73,21 @@ export interface IgelWeaponInfo {
 }
 
 export const WEAPONS: Record<IgelWeapon, IgelWeaponInfo> = {
-  bazooka: { name: 'Silvesterrakete', short: 'Rakete', ammo: -1, hint: 'Fliegt mit dem Wind – knallt beim Aufprall', info: '45 · Wind', aim: 'drag' },
-  grenade: { name: 'Dosenbombe', short: 'Dose', ammo: 3, hint: 'Hüpft – knallt nach dem Zünder (1–5 s, kein Wind)', info: '40 · Zünder', aim: 'drag' },
-  cluster: { name: 'Platz-Müllsack', short: 'Müllsack', ammo: 1, hint: 'Platzt beim Aufprall in 5 Müllbrocken (mit Wind)', info: '25 + 5×15', aim: 'drag' },
-  holy: { name: 'Heilige Mülltonne', short: 'Goldtonne', ammo: 1, hint: 'Nur einmal pro Spiel – riesiger Krater nach 3 s', info: '75 · riesig', aim: 'drag' },
-  shotgun: { name: 'Gartenschlauch', short: 'Schlauch', ammo: -1, hint: 'Zwei Wasserstrahlen geradeaus – kein Wind', info: '2 × 18', aim: 'dir' },
-  airstrike: { name: 'Tauben-Angriff', short: 'Tauben', ammo: 1, hint: 'Ziel auf der Karte antippen – 3 Tauben werfen ab', info: '3 × 26', aim: 'map' },
-  dynamite: { name: 'Riesenböller', short: 'Böller', ammo: 1, hint: 'Ablegen und weglaufen – knallt nach 5 s', info: '60 · 5 s', aim: 'none' },
-  mine: { name: 'Mausefalle', short: 'Falle', ammo: 2, hint: 'Aufstellen – nach 2 s scharf, schnappt zu, wenn wer kommt', info: '35 · Falle', aim: 'none' },
-  paddle: { name: 'Bratpfanne', short: 'Pfanne', ammo: 1, hint: 'Richtung wischen – KLONG, der Nachbar fliegt weit weg', info: '10 · weit', aim: 'dir' },
-  punch: { name: 'Pfotenhieb', short: 'Pfote', ammo: -1, hint: 'Richtung wischen – haut Nachbarn weg', info: '22 · nah', aim: 'dir' },
-  teleport: { name: 'Gully-Tunnel', short: 'Gully', ammo: 2, hint: 'Richtung + Weite wischen – rein in den Gully, dort wieder raus', info: 'Abkürzung', aim: 'drag' },
-  bridge: { name: 'Brett-Brücke', short: 'Brett', ammo: 2, hint: 'Richtung wischen – legt ein Brett ins Gelände', info: 'Brücke', aim: 'dir' },
-  rope: { name: 'Wäscheleine', short: 'Leine', ammo: 3, hint: 'Nach oben wischen – die Leine hakt sich fest. Schwingen, klettern, loslassen', info: 'Werkzeug · schwingen', aim: 'dir', tool: true },
-  parasol: { name: 'Regenschirm', short: 'Schirm', ammo: 2, hint: 'Hüpft hoch und gleitet sanft – kein Fallschaden, Wind schiebt', info: 'Werkzeug · gleiten', aim: 'none', tool: true },
-  shovel: { name: 'Schaufel', short: 'Schaufel', ammo: 3, hint: 'Richtung wischen – gräbt einen Tunnel (Deckung!)', info: 'Werkzeug · graben', aim: 'dir', tool: true },
+  bazooka: { name: 'Silvesterrakete', short: 'Rakete', ammo: -1, info: '45 · Wind', aim: 'drag' },
+  grenade: { name: 'Dosenbombe', short: 'Dose', ammo: 3, info: '40 · Zünder', aim: 'drag' },
+  cluster: { name: 'Platz-Müllsack', short: 'Müllsack', ammo: 1, info: '25 + 5×15', aim: 'drag' },
+  holy: { name: 'Heilige Mülltonne', short: 'Goldtonne', ammo: 1, info: '75 · riesig', aim: 'drag' },
+  shotgun: { name: 'Gartenschlauch', short: 'Schlauch', ammo: -1, info: '2 × 18', aim: 'dir' },
+  airstrike: { name: 'Tauben-Angriff', short: 'Tauben', ammo: 1, info: '3 × 26', aim: 'map' },
+  dynamite: { name: 'Riesenböller', short: 'Böller', ammo: 1, info: '60 · 5 s', aim: 'none' },
+  mine: { name: 'Mausefalle', short: 'Falle', ammo: 2, info: '35 · Falle', aim: 'none' },
+  paddle: { name: 'Bratpfanne', short: 'Pfanne', ammo: 1, info: '10 · weit', aim: 'dir' },
+  punch: { name: 'Pfotenhieb', short: 'Pfote', ammo: -1, info: '22 · nah', aim: 'dir' },
+  teleport: { name: 'Gully-Tunnel', short: 'Gully', ammo: 2, info: 'Abkürzung', aim: 'drag' },
+  bridge: { name: 'Brett-Brücke', short: 'Brett', ammo: 2, info: 'Brücke', aim: 'dir' },
+  rope: { name: 'Wäscheleine', short: 'Leine', ammo: 3, info: 'Werkzeug · schwingen', aim: 'dir', tool: true },
+  parasol: { name: 'Regenschirm', short: 'Schirm', ammo: 2, info: 'Werkzeug · gleiten', aim: 'none', tool: true },
+  shovel: { name: 'Schaufel', short: 'Schaufel', ammo: 3, info: 'Werkzeug · graben', aim: 'dir', tool: true },
 };
 /** Reihenfolge im Waffenraster (5 × 3): Wurfwaffen · Spezial/Nahkampf · Werkzeuge */
 export const WEAPON_ORDER: IgelWeapon[] = ['bazooka', 'grenade', 'cluster', 'holy', 'shotgun', 'airstrike', 'dynamite', 'mine', 'paddle', 'punch', 'teleport', 'bridge', 'rope', 'parasol', 'shovel'];

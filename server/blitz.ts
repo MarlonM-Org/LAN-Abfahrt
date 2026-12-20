@@ -301,10 +301,10 @@ export class BlitzGame implements MiniGame {
           }),
         ),
         subtitle: this.winner
-          ? `${this.ctx.nameOf(this.winner)} übersteht das Blitz-Chaos!`
+          ? `🏆 ${this.ctx.nameOf(this.winner)} · ❤ ${this.seats.get(this.winner)?.lives ?? 0}`
           : capped
-            ? 'Rundenlimit – Leben und Punkte entscheiden.'
-            : 'Alle gleichzeitig raus – Unentschieden!',
+            ? '⏱ Limit · ❤ + ★'
+            : '🤝 alle gleichzeitig raus',
       }),
     );
   }

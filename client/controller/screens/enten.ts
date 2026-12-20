@@ -1,10 +1,11 @@
 import type { EntenState } from '../../../shared/types';
 import { ENTEN } from '../../../shared/games';
 import { WORLD } from '../../../shared/flunky';
-import { type Screen, app, el, message, q, send, store, tapButton, toast, tvBild, handyMode, tvHint } from '../core';
+import { type Screen, app, el, handyMode, iconMessage, q, send, store, tapButton, toast, watchMsg } from '../core';
 import { enableMotion, motionSupport, onMotion } from '../motion';
-import { type AimCalib, orientToAim, smoothAim, trackpadDelta, wrapDeg } from '../aim';
+import { type AimCalib, orientToAim, smoothAim, trackpadDelta } from '../aim';
 import { hat, kick, unlockAudio } from '../audio';
+import { SENSOR_ASK, SENSOR_ON, SENSOR_TOAST } from '../throwInput';
 
 type AimMode = 'ask' | 'motion' | 'touch';
 
@@ -32,8 +33,8 @@ function setAim(x: number, y: number) {
 
 export function pickEnten(s: EntenState): Screen {
   const me = s.players[store.playerId!];
-  if (!me) return ['spectate', message('Du schaust zu')];
-  if (s.sub === 'over') return ['en-over', message('Feierabend am Teich!', tvBild('Schau auf den Fernseher!'))];
+  if (!me) return ['spectate', watchMsg()];
+  if (s.sub === 'over') return ['en-over', iconMessage('🦆', 'Feierabend am Teich!')];
   const mode = currentMode();
   if (mode === 'ask') return ['en-ask', buildAsk];
   return [`en-${mode}`, () => buildGun(mode)];
@@ -44,14 +45,14 @@ export function pickEnten(s: EntenState): Screen {
 function buildAsk() {
   const root = el(`
     <h2>Ententeich</h2>
-    <p>Halte dein Handy wie eine Lichtpistole: Oberkante zeigt auf den Fernseher, Display nach oben.</p>
-    <button class="big-btn en-motion">Bewegungssensor<br/>aktivieren</button>
-    <button class="secondary en-touch">Lieber Touchpad</button>
+    <p>${SENSOR_ASK}</p>
+    <button class="big-btn en-motion">${SENSOR_ON}</button>
+    <button class="secondary en-touch">👆 Touchpad</button>
   `);
   q(root, '.en-motion').addEventListener('click', async () => {
     unlockAudio();
     const ok = await enableMotion();
-    if (!ok) toast('Kein Zugriff auf den Sensor – Touchpad aktiv.');
+    if (!ok) toast(SENSOR_TOAST);
     aimMode = ok ? 'motion' : 'touch';
     calib = null;
     setAim(WORLD.W / 2, WORLD.H / 2);
@@ -78,15 +79,14 @@ function buildGun(mode: 'motion' | 'touch') {
     </div>
     ${
       mode === 'motion'
-        ? `<div class="en-mini"><div class="en-mini-field"><div class="en-pad-dot" style="background:${color}"></div></div><span class="en-mini-txt">Sensor …</span></div>
-           <div class="en-tools"><button class="secondary small en-center">Zentrieren</button><button class="secondary small en-switch">Touchpad</button></div>
-           <p class="hint">${tvHint('Auf die TV-Mitte zielen, dann „Zentrieren“ tippen.', 'Handy bequem halten, „Zentrieren“ tippen, dann kippen.')}</p>`
-        : `<div class="en-pad"><div class="en-pad-dot" style="background:${color}"></div><span>Touchpad – wischen zum Zielen</span></div>`
+        ? `<div class="en-mini"><div class="en-mini-field"><div class="en-pad-dot" style="background:${color}"></div></div></div>
+           <div class="en-tools"><button class="secondary small en-center">⊕ Mitte</button><button class="secondary small en-switch">👆 Touchpad</button></div>`
+        : `<div class="en-pad"><div class="en-pad-dot" style="background:${color}"></div><span>👆</span></div>`
     }
-    <div class="en-fire"><b>SCHUSS</b><small>nach unten wischen = nachladen</small></div>
+    <div class="en-fire"><b>SCHUSS</b></div>
     <div class="en-tools">
       <button class="secondary small en-reload">Nachladen</button>
-      ${mode === 'touch' && (motionSupport() === 'ok' || motionSupport() === 'needs-permission') ? '<button class="secondary small en-switch">Sensor</button>' : ''}
+      ${mode === 'touch' && (motionSupport() === 'ok' || motionSupport() === 'needs-permission') ? '<button class="secondary small en-switch">📱 Sensor</button>' : ''}
     </div>
   `);
   app.append(root);
@@ -164,7 +164,7 @@ function buildGun(mode: 'motion' | 'touch') {
       aimMode = 'touch';
     } else {
       const ok = await enableMotion();
-      if (!ok) return toast('Kein Zugriff auf den Sensor.');
+      if (!ok) return toast(SENSOR_TOAST);
       calib = null;
       aimMode = 'motion';
     }
@@ -179,9 +179,7 @@ function buildGun(mode: 'motion' | 'touch') {
       navigator.vibrate?.(10);
     });
     let smoothed: { x: number; y: number } | null = null;
-    // Live-Anzeige: Drehung/Neigung gegenüber der Mitte
-    const miniTxt = q(root, '.en-mini-txt');
-    const angTxt = (d: number, neg: string, pos: string) => (Math.abs(d) < 1 ? '0°' : d < 0 ? `${neg} ${Math.round(-d)}°` : `${pos} ${Math.round(d)}°`);
+    // Live-Anzeige: der Punkt im Mini-Feld zeigt die Lage (ohne Winkel-Zahlen)
     const off = onMotion((s) => {
       if (!root.isConnected) return off();
       // Manche Browser ohne echten Sensor liefern nur Nullen → ignorieren
@@ -192,15 +190,12 @@ function buildGun(mode: 'motion' | 'touch') {
         smoothed = null;
       }
       smoothed = smoothAim(smoothed, orientToAim(s, calib, FIELD), 0.35);
-      // alpha wächst beim Drehen nach links, beta beim Anheben
-      const t = `${angTxt(-wrapDeg(s.alpha - calib.alpha), '◀', '▶')} · ${angTxt(wrapDeg(s.beta - calib.beta), '▼', '▲')}`;
-      if (miniTxt.textContent !== t) miniTxt.textContent = t;
       setAim(smoothed.x, smoothed.y);
     });
     // Kein einziger Messwert (z. B. Laptop ohne Sensor) → Touchpad
     setTimeout(() => {
       if (root.isConnected && !gotSample) {
-        toast('Keine Sensordaten – Touchpad aktiv.');
+        toast(SENSOR_TOAST);
         aimMode = 'touch';
         off();
       }
@@ -260,7 +255,7 @@ function buildGun(mode: 'motion' | 'touch') {
     fire.classList.toggle('empty', empty);
     fire.classList.toggle('wait', st.sub !== 'play');
     msgEl.textContent =
-      st.sub === 'intro' ? 'Zielt schon mal!' : st.sub === 'banner' ? st.waveName : localReload || p.reloading ? 'Lade ...' : empty ? 'LEER – wischen!' : p.combo > 1 ? `Combo x${p.combo}` : '';
+      st.sub === 'intro' ? 'Zielt schon mal!' : st.sub === 'banner' ? st.waveName : localReload || p.reloading ? 'Lade ...' : empty ? 'LEER! ⬇' : p.combo > 1 ? `Combo x${p.combo}` : '';
   }
 
   update();

@@ -252,35 +252,20 @@ export interface HideHint {
 /** Wie verdächtig sieht ein verkleideter Spieler gerade aus? */
 export function judgeSpot(me: VsThing, others: VsThing[], moving: boolean, locked: boolean): HideHint {
   const info = PROPS[me.t];
-  if (moving) return { text: 'Laufende Möbel? Sehr verdächtig!', level: 'bad' };
+  if (moving) return { text: '⚠ läuft!', level: 'bad' };
   const myBase = baseRect(me);
   for (const o of others) {
-    if (overlap(myBase, baseRect(o)) > 6) return { text: `Du stehst halb in ${article(o.t)}!`, level: 'bad' };
+    if (overlap(myBase, baseRect(o)) > 6) return { text: `⚠ steckt in ${PROPS[o.t].name}`, level: 'bad' };
   }
   if (info.single) {
     const twin = others.find((o) => o.t === me.t && Math.hypot(o.x - me.x, o.y - me.y) < VS.PAIR_R);
-    if (twin) return { text: `Zwei ${info.plural} nebeneinander ist verdächtig!`, level: 'bad' };
+    if (twin) return { text: `⚠ 2× ${info.name}`, level: 'bad' };
   }
   const z = zoneAt(me.x, me.y);
-  if (!info.zones.includes(z)) return { text: `${info.name} ${ZONES[z].inName}? Eher ungewöhnlich ...`, level: 'bad' };
-  if (!locked) return { text: 'Gut! Jetzt EINRASTEN – sonst wackelst du.', level: 'warn' };
-  return { text: 'Perfekt getarnt! Nicht bewegen.', level: 'ok' };
+  if (!info.zones.includes(z)) return { text: `⚠ ${info.name} hier?`, level: 'bad' };
+  if (!locked) return { text: '🔒 EINRASTEN!', level: 'warn' };
+  return { text: '✅ getarnt', level: 'ok' };
 }
-
-const ARTICLE: Record<PropType, string> = {
-  plant: 'einer Topfpflanze', crate: 'einer Kiste', lamp: 'einer Lampe', suitcase: 'einem Koffer', woodbox: 'einer Holzkiste',
-  pumpkin: 'einem Kürbis', bench: 'einer Gartenbank', tree: 'einem Apfelbäumchen', barrow: 'einer Schubkarre',
-  gnome: 'einem Gartenzwerg', football: 'einem Fußball',
-};
-const article = (t: PropType) => ARTICLE[t];
-
-const NOMINATIVE: Record<PropType, string> = {
-  plant: 'eine Topfpflanze', crate: 'eine Kiste', lamp: 'eine Stehlampe', suitcase: 'ein Koffer', woodbox: 'eine Holzkiste',
-  pumpkin: 'ein Kürbis', bench: 'eine Gartenbank', tree: 'ein Apfelbäumchen', barrow: 'eine Schubkarre',
-  gnome: 'ein Gartenzwerg', football: 'ein Fußball',
-};
-/** "eine Holzkiste", "ein Koffer" … */
-export const aProp = (t: PropType) => NOMINATIVE[t];
 
 /** Nächster Wegpunkt auf dem Weg von a nach b (über die Türen) – für Bots */
 export function nextWaypoint(x: number, y: number, tx: number, ty: number): { x: number; y: number } {

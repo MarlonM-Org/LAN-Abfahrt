@@ -1,6 +1,7 @@
 import type { WolfPrivate, WolfState } from '../../../shared/werwolf';
 import { WOLF_CAUSE_TEXT, WOLF_ROLES, type WolfRole } from '../../../shared/werwolf';
-import { type Screen, app, avatarCanvas, el, escapeHtml, handyMode, me, message, nameOf, q, send, socket, store, timerText, toast, tvHint } from '../core';
+import { type Screen, app, avatarCanvas, el, escapeHtml, handyMode, me, message, nameOf, q, send, socket, store, timerText, toast, watchMsg } from '../core';
+import { secretCard } from '../secretCard';
 
 const wolfState = () => (store.state?.mini?.kind === 'werwolf' ? store.state.mini.state : null);
 const priv = (): WolfPrivate | null => (store.priv?.kind === 'werwolf' ? store.priv.state : null);
@@ -18,7 +19,7 @@ export function pickWerwolf(w: WolfState): Screen {
 
 function pickInner(w: WolfState): Screen {
   const id = store.playerId!;
-  if (!(id in w.alive)) return ['ww-spectate', message('Du schaust zu', 'Pssst – die Werwölfe sind unterwegs ...')];
+  if (!(id in w.alive)) return ['ww-spectate', watchMsg()];
   const p = priv();
   if (!p) return ['ww-wait', message('Moment ...')];
   if (w.sub === 'over') return [`ww-over`, buildOver];
@@ -51,45 +52,27 @@ function roleName(r: WolfRole) {
   return WOLF_ROLES[r].name.toUpperCase();
 }
 
-/** Verdeckte Rollenkarte – sieht für alle gleich aus, bis man sie antippt */
+/** Verdeckte Rollenkarte – sieht für alle gleich aus; gedrückt halten = aufdecken (gemeinsamer Baustein) */
 function roleCard(big = false) {
-  const root = el(`
-    <div class="ww-card${big ? ' big' : ''}" role="button">
-      <div class="ww-card-back"><b>DEINE ROLLE</b><small>Antippen zum Aufdecken – niemand darf mitlesen!</small></div>
-      <div class="ww-card-front hidden"></div>
-    </div>`);
-  const card = q(root, '.ww-card');
-  const back = q(root, '.ww-card-back');
-  const front = q(root, '.ww-card-front');
-  let open = false;
-  let closeTimer: number | undefined;
-  const render = () => {
-    const p = priv();
-    if (!p) return;
-    const info = WOLF_ROLES[p.role];
-    let extra = '';
-    if (p.role === 'wolf') {
-      extra = p.partners.length ? `<span>Dein Rudel: <b class="ww-red">${p.partners.map((id) => escapeHtml(nameOf(id))).join(', ')}</b></span>` : '<span>Du bist der einzige Werwolf.</span>';
-    } else if (p.role === 'seherin' && p.seen.length) {
-      extra = `<span>Gesehen: ${p.seen.map((s) => `${escapeHtml(nameOf(s.id))} <b class="${s.wolf ? 'ww-red' : 'ww-green'}">${s.wolf ? 'WOLF' : 'ok'}</b>`).join(' · ')}</span>`;
-    } else if (p.role === 'hexe') {
-      extra = `<span>Heiltrank: <b>${p.heal ? 'da' : 'weg'}</b> · Gifttrank: <b>${p.poison ? 'da' : 'weg'}</b></span>`;
-    }
-    front.innerHTML = `<b class="ww-role" style="color:${info.color}">${roleName(p.role)}</b><span>${escapeHtml(info.text)}</span>${extra}<small>Antippen zum Verdecken</small>`;
-  };
-  const setOpen = (o: boolean) => {
-    open = o;
-    back.classList.toggle('hidden', open);
-    front.classList.toggle('hidden', !open);
-    card.classList.toggle('open', open);
-    clearTimeout(closeTimer);
-    if (open) {
-      render();
-      closeTimer = window.setTimeout(() => setOpen(false), 8000);
-    }
-  };
-  card.addEventListener('click', () => setOpen(!open));
-  return { root, update: () => open && render() };
+  const card = secretCard({
+    cls: `ww-card${big ? ' big' : ''}`,
+    label: 'DEINE ROLLE',
+    render: (front) => {
+      const p = priv();
+      if (!p) return;
+      const info = WOLF_ROLES[p.role];
+      let extra = '';
+      if (p.role === 'wolf') {
+        extra = p.partners.length ? `<span>🐺 Rudel: <b class="ww-red">${p.partners.map((id) => escapeHtml(nameOf(id))).join(', ')}</b></span>` : '<span>🐺 allein</span>';
+      } else if (p.role === 'seherin' && p.seen.length) {
+        extra = `<span>${p.seen.map((s) => `${escapeHtml(nameOf(s.id))} <b class="${s.wolf ? 'ww-red' : 'ww-green'}">${s.wolf ? '🐺' : '✓'}</b>`).join(' · ')}</span>`;
+      } else if (p.role === 'hexe') {
+        extra = `<span>🧪 <b>${p.heal ? '✓' : '✗'}</b> · ☠️ <b>${p.poison ? '✓' : '✗'}</b></span>`;
+      }
+      front.innerHTML = `<b class="ww-role" style="color:${info.color}">${roleName(p.role)}</b><span>${escapeHtml(info.text)}</span>${extra}`;
+    },
+  });
+  return { root: card.root, update: () => card.refresh() };
 }
 
 // ---------------------------------------------------------------- Spielerauswahl
@@ -126,9 +109,7 @@ function buildRoles() {
   const card = roleCard(true);
   app.append(
     el(`<div class="top-row"><span>Werwölfe im Dorf</span><span class="timer"></span></div>`),
-    el(`<h1>Deine geheime Rolle</h1>`),
     card.root,
-    el(`<p>Merk sie dir gut. Die Karte kannst du jederzeit wieder aufdecken – aber nur heimlich!</p>`),
   );
   return () => {
     q(app, '.timer').textContent = timerText();
@@ -170,15 +151,15 @@ function buildNight() {
       if (!w || !p) return;
       navigator.vibrate?.(15);
       if (w.sub === 'night') {
-        if (p.role === 'wolf' && p.partners.includes(id)) return toast('Gehört zu deinem Rudel!');
-        if (p.role === 'seherin' && p.nightPick) return toast('Nur ein Blick pro Nacht.');
+        if (p.role === 'wolf' && p.partners.includes(id)) return toast('🐺 Rudel!');
+        if (p.role === 'seherin' && p.nightPick) return toast('1 Blick pro Nacht');
         send('night', { target: id });
       } else if (isHexeTurn()) {
-        if (!p.poison) return toast('Dein Gifttrank ist schon weg.');
+        if (!p.poison) return toast('☠️ schon weg');
         if (p.witchDone) return;
         send('poison', { target: p.witchPoison === id ? 'none' : id });
       } else {
-        toast('Psst – die Hexe ist dran. Zähl Schäfchen!');
+        toast('🧪 Hexe ist dran');
       }
     });
   }
@@ -188,8 +169,8 @@ function buildNight() {
     const p = priv();
     if (isHexeTurn() && p) {
       if (p.witchDone) return;
-      if (!p.heal) return toast('Dein Heiltrank ist schon weg.');
-      if (!p.victim) return toast('Heute Nacht wurde niemand gebissen.');
+      if (!p.heal) return toast('🧪 schon weg');
+      if (!p.victim) return toast('Niemand gebissen');
       send('heal', { on: !p.witchHealed });
     } else {
       sheep.n += 1;
@@ -239,17 +220,17 @@ function buildNight() {
         const agree = picks.length === p.partners.length + 1 && new Set(picks.map(([, t]) => t)).size === 1;
         sub.innerHTML = picks.length
           ? `${picks.map(([wid, t]) => `${wid === store.playerId ? 'Du' : escapeHtml(nameOf(wid))} → ${escapeHtml(nameOf(t))}`).join(' · ')}${p.partners.length ? (agree ? ' · <b class="ww-green">Einig!</b>' : ' · Einigt euch!') : ''}`
-          : 'Tippe dein Opfer an.';
+          : '';
       } else if (p.role === 'seherin') {
         qEl.textContent = 'Wen durchschaust du?';
         const last = p.seen[p.seen.length - 1];
         sub.innerHTML =
           p.nightPick && last?.id === p.nightPick
             ? `${pickName} ist <b class="${last.wolf ? 'ww-red' : 'ww-green'}">${last.wolf ? 'EIN WERWOLF!' : 'KEIN Werwolf.'}</b>`
-            : 'Tippe jemanden an.';
+            : '';
       } else {
         qEl.textContent = 'Wen verdächtigst du?';
-        sub.innerHTML = p.nightPick ? `Dein Verdacht: ${pickName}. Zähl Schäfchen!` : 'Tippe jemanden an.';
+        sub.innerHTML = p.nightPick ? `✓ ${pickName}` : '';
       }
       btnA.textContent = `SCHÄFCHEN: ${sheep.n}`;
       btnB.textContent = 'GÄHNEN';
@@ -265,8 +246,8 @@ function buildNight() {
       btnA.disabled = p.witchDone || !p.heal || !p.victim;
       btnB.disabled = p.witchDone;
     } else {
-      qEl.textContent = 'Die Hexe ist wach ...';
-      sub.innerHTML = 'Augen zu und weiter Schäfchen zählen!';
+      qEl.textContent = '🧪 Hexe ist wach';
+      sub.innerHTML = '🐑';
       btnA.textContent = `SCHÄFCHEN: ${sheep.n}`;
       btnB.textContent = 'GÄHNEN';
       btnA.disabled = false;
@@ -299,10 +280,9 @@ function buildNews(title: string) {
         ? `<h2>PENG! ${escapeHtml(nameOf(w.hunter))} nimmt ${escapeHtml(nameOf(w.shot))} mit.</h2>${deathsHtml(w)}`
         : `<h2>${escapeHtml(nameOf(w.hunter))} hat danebengeschossen!</h2>`;
   }
-  if (w.sub === 'dawn' && w.suspect) body += `<p>Nachts am meisten verdächtigt: <b>${escapeHtml(nameOf(w.suspect))}</b></p>`;
-  // Handy-Modus (kein TV): statt „Schaut auf den Fernseher“ gleich, wer noch im Dorf ist
-  const tv = tvHint('Schaut auf den Fernseher!');
-  app.append(el(`<div class="center"><h1>${escapeHtml(title)}</h1>${body}${tv ? `<p>${tv}</p>` : ''}</div>`), card.root);
+  if (w.sub === 'dawn' && w.suspect) body += `<p>🤔 Verdacht: <b>${escapeHtml(nameOf(w.suspect))}</b></p>`;
+  app.append(el(`<div class="center"><h1>${escapeHtml(title)}</h1>${body}</div>`), card.root);
+  // Handy-Modus (kein TV): wer noch im Dorf ist
   if (handyMode()) app.append(el(aliveDeadHtml(w)));
   return () => card.update();
 }
@@ -328,7 +308,6 @@ function buildDay() {
   app.append(
     el(`<div class="top-row"><span>TAG ${w.day}</span><span class="timer"></span></div>`),
     el(`<h1>Diskutiert!</h1>`),
-    el(`<p>Wer von euch ist ein Werwolf? Gleich wird abgestimmt.</p>`),
     card.root,
     el(aliveDeadHtml(w)),
   );
@@ -352,7 +331,7 @@ function buildVote() {
       el(`<div class="center"><h1>Abgestimmt!</h1><h2>Deine Stimme: <span class="pink">${p.myVote === 'none' ? 'Niemand' : escapeHtml(nameOf(p.myVote))}</span></h2><p class="ww-count"></p></div>`),
     );
   } else {
-    app.append(el(`<h2>Wer muss das Dorf verlassen?</h2>`));
+    app.append(el(`<h2>🗳 Wer muss raus?</h2>`));
     const g = grid(othersAlive(w));
     let sent = false;
     for (const [id, b] of g.buttons) {
@@ -376,7 +355,7 @@ function buildVote() {
     if (!s) return;
     q(app, '.timer').textContent = timerText();
     const voters = Object.keys(s.alive).filter((id) => s.alive[id]).length;
-    q(app, '.ww-count').textContent = `${s.voted.length}/${voters} haben abgestimmt`;
+    q(app, '.ww-count').textContent = `🗳 ${s.voted.length}/${voters}`;
   };
 }
 
@@ -389,9 +368,9 @@ function buildVerdict() {
     const you = w.lynched === store.playerId;
     head = `<h1>${you ? 'Du musst' : `${escapeHtml(nameOf(w.lynched))} muss`} raus!</h1><h2>Rolle: <b style="color:${WOLF_ROLES[r].color}">${roleName(r)}</b></h2>`;
   } else {
-    head = `<h1>${w.tie ? 'Gleichstand!' : 'Niemand muss raus.'}</h1><p>${w.tie ? 'Bei Gleichstand fliegt niemand raus.' : ''}</p>`;
+    head = `<h1>${w.tie ? 'Gleichstand!' : 'Niemand muss raus.'}</h1>`;
   }
-  app.append(el(`<div class="center">${head}<p>Gleich wird es wieder Nacht ...</p></div>`), card.root);
+  app.append(el(`<div class="center">${head}</div>`), card.root);
   // Handy-Modus: wer wen gewählt hat (am TV nach der Abstimmung – öffentlich wie Handheben)
   if (handyMode()) app.append(el(votesHtml(w)));
   return () => card.update();
@@ -415,8 +394,7 @@ function buildHunter() {
   const w = wolfState()!;
   app.append(
     el(`<div class="top-row"><span>DER JÄGER</span><span class="timer"></span></div>`),
-    el(`<h1>Letzter Schuss!</h1>`),
-    el(`<p>Du bist raus – aber als Jäger nimmst du jemanden mit. Wen?</p>`),
+    el(`<h1>🎯 Letzter Schuss – wen?</h1>`),
   );
   const g = grid(othersAlive(w));
   let sent = false;
@@ -446,44 +424,40 @@ function allRolesHtml(roles: Record<string, WolfRole> | null) {
 function buildDead() {
   const root = el(`
     <div class="center">
-      <h1>Du bist tot</h1>
-      <h2>Nicht mehr mitreden 🤫</h2>
+      <h1>💀 Tot – 🤫</h1>
       <p class="ww-phase"></p>
-      <div class="ww-card" role="button">
-        <div class="ww-card-back"><b>ALLE ROLLEN</b><small>Antippen – aber nichts verraten!</small></div>
-        <div class="ww-card-front hidden ww-allroles"></div>
-      </div>
+      <div class="ww-allslot"></div>
       <button class="danger ww-skip hidden">Jetzt abstimmen lassen</button>
     </div>`);
   // Auch ein toter VIP darf die Diskussion abkürzen
   q(root, '.ww-skip').addEventListener('click', () => socket.emit('vip:mini', 'skip'));
-  const card = q(root, '.ww-card');
-  let open = false;
-  card.addEventListener('click', () => {
-    open = !open;
-    q(root, '.ww-card-back').classList.toggle('hidden', open);
-    q(root, '.ww-allroles').classList.toggle('hidden', !open);
-    card.classList.toggle('open', open);
+  // Alle Rollen: gedrückt halten wie die eigene Karte
+  const card = secretCard({
+    cls: 'ww-card',
+    label: 'ALLE ROLLEN',
+    render: (front) => {
+      front.classList.add('ww-allroles');
+      const html = allRolesHtml(priv()?.allRoles ?? null);
+      if (front.innerHTML !== html) front.innerHTML = html;
+    },
   });
+  q(root, '.ww-allslot').replaceWith(card.root);
   app.append(root);
   return () => {
     const w = wolfState();
-    const p = priv();
     if (!w) return;
     const phase: Record<string, string> = {
-      night: `Nacht ${w.day} – die anderen tippen heimlich.`,
-      witch: `Nacht ${w.day} – die Hexe ist dran.`,
-      dawn: 'Der Morgen graut ...',
-      day: `Tag ${w.day} – die anderen diskutieren.`,
-      vote: 'Die anderen stimmen ab.',
-      verdict: 'Auflösung der Abstimmung.',
-      hunter: 'Der Jäger zielt ...',
+      night: `🌙 Nacht ${w.day}`,
+      witch: '🧪 Hexe',
+      dawn: '🌅',
+      day: `☀️ Tag ${w.day}`,
+      vote: '🗳',
+      verdict: '🗳',
+      hunter: '🎯 Jäger',
     };
     q(root, '.ww-phase').textContent = phase[w.sub] ?? '';
     q(root, '.ww-skip').classList.toggle('hidden', !(w.sub === 'day' && me()?.isVip));
-    const html = allRolesHtml(p?.allRoles ?? null);
-    const box = q(root, '.ww-allroles');
-    if (box.innerHTML !== html) box.innerHTML = html;
+    card.refresh();
   };
 }
 

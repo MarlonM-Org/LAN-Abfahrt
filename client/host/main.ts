@@ -210,8 +210,9 @@ async function start() {
     showOrientBanner(s);
   }
 
-  // „📱↔ Handys QUER halten“ bzw. hochkant, 4 s unten mittig – nur wenn ein Minispiel OHNE Regelkarte startet
-  // (Trinkspiel, Date Night, „Nochmal“); nach der Phase `intro` hat die IntroScene die Haltung schon gezeigt
+  // „🎳 Bowling · 📱 hochkant“ bzw. „· 📱↔ QUER“, 4 s unten mittig – nur wenn ein Minispiel OHNE Regelkarte startet
+  // (Trinkspiel, Date Night, „Nochmal“); nach der Phase `intro` hat die IntroScene die Haltung schon gezeigt.
+  // Spiele mit „egal“ bekommen kein Banner (ORIENT_TEXT.any ist leer – sagt nichts)
   const orientTv = document.getElementById('orient-tv');
   let orientKind = '';
   let orientPrev = '';
@@ -230,8 +231,9 @@ async function start() {
     orientKind = kind;
     if (!kind || prev === 'intro') return;
     const info = MINI_INFO[kind as keyof typeof MINI_INFO];
+    const text = info ? ORIENT_TEXT[info.orientation] : '';
     if (!orientTv || !info) return;
-    const text = ORIENT_TEXT[info.orientation].replace('Handy ', 'Handys ').replace('Halte das Handy, wie du magst', 'Haltet die Handys, wie ihr mögt');
+    if (!text) return hideOrient(true);
     orientTv.textContent = `${info.icon} ${info.title} · ${text}`;
     orientTv.classList.toggle('landscape', info.orientation === 'landscape');
     orientTv.classList.remove('off', 'now');

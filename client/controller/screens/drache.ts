@@ -15,7 +15,7 @@ import {
 } from '../../../shared/drache';
 import { TEAM_INFO } from '../../../shared/flunky';
 import type { Team } from '../../../shared/types';
-import { type Screen, app, el, handyMode, q, send, store, toast, tvHint } from '../core';
+import { type Screen, app, el, handyMode, q, send, store, toast, tvHint, watchMsg } from '../core';
 import { enableMotion, motionSupport, onMotion } from '../motion';
 import { haptic } from '../haptic';
 import { unlockAudio } from '../audio';
@@ -47,18 +47,13 @@ export function pickDrache(s: DracheState): Screen {
   ensureStyle();
   const me = s.players[store.playerId!];
   // Handy-Modus (kein TV): Zuschauer sehen das Rennen als zwei Bahnen mit Abstand
-  if (!me) return ['spectate', handyMode() ? buildRace : () => buildInfo('Du schaust zu', 'Das Drachenboot-Rennen läuft – schau auf den Fernseher!')];
+  if (!me) return ['spectate', handyMode() ? buildRace : watchMsg()];
   if (s.sub === 'over') return ['dr-over', () => buildOver(me.t)];
   if (!mode) {
     if (!motionPossible()) mode = 'touch';
     else return ['dr-ask', buildAsk];
   }
   return [`dr-play-${mode}`, () => buildPlay(mode!, me.t)];
-}
-
-function buildInfo(title: string, sub: string) {
-  app.append(el(`<div class="dr"><div class="center"><h2>${title}</h2><p>${sub}</p></div></div>`));
-  return null;
 }
 
 // ------------------------------------------------------------------ Handy-Modus: Rennen + Zielfoto
@@ -84,7 +79,7 @@ function buildRace() {
   const root = el(`
     <div class="dr">
       <div class="center">
-        <h2 class="dr-htitle">Du schaust zu</h2>
+        <h2 class="dr-htitle">👀</h2>
         <div class="dr-hrace">${lane('A')}${lane('B')}</div>
         <p class="dr-hgap"></p>
       </div>
@@ -102,9 +97,9 @@ function buildRace() {
     }
     const gap = st.boats.A.x - st.boats.B.x;
     const lead: Team = gap >= 0 ? 'A' : 'B';
-    q(root, '.dr-htitle').textContent = st.sub === 'over' ? (st.winner === 'draw' ? 'Totes Rennen!' : st.winner ? `${TEAM_INFO[st.winner].dot} ${TEAM_INFO[st.winner].name} gewinnt!` : 'Zieleinlauf …') : 'Du schaust zu';
+    q(root, '.dr-htitle').textContent = st.sub === 'over' ? (st.winner === 'draw' ? 'Totes Rennen!' : st.winner ? `${TEAM_INFO[st.winner].dot} ${TEAM_INFO[st.winner].name} gewinnt!` : 'Zieleinlauf …') : '👀';
     q(root, '.dr-hgap').textContent =
-      st.sub === 'over' ? finishText(st) : st.sub === 'countdown' ? 'Gleich geht’s los …' : Math.abs(gap) < 1 ? 'GLEICHAUF' : `${TEAM_INFO[lead].name} +${Math.round(Math.abs(gap))} m`;
+      st.sub === 'over' ? finishText(st) : st.sub === 'countdown' ? '⏳' : Math.abs(gap) < 1 ? 'GLEICHAUF' : `${TEAM_INFO[lead].name} +${Math.round(Math.abs(gap))} m`;
   };
 }
 
@@ -131,9 +126,8 @@ function buildAsk() {
   const root = el(`
     <div class="dr dr-askbox">
       <h2>🐉 Drachenboot</h2>
-      <p>Dein Handy ist das Paddel: fest in die Hand nehmen und im Takt der Trommel kräftig <b>nach hinten durchziehen</b> – alle im Boot gleichzeitig!</p>
-      <button class="btn-primary dr-motion">Mit Bewegungssensor<br/>paddeln</button>
-      <button class="secondary dr-touch">Lieber tippen (ohne Sensor)</button>
+      <button class="btn-primary dr-motion">📱 Paddeln</button>
+      <button class="secondary dr-touch">👆 Tippen</button>
     </div>
   `);
   let busy = false;
@@ -142,7 +136,7 @@ function buildAsk() {
     busy = true;
     unlockAudio();
     const ok = await enableMotion();
-    if (!ok) toast('Kein Zugriff auf den Sensor – dann wird getippt!');
+    if (!ok) toast('📱✗ → 👆');
     mode = ok ? 'motion' : 'touch';
     busy = false;
     haptic('tap');
@@ -174,10 +168,10 @@ function buildPlay(m: Mode, team: Team) {
       <div class="dr-sync"><span>SYNC</span><div class="dr-bar"><i></i></div><span class="dr-syncv"></span></div>
       ${
         m === 'motion'
-          ? `<div class="dr-sense"><b>📱 Handy wie ein Paddel durchziehen</b><small>im Takt der Trommel – alle zugleich!</small><div class="dr-meter"><i></i></div></div>
-             <button class="secondary small dr-switch">Lieber tippen</button>`
-          : `<button class="dr-pad"><b>PADDELN!</b><small>im Takt der Trommel tippen</small></button>
-             ${motionPossible() ? '<button class="secondary small dr-switch">Mit Bewegungssensor</button>' : ''}`
+          ? `<div class="dr-sense"><b>📱</b><div class="dr-meter"><i></i></div></div>
+             <button class="secondary small dr-switch">👆</button>`
+          : `<button class="dr-pad"><b>PADDELN!</b></button>
+             ${motionPossible() ? '<button class="secondary small dr-switch">📱</button>' : ''}`
       }
     </div>
   `);
@@ -211,7 +205,7 @@ function buildPlay(m: Mode, team: Team) {
     send('stroke', { t });
     strokeFlash = performance.now();
     const nb = drNearest(st.beats, t, st.shift);
-    if (st.sub === 'countdown' || !nb || nb.beat.at < st.t0) return showGrade(null, 'Gleich geht’s los …');
+    if (st.sub === 'countdown' || !nb || nb.beat.at < st.t0) return showGrade(null, '⏳');
     if (nb.beat.k === 'r') {
       haptic('bad');
       return showGrade('psst');
@@ -241,7 +235,7 @@ function buildPlay(m: Mode, team: Team) {
     });
     window.setTimeout(() => {
       if (root.isConnected && !got && mode === 'motion') {
-        toast('Keine Sensordaten – dann wird getippt!');
+        toast('📱✗ → 👆');
         mode = 'touch';
         rerender();
       }
@@ -265,7 +259,7 @@ function buildPlay(m: Mode, team: Team) {
     if (m === 'motion') mode = 'touch';
     else {
       const ok = motionSupport() === 'ok' ? true : await enableMotion();
-      if (!ok) return toast('Kein Zugriff auf den Sensor');
+      if (!ok) return toast('📱✗');
       mode = 'motion';
     }
     rerender();
@@ -402,7 +396,7 @@ function buildPlay(m: Mode, team: Team) {
         txt = `Gleich: ${DRACHE_CMD_TEXT[c.k]}`;
         cls = 'soon';
       } else if (i >= c.from && (c.to < 0 || i <= c.to)) {
-        txt = c.k === 'ruhe' ? 'RUHE! ✋ Nicht paddeln' : c.k === 'spurt' ? 'SPURT! Schneller!' : 'ENDSPURT! Alles geben!';
+        txt = c.k === 'ruhe' ? '✋ RUHE!' : c.k === 'spurt' ? 'SPURT!' : 'ENDSPURT!';
         cls = c.k;
       }
     }
@@ -425,9 +419,8 @@ function buildOver(team: Team) {
     <div class="dr dr-over">
       <div class="center">
         <h2>${title}</h2>
-        <p class="dr-big">${w === 'draw' ? '🤝 Unentschieden' : won ? '🎉 Gewonnen!' : '🌊 Diesmal nicht …'}</p>
-        <p>Du warst <b>${pct} %</b> im Takt.</p>
-        <p class="dr-hint">${tvHint('Schau auf den Fernseher – dort gibt’s das Zielfoto!', st ? finishText(st) : '')}</p>
+        <p class="dr-big">${w === 'draw' ? '🤝' : won ? '🎉' : '🌊'} · 🥁 ${pct} %</p>
+        <p class="dr-hint">${tvHint('', st ? finishText(st) : '')}</p>
       </div>
     </div>`),
   );

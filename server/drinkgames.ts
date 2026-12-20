@@ -4,11 +4,14 @@ import { type MiniCtx, type MiniGame, Timers, asRecord, endsIn, groupByScore, ph
 
 const zeroSips = (ids: string[]) => Object.fromEntries(ids.map((id) => [id, 0]));
 
-function sipResult(ids: string[], sips: Record<string, number>, subtitle: string) {
+/** Ergebnis der Trinkspiele – Untertitel nach Muster „🍺 Name · Zahl“ (wer am meisten getrunken hat, Text-Diät 2) */
+function sipResult(ids: string[], sips: Record<string, number>, nameOf: (id: string) => string) {
+  const most = Math.max(0, ...ids.map((id) => sips[id] ?? 0));
+  const top = ids.filter((id) => most && (sips[id] ?? 0) === most).map(nameOf);
   return {
     groups: groupByScore(ids, (id) => sips[id] ?? 0),
     details: Object.fromEntries(ids.map((id) => [id, `${sips[id] ?? 0} Schlücke`])),
-    subtitle,
+    subtitle: top.length ? `🍺 ${top.join(', ')} · ${most}` : '✓ Keiner trinkt',
     sips,
   };
 }
@@ -40,7 +43,7 @@ export class NhieGame implements MiniGame {
     if (s.round >= this.statements.length) {
       s.sub = 'over';
       this.ctx.onChange();
-      return this.timers.later(500, () => this.ctx.finish(sipResult(this.ids, s.sips, 'Jetzt wisst ihr mehr übereinander ...')));
+      return this.timers.later(500, () => this.ctx.finish(sipResult(this.ids, s.sips, this.ctx.nameOf)));
     }
     s.statement = this.statements[s.round];
     s.round += 1;
@@ -126,7 +129,7 @@ export class BombGame implements MiniGame {
     if (s.round >= s.rounds) {
       s.sub = 'over';
       this.ctx.onChange();
-      return this.timers.later(500, () => this.ctx.finish(sipResult(this.ids, s.sips, 'BUMM! Wer zögert, trinkt.')));
+      return this.timers.later(500, () => this.ctx.finish(sipResult(this.ids, s.sips, this.ctx.nameOf)));
     }
     s.category = this.categories[s.round % this.categories.length];
     s.round += 1;

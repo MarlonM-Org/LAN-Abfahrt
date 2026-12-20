@@ -32,22 +32,22 @@ export const DATE_VERSIONS: DateVersionDef[] = [
       {
         kind: 'descent',
         title: 'Der Abstieg',
-        story: 'Unter der Brücke geht es einen steinigen Abhang hinunter zum Wasser.\nSpringt über Steine, Flaschen und Tauben – und kommt heil unten an!',
+        story: 'Unter der Brücke geht es einen steinigen Abhang hinunter zum Wasser.\n⤴️ Über Steine springen!',
       },
       {
         kind: 'rhythm',
         title: 'Das erste Gespräch',
-        story: 'Ihr sitzt auf den Steinen, schaut aufs Wasser und redet.\nBleibt im Takt des Gesprächs – dann springt der Funke über.',
+        story: 'Ihr sitzt auf den Steinen, schaut aufs Wasser und redet.\n🎵 Im Takt tippen!',
       },
       {
         kind: 'wrap',
         title: 'Wraps mit Sriracha-Mayo',
-        story: 'Hunger! Jeder baut dem anderen einen Wrap.\nGreift die Zutaten in der richtigen Reihenfolge vom Rad.',
+        story: 'Hunger! Jeder baut dem anderen einen Wrap.\n🌯 Zutaten der Reihe nach greifen!',
       },
       {
         kind: 'stars',
         title: 'Tanz unter den Sternen',
-        story: 'Die Stadt wird leise, ihr tanzt am Ufer.\nÜber euch leuchten die Sterne – verbindet sie zu Sternbildern.',
+        story: 'Die Stadt wird leise, ihr tanzt am Ufer.\n✨ Sterne verbinden!',
       },
     ],
   },

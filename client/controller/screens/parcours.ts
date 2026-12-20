@@ -1,7 +1,7 @@
 import type { ParcoursGain, ParcoursState } from '../../../shared/types';
 import { GAIN_KINDS, PARCOURS as P, PART_DEFS, type PartType, gainTotal, parcoursMap } from '../../../shared/parcours';
 import { partPix } from '../../art/parcours';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, send, store, tapButton, tvBild } from '../core';
+import { type Screen, app, el, escapeHtml, nameOf, q, send, store, tapButton, waitLine, watchMsg } from '../core';
 import { onInputReset, stickZone } from '../stick';
 import { haptic } from '../haptic';
 
@@ -82,38 +82,26 @@ function frame(s: ParcoursState, mode: string, body: string) {
 
 export function pickParcours(s: ParcoursState): Screen {
   const id = store.playerId!;
-  if (!(id in s.points)) return ['spectate', message('Du schaust zu')];
-  if (s.sub === 'intro') {
-    return [
-      'pc-intro',
-      () =>
-        buildWait(
-          s,
-          'Fallen-Parcours',
-          `Karte: ${parcoursMap(s.map).name}\n\n🧱 1. bauen → 🏃 2. laufen ${parcoursMap(s.map).route}\n\n⭐ nur, wenn manche ankommen – nicht alle! 📱 quer halten`,
-        ),
-    ];
-  }
+  if (!(id in s.points)) return ['spectate', watchMsg()];
+  // Text-Diät 2: Karte + Ablauf als Symbole – die Punkte-Regel zeigt die TV-Tafel
+  if (s.sub === 'intro') return ['pc-intro', () => buildWait(s, `🗺 ${parcoursMap(s.map).name}`, '🧱 → 🏃 → 🏁')];
   if (s.sub === 'build') {
     const b = s.builders[id];
-    if (!b) return [`pc-watch-${s.round}`, () => buildWait(s, 'Du schaust zu', 'Nächste Runde bist du wieder dabei.')];
+    if (!b) return [`pc-watch-${s.round}`, () => buildWait(s, '👀', '')];
     if (b.stage === 'done') {
       return b.skipped
-        ? [
-            `pc-skip-${s.round}`,
-            () => buildWait(s, b.pass ? 'Ausgesetzt' : 'Übersprungen', b.pass ? 'Diese Runde ohne dein Teil – warte auf die anderen ...' : 'Du warst zu lange untätig – diese Runde ohne dein Teil.'),
-          ]
-        : [`pc-done-${s.round}`, () => buildWait(s, 'Eingebaut!', 'Warte auf die anderen ...')];
+        ? [`pc-skip-${s.round}`, () => buildWait(s, b.pass ? 'Ausgesetzt' : 'Übersprungen', b.pass ? '' : '⏰ ohne Teil', buildersLeft)]
+        : [`pc-done-${s.round}`, () => buildWait(s, 'Eingebaut!', '', buildersLeft)];
     }
     if (b.stage === 'pick') return [`pc-pick-${s.round}`, () => buildPick(s)];
     return [`pc-place-${s.round}-${b.pick}`, () => buildPlace(s, b.pick!)];
   }
   if (s.sub === 'countdown' || s.sub === 'run') {
     const r = s.runners[id];
-    if (!r) return [`pc-watch-${s.round}`, () => buildWait(s, 'Du schaust zu', 'Nächste Runde bist du wieder dabei.')];
+    if (!r) return [`pc-watch-${s.round}`, () => buildWait(s, '👀', '')];
     if (r.st === 'dead') {
       const why = r.zzz
-        ? 'Eingeschlafen – du warst zu lange untätig.'
+        ? ''
         : r.quit
           ? 'Aufgegeben.'
         : r.by && r.by !== id
@@ -121,25 +109,35 @@ export function pickParcours(s: ParcoursState): Screen {
           : r.by === id
             ? 'Von deiner eigenen Falle ...'
             : parcoursMap(s.map).fall;
-      return [`pc-dead-${s.round}`, () => buildWait(s, r.zzz ? 'Zzz ...' : 'Erwischt!', `${why}\nWarte, bis alle fertig sind.`)];
+      return [`pc-dead-${s.round}`, () => buildWait(s, r.zzz ? '💤 Eingeschlafen' : 'Erwischt!', why)];
     }
     if (r.st === 'goal') {
       const m = parcoursMap(s.map);
-      return [`pc-goal-${s.round}`, () => buildWait(s, r.place === 1 ? `Erster ${m.atGoal}!` : `Angekommen – ${m.atGoal}!`, `${m.cheer} Schau, wer es noch schafft.`)];
+      return [`pc-goal-${s.round}`, () => buildWait(s, r.place === 1 ? `Erster ${m.atGoal}!` : `Angekommen – ${m.atGoal}!`, `🏁 ${m.cheer}`)];
     }
     return [`pc-run-${s.round}`, () => buildRun(s)];
   }
   return [`pc-score-${s.round}-${s.sub}`, () => buildScore(s)];
 }
 
-function buildWait(s: ParcoursState, title: string, sub: string) {
-  const { head } = frame(s, 'wait', `<div class="pcq-center"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(sub).replace(/\n/g, '<br>')}</p></div>`);
-  return () => void head();
+/** Warte-Screen: Titel + kurze Zeile; `live` = Zeile, die mit jedem Stand neu berechnet wird (z. B. wer noch baut) */
+function buildWait(s: ParcoursState, title: string, sub: string, live?: (st: ParcoursState) => string) {
+  const { root, head } = frame(s, 'wait', `<div class="pcq-center"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(sub).replace(/\n/g, '<br>')}</p>${live ? '<p class="pc-wait"></p>' : ''}</div>`);
+  const liveEl = live ? q(root, '.pc-wait') : null;
+  return () => {
+    const st = head();
+    if (st && liveEl && live) liveEl.textContent = live(st);
+  };
 }
 
+/** Wer baut noch? („⏳ Anna, Ben“ bzw. „⏳ 3“) */
+const buildersLeft = (st: ParcoursState) =>
+  waitLine(Object.keys(st.builders).filter((pid) => st.builders[pid].stage !== 'done').map(nameOf), false);
+
+/** Untätig-Warnung als Symbol + Sekunden (bauen: ⏰ übersprungen, laufen: 💤 einschlafen) */
 function afkText(ms: number, what: 'build' | 'run') {
   if (ms <= 0) return '';
-  return what === 'build' ? `Noch ${secs(ms)}s, dann wirst du übersprungen!` : `Beweg dich! In ${secs(ms)}s schläfst du ein.`;
+  return what === 'build' ? `⏰ ${secs(ms)}s!` : `💤 ${secs(ms)}s!`;
 }
 
 function buildPick(s: ParcoursState) {
@@ -148,7 +146,7 @@ function buildPick(s: ParcoursState) {
   const cards = q(root, '.pcq-cards');
   for (const type of b.choice) {
     const d = PART_DEFS[type];
-    const btn = el(`<button class="pc-card"><span class="pc-card-icon"></span><span class="pc-card-text"><b>${d.name}</b><small>${d.desc}</small></span></button>`)
+    const btn = el(`<button class="pc-card"><span class="pc-card-icon"></span><span class="pc-card-text"><b>${d.name}</b>${d.desc ? `<small>${d.desc}</small>` : ''}</span></button>`)
       .firstElementChild as HTMLButtonElement;
     q(btn, '.pc-card-icon').append(partIcon(type));
     tapButton(btn, () => {
@@ -163,7 +161,7 @@ function buildPick(s: ParcoursState) {
     const me = st?.builders[store.playerId!];
     if (!st || !me) return;
     const warn = afkText(me.afk, 'build');
-    hint.textContent = warn || 'Tippe auf ein Teil – dann platzierst du es mit dem Joystick.';
+    hint.textContent = warn || '👆 Teil wählen';
     hint.classList.toggle('warn', !!warn);
   };
 }
@@ -173,14 +171,14 @@ function buildPlace(s: ParcoursState, type: PartType) {
   const { root, head } = lxFrame(
     s,
     'place',
-    '<span class="st-label">SCHIEBEN · Daumen irgendwo aufsetzen</span>',
+    '',
     `
     <div class="pcq-info">
       <span class="pc-card-icon"></span>
       <b>${d.name}</b>
       <small class="pc-status"></small>
       <small class="pcq-hint"></small>
-      <button class="secondary small pc-skip" style="font-size:8px">Passt nirgends? Aussetzen</button>
+      <button class="secondary small pc-skip" style="font-size:8px">Aussetzen</button>
     </div>
   `,
     `
@@ -213,10 +211,10 @@ function buildPlace(s: ParcoursState, type: PartType) {
     place.disabled = !b.ok;
     if (b.ok && !wasOk) haptic('tick');
     wasOk = b.ok;
-    status.textContent = b.ok ? 'Passt hier!' : 'Hier nicht möglich';
+    status.textContent = b.ok ? '✓' : '✗';
     status.classList.toggle('bad', !b.ok);
     const warn = afkText(b.afk, 'build');
-    hint.textContent = warn || tvBild('Schieb den Geist auf dem Fernseher an die richtige Stelle.');
+    hint.textContent = warn;
     hint.classList.toggle('warn', !!warn);
   };
 }
@@ -247,8 +245,8 @@ function buildRun(s: ParcoursState) {
   const { root, head } = lxFrame(
     s,
     'run',
-    '<span class="st-label">LAUFEN ◀ ▶ · Daumen irgendwo aufsetzen</span>',
-    '<p class="pcq-hint pc-run-hint"></p><button class="secondary small pc-giveup" style="font-size:8px">Festgesteckt? Aufgeben</button>',
+    '',
+    '<p class="pcq-hint pc-run-hint"></p><button class="secondary small pc-giveup" style="font-size:8px">Aufgeben</button>',
     '<button class="big-btn jump pc-jump">SPRINGEN</button>',
   );
   stickZone(q(root, '.pc-stick'), (x) => send('stick', { x, y: 0 }), { axis: 'x' });
@@ -285,7 +283,7 @@ function buildRun(s: ParcoursState) {
     if (!st) return;
     giveup.classList.toggle('hidden', st.sub !== 'run');
     const warn = st.sub === 'run' ? afkText(st.runners[store.playerId!]?.afk ?? 0, 'run') : '';
-    hint.textContent = st.sub === 'countdown' ? `Gleich geht’s los! ${secs(st.endsIn)}` : warn || `Ab ${parcoursMap(st.map).toGoal}! Länger drücken = höher springen`;
+    hint.textContent = st.sub === 'countdown' ? `${secs(st.endsIn)}` : warn;
     hint.classList.toggle('warn', !!warn);
   };
 }
@@ -317,11 +315,11 @@ function buildScore(s: ParcoursState) {
   const verdict = s.sub === 'over' ? 'Spiel vorbei!' : s.last?.verdict === 'easy' ? 'Zu leicht!' : s.last?.verdict === 'hard' ? 'Zu schwer!' : 'Wertung';
   const lines =
     s.sub === 'over'
-      ? tvBild('Schau auf den Fernseher!')
+      ? ''
       : s.last?.verdict !== 'ok'
         ? s.last?.verdict === 'easy'
-          ? 'Alle sind angekommen – niemand bekommt Punkte.'
-          : 'Keiner hat es geschafft – niemand bekommt Punkte.'
+          ? 'Alle im Ziel = 0 ⭐'
+          : 'Keiner = 0 ⭐'
         : gainTotal(g)
           ? GAIN_KINDS.filter((k) => g[k.key]).map((k) => `${k.label} +${g[k.key]}`).join(' · ')
           : 'Diesmal keine Punkte';

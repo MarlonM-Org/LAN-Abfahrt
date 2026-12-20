@@ -20,6 +20,9 @@ import { type StageCardItem, stageCards } from '../stageCards';
 
 /** VIP-Schalter im Party-Modus: auch lange Minispiele (> 4 min) aufs Brett – bleibt bis zum Neuladen */
 let partyLongGames = false;
+/** Zugeklappte Lobby-Kästen (Eigene Fragen, Ewige Tabelle): offen/zu bleibt bis zum Neuladen */
+let qOpen = false;
+let eternalOpen = false;
 /** Party-Einstellung (VIP): Minispiel-Pool und Spiele-Roulette – bleiben bis zum Neuladen */
 let partyPool: PartyPool = 'alle';
 let partyRoulette = true;
@@ -44,9 +47,8 @@ function partySettings(menu: HTMLElement, gated: { btn: HTMLButtonElement; min: 
     socket.emit('vip:start', { mode: 'party', pool: partyPool, favorites: loadFavorites(), roulette: partyRoulette, ...extra });
   // Brett-Wahl: Gartenfest, Hafenstadt, Berghütte, Zufall
   const cards = stageCards(boardCardItems(), (id) => socket.emit('vip:mini', `brett:${id}`), { title: 'BRETT', grid: true });
-  const boardHint = el(`<p class="pool-hint"></p>`).firstElementChild as HTMLElement;
-  box.append(cards.el, boardHint);
-  const kurz = el(`<button class="${resumable ? '' : 'btn-primary '}kurzparty">🎉 Kurzparty · ca. ${KURZPARTY.BUDGET_MIN} min<small>${KURZPARTY.ROUNDS} Runden · kurze Spiele · Zeitbudget am TV</small></button>`).firstElementChild as HTMLButtonElement;
+  box.append(cards.el);
+  const kurz = el(`<button class="${resumable ? '' : 'btn-primary '}kurzparty">🎉 Kurzparty · ca. ${KURZPARTY.BUDGET_MIN} min<small>${KURZPARTY.ROUNDS} Runden</small></button>`).firstElementChild as HTMLButtonElement;
   kurz.addEventListener('click', () => start({ kurzparty: true }));
   gated.push({ btn: kurz, min: 2 });
   box.append(kurz);
@@ -64,8 +66,9 @@ function partySettings(menu: HTMLElement, gated: { btn: HTMLButtonElement; min: 
     }
     const info = PARTY_POOLS.find((x) => x.id === partyPool)!;
     const n = count(partyPool);
-    const few = n < ROULETTE_OFFERS ? ` – zu wenige, es wird mit anderen Spielen aufgefüllt` : '';
-    hint.textContent = `${info.desc}: ${n} ${n === 1 ? 'Spiel' : 'Spiele'}${few}.`;
+    // Zahl statt Beschreibung; zu wenige für das Roulette → der Server füllt mit anderen auf
+    const few = n < ROULETTE_OFFERS ? ' · ⚠ wird aufgefüllt' : '';
+    hint.textContent = `${info.icon} ${n} ${n === 1 ? 'Spiel' : 'Spiele'}${few}`;
   };
   for (const pool of PARTY_POOLS) {
     const extra = pool.id === 'favoriten' || pool.id === 'getestet' ? ` (${count(pool.id)})` : '';
@@ -79,7 +82,7 @@ function partySettings(menu: HTMLElement, gated: { btn: HTMLButtonElement; min: 
   box.append(chips, hint);
 
   // Spiele-Roulette
-  const rlLabel = () => `🎡 Spiele-Roulette: ${partyRoulette ? 'AN' : 'AUS (Zufall)'}`;
+  const rlLabel = () => `🎡 Roulette: ${partyRoulette ? 'AN' : 'AUS'}`;
   const rl = el(`<button class="small vote-toggle"></button>`).firstElementChild as HTMLButtonElement;
   const rlPaint = () => {
     rl.textContent = rlLabel();
@@ -94,7 +97,7 @@ function partySettings(menu: HTMLElement, gated: { btn: HTMLButtonElement; min: 
   box.append(rl);
 
   // Große Party ohne Zeitbudget
-  box.append(el(`<p class="ps-label">Große Party (ohne Zeitbudget)</p>`));
+  box.append(el(`<p class="ps-label">Große Party</p>`));
   const roundRow = el(`<div class="btn-row two"></div>`).firstElementChild as HTMLElement;
   for (const r of PARTY_ROUND_OPTIONS.filter((x) => x !== KURZPARTY.ROUNDS)) {
     const b = el(`<button>${r} Runden</button>`).firstElementChild as HTMLButtonElement;
@@ -103,7 +106,7 @@ function partySettings(menu: HTMLElement, gated: { btn: HTMLButtonElement; min: 
     gated.push({ btn: b, min: 2 });
   }
   box.append(roundRow);
-  const longLabel = () => `Lange Spiele (Bowling, Mäxchen …): ${partyLongGames ? 'AN' : 'AUS'}`;
+  const longLabel = () => `⏳ Lange Spiele: ${partyLongGames ? 'AN' : 'AUS'}`;
   const longTog = el(`<button class="small ${partyLongGames ? '' : 'secondary'}"></button>`).firstElementChild as HTMLButtonElement;
   longTog.textContent = longLabel();
   longTog.addEventListener('click', () => {
@@ -111,13 +114,13 @@ function partySettings(menu: HTMLElement, gated: { btn: HTMLButtonElement; min: 
     longTog.textContent = longLabel();
     longTog.classList.toggle('secondary', !partyLongGames);
   });
-  box.append(longTog, el(`<p class="pool-hint">Ohne „Lange Spiele“ laufen Wackelturm, Waschbär-Bande, Kofferpacken, Minigolf und Sektkorken auf dem Brett als Kurzform.</p>`));
+  // Ohne „Lange Spiele“ laufen Wackelturm, Waschbär-Bande, Kofferpacken … auf dem Brett als Kurzform (KURZFORM)
+  box.append(longTog);
   paint();
   menu.append(box);
   return () => {
     const pick = store.state?.partyBoard ?? 'zufall';
     cards.update(pick, true, true);
-    boardHint.textContent = BOARD_PICKS.find((b) => b.id === pick)?.desc ?? '';
   };
 }
 
@@ -128,10 +131,9 @@ function partySettings(menu: HTMLElement, gated: { btn: HTMLButtonElement; min: 
 function onlineInvite() {
   const root = el(`
     <div class="panel online-invite hidden">
-      <p class="label-left">Online mitspielen</p>
-      <p class="invite-text">Freunde woanders spielen über diesen Link mit – den Fernseher öffnen sie unter …/tv.html.</p>
+      <p class="label-left">🌍 Online-Link</p>
       <p class="invite-url"></p>
-      <button class="small" data-act="share">Link teilen</button>
+      <button class="small" data-act="share">Teilen</button>
     </div>
   `).firstElementChild as HTMLElement;
   const urlEl = q(root, '.invite-url');
@@ -149,11 +151,11 @@ function onlineInvite() {
     }
     try {
       await navigator.clipboard.writeText(text);
-      return toast('Link kopiert – jetzt in den Gruppenchat einfügen.');
+      return toast('✓ Kopiert');
     } catch {
       // Ohne HTTPS gibt es weder Teilen noch Zwischenablage: Adresse markieren, Kopieren macht man selbst
       getSelection()?.selectAllChildren(urlEl);
-      toast('Link markiert – kopieren und schicken.');
+      toast('Markiert – kopieren');
     }
   });
   return {
@@ -283,7 +285,7 @@ export function buildEdit(onDone: () => void) {
   });
   q(root, '[data-act=go]').addEventListener('click', () => {
     const n = input.value.trim().slice(0, 12);
-    if (!n) return toast('Bitte gib einen Namen ein.');
+    if (!n) return toast('Name fehlt!');
     store.name = n;
     localStorage.setItem(LS.name, n);
     localStorage.setItem(LS.look, JSON.stringify(store.look));
@@ -308,27 +310,27 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
   const mode = store.state?.mode ?? 'arcade';
   const root = el(`
     <h1>LAN-ABFAHRT</h1>
-    <div class="row-center"></div>
-    <h2 class="hello"></h2>
-    <p class="count"></p>
+    <div class="row-center me-row"><span class="hello"></span></div>
     <div class="menu"></div>
     <div class="session-slot"></div>
-    <div class="panel q-panel">
-      <p class="label-left">${mode === 'drink' ? 'Eigene Frage / Aussage' : 'Eigener Startsatz / Spruch'}</p>
-      <div class="mode-tabs q-kind"></div>
-      <input type="text" maxlength="120" class="q-input" />
-      <button class="small" data-act="addq">Hinzufügen</button>
-      <p class="q-count"></p>
+    <div class="panel fold-panel q-panel">
+      <button class="secondary small fold-toggle"></button>
+      <div class="fold-body">
+        <div class="mode-tabs q-kind"></div>
+        <input type="text" maxlength="120" class="q-input" />
+        <button class="small" data-act="addq">Hinzufügen</button>
+      </div>
     </div>
     <div class="bot-row"></div>
-    <button class="secondary small" data-act="edit">Charakter ändern</button>
+    <button class="secondary small" data-act="edit">🧍 Figur</button>
   `);
-  q(root, '.row-center').append(avatarCanvas(6, store.look));
+  // Eigene Farbe des Abends als Chip neben der eigenen Figur (statt „Hi Name! Du bist …“)
+  q(root, '.row-center').prepend(avatarCanvas(6, store.look));
   // Arcade: Reiter „📋 Liste · 🕹️ Laufen“ (nur solange am TV gelaufen werden kann – sonst ausgeblendet)
   const tabs = lobbyTabs('list', onTab);
   q(root, 'h1').after(tabs);
   const plist = lobbyPlayerList();
-  q(root, '.count').after(plist.root);
+  q(root, '.row-center').after(plist.root);
   const invite = onlineInvite();
   plist.root.after(invite.root);
   const menu = q(root, '.menu');
@@ -342,10 +344,10 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
   if (mode === 'date') q(root, '.q-panel').classList.add('hidden');
   // Handy-Modus (kein TV verbunden): nur Spiele, die ganz aufs Handy passen – Spielbrett und Story brauchen den TV
   const handy = handyMode();
-  if (handy) menu.append(el(`<div class="panel handy-banner"><b>📱 Handy-Modus</b><small>Kein TV verbunden – alles läuft auf euren Handys. Bei Action-Spielen zeigt dein Handy das Spielfeld selbst, quer gehalten. Bei vielen anderen redet ihr miteinander: zusammen oder per Anruf.</small></div>`));
+  if (handy) menu.append(el(`<div class="panel handy-banner"><b>📱 Handy-Modus · kein TV</b></div>`));
 
   if (vip) {
-    menu.append(el(`<p>Du bist der VIP – du wählst, was gespielt wird.</p>`));
+    menu.append(el(`<p>👑 Du wählst</p>`));
     // Arcade und Party sind die Hauptmodi (groß), Turnier/Trinken/Story darunter
     const main = el(`<div class="mode-tabs main"></div>`);
     for (const [m, icon, label, sub] of [['arcade', '🕹️', 'Arcade', 'Spiel für Spiel'], ['party', '🎲', 'Party', handy ? '📺 braucht TV' : 'Brett + Minispiele']] as const) {
@@ -381,7 +383,7 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
   if (mode === 'arcade') {
     const voteOpen = !!store.state?.arcadeVote;
     if (vip) {
-      menu.append(el(`<h2>Arcade</h2><p>Jedes Spiel einzeln – die Punkte landen im Leaderboard.</p>`));
+      menu.append(el(`<h2>Arcade</h2>`));
       const tog = el(`<button class="vote-toggle ${voteOpen ? 'on' : 'secondary'}">Alle dürfen wählen: ${voteOpen ? 'AN' : 'AUS'}</button>`).firstElementChild as HTMLButtonElement;
       tog.addEventListener('click', () => socket.emit('vip:arcadeVote', !voteOpen));
       menu.append(tog);
@@ -390,22 +392,22 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
       menu.append(rnd);
       gated.push({ btn: rnd, min: 1 });
     } else if (voteOpen) {
-      menu.append(el(`<h2>Arcade</h2><p>Tippe auf dein Wunschspiel – der VIP sieht alle Stimmen und startet.</p>`));
+      menu.append(el(`<h2>Arcade</h2><p>👆 Wunschspiel antippen</p>`));
     } else {
-      menu.append(el(`<div class="center"><h2>Arcade</h2><p>Warte, bis der VIP ein Spiel startet ...</p></div>`));
+      menu.append(el(`<div class="center"><h2>Arcade</h2><p>⏳ 👑 VIP wählt …</p></div>`));
     }
     if (vip || voteOpen) arcadeUpdate = arcadeTiles(menu, vip, voteOpen, gated, handy);
-    const lb = leaderboardPanel();
+    // VIP: Zurücksetzen nur im aufgeklappten Kasten (selten gebraucht, rot – nicht dauernd im Blick)
+    let reset: HTMLButtonElement | undefined;
+    if (vip) {
+      reset = el(`<button class="btn-danger small">Ewige Tabelle zurücksetzen</button>`).firstElementChild as HTMLButtonElement;
+      reset.addEventListener('click', () => confirm('Ewige Tabelle löschen?') && socket.emit('vip:resetLeaderboard'));
+    }
+    const lb = leaderboardPanel(reset);
     lbUpdate = lb.update;
     menu.append(lb.root);
-    if (vip) {
-      const reset = el(`<button class="btn-danger small">Leaderboard zurücksetzen</button>`).firstElementChild as HTMLButtonElement;
-      reset.textContent = 'Ewige Tabelle zurücksetzen';
-      reset.addEventListener('click', () => confirm('Ewige Arcade-Tabelle (alle Abende) löschen?') && socket.emit('vip:resetLeaderboard'));
-      menu.append(reset);
-    }
   } else if (vip && mode === 'turnier') {
-    menu.append(el(`<h2>Turnier</h2><p>3–6 Spiele am Stück, Punkte wie in der Arcade – am Ende Siegerehrung.</p>`));
+    menu.append(el(`<h2>Turnier</h2>`));
     for (const pl of TURNIER_PLAYLISTS.filter((p) => !handy || p.kinds.every(isHandyKind))) {
       const games = pl.kinds.map((k) => `${MINI_INFO[k].icon} ${escapeHtml(MINI_INFO[k].title)}`).join(' → ');
       const b = el(`<button class="drink-btn tour-btn">${pl.icon} ${escapeHtml(pl.name)}<br/><small>${games}</small></button>`).firstElementChild as HTMLButtonElement;
@@ -419,7 +421,7 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
     }
     arcadeUpdate = turnierCustom(menu, gated, handy);
   } else if (vip && mode === 'date') {
-    menu.append(el(`<h2>Story</h2><p>Eine Geschichte für genau 2 – sammelt zusammen Herzen.</p>`));
+    menu.append(el(`<h2>Story</h2><p>👥 2 · ♥</p>`));
     for (const v of DATE_VERSIONS) {
       const b = el(`<button class="date-btn">${v.title}<br/><small>${v.subtitle}</small></button>`).firstElementChild as HTMLButtonElement;
       b.addEventListener('click', () => socket.emit('vip:start', { mode: 'date', version: v.id }));
@@ -429,14 +431,14 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
     for (const t of DATE_COMING_SOON) menu.append(el(`<button class="secondary" disabled>${t} – kommt bald</button>`));
     singles(DATE_KINDS, 'Einzelnes Kapitel');
   } else if (vip && mode === 'drink') {
-    menu.append(el(`<h2>Trinkspiel</h2><p>Partyklassiker reihum – Wasser zählt auch!</p>`));
+    menu.append(el(`<h2>Trinkspiel</h2><p>💧 zählt auch</p>`));
     const b = el(`<button class="drink-btn">Los geht’s!</button>`).firstElementChild as HTMLButtonElement;
     b.addEventListener('click', () => socket.emit('vip:start', { mode: 'drink' }));
     menu.append(b);
     gated.push({ btn: b, min: 2 });
     singles(DRINK_KINDS);
   } else if (vip) {
-    menu.append(el(`<h2>Party</h2><p>Spielbrett + nach jeder Runde ein Minispiel, Finale: Mord oder Verräter</p>`));
+    menu.append(el(`<h2>Party</h2>`));
     // Gespeicherter Brettstand (data/party.json, z. B. nach einem Server-Neustart) → fortsetzen
     const saved = store.state?.partyResume;
     if (saved) {
@@ -452,7 +454,7 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
     singles(PARTY_KINDS);
   } else {
     const label = mode === 'date' ? 'Story ♥' : mode === 'drink' ? 'Trinkspiel' : mode === 'turnier' ? 'Turnier' : 'Party';
-    menu.append(el(`<div class="center"><h2>${label}</h2><p>${mode === 'turnier' ? 'Warte, bis der VIP eine Playlist startet ...' : 'Warte, bis der VIP ein Spiel startet ...'}</p></div>`));
+    menu.append(el(`<div class="center"><h2>${label}</h2><p>⏳ 👑 VIP wählt …</p></div>`));
     if (mode === 'party') {
       // Alle sehen, auf welchem Brett es losgeht (wählt der VIP)
       const line = el(`<p class="pool-hint center"></p>`).firstElementChild as HTMLElement;
@@ -475,7 +477,7 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
     tvBtn = el(`<button class="secondary small"></button>`).firstElementChild as HTMLButtonElement;
     tvBtn.addEventListener('click', () => socket.emit('vip:showBoard', !store.state?.showBoard));
     resetSes = el(`<button class="btn-danger small">Zurücksetzen</button>`).firstElementChild as HTMLButtonElement;
-    resetSes.addEventListener('click', () => confirm('Leaderboard des Abends löschen? Alle Punkte von heute gehen verloren.') && socket.emit('vip:resetSession'));
+    resetSes.addEventListener('click', () => confirm('Punkte von heute löschen?') && socket.emit('vip:resetSession'));
     // Ohne TV gibt es nichts zu zeigen
     if (handy) row.append(resetSes);
     else row.append(tvBtn, resetSes);
@@ -503,8 +505,19 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
   type QKind = 'wwe' | 'nhie' | 'post' | 'quip' | 'werwars';
   const qKinds: [QKind, string][] =
     mode === 'drink' ? [['nhie', 'Ich hab noch nie'], ['wwe', 'Wer würde eher']] : [['post', 'Stille Post'], ['quip', 'Sprüche-Duell'], ['werwars', 'Wer war’s?']];
-  const qNames: Record<QKind, string> = { nhie: 'Ich hab noch nie', wwe: 'Wer würde eher', post: 'Stille Post:', quip: 'Sprüche-Duell:', werwars: 'Wer war’s?:' };
   let qKind: QKind = qKinds[0][0];
+  // Zugeklappt: „▶ ✍️ Eigene Fragen“ – aufklappen nur, wer welche eintippen will (bleibt bis zum Neuladen)
+  const qToggle = q<HTMLButtonElement>(root, '.q-panel .fold-toggle');
+  const qBody = q(root, '.q-panel .fold-body');
+  const qPaint = () => {
+    qToggle.textContent = `${qOpen ? '▼' : '▶'} ✍️ Eigene Fragen`;
+    qBody.hidden = !qOpen;
+  };
+  qToggle.addEventListener('click', () => {
+    qOpen = !qOpen;
+    qPaint();
+  });
+  qPaint();
   const qInput = q<HTMLInputElement>(root, '.q-input');
   const kindTabs = q(root, '.q-kind');
   const kindBtns: HTMLButtonElement[] = [];
@@ -526,7 +539,7 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
               : 'Ich hab noch nie ... im Zelt geschlafen.';
   };
   for (const [k, label] of qKinds) {
-    const b = el(`<button class="mode-tab small" data-k="${k}">${label}</button>`).firstElementChild as HTMLButtonElement;
+    const b = el(`<button class="mode-tab small" data-k="${k}">${label}<span class="q-n"></span></button>`).firstElementChild as HTMLButtonElement;
     b.addEventListener('click', () => setKind(k));
     kindBtns.push(b);
     kindTabs.append(b);
@@ -539,7 +552,7 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
     socket.emit('question:add', text, qKind, (r: { ok: boolean; question?: string }) => {
       if (r.ok) {
         qInput.value = '';
-        toast(`Gespeichert: ${qNames[qKind]} ${r.question}`);
+        toast('✓ Gespeichert');
       } else {
         toast('Hat nicht geklappt.');
       }
@@ -567,23 +580,29 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
     seenLive = live;
     seenAt = now;
     const n = st?.players.filter((p) => p.connected && !p.removed).length ?? 0;
-    const off = st?.players.filter((p) => !p.connected && !p.removed).length ?? 0;
     tabs.classList.toggle('hidden', !walkAvailable());
-    q(root, '.hello').innerHTML = `Hi ${escapeHtml(store.name)}!` + ((c) => (c ? ` Du bist <span class="me-color" style="background:${c.hex};color:${c.ink}">${symbolHtml(c.index, { onColor: true })}${c.name.toUpperCase()}</span>` : ''))(myColor());
+    q(root, '.hello').innerHTML = ((c) => (c ? `<span class="me-color" style="background:${c.hex};color:${c.ink}">${symbolHtml(c.index, { onColor: true })}${c.name.toUpperCase()}</span>` : ''))(myColor());
     farb.update();
-    q(root, '.count').textContent = `${n} Spieler in der Lobby${st?.botCount ? ` (davon ${st.botCount} Bots)` : ''}${off ? ` · ${off} offline` : ''}`;
     plist.update();
     if (skillBtn) skillBtn.textContent = `Bot-Stärke: ${BOT_SKILL_LABEL[st?.botSkill ?? 'normal']}`;
     invite.update(st?.onlineUrl ?? null);
-    q(root, '.q-count').textContent =
-      mode === 'drink'
-        ? `${st?.customNhieCount ?? 0} eigene Aussagen · ${st?.customQuestionCount ?? 0} eigene Fragen`
-        : `${st?.customPostCount ?? 0} eigene Startsätze · ${st?.customQuipCount ?? 0} eigene Sprüche-Fragen · ${st?.customWerwarsCount ?? 0} eigene Wer-war’s-Fragen`;
+    // Eigene Fragen: Zahl nur am Reiter („✍️ 3“) statt einer Zählzeile
+    const qCount: Record<QKind, number> = {
+      nhie: st?.customNhieCount ?? 0,
+      wwe: st?.customQuestionCount ?? 0,
+      post: st?.customPostCount ?? 0,
+      quip: st?.customQuipCount ?? 0,
+      werwars: st?.customWerwarsCount ?? 0,
+    };
+    for (const b of kindBtns) {
+      const c = qCount[b.dataset.k as QKind] ?? 0;
+      q(b, '.q-n').textContent = c ? ` ✍️${c}` : '';
+    }
     arcadeUpdate?.(n);
     partyUpdate?.();
     lbUpdate?.();
     ses.update();
-    if (tvBtn) tvBtn.textContent = st?.showBoard ? 'TV: Lobby zeigen' : 'Auf dem TV zeigen';
+    if (tvBtn) tvBtn.textContent = st?.showBoard ? '📺 Lobby' : '📺 Tabelle';
     if (resetSes) resetSes.disabled = !st?.session.games;
     for (const g of gated) {
       const tooMany = g.max !== undefined && n > g.max;
@@ -622,7 +641,7 @@ function arcadeTiles(menu: HTMLElement, vip: boolean, voteOpen: boolean, gated: 
   let top: HTMLButtonElement | null = null;
   let fav: HTMLButtonElement | null = null;
   if (vip && voteOpen) {
-    const row = el(`<div class="bot-row vote-actions"><button class="small">Meiste Stimmen starten</button><button class="small secondary">Zufall aus Stimmen</button></div>`);
+    const row = el(`<div class="bot-row vote-actions"><button class="small">▶ Top-Wahl</button><button class="small secondary">🎲 aus Stimmen</button></div>`);
     [top, fav] = [...row.querySelectorAll('button')] as HTMLButtonElement[];
     top.addEventListener('click', () => socket.emit('vip:start', { mode: 'top' }));
     fav.addEventListener('click', () => socket.emit('vip:start', { mode: 'favorites' }));
@@ -739,10 +758,10 @@ function arcadeTiles(menu: HTMLElement, vip: boolean, voteOpen: boolean, gated: 
       top.disabled = !fitting.length;
       fav.disabled = !fitting.length;
       top.textContent = !fitting.length
-        ? 'Meiste Stimmen starten'
+        ? '▶ Top-Wahl'
         : leaders.length === 1
-          ? `Starten: ${MINI_INFO[leaders[0][0]].icon} ${MINI_INFO[leaders[0][0]].title} (${best})`
-          : `Meiste Stimmen (${leaders.length}× ${best}) – Zufall`;
+          ? `▶ ${MINI_INFO[leaders[0][0]].icon} ${MINI_INFO[leaders[0][0]].title} (${best})`
+          : '▶ 🎲 Gleichstand';
     }
   };
 }
@@ -752,7 +771,7 @@ function arcadeTiles(menu: HTMLElement, vip: boolean, voteOpen: boolean, gated: 
  * Liefert den Updater (Spielerzahl → Kacheln ausgrauen, Startknopf beschriften).
  */
 function turnierCustom(menu: HTMLElement, gated: { btn: HTMLButtonElement; min: number; max?: number; hint?: string }[], handy = false) {
-  menu.append(el(`<h2>Eigene Playlist</h2><p>Tippe ${TURNIER_CUSTOM.MIN}–${TURNIER_CUSTOM.MAX} Spiele in der Reihenfolge an, in der sie laufen sollen.</p>`));
+  menu.append(el(`<h2>Eigene Playlist</h2><p>👆 ${TURNIER_CUSTOM.MIN}–${TURNIER_CUSTOM.MAX} antippen</p>`));
   const startBtn = el(`<button class="drink-btn"></button>`).firstElementChild as HTMLButtonElement;
   const pick = el(`<p class="tour-pick"></p>`).firstElementChild as HTMLElement;
   menu.append(startBtn, pick);
@@ -806,17 +825,28 @@ function turnierCustom(menu: HTMLElement, gated: { btn: HTMLButtonElement; min: 
 }
 
 /**
- * Ewige Tabelle (alle Abende) – nur mit den Spielern, die gerade in der Runde sind (Platz unter ihnen),
- * dazu die eigenen Punkte pro Spiel. Frischt sich über `update()` auf, ohne den Screen neu zu bauen.
+ * Ewige Tabelle (alle Abende) – nur mit den Spielern, die gerade in der Runde sind (Platz unter ihnen), zugeklappt
+ * („▶ 🏛️ Ewige Tabelle“). Die eigenen Punkte pro Spiel stehen im Profil. Frischt sich über `update()` auf, ohne den
+ * Screen neu zu bauen.
  */
-function leaderboardPanel() {
-  const root = el(`<div class="panel"><p class="label-left">Ewige Tabelle (alle Abende · wer da ist · Punkte · Siege)</p><div class="lb-body"></div></div>`).firstElementChild as HTMLElement;
+function leaderboardPanel(extra?: HTMLElement) {
+  const root = el(`<div class="panel fold-panel"><button class="secondary small fold-toggle"></button><div class="fold-body lb-body"></div></div>`).firstElementChild as HTMLElement;
+  const toggle = q<HTMLButtonElement>(root, '.fold-toggle');
   const body = q(root, '.lb-body');
+  if (extra) root.append(extra);
   let key = '';
+  const paint = () => {
+    toggle.textContent = `${eternalOpen ? '▼' : '▶'} 🏛️ Ewige Tabelle`;
+    body.hidden = !eternalOpen;
+    if (extra) extra.hidden = !eternalOpen;
+  };
+  toggle.addEventListener('click', () => {
+    eternalOpen = !eternalOpen;
+    paint();
+  });
   const update = () => {
     const here = new Set((store.state?.players ?? []).filter((p) => !p.removed).map((p) => p.name));
     const list = (store.state?.leaderboard ?? []).filter((e) => here.has(e.name));
-    const mine = list.find((e) => e.name === store.name);
     const k = JSON.stringify([store.name, list]);
     if (k === key) return;
     key = k;
@@ -824,16 +854,9 @@ function leaderboardPanel() {
       .slice(0, 12)
       .map((e, i) => `<tr class="${e.name === store.name ? 'me' : ''}"><td>${i + 1}.</td><td>${escapeHtml(e.name)}</td><td>${e.points}</td><td>${e.wins}</td></tr>`)
       .join('');
-    const per = mine
-      ? Object.entries(mine.perGame)
-          .sort((a, b) => (b[1]?.points ?? 0) - (a[1]?.points ?? 0))
-          .map(([k, g]) => `<tr><td>${MINI_INFO[k as MiniKind] ? `${MINI_INFO[k as MiniKind].icon} ${escapeHtml(MINI_INFO[k as MiniKind].title)}` : escapeHtml(k)}</td><td>${g!.points}</td><td>${g!.plays}x</td></tr>`)
-          .join('')
-      : '';
-    body.innerHTML =
-      (rows ? `<table class="lb"><tbody>${rows}</tbody></table>` : '<p>Noch keine Punkte – spielt los!</p>') +
-      (mine ? `<p class="label-left">Deine Punkte pro Spiel</p><table class="lb"><tbody>${per}</tbody></table>` : '');
+    body.innerHTML = rows ? `<table class="lb"><tbody><tr class="lb-head"><td></td><td></td><td>Pkt</td><td>🏆</td></tr>${rows}</tbody></table>` : '<p>–</p>';
   };
+  paint();
   update();
   return { root, update };
 }

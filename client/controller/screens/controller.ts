@@ -1,6 +1,6 @@
 import type { ArenaPhone, ArenaPrivate, SupState, TidyState } from '../../../shared/types';
 import { TEAM_INFO } from '../../../shared/flunky';
-import { type Screen, app, avatarCanvas, el, me, message, myColor, nameOf, q, secondsLeft, send, store, tapButton, tvBild } from '../core';
+import { type Screen, app, avatarCanvas, el, iconMessage, me, myColor, nameOf, outMsg, overMsg, q, secondsLeft, send, store, tapButton, watchMsg } from '../core';
 import { stickZone } from '../stick';
 import { haptic } from '../haptic';
 
@@ -9,12 +9,13 @@ import { haptic } from '../haptic';
 export function pickSup(s: SupState): Screen {
   const id = store.playerId!;
   const b = s.boards.find((bb) => bb.left === id || bb.right === id);
-  if (!b) return ['spectate', message('Du schaust zu')];
+  if (!b) return ['spectate', watchMsg()];
   if (s.sub === 'countdown') {
-    const role = b.left === b.right ? 'Du paddelst allein – beide Seiten!' : b.left === id ? `Du paddelst LINKS, ${nameOf(b.right)} rechts.` : `Du paddelst RECHTS, ${nameOf(b.left)} links.`;
-    return ['sup-count', message('Gleich geht’s los!', `${role}\n🛶 links paddeln → Kurve nach rechts · ⚖️ gleichmäßig, sonst 💦`)];
+    // Nur die eigene Seite (+ Partner) – wie man paddelt, zeigen Regelkarte und Aufwärmrunde
+    const role = b.left === b.right ? 'Du: ◀ ▶ beide' : b.left === id ? `Du: ◀ LINKS · ${nameOf(b.right)}: ▶` : `Du: RECHTS ▶ · ${nameOf(b.left)}: ◀`;
+    return ['sup-count', iconMessage('🛶', role, '', false)];
   }
-  if (s.sub === 'over') return ['sup-over', message(b.finished ? 'Im Ziel!' : 'Zeit ist um!', tvBild('Schau auf den Fernseher!'))];
+  if (s.sub === 'over') return ['sup-over', b.finished ? iconMessage('🏁', 'Im Ziel!') : iconMessage('⏱', 'Zeit um!')];
   const sides: ('left' | 'right')[] = b.left === b.right ? ['left', 'right'] : [b.left === id ? 'left' : 'right'];
   return [`sup-race-${sides.join()}`, () => {
     const root = el(`
@@ -25,7 +26,7 @@ export function pickSup(s: SupState): Screen {
     `);
     const wrap = q(root, '.paddles');
     for (const side of sides) {
-      const btn = el(`<button class="big-btn paddle ${side}">${side === 'left' ? '◀ LINKS' : 'RECHTS ▶'}<br/><small>paddeln</small></button>`).firstElementChild as HTMLButtonElement;
+      const btn = el(`<button class="big-btn paddle ${side}">${side === 'left' ? '◀ LINKS' : 'RECHTS ▶'}</button>`).firstElementChild as HTMLButtonElement;
       tapButton(btn, () => {
         send('paddle', { side });
         haptic(10);
@@ -39,7 +40,7 @@ export function pickSup(s: SupState): Screen {
       if (!st || !bb) return;
       q(root, '.timer').textContent = `${Math.ceil(st.endsIn / 1000)}s`;
       q(root, '.prog').textContent = `${Math.round((bb.x / st.length) * 100)}%`;
-      q(root, '.partner').textContent = bb.fallen ? 'PLATSCH! Wieder aufs Board ...' : bb.finished ? 'Im Ziel!' : bb.left === bb.right ? 'Abwechselnd paddeln!' : `Team mit ${nameOf(bb.left === id ? bb.right : bb.left)}`;
+      q(root, '.partner').textContent = bb.fallen ? '💦 PLATSCH!' : bb.finished ? '🏁 Im Ziel!' : bb.left === bb.right ? '◀ ▶ abwechselnd' : `🤝 ${nameOf(bb.left === id ? bb.right : bb.left)}`;
       (q(root, '.needle') as HTMLElement).style.left = `${50 + Math.max(-1, Math.min(1, bb.balance)) * 46}%`;
       q(root, '.balance').classList.toggle('danger', Math.abs(bb.balance) > 0.7);
     };
@@ -50,16 +51,16 @@ export function pickSup(s: SupState): Screen {
 
 export function pickTidy(s: TidyState): Screen {
   const me = s.players[store.playerId!];
-  if (!me) return ['spectate', message('Du schaust zu')];
-  if (s.sub === 'over') return ['td-over', message('Aufgeräumt!', tvBild('Schau auf den Fernseher!'))];
+  if (!me) return ['spectate', watchMsg()];
+  if (s.sub === 'over') return ['td-over', iconMessage('🧹', 'Aufgeräumt!')];
   // Countdown und Spiel auf demselben Screen: wer den Stick schon hält, läuft beim Start sofort los
   return ['td-ctl', () => {
     const team = TEAM_INFO[me.team];
     // Quer: zwei Daumen – links Stick, rechts SPRINT
     const root = el(`
       <div class="lx td-lx">
-        <div class="lx-head"><span class="lx-tag team-${me.team}">${team.name} · Korb ${me.team === 'A' ? 'links' : 'rechts'}</span><span class="timer"></span><span class="score grow"></span></div>
-        <div class="lx-left td-stick"><span class="st-label">LAUFEN · Daumen irgendwo aufsetzen</span></div>
+        <div class="lx-head"><span class="lx-tag team-${me.team}">${team.name} · 🧺 ${me.team === 'A' ? '←' : '→'}</span><span class="timer"></span><span class="score grow"></span></div>
+        <div class="lx-left td-stick"></div>
         <div class="lx-mid"><p class="hint"></p></div>
         <div class="lx-right"><button class="big-btn dash">SPRINT</button></div>
       </div>
@@ -77,8 +78,6 @@ export function pickTidy(s: TidyState): Screen {
       if (!st) return;
       q(root, '.timer').textContent = st.endsIn > 0 ? `${Math.ceil(st.endsIn / 1000)}s` : '';
       q(root, '.score').textContent = st.baskets.length > 1 ? `${TEAM_INFO.A.short} ${st.score.A} : ${st.score.B} ${TEAM_INFO.B.short}` : `${st.score.A} Teile`;
-      q(root, '.hint').textContent =
-        st.sub === 'countdown' ? '🧹 Gleich geht’s los → alles in euren Korb!' : '🧹 Besen voran schieben · im Bogen mitnehmen · SPRINT = Schuss';
       const pl = st.players[store.playerId!];
       dash.disabled = !!pl && pl.dashLeft > 0;
     };
@@ -93,14 +92,12 @@ const arenaMine = (): ArenaPrivate | null => (store.priv?.kind === 'arena' ? sto
 export function pickArena(s: ArenaPhone): Screen {
   const id = store.playerId!;
   const mine = arenaMine();
-  if (!mine) return ['spectate', message('Du schaust zu')];
-  if (s.sub === 'over') return ['ar-over', message('Arena vorbei!', tvBild('Schau auf den Fernseher!'))];
+  if (!mine) return ['spectate', watchMsg()];
+  if (s.sub === 'over') return ['ar-over', overMsg()];
   // Raus (bis die nächste Runde startet): nur noch zuschauen – Zuschauer-Leiste mit Live-Stand, Emotes und Wetten hängt
   // main.ts an (Key mit „dead“). In der Aufwärmrunde geht es nach PRACTICE_RESPAWN_MS von selbst wieder rein.
   if (!mine.alive && (s.sub === 'play' || s.sub === 'roundOver')) {
-    const msg = store.noTimer
-      ? message('BUMM – erwischt!', 'Gleich bist du wieder drin …')
-      : message('BUMM – erwischt!', 'Du bist für diese Runde raus. Tipp unten auf den Sieger!');
+    const msg = store.noTimer ? iconMessage('💥', 'Erwischt!', '⏳', false) : outMsg();
     return [`ar-dead-${s.round}`, () => {
       haptic([60, 40, 120]);
       return msg();
@@ -113,7 +110,7 @@ export function pickArena(s: ArenaPhone): Screen {
     const root = el(`
       <div class="lx ar-lx" style="--ar-color:${color}">
         <div class="lx-head"><span class="arena-av"></span><span class="arena-round"></span><span class="arena-stats grow"></span></div>
-        <div class="lx-left ar-stick"><span class="st-label">LAUFEN · Daumen irgendwo aufsetzen</span></div>
+        <div class="lx-left ar-stick"></div>
         <div class="lx-mid"><p class="hint arena-hint"></p></div>
         <div class="lx-right"><button class="big-btn arena-bomb">BOMBE</button></div>
       </div>
@@ -130,14 +127,14 @@ export function pickArena(s: ArenaPhone): Screen {
       const st = store.state?.mini?.kind === 'arena' ? store.state.mini.state : null;
       const p = arenaMine();
       if (!st || !p) return;
-      q(root, '.arena-round').textContent = `Runde ${st.round} · Siege ${p.wins}/${st.winRounds}`;
-      q(root, '.arena-stats').textContent = `Bomben ${p.bombs} · Feuer ${p.range} · Tempo ${p.speed + 1}`;
+      q(root, '.arena-round').textContent = `R${st.round} · 🏆 ${p.wins}/${st.winRounds}`;
+      q(root, '.arena-stats').textContent = `💣${p.bombs} 🔥${p.range} 👟${p.speed + 1}`;
       let hint = '';
-      if (st.sub === 'countdown') hint = `Gleich geht’s los … ${secondsLeft()}`;
-      else if (st.sub === 'roundOver') hint = st.roundWinner === id ? '🏆 Rundensieg – du stehst als Letzte(r)!' : st.roundWinner ? `🏆 ${nameOf(st.roundWinner)}` : '🤝 Alle erwischt – zählt nicht';
-      else if (st.floodActive) hint = '🚨 Wände rücken zu → ab in die Mitte!';
-      // Aufwärmrunde: kein Endspurt, kein Zeitlimit
-      else hint = store.noTimer ? 'Bomben legen, ausprobieren – nichts zählt!' : `Wände rücken in ${secondsLeft()}s zu`;
+      if (st.sub === 'countdown') hint = `${secondsLeft()}`;
+      else if (st.sub === 'roundOver') hint = st.roundWinner === id ? '🏆 Rundensieg!' : st.roundWinner ? `🏆 ${nameOf(st.roundWinner)}` : '🤝 Alle erwischt';
+      else if (st.floodActive) hint = '🚨 Ab in die Mitte!';
+      // Aufwärmrunde: kein Endspurt, kein Zeitlimit – Feld leer
+      else hint = store.noTimer ? '' : `🧱 ${secondsLeft()}s`;
       q(root, '.arena-hint').textContent = hint;
       bomb.disabled = st.sub !== 'play' || !p.alive;
     };

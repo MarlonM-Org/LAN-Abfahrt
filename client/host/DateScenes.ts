@@ -121,7 +121,7 @@ export class StoryScene extends StateScene {
       (f.getData('img') as Phaser.GameObjects.Image).setFlipX(i === 1);
       this.layer.add(f);
     });
-    this.layer.add(txt(this, WORLD.W / 2, 258, 'Am Handy auf „Weiter“ tippen', { color: '#c9c3e6' }));
+    this.layer.add(txt(this, WORLD.W / 2, 258, '📱 ▶ Weiter', { color: '#c9c3e6' }));
   }
 }
 
@@ -319,7 +319,7 @@ export class WrapScene extends StateScene {
       } else {
         this.layer.add(ink(this, cx, 100, narrow ? 'OK' : 'Fertig!', { color: '#2f7d32' }));
       }
-      if (p.mistakes) this.layer.add(txt(this, cx, 244, narrow ? `${p.mistakes}x` : small ? `${p.mistakes}x daneben` : `${p.mistakes}x daneben gegriffen`, { color: '#ffb0a8' }));
+      if (p.mistakes) this.layer.add(txt(this, cx, 244, `❌ ${p.mistakes}`, { color: '#ffb0a8' }));
       if (p.lastGrab && !p.lastGrab.ok) {
         const ic = this.add.image(cx + 30, 150, ensureTex(this, `ing_${p.lastGrab.item}`, () => ingredient(p.lastGrab!.item))).setScale(2);
         this.layer.add(ic);
