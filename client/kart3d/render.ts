@@ -316,7 +316,9 @@ export class Mode7Renderer {
   constructor(trackIndex: number, w: number, h: number) {
     this.assets = kartAssets(trackIndex);
     this.canvas = document.createElement('canvas');
-    this.ctx = this.canvas.getContext('2d')!;
+    // Software-Leinwand (ohne Grafikchip): Der Boden kommt ohnehin jedes Bild per putImageData aus dem Speicher, und auf
+    // Handys mit wackligem Grafiktreiber (Oppo: Spielfeld schwarz) bleibt die Verfolger-Ansicht trotzdem sichtbar
+    this.ctx = (this.canvas.getContext('2d', { willReadFrequently: true }) ?? this.canvas.getContext('2d'))!;
     this.resize(w, h);
   }
 

@@ -719,6 +719,19 @@ export class Room {
       if (this.stage.pose(playerId, asRecord(msg).down === true)) this.changed();
     });
 
+    // Handy-Modus: Womit zeigt das Handy das Spielbild (client/host/embed.ts: WebGL nach Selbsttest oder Canvas-Ersatz,
+    // Grafikchip)? Nur eine Zeile im Server-Log zur Fehlersuche (Oppo-Handy ohne Bild, 20.12.) – höchstens 4 pro Verbindung.
+    let diags = 0;
+    socket.on('mtv:diag', (raw: unknown) => {
+      const p = me();
+      if (!p || p.isBot || ++diags > 4) return;
+      const d = asRecord(raw);
+      const txt = (v: unknown) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 120);
+      const why = txt(d.why);
+      const gpu = txt(d.gpu);
+      console.log(`[Spielbild] ${p.name}: ${txt(d.renderer)}${why ? ` – ${why}` : ''}${gpu ? ` · ${gpu}` : ''}`);
+    });
+
     // Handy-Übung für neue Gäste (client/controller/onboarding.ts): nur in der Lobby, nur Menschen – der TV zeigt „🎓 übt noch“.
     // Der Spielstart wartet nicht darauf; verlässt der Raum die Lobby oder geht das Handy weg, ist das Flag weg.
     socket.on('player:onboarding', (on: unknown) => {

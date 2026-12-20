@@ -9,7 +9,7 @@
  */
 import { handyTvPicture } from '../../shared/games';
 import type { GameState, PhoneGameState } from '../../shared/types';
-import { store } from './core';
+import { socket, store } from './core';
 import { tonStumm } from './handyTon';
 
 type Embed = typeof import('../host/embed');
@@ -20,6 +20,11 @@ let box: HTMLElement | null = null;
 let active = false;
 let latest: GameState | null = null;
 let soundSet = false;
+/** Spielbild nicht zu haben (Modul nicht geladen bzw. Phaser startet auf keinem Weg) – Hinweis statt dunkler Fläche */
+let broken = false;
+let retryAt = 0;
+/** Chunk nicht geladen: frühestens so viel später noch einmal versuchen */
+const RETRY_MS = 5000;
 
 /** Soll gerade das TV-Bild laufen? (Handy-Modus, Spiel mit TV-Welt – im Spiel oder in der Aufwärmrunde) */
 export function miniTvWanted(s: PhoneGameState | null | undefined): boolean {
@@ -120,22 +125,49 @@ export function syncMiniTv(s: PhoneGameState | null | undefined) {
   // Für die TV-Szene: der volle Mini-Stand statt der Handy-Fassung (Emotes zeigt das Handy nicht)
   latest = { ...(s as PhoneGameState), mini: s!.tvMini!, emotes: [] } as unknown as GameState;
   if (embed) {
-    embed.showMiniTv(el, latest);
+    show(embed, el, latest);
     return;
   }
-  if (loading) return;
+  if (loading || broken || Date.now() < retryAt) return;
   loading = true;
+  el.classList.remove('failed');
   el.classList.add('loading');
   import('../host/embed')
     .then((m) => {
       embed = m;
       el.classList.remove('loading');
-      if (active && latest) m.showMiniTv(el, latest);
+      // Womit das Spielbild läuft (WebGL oder Canvas-Ersatz, Grafikchip) – eine Zeile im Server-Log, zur Fehlersuche
+      m.onMiniTvInfo((i) => socket.emit('mtv:diag', i));
+      if (active && latest) show(m, el, latest);
     })
     .catch((e) => {
-      // Chunk nicht geladen (Funkloch): beim nächsten Stand noch einmal versuchen
+      // Chunk nicht geladen (Funkloch): in ein paar Sekunden noch einmal versuchen
       console.warn('TV-Bild nicht geladen', e);
       el.classList.remove('loading');
+      fail(el, 'Laden');
       loading = false;
+      retryAt = Date.now() + RETRY_MS;
     });
+}
+
+/**
+ * Szene zeigen – Ausnahmen bleiben hier (die Steuerung baut weiter). Scheitert schon der Start (auch der Canvas-Ersatz),
+ * sagt das Spielfeld Bescheid; wirft nur eine Szene bei einem Stand, läuft das Bild weiter.
+ */
+function show(m: Embed, el: HTMLElement, s: GameState) {
+  if (broken) return;
+  try {
+    m.showMiniTv(el, s);
+  } catch (e) {
+    console.error('TV-Bild', e);
+    if (m.miniTvBooted()) return;
+    broken = true;
+    fail(el, 'Grafik');
+    socket.emit('mtv:diag', { renderer: 'none', gpu: '', why: e instanceof Error ? e.message : String(e) });
+  }
+}
+
+function fail(el: HTMLElement, what: string) {
+  el.dataset.err = what;
+  el.classList.add('failed');
 }

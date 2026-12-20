@@ -268,6 +268,23 @@ button:disabled { opacity: 0.45; filter: grayscale(0.4); cursor: default; }
   pointer-events: none;
 }
 .hidden { display: none !important; }
+/* Verbindungswackler im Spiel: Screen bleibt stehen, oben blinkt nur 📶 (main.ts, holdScreen) */
+#netlost {
+  display: none;
+  position: fixed;
+  left: 50%;
+  top: calc(6px + env(safe-area-inset-top, 0px));
+  transform: translateX(-50%);
+  z-index: 60;
+  pointer-events: none;
+  font-size: 16px;
+  line-height: 1;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: rgba(20, 12, 8, 0.7);
+}
+#netlost.on { display: block; animation: netlost-blink 1s steps(2, jump-none) infinite; }
+@keyframes netlost-blink { 50% { opacity: 0.35; } }
 
 .yellow { color: #b9770e; }
 .pink { color: var(--pink); }
@@ -3158,6 +3175,7 @@ canvas.ml-view { touch-action: manipulation; image-rendering: pixelated; }
 #mtv.off { display: none; }
 #mtv canvas { image-rendering: pixelated; }
 #mtv.loading::after { content: 'Spielfeld lädt …'; position: absolute; color: #f6e7c8; font-size: 10px; }
+#mtv.failed::after { content: '⚠ Kein Spielfeld · ' attr(data-err); position: absolute; color: #f6e7c8; font-size: 10px; }
 html.mtv, html.mtv body { background: #1d1410; }
 /* #app über das Spielfeld (sonst malt das fixierte #mtv über Text-Bildschirme) */
 html.mtv #app { position: relative; z-index: 1; }

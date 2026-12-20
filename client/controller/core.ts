@@ -44,6 +44,9 @@ export type Screen = [key: string, build: Builder, orient?: PhoneOrientation];
 export const app = document.getElementById('app')!;
 const toastEl = document.getElementById('toast')!;
 
+/** Fenster-Event: nach einem Verbindungswackler wieder beigetreten, der Spiel-Screen blieb stehen (`main.ts`) */
+export const REJOINED = 'lan-rejoined';
+
 /** Minispiel-Eingabe an den Server */
 export function send(action: string, payload?: unknown) {
   socket.emit('mini:input', { action, payload });
