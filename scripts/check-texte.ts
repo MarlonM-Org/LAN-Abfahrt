@@ -11,26 +11,29 @@ import { HOWTO_CTRL_COUNT, HOWTO_CTRL_MAX, HOWTO_GOAL_MAX, howToPlan } from '../
  *   npm run check:texte             → Verstöße mit Spielname; Exit-Code 1 bei FEHLER
  *   npm run check:texte -- --plan   → zusätzlich je Spiel die Handy-Silhouette der Regelkarte (Art + Knöpfe je Zeile)
  *
- * FEHLER (gilt für jeden Eintrag in `MINI_HOWTO`, auch für neue Spiele):
- * - Ziel-Satz höchstens 70 Zeichen, 1–3 Steuer-Zeilen mit höchstens 32 Zeichen, Icon gesetzt
+ * FEHLER (gilt für jeden Eintrag in `MINI_HOWTO`, auch für neue Spiele – Text-Diät 2, Marlon: „kurz und knackig“):
+ * - Ziel-Satz höchstens 50 Zeichen, 1–2 Steuer-Zeilen mit höchstens 32 Zeichen, Icon gesetzt
+ * - nur echte Eingaben: keine Tipp-/Regel-Zeilen (Art `info`/`tv` auf der Silhouette) und keine „Ohne/Mit Sensor: …“-Zeilen
+ *   (das Spiel bietet den Ersatz selbst an); Bewegung/Zielen ausprobieren lassen statt erklären
  * - Ziel-Piktogramme (falls gesetzt) 2–3 Stück
+ * - Untertitel (`tagline`, Roulette/Brett) höchstens 30 Zeichen – ein Aufhänger, keine Bedienung
  * - jedes Spiel aus `MINI_INFO` hat einen `MINI_HOWTO`-Eintrag; Haltungs-Banner (`ORIENT_TEXT`) ≤ 32 Zeichen
  * - Im Spiel (Text-Diät Stufe 4): Banner-Unterzeile der TV-Szenen (`showBanner`/`juice.banner`/`flash`) > 40 Zeichen,
  *   Ergebnis-Untertitel (`subtitle` in `server/`) > 64 Zeichen (mehr als anderthalb Zeilen im Ergebnis)
  * HINWEIS (zählt nicht als Fehler – zum Kürzen, wenn man eh dran ist):
- * - Untertitel (`tagline`, Brett-Karte/Arcade) über 70 Zeichen
  * - Banner: Titel > 18 Zeichen (24er-Schrift, mehr passt nicht ins Bild), Unterzeile > 32 Zeichen
  * - Ergebnis-Untertitel > 42 Zeichen (= zweite Zeile), Ergebnis-Details > 16 Zeichen (die TV-Zeile schneidet ab)
  * - lange feste Texte in TV-Szenen (> 60 Zeichen, meist Erklärsätze – besser Symbol + Pfeil, Sprecher) und am Handy (> 90)
- * - Steuer-Zeilen, die auf der Silhouette nichts zeigen (Art `info`), wenn ALLE Zeilen eines Spiels so sind
  * Texte mit `${…}` werden geschätzt: Namen ≈ 8 Zeichen, Zahlen ≈ 2, Bedingungen = die längste Alternative.
- * `-- --alle` zeigt zusätzlich jede gefundene Stelle mit Länge (Bestandsaufnahme).
+ * `-- --alle` zeigt zusätzlich jede gefundene Stelle mit Länge (Bestandsaufnahme). `-- --plan`: „stick+“ = Stick ohne
+ * eigene Zeile (`HowTo.stick`).
  */
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PLAN = process.argv.includes('--plan');
 const ALL = process.argv.includes('--alle');
-const TAGLINE_MAX = 70;
+/** Untertitel = Aufhänger in 2–5 Wörtern (Roulette, Smash-Wahl) */
+const TAGLINE_MAX = 30;
 const ORIENT_MAX = 32;
 /** Banner-Titel in 24er-Pixelschrift: 480 px / 24 = 20 Zeichen, mit Rand ~18 */
 const BANNER_MAX = 18;
@@ -77,22 +80,27 @@ for (const kind of new Set([...kinds, ...(Object.keys(MINI_HOWTO) as MiniKind[])
   if (!how.goal.trim()) fail(name, 'Ziel-Satz fehlt');
   else if (len(how.goal) > HOWTO_GOAL_MAX) fail(name, `Ziel zu lang (${len(how.goal)} > ${HOWTO_GOAL_MAX}): ${quote(how.goal)}`);
   if (!how.controls.length) fail(name, 'keine Steuer-Zeile');
-  if (how.controls.length > HOWTO_CTRL_COUNT) fail(name, `${how.controls.length} Steuer-Zeilen (höchstens ${HOWTO_CTRL_COUNT} – der Rest wird nie gezeigt)`);
+  if (how.controls.length > HOWTO_CTRL_COUNT) fail(name, `${how.controls.length} Steuer-Zeilen (höchstens ${HOWTO_CTRL_COUNT} – Stichpunkte, der Rest wird ausprobiert)`);
   how.controls.forEach((c, i) => {
     if (!c.icon.trim()) fail(name, `Steuer-Zeile ${i + 1} ohne Icon`);
     if (len(c.text) > HOWTO_CTRL_MAX) fail(name, `Steuer-Zeile ${i + 1} zu lang (${len(c.text)} > ${HOWTO_CTRL_MAX}): ${quote(c.text)}`);
+    if (/\b(ohne|mit) sensor\b/i.test(c.text)) fail(name, `Steuer-Zeile ${i + 1} ist eine Sensor-Ersatz-Zeile (das Spiel bietet Wischen/Tippen selbst an): ${quote(c.text)}`);
   });
   if (how.picto && (how.picto.length < 2 || how.picto.length > 3)) fail(name, `${how.picto.length} Ziel-Piktogramme (2–3)`);
   const plan = howToPlan(kind);
-  if (plan.steps.length && plan.steps.every((s) => s.kind === 'info')) hint(name, 'keine Steuer-Zeile zeigt etwas auf der Handy-Silhouette (alle `info`) – `kind` setzen?');
-  if (len(info.tagline) > TAGLINE_MAX) hint(name, `Untertitel lang (${len(info.tagline)} > ${TAGLINE_MAX}): ${quote(info.tagline)}`);
+  plan.steps.forEach((s, i) => {
+    if (s.kind === 'info' || s.kind === 'tv') fail(name, `Steuer-Zeile ${i + 1} ist keine Eingabe (Art \`${s.kind}\` – Tipp/Regel-Erinnerung): ${quote(s.text)} – streichen bzw. \`kind\` setzen`);
+  });
+  if (len(info.tagline) > TAGLINE_MAX) fail(name, `Untertitel zu lang (${len(info.tagline)} > ${TAGLINE_MAX}) – Aufhänger, keine Bedienung: ${quote(info.tagline)}`);
   if (PLAN) {
     const where = plan.device === 'board' ? 'Board' : plan.land ? 'quer' : 'hochkant';
     const steps = plan.steps.map((s) => `${s.kind}${s.keys.length ? `[${s.keys.join(' ')}]` : ''}${s.kind === 'swipe' || s.kind === 'lean' ? `(${s.dir})` : ''}`);
-    console.log(`  ${kind.padEnd(11)} ${where.padEnd(9)} ${steps.join(' · ')}`);
+    const stick = plan.stick && plan.stick.step < 0 ? 'stick+ ' : '';
+    console.log(`  ${kind.padEnd(11)} ${where.padEnd(9)} ${stick}${steps.join(' · ')}`);
   }
 }
 for (const [o, t] of Object.entries(ORIENT_TEXT)) if (len(t) > ORIENT_MAX) fail(`Haltung ${o}`, `Banner zu lang (${len(t)} > ${ORIENT_MAX}): ${quote(t)}`);
+if (ORIENT_TEXT.any) fail('Haltung any', `„egal“ sagt nichts – leer lassen (wird dann nirgends gezeigt): ${quote(ORIENT_TEXT.any)}`);
 
 // ------------------------------------------------------------------ Im Spiel: Banner, lange Szenen-Texte, Ergebnis (Text-Diät Stufe 4)
 

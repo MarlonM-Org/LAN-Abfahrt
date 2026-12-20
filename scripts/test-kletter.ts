@@ -72,7 +72,7 @@ console.log('Registrierung:');
 {
   const info = MINI_INFO.kletter;
   check(info.title === 'Gipfelsturm' && info.orientation === 'landscape' && info.inspiredBy === 'Fall Guys' && !!info.icon, 'MINI_INFO: Gipfelsturm, quer, „à la Fall Guys“, Icon');
-  check(!!MINI_HOWTO.kletter && MINI_HOWTO.kletter.controls.length === 3, 'Regelkarte mit 3 Steuer-Zeilen');
+  check(!!MINI_HOWTO.kletter && MINI_HOWTO.kletter.controls.length === 2, 'Regelkarte mit 2 Steuer-Zeilen');
   check(WARMUP_KINDS.includes('kletter'), 'Aufwärmrunde statt Regelkarte');
   check(ARCADE_GROUPS.find((g) => g.title === 'Action')!.kinds.includes('kletter'), 'Arcade-Gruppe „Action“');
   check(BOARD_KINDS.includes('kletter') && !!KURZFORM.kletter, 'aufs Spielbrett mit Kurzform');

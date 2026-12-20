@@ -1,14 +1,13 @@
 import type { IntroState, MiniKind } from '../../shared/types';
 import { MINI_INFO } from '../../shared/games';
 import { howToPicto } from '../../shared/howto';
-import { type Screen, el, escapeHtml, me, q, socket, store } from './core';
+import { type Screen, el, escapeHtml, me, nameOf, q, socket, store, waitLine } from './core';
 import { haptic } from './haptic';
-import { waitingNames } from './screens/intro';
 
 /**
  * Aufwärmrunde am Handy (Raum-Phase `intro` mit `intro.warm`, Spiele aus `WARMUP_KINDS`): Der echte Controller
  * des Spiels (sein Screen-Modul aus `screens/`) läuft unverändert mit dem Snapshot des Übungsspiels – darüber liegt
- * nur eine schmale Leiste: AUFWÄRMEN, Titel + Ziel-Piktogramme (bzw. auf wen gewartet wird), „x/y ✓“, BEREIT (`intro:ready`),
+ * nur eine schmale Leiste: AUFWÄRMEN, Titel + Ziel-Piktogramme (bzw. „⏳ Namen“), „x/y ✓“, BEREIT (`intro:ready`),
  * der VIP hat zusätzlich „▶ JETZT STARTEN“ (`vip:continue`). Bereit-/Start-Logik wie auf der Regelkarte.
  *
  * Damit die Leiste keinen Spielknopf verdeckt, rutscht `#app` darunter (`html.wu`): `#app` wird `position: fixed`
@@ -113,9 +112,9 @@ function updateBar() {
     readyBtn.disabled = true;
     readyBtn.textContent = '✓ BEREIT';
   }
-  // Ziel als Piktogramme, bis man selbst bereit ist – danach, auf wen noch gewartet wird
+  // Ziel als Piktogramme, bis man selbst bereit ist – danach, auf wen noch gewartet wird („⏳ Anna, Ben“)
   const goal = q(b, '.wu-goal');
-  const text = !mine ? pictoLine(st.kind) : others.length ? `· Warte auf ${waitingNames(others)} …` : '· Alle bereit – los geht’s!';
+  const text = !mine ? pictoLine(st.kind) : others.length ? `· ${waitLine(others.map((pid) => nameOf(pid)), false)}` : '· ✓ Los!';
   if (goal.textContent !== text) goal.textContent = text;
   const vip = !!me()?.isVip;
   const go = q(b, '.wu-go');

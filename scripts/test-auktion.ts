@@ -34,7 +34,7 @@ function seeded(seed: number) {
   console.log('\nEintrag');
   const info = MINI_INFO.auktion;
   ok('MINI_INFO: Icon, Vorbild nur als „à la“, hochkant, 3–8 Spieler', !!info.icon && info.inspiredBy === 'Kuhhandel' && !info.title.includes('Kuhhandel') && info.orientation === 'portrait' && info.minPlayers === 3 && info.maxPlayers === 8);
-  ok('MINI_HOWTO: Ziel ≤ 70 Zeichen, 2–3 Steuer-Zeilen ≤ 32 Zeichen', MINI_HOWTO.auktion.goal.length <= 70 && MINI_HOWTO.auktion.controls.length >= 2 && MINI_HOWTO.auktion.controls.length <= 3 && MINI_HOWTO.auktion.controls.every((c) => c.text.length <= 32));
+  ok('MINI_HOWTO: Ziel ≤ 50 Zeichen, 1–2 Steuer-Zeilen ≤ 32 Zeichen', MINI_HOWTO.auktion.goal.length <= 50 && MINI_HOWTO.auktion.controls.length >= 1 && MINI_HOWTO.auktion.controls.length <= 2 && MINI_HOWTO.auktion.controls.every((c) => c.text.length <= 32));
 }
 
 // ---------------------------------------------------------------- Fundstücke
