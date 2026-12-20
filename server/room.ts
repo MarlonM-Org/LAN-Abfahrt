@@ -26,7 +26,7 @@ import { sanitizeLook } from '../shared/avatar';
 import { type BotSkill, asBotSkill, freePlayerColor } from '../shared/players';
 import { COLOR_MODES, COLOR_MODE_INFO, type ColorMode, asColorMode } from '../shared/farbsicht';
 import { ladeFarbsicht, speichereFarbsicht } from './farbsicht';
-import { DEFAULT_NHIE, DEFAULT_QUESTIONS, DRINK_KINDS, HANDY, MINI_INFO, groupPlaces, handyForced, isHandyKind, isWarmupKind, placeCoins, teamLabel } from '../shared/games';
+import { DEFAULT_NHIE, DEFAULT_QUESTIONS, DRINK_KINDS, HANDY, MINI_INFO, groupPlaces, handyForced, handyTvPicture, isHandyKind, isWarmupKind, placeCoins, teamLabel } from '../shared/games';
 import { BombGame, NhieGame } from './drinkgames';
 import { BusfahrerGame } from './busfahrer';
 import { KingsCupGame } from './kingscup';
@@ -1202,6 +1202,7 @@ export class Room {
       warmTeams: opts?.warmTeams ?? null,
       ...(opts?.kurz ? { kurz: true } : {}),
       ...(practice ? { practice: true } : {}),
+      ...(this.handy ? { handy: true } : {}),
       log: practice ? () => undefined : (type, data) => this.fx.push(type, data, kind),
       record: (k: BalanceKind, id, value, detail) => {
         if (practice || !isBalanceKind(k) || (this.players.get(id)?.isBot && !process.env.RECORDS_INCLUDE_BOTS)) return null;
@@ -2311,7 +2312,10 @@ export class Room {
     const { emotes: _emotes, mini, ...rest } = tv;
     const game = this.liveGame();
     // Spiele ohne Handy-Fassung schicken den vollen Stand (die umgestellten haben alle `phoneSnapshot()`)
-    return { ...rest, mini: game?.phoneSnapshot ? game.phoneSnapshot(opts) : (mini as PhoneLive['mini']) };
+    const phone: PhoneLive = { ...rest, mini: game?.phoneSnapshot ? game.phoneSnapshot(opts) : (mini as PhoneLive['mini']) };
+    // Handy-Modus, Spiel mit TV-Welt: dazu der volle Stand – jedes Handy zeigt die TV-Szene selbst
+    if (this.handy && mini && handyTvPicture(mini.kind)) phone.tvMini = mini;
+    return phone;
   }
 
   /** Bündelt Zustandsänderungen: sofort senden, aber höchstens alle 30 ms (bei 20-/30-Hz-Spielen also ohne Wartezeit). */

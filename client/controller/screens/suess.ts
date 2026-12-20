@@ -1,6 +1,6 @@
 import { SUESS, type SuessPhone, type SuessPrivate, roomNameAt, suessSpeedFactor } from '../../../shared/suess';
 import { candySprite } from '../../art/suess';
-import { type Screen, app, el, message, nameOf, q, send, store, tapButton } from '../core';
+import { type Screen, app, el, message, nameOf, q, send, store, tapButton, tvBild } from '../core';
 import { joystick } from './controller';
 
 const cur = () => (store.state?.mini?.kind === 'suess' ? store.state.mini.state : null);
@@ -16,8 +16,8 @@ export function pickSuess(s: SuessPhone): Screen {
   const my = suessMine();
   const thief = my?.role === 'thief';
   const guard = my?.role === 'guard';
-  if (!thief && !guard) return ['spectate', message('Du schaust zu', 'Süßigkeiten-Klau läuft – schau auf den Fernseher!')];
-  if (s.sub === 'over') return ['su-over', message('Süßigkeiten-Klau vorbei!', 'Schau auf den Fernseher!')];
+  if (!thief && !guard) return ['spectate', message('Du schaust zu', tvBild('Süßigkeiten-Klau läuft – schau auf den Fernseher!'))];
+  if (s.sub === 'over') return ['su-over', message('Süßigkeiten-Klau vorbei!', tvBild('Schau auf den Fernseher!'))];
   if (s.sub === 'roundEnd' && s.outcome) {
     const o = s.outcome;
     const won = (o.winner === 'thieves') === thief;

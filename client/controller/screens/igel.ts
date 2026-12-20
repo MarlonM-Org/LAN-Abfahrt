@@ -1,6 +1,6 @@
 import type { IgelPrivate, IgelPhone, IgelThemeId, IgelWeapon } from '../../../shared/types';
 import { GRENADE, IGEL, IGEL_TAUNTS, IGEL_THEMES, WEAPONS, WEAPON_ORDER, type Mask, applyOp, buildTerrain, isTool, squadOf, stickRearmed, stickUp, surfaceY, windArrows } from '../../../shared/igel';
-import { type Builder, type Screen, app, colorOfId, el, escapeHtml, message, nameOf, q, send, store, tapButton } from '../core';
+import { type Builder, type Screen, app, colorOfId, el, escapeHtml, message, nameOf, q, send, store, tapButton, tvBild } from '../core';
 import { themeIconUrl, uiIconUrl, weaponIconUrl } from '../../art/igelIcons';
 import { haptic } from '../haptic';
 import { onInputReset, localPoint, stickZone } from '../stick';
@@ -57,10 +57,10 @@ export function pickIgel(s: IgelPhone): Screen {
     const mode = s.simul ? '👥 ALLE GLEICHZEITIG zielen → FEUER' : '🕹 laufen · 🎯 Zielfeld ziehen → FEUER';
     return ['ig-count', countdownCard(s.theme, `🦝 ×${n}${team} · ${mode} · ☂️ Leine/Schirm/Schaufel: Zug geht weiter · 🌊 See = raus!`)];
   }
-  if (s.sub === 'replay') return ['ig-over-replay', message('Schuss des Abends!', 'Die Wiederholung läuft am Fernseher.')];
+  if (s.sub === 'replay') return ['ig-over-replay', message('Schuss des Abends!', tvBild('Die Wiederholung läuft am Fernseher.'))];
   if (s.sub === 'over') {
     const alive = s.hogs.some((h) => h.owner === id && h.state === 'ok');
-    return ['ig-over', message(alive ? 'Überlebt!' : 'Vorbei!', 'Schau auf den Fernseher!')];
+    return ['ig-over', message(alive ? 'Überlebt!' : 'Vorbei!', tvBild('Schau auf den Fernseher!'))];
   }
   if (s.simul) return myHog(s, id) ? [`ig-sim-${s.turn}`, () => buildActive(s.turn)] : ['ig-watch', buildWatch];
   if (s.active === id) return [`ig-me-${s.turn}`, () => buildActive(s.turn)];
@@ -445,7 +445,7 @@ function buildActive(turn: number) {
                   : `${WEAPONS[weapon].hint}\nZiehen = zielen, dann FEUER`
           : retreat
             ? 'Rückzug: lauf oder spring in Deckung!'
-            : 'Schau auf den Fernseher!';
+            : tvBild('Schau auf den Fernseher!');
     }
     const moveOk = st.simul ? (st.sub === 'aimAll' && !locked) || st.sub === 'retreatAll' : st.sub === 'aim' || st.sub === 'retreat';
     q<HTMLButtonElement>(root, '.ig-jump').disabled = !moveOk || !hog || hog.state !== 'ok';

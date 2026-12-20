@@ -4,7 +4,7 @@ import { itemIcon } from '../../art/kartsprites';
 import { Mode7Renderer } from '../../kart3d/render';
 import { KartWorld } from '../../kart3d/world';
 import { onInputReset, localPoint } from '../stick';
-import { type Screen, LS, app, colorOfId, el, message, q, secondsLeft, send, socket, store, toast } from '../core';
+import { type Screen, LS, app, colorOfId, el, message, q, secondsLeft, send, socket, store, toast, tvBild, tvHint } from '../core';
 import { enableMotion, motionSupport, onMotion } from '../motion';
 import { steerFromRoll, tiltLabel, tiltRoll } from '../tilt';
 import { haptic } from '../haptic';
@@ -78,9 +78,9 @@ export function pickKart(s: KartPhone): Screen {
   const car = s.karts[store.playerId!];
   if (!car) return ['spectate', message('Du schaust zu')];
   // Vollbild/Quer-Sperre bleibt nach dem Rennen bestehen (orientation.ts) – kein Verlassen mehr pro Rennen
-  if (s.sub === 'over') return ['kart-over', message('Rennen vorbei!', 'Schau auf den Fernseher!')];
+  if (s.sub === 'over') return ['kart-over', message('Rennen vorbei!', tvBild('Schau auf den Fernseher!'))];
   if (car.finished) {
-    return [`kart-fin-${car.place}`, message(`Im Ziel – Platz ${car.place}!`, 'Ehrenrunde fährt von allein. Schau auf den Fernseher!')];
+    return [`kart-fin-${car.place}`, message(`Im Ziel – Platz ${car.place}!`, tvBild('Ehrenrunde fährt von allein. Schau auf den Fernseher!'))];
   }
   const mode = tilt.on ? 'tilt' : 'touch';
   // Die Ansicht (TV/Handy) gehört absichtlich nicht in den Key – sie wird im laufenden Screen umgeschaltet.
@@ -107,7 +107,7 @@ function buildDrive(mode: 'tilt' | 'touch', rerender: () => void) {
       </div>
       <div class="k3-center"></div>
       <button class="k3-viewsw" aria-label="Ansicht wechseln"><span class="k3-seg k3-seg-tv">📺 TV</span><span class="k3-seg k3-seg-phone">📱 Handy</span></button>
-      <div class="k3-viewnote">📱 Ab 5 Spielern fährt jeder am Handy</div>
+      <div class="k3-viewnote">${tvHint('📱 Ab 5 Spielern fährt jeder am Handy', '📱 Ohne TV fährt jeder am Handy')}</div>
       <div class="k3-top">
         ${canTilt ? `<button class="k3-small k3-tilt">${mode === 'tilt' ? 'STICK' : 'KIPPEN'}</button>` : '<span></span>'}
       </div>

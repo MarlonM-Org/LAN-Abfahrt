@@ -66,6 +66,22 @@ export function tvHint(tv: string, handy = ''): string {
   return handyMode() ? handy : tv;
 }
 
+/**
+ * Spiele mit TV-Welt (Handy-Modus, Stufe 2): ohne TV zeigt das Handy das Spielfeld selbst (`miniTv.ts`) – aus
+ * „Schau auf den Fernseher!“ wird dann „Schau aufs Spielfeld!“, aus „am Fernseher“ „im Bild“. Mit TV unverändert.
+ */
+export function tvBild(text: string): string {
+  if (!handyMode()) return text;
+  return text
+    .replace(/([Ss])chau auf den (Fernseher|TV)/g, '$1chau aufs Spielfeld')
+    .replace(/\bauf den (Fernseher|TV)\b/g, 'aufs Spielfeld')
+    .replace(/\bzum (Fernseher|TV)\b/g, 'zum Spielfeld')
+    .replace(/\b([Aa])uf dem (Fernseher|TV)\b/g, (_m, a: string) => (a === 'A' ? 'Im Bild' : 'im Bild'))
+    .replace(/\b(am|vor dem) (Fernseher|TV)\b/g, 'im Bild')
+    .replace(/\bder Fernseher\b/g, 'das Spielfeld')
+    .replace(/\bTV-Mitte\b/g, 'Bildmitte');
+}
+
 /** Eigene Spielerfarbe des Abends (Rahmen von #app, „Du bist ORANGE“ in der Lobby) */
 export function myColor() {
   const m = me();

@@ -3,7 +3,7 @@ import { AV_H, AV_W, drawAvatar, lookKey } from '../../../shared/avatar';
 import { FANGEN, HEAT_LABELS } from '../../../shared/fangen';
 import { PHANTOM_H, PHANTOM_W, paintSchlossgarten, phantomBadge, phantomFigure, phantomPrints } from '../../art/schlossgarten';
 import type { Pix } from '../../art/pix';
-import { type Screen, app, el, message, nameOf, q, send, store, tapButton } from '../core';
+import { type Screen, app, el, message, nameOf, q, send, store, tapButton, tvBild } from '../core';
 import { stickZone } from '../stick';
 import { haptic } from '../haptic';
 
@@ -18,7 +18,7 @@ export function pickFangen(s: FangenState): Screen {
   const id = store.playerId!;
   const isRunner = runnersOf(s).includes(id);
   if (!isRunner && !s.hunters[id]) return ['spectate', message('Du schaust zu')];
-  if (s.sub === 'over') return ['fg-over', message('Fangen vorbei!', 'Schau auf den Fernseher!')];
+  if (s.sub === 'over') return ['fg-over', message('Fangen vorbei!', tvBild('Schau auf den Fernseher!'))];
   const myOutcome = (s.outcomes ?? []).find((o) => o.runner === id);
   if (s.sub === 'chase' && myOutcome?.caught) {
     return [`fg-caught-${s.round}`, message('Du wurdest geschnappt!', `${nameOf(myOutcome.by)} hat dich nach ${Math.round(myOutcome.survivedMs / 1000)}s erwischt. Dein Kollege läuft noch – Daumen drücken!`)];
@@ -184,7 +184,7 @@ function buildHunter() {
       <div class="lx-left fg-stick"><span class="st-label">LAUFEN</span></div>
       <div class="lx-mid">
         <div class="fg-heat"><b></b><small></small></div>
-        <p class="hint">Das Phantom ist auf dem TV unsichtbar! Achtet auf Fußspuren – und ruft euch zu, bei wem es warm wird.</p>
+        <p class="hint">Das Phantom ist ${tvBild('auf dem TV')} unsichtbar! Achtet auf Fußspuren – und ruft euch zu, bei wem es warm wird.</p>
       </div>
       <div class="lx-right"><button class="big-btn dash fg-sprint">SPRINT</button></div>
     </div>

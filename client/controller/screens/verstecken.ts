@@ -1,7 +1,7 @@
 import type { VerstPrivate, VerstState } from '../../../shared/types';
 import { PROPS, ZONES } from '../../../shared/verstecken';
 import { hideProp } from '../../art/hideprops';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, send, store, tapButton, toast } from '../core';
+import { type Screen, app, el, escapeHtml, message, nameOf, q, send, store, tapButton, toast, tvBild, tvHint } from '../core';
 import { stickZone } from '../stick';
 import { haptic } from '../haptic';
 
@@ -29,21 +29,21 @@ export function pickVerstecken(s: VerstState): Screen {
   switch (s.sub) {
     case 'intro':
       return p.role === 'seeker'
-        ? [`vs-intro-${r}-s`, message('Du bist SUCHER!', '🙈 Gleich: Augen zu, nicht auf den TV schauen! Dann 🔍 Möbel finden, die keine sind.')]
+        ? [`vs-intro-${r}-s`, message('Du bist SUCHER!', tvHint('🙈 Gleich: Augen zu, nicht auf den TV schauen! Dann 🔍 Möbel finden, die keine sind.', '🙈 Gleich: nicht auf die anderen Handys schauen! Dann 🔍 Möbel finden, die keine sind.'))]
         : [`vs-intro-${r}-h`, message('Du versteckst dich!', '🪴 Zum passenden Möbel · VERWANDELN · 🔒 EINRASTEN')];
     case 'hide':
       if (p.role === 'seeker') return [`vs-blind-${r}`, buildBlind];
       return [`vs-hider-${r}`, buildHider];
     case 'seek':
       if (p.role === 'seeker') return [`vs-seeker-${r}`, buildSeeker];
-      if (p.found) return [`vs-found-${r}`, message('Gefunden – zuschauen', p.foundBy ? `${nameOf(p.foundBy)} hat dich entdeckt. Schau auf den Fernseher!` : 'Schau auf den Fernseher!')];
+      if (p.found) return [`vs-found-${r}`, message('Gefunden – zuschauen', p.foundBy ? tvBild(`${nameOf(p.foundBy)} hat dich entdeckt. Schau auf den Fernseher!`) : tvBild('Schau auf den Fernseher!'))];
       return [`vs-hider-${r}`, buildHider];
     case 'reveal': {
       if (p.role === 'seeker') return [`vs-reveal-${r}`, message(s.winner === 'seekers' ? 'Alle gefunden!' : 'Zeit um!', `Du hast insgesamt ${p.finds} gefunden · ${p.score} Punkte`)];
       return [`vs-reveal-${r}`, message(p.found ? 'Erwischt!' : 'Unentdeckt!', `${p.score} Punkte bisher`)];
     }
     case 'over':
-      return ['vs-over', message('Spiel vorbei!', 'Schau auf den Fernseher!')];
+      return ['vs-over', message('Spiel vorbei!', tvBild('Schau auf den Fernseher!'))];
   }
 }
 
@@ -51,7 +51,7 @@ function buildBlind() {
   const root = el(`
     <div class="vs-blind">
       <h1>AUGEN ZU!</h1>
-      <p>Nicht auf den Fernseher schauen –<br/>die anderen verstecken sich.</p>
+      <p>${tvHint('Nicht auf den Fernseher schauen –<br/>die anderen verstecken sich.', 'Nicht auf die anderen Handys schauen –<br/>die verstecken sich gerade.')}</p>
       <div class="vs-count"></div>
       <p>Handy vibriert, wenn’s losgeht.</p>
     </div>

@@ -1,6 +1,6 @@
 import type { ArenaPhone, ArenaPrivate, SupState, TidyState } from '../../../shared/types';
 import { TEAM_INFO } from '../../../shared/flunky';
-import { type Screen, app, avatarCanvas, el, me, message, myColor, nameOf, q, secondsLeft, send, store, tapButton } from '../core';
+import { type Screen, app, avatarCanvas, el, me, message, myColor, nameOf, q, secondsLeft, send, store, tapButton, tvBild } from '../core';
 import { stickZone, localPoint } from '../stick';
 import { haptic } from '../haptic';
 
@@ -69,7 +69,7 @@ export function pickSup(s: SupState): Screen {
     const role = b.left === b.right ? 'Du paddelst allein – beide Seiten!' : b.left === id ? `Du paddelst LINKS, ${nameOf(b.right)} rechts.` : `Du paddelst RECHTS, ${nameOf(b.left)} links.`;
     return ['sup-count', message('Gleich geht’s los!', `${role}\n🛶 links paddeln → Kurve nach rechts · ⚖️ gleichmäßig, sonst 💦`)];
   }
-  if (s.sub === 'over') return ['sup-over', message(b.finished ? 'Im Ziel!' : 'Zeit ist um!', 'Schau auf den Fernseher!')];
+  if (s.sub === 'over') return ['sup-over', message(b.finished ? 'Im Ziel!' : 'Zeit ist um!', tvBild('Schau auf den Fernseher!'))];
   const sides: ('left' | 'right')[] = b.left === b.right ? ['left', 'right'] : [b.left === id ? 'left' : 'right'];
   return [`sup-race-${sides.join()}`, () => {
     const root = el(`
@@ -106,7 +106,7 @@ export function pickSup(s: SupState): Screen {
 export function pickTidy(s: TidyState): Screen {
   const me = s.players[store.playerId!];
   if (!me) return ['spectate', message('Du schaust zu')];
-  if (s.sub === 'over') return ['td-over', message('Aufgeräumt!', 'Schau auf den Fernseher!')];
+  if (s.sub === 'over') return ['td-over', message('Aufgeräumt!', tvBild('Schau auf den Fernseher!'))];
   // Countdown und Spiel auf demselben Screen: wer den Stick schon hält, läuft beim Start sofort los
   return ['td-ctl', () => {
     const team = TEAM_INFO[me.team];
@@ -149,7 +149,7 @@ export function pickArena(s: ArenaPhone): Screen {
   const id = store.playerId!;
   const mine = arenaMine();
   if (!mine) return ['spectate', message('Du schaust zu')];
-  if (s.sub === 'over') return ['ar-over', message('Arena vorbei!', 'Schau auf den Fernseher!')];
+  if (s.sub === 'over') return ['ar-over', message('Arena vorbei!', tvBild('Schau auf den Fernseher!'))];
   // Raus (bis die nächste Runde startet): nur noch zuschauen – Zuschauer-Leiste mit Live-Stand, Emotes und Wetten hängt
   // main.ts an (Key mit „dead“). In der Aufwärmrunde geht es nach PRACTICE_RESPAWN_MS von selbst wieder rein.
   if (!mine.alive && (s.sub === 'play' || s.sub === 'roundOver')) {

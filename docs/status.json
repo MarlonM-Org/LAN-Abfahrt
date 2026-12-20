@@ -1,20 +1,11 @@
 {
-  "updated": "2026-12-20T12:49:33.000Z",
+  "updated": "2026-12-20T13:10:27.000Z",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [
-    {
-      "type": "in Arbeit · Claude",
-      "kind": null,
-      "title": "Handy-Modus Stufe 2: alle Spiele ohne TV – das Handy zeigt das TV-Bild selbst",
-      "detail": "Im Handy-Modus laufen auch die TV-Spiele (Kart, Wackelturm, Waschbär-Bande, Smash, Arena …): das Handy lädt die TV-Szene nach und zeigt sie hinter Stick und Knöpfen; Kart nutzt die eigene Verfolger-Ansicht. Ausnahmen: Balance-Board-Spiele (brauchen den Laptop).",
-      "branch": "claude/great-ritchie-3ogjrt",
-      "since": "2026-12-20"
-    }
-  ],
+  "inProgress": [],
   "queue": [
     {
       "area": "Spielbrett",
@@ -61,6 +52,11 @@
     }
   ],
   "done": [
+    {
+      "title": "Handy-Modus Stufe 2: ohne TV laufen jetzt alle Arcade-Spiele – bei Action-Spielen (Wackelturm, Waschbär-Bande, Smash, Gipfelsturm, Kopfball …) zeigt jedes Handy das TV-Spielfeld selbst, Stick und Knöpfe halbdurchsichtig darüber; Kart fährt jeder in der eigenen Verfolger-Ansicht, Ententeich/SUP mit Spielfeld oben; Versteck-Sucher sieht beim Verstecken nichts. Nicht dabei: Balance-Board-Spiele und Guess the Song",
+      "pr": 142,
+      "date": "2026-12-20"
+    },
     {
       "title": "Handy-Modus: unterwegs ohne TV spielen – ohne verbundenen TV bietet die Lobby nur die 41 Spiele, die ganz aufs Handy passen (Spielbrett/Story/Echtzeit-Actionspiele aus); Auflösungen, Stände und Ergebnis am Handy, Montagsmaler-Bild live, Garagen-Band und Gespräch spielen den Song auf jedem Handy, Mini-Karten für Boule/Bowling/Flunky; dazu render.yaml für kostenloses Hosting auf Render (Freunde joinen per Link, ohne Laptop)",
       "pr": 141,

@@ -54,6 +54,8 @@ export interface MiniCtx {
    * setzt das (ohne „Lange Spiele“) – Arcade, Turnier und Einzelspiele laufen immer in voller Länge.
    */
   kurz?: boolean;
+  /** Handy-Modus: kein TV verbunden – jedes Handy zeigt die Welt selbst (Kart: kein TV-Splitscreen) */
+  handy?: boolean;
   /**
    * Markantes Ereignis fürs Protokoll des Abends („Titel des Abends“, server/fx.ts): `p` = Spieler,
    * `n` = Menge (Standard 1), `o` = zweiter Beteiligter. Typen siehe `FxEvent` in shared/types.ts.
