@@ -4,7 +4,7 @@ import { itemIcon } from '../../art/kartsprites';
 import { Mode7Renderer } from '../../kart3d/render';
 import { KartWorld } from '../../kart3d/world';
 import { onInputReset, localPoint } from '../stick';
-import { type Screen, LS, app, colorOfId, el, iconMessage, overMsg, q, secondsLeft, send, socket, store, toast, tvHint, watchMsg } from '../core';
+import { type Screen, LS, REJOINED, app, colorOfId, el, iconMessage, overMsg, q, secondsLeft, send, socket, store, toast, tvHint, watchMsg } from '../core';
 import { enableMotion, motionSupport, onMotion } from '../motion';
 import { steerFromRoll, tiltLabel, tiltRoll } from '../tilt';
 import { haptic } from '../haptic';
@@ -310,6 +310,15 @@ function buildDrive(mode: 'tilt' | 'touch', rerender: () => void) {
   window.addEventListener('resize', measure);
   /** Aufräumen, wenn der Screen ersetzt wurde (Fensterlistener) */
   const cleanup: (() => void)[] = [() => window.removeEventListener('resize', measure)];
+  // Verbindung war kurz weg, der Screen blieb stehen (`main.ts`): Der Server hat beim Trennen Lenkung und Gas losgelassen –
+  // nach dem Wiederbeitritt sofort den aktuellen Stand schicken, eingerastetes Gas inklusive
+  const onRejoin = () => {
+    send('steer', { x: inp.steer, gas: inp.gas, brake: inp.brake, drift: inp.drift, ...(autoGas ? { auto: true } : {}) });
+    last = { steer: inp.steer, gas: inp.gas, brake: inp.brake, drift: inp.drift, t: performance.now() };
+    autoSyncAt = performance.now() + 1500;
+  };
+  window.addEventListener(REJOINED, onRejoin);
+  cleanup.push(() => window.removeEventListener(REJOINED, onRejoin));
 
   // Item
   const itemBtn = q<HTMLButtonElement>(root, '.k3-item');
@@ -398,8 +407,18 @@ function buildDrive(mode: 'tilt' | 'touch', rerender: () => void) {
     // Kein Toast: der würde mitten im Rennen über BREMSE/GAS liegen – die Pille zeigt den Zustand
     vibrate(12);
   });
-  // Diagnose (Playwright): Renderzeit pro Frame und Korrekturen der Vorhersage
-  (window as unknown as { __kartDebug?: () => unknown }).__kartDebug = () => ({ frameMs, corrections: [...world.corrections], diag: { ...world.diag } });
+  // Diagnose (Playwright): Renderzeit pro Frame, Korrekturen der Vorhersage, Ruckeln (Abweichung pro Frame von Tempo × Zeit)
+  (window as unknown as { __kartDebug?: () => unknown }).__kartDebug = () => ({
+    frameMs,
+    corrections: [...world.corrections],
+    diag: { ...world.diag, delay: Math.round(world.interpDelay) },
+    speed: world.ownPhys ? Math.round(Math.hypot(world.ownPhys.vx, world.ownPhys.vy)) : 0,
+    pose: world.ownPhys ? { x: world.ownPhys.x, y: world.ownPhys.y, angle: world.ownPhys.angle, track: st0.track } : null,
+    jank: { own: [...jankOwn], other: [...jankOther] },
+  });
+  const jankOwn: number[] = [];
+  const jankOther: number[] = [];
+  let prevPos = new Map<string, { x: number; y: number }>();
   const lookOf = (id: string) => store.state?.players.find((p) => p.id === id)?.look;
   // Kart-Farbe = Spielerfarbe des Abends (wie am TV, `KartScene`)
   const colorOf = (id: string) => colorOfId(id).hex;
@@ -465,6 +484,22 @@ function buildDrive(mode: 'tilt' | 'touch', rerender: () => void) {
     const t0 = performance.now();
     const poses = world.poses();
     const mine = poses.find((p) => p.id === store.playerId);
+    if (navigator.webdriver) {
+      const next = new Map<string, { x: number; y: number }>();
+      let worst = 0;
+      for (const p of poses) {
+        next.set(p.id, { x: p.x, y: p.y });
+        const q0 = prevPos.get(p.id);
+        if (!q0) continue;
+        const dev = Math.abs(Math.hypot(p.x - q0.x, p.y - q0.y) - (p.speed * dt) / 1000);
+        if (p.id === store.playerId) jankOwn.push(dev);
+        else worst = Math.max(worst, dev);
+      }
+      jankOther.push(worst);
+      if (jankOwn.length > 600) jankOwn.shift();
+      if (jankOther.length > 600) jankOther.shift();
+      prevPos = next;
+    }
     if (mine) {
       camA += wrapAngle(mine.angle - camA) * (1 - Math.exp(-dt / 160));
       renderer.render(Mode7Renderer.chase(mine, camA), st, poses, { lookOf, colorOf, now });
@@ -483,8 +518,9 @@ function buildDrive(mode: 'tilt' | 'touch', rerender: () => void) {
     if (!st || !c) return;
     const n = Object.keys(st.karts).length;
     setPhoneView(effectiveView(st));
-    // Eingerastetes Gas: nach dem eigenen Tippen kurz dem lokalen Stand trauen, dann gilt der Server
-    if (performance.now() > autoSyncAt && !!c.auto !== autoGas) {
+    // Eingerastetes Gas: nach dem eigenen Tippen kurz dem lokalen Stand trauen, dann gilt der Server – aber nicht, solange
+    // die Verbindung wackelt (der Server hat es beim Trennen gelöst, `onRejoin` rastet es wieder ein)
+    if (store.joined && performance.now() > autoSyncAt && !!c.auto !== autoGas) {
       autoGas = !!c.auto;
       showAuto();
     }

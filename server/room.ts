@@ -719,6 +719,19 @@ export class Room {
       if (this.stage.pose(playerId, asRecord(msg).down === true)) this.changed();
     });
 
+    // Handy-Modus: Womit zeigt das Handy das Spielbild (client/host/embed.ts: WebGL nach Selbsttest oder Canvas-Ersatz,
+    // Grafikchip)? Nur eine Zeile im Server-Log zur Fehlersuche (Oppo-Handy ohne Bild, 20.12.) – höchstens 4 pro Verbindung.
+    let diags = 0;
+    socket.on('mtv:diag', (raw: unknown) => {
+      const p = me();
+      if (!p || p.isBot || ++diags > 4) return;
+      const d = asRecord(raw);
+      const txt = (v: unknown) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 120);
+      const why = txt(d.why);
+      const gpu = txt(d.gpu);
+      console.log(`[Spielbild] ${p.name}: ${txt(d.renderer)}${why ? ` – ${why}` : ''}${gpu ? ` · ${gpu}` : ''}`);
+    });
+
     // Handy-Übung für neue Gäste (client/controller/onboarding.ts): nur in der Lobby, nur Menschen – der TV zeigt „🎓 übt noch“.
     // Der Spielstart wartet nicht darauf; verlässt der Raum die Lobby oder geht das Handy weg, ist das Flag weg.
     socket.on('player:onboarding', (on: unknown) => {
@@ -1802,6 +1815,18 @@ export class Room {
     if (!this.hostId && vip && !vip.isBot) this.hostId = vip.id;
   }
 
+  /** VIP fest an `p` geben (Laptop „host:vip“ bzw. Übergabe vom VIP-Handy „vip:handover“) und allen Bescheid sagen */
+  private giveVip(p: Player) {
+    if (p.isVip) return;
+    this.vipPin = p.id;
+    this.ensureVip();
+    const sock = p.socketId ? this.io.sockets.sockets.get(p.socketId) : undefined;
+    this.io.to('players').emit('toast', `👑 ${p.name} ist jetzt VIP`);
+    sock?.emit('toast', 'Du bist jetzt VIP 👑');
+    this.io.emit('vip:changed', { id: p.id, name: p.name });
+    this.changed();
+  }
+
   // ================================================================ Ende VIP-Nachfolge
 
 
@@ -1823,6 +1848,19 @@ export class Room {
       reply(ack, n ? { ok: true, removed: n } : { ok: false, error: 'Spieler nicht gefunden.' });
     });
 
+    // VIP-Handy: VIP an einen anderen Menschen übergeben (Tipp auf ihn in der Spielerliste → Profil-Blatt → 👑).
+    // Gilt wie der Laptop-Wechsel dauerhaft (`vipPin`), bis der neue VIP den Raum verlässt; Bots und Offline nicht.
+    socket.on('vip:handover', (id: unknown, ack?: unknown) => {
+      if (!isVip()) return reply(ack, { ok: false, error: 'Nur der VIP darf VIP übergeben.' });
+      const p = this.players.get(String(id ?? ''));
+      if (!p || p.removed) return reply(ack, { ok: false, error: 'Spieler nicht gefunden.' });
+      if (p.id === myId()) return reply(ack, { ok: false, error: 'Du bist schon VIP.' });
+      if (p.isBot) return reply(ack, { ok: false, error: 'Bots können nicht VIP werden.' });
+      if (!p.connected) return reply(ack, { ok: false, error: `${p.name} ist gerade offline.` });
+      this.giveVip(p);
+      reply(ack, { ok: true });
+    });
+
     // VIP-Handy: alle anderen entfernen (VIP bleibt)
     socket.on('vip:kickOthers', (ack?: unknown) => {
       if (!isVip()) return reply(ack, { ok: false, error: 'Nur der VIP darf Spieler entfernen.' });
@@ -1841,14 +1879,7 @@ export class Room {
       if (!isHost()) return reply(ack, { ok: false, error: 'Nur direkt am Laptop (localhost) erlaubt.' });
       const p = this.players.get(String(id ?? ''));
       if (!p || p.removed) return reply(ack, { ok: false, error: 'Spieler nicht gefunden.' });
-      if (p.isVip) return reply(ack, { ok: true });
-      this.vipPin = p.id;
-      this.ensureVip();
-      const sock = p.socketId ? this.io.sockets.sockets.get(p.socketId) : undefined;
-      this.io.to('players').emit('toast', `${p.name} ist jetzt VIP`);
-      sock?.emit('toast', 'Du bist jetzt VIP 👑');
-      this.io.emit('vip:changed', { id: p.id, name: p.name });
-      this.changed();
+      this.giveVip(p);
       reply(ack, { ok: true });
     });
     socket.on('host:kickAll', (ack?: unknown) => {

@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T18:17:49.000Z",
+  "updated": "2026-12-20T19:03:06.000Z",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
@@ -53,6 +53,21 @@
   "done": [
     {
       "title": "SUP-Rennen: jedes Team sieht sein eigenes Board in der Mitte – am TV Splitscreen mit einer Ansicht pro Board (2 untereinander, ab 3 im Raster, Rahmen in Boardfarbe, Namen + Platz in der Ecke), im Handy-Modus zeigt jedes Handy nur das eigene Board; vorher folgte die Kamera dem Führenden und Nachzügler fielen aus dem Bild",
+      "date": "2026-12-20"
+    },
+    {
+      "title": "VIP übergeben vom Handy: Tipp auf einen Spieler in der Lobby → Profil-Blatt → 👑 VIP übergeben (nur an verbundene Menschen, gilt fest bis zur Weitergabe oder bis der Neue geht)",
+      "pr": 152,
+      "date": "2026-12-20"
+    },
+    {
+      "title": "Kart bei wackliger Verbindung (Internet, Cloud, volles WLAN): andere Karts ruckeln nicht mehr – Darstellungs-Verzögerung passt sich der Verbindung an (100–300 ms), Sprünge werden ausgeblendet; Verbindungswackler im Spiel lassen den Screen stehen (📶 statt „Verbinde …“, Stick/GAS bleiben, eingerastetes Gas nach dem Wiederbeitritt wieder an); Verfolger-Ansicht und Canvas-Ersatz des Spielbilds auf Software-Leinwand (Handys mit wackligem Grafiktreiber)",
+      "pr": 149,
+      "date": "2026-12-20"
+    },
+    {
+      "title": "Handy-Modus: Spielbild auf Android-Handys mit kaputtem WebGL (Oppo, Chrome) – Selbsttest vor dem ersten Spiel (16 Farbfelder zurücklesen), sonst Canvas-Ersatz; auch bei Shader-Fehler und verlorenem Kontext; Hinweis statt dunkler Fläche, Log-Zeile [Spielbild] am Server, ?render=canvas|webgl|auto",
+      "pr": 149,
       "date": "2026-12-20"
     },
     {
@@ -889,7 +904,7 @@
   "feedback": {
     "kart": {
       "status": "umgesetzt",
-      "notes": "„Gerade noch ziemlich ass“ – Driften ging nicht, weil man GAS/Stick loslassen musste → GAS rastet ein, BREMSE löst, DRIFT und ITEM als eigene große Knöpfe (24.11.); SNES-Look bleibt. Offen für Marlon: soll langes Halten von GAS auch einrasten (heute ja) oder nur kurzes Antippen? · vorher: Handy-Ansicht pro Spieler, Joystick, Drift, KIPPEN (#14), TV-Regie (#84), Rückansicht (#87)"
+      "notes": "20.12. (viele Spieler): „richtiges Flackern, konnten nicht lenken, manche sahen Strecke und Karts nicht“ → andere Karts mit Verzögerung nach Verbindung + ausgeblendeten Sprüngen, Screen bleibt bei Wacklern stehen, Software-Leinwand (#149) · vorher: „Gerade noch ziemlich ass“ – Driften ging nicht, weil man GAS/Stick loslassen musste → GAS rastet ein, BREMSE löst, DRIFT und ITEM als eigene große Knöpfe (24.11.); SNES-Look bleibt. Offen für Marlon: soll langes Halten von GAS auch einrasten (heute ja) oder nur kurzes Antippen? · vorher: Handy-Ansicht pro Spieler, Joystick, Drift, KIPPEN (#14), TV-Regie (#84), Rückansicht (#87)"
     },
     "enten": {
       "status": "positiv",
@@ -1013,6 +1028,10 @@
     }
   },
   "general": [
+    {
+      "title": "Oppo-Handy (Chrome): im Handy-Modus nur Steuerung, kein Spielbild",
+      "status": "umgesetzt"
+    },
     {
       "title": "Lobby/Spielauswahl blieb hängen (alte Handy-Version)",
       "status": "umgesetzt"
@@ -1195,6 +1214,10 @@
     },
     {
       "title": "Handy-Modus: Steuerknöpfe verdecken quer das Spielbild, vor allem beim Drücken → im laufenden Spiel nur noch angedeutet (20.12., #148)",
+      "status": "umgesetzt"
+    },
+    {
+      "title": "VIP per Tipp auf einen Spieler in der Lobby übergeben können (20.12., #152)",
       "status": "umgesetzt"
     }
   ]
