@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { GameState } from '../../shared/types';
+import type { GameState, SupBoard, SupState } from '../../shared/types';
 import { WORLD, TEAM_INFO } from '../../shared/flunky';
 import { SUP, TIDY, tidyItemType } from '../../shared/games';
 import { C } from '../art/palette';
@@ -10,7 +10,7 @@ import {
   PFAHL_ORIGIN, type RiverGeo, blatt, boardShadow, bootshaus, bottomProps, fahne, flussFels, forelle, gischt, laterne, libelle, markierPfahl, paddel,
   paintBergfluss, ring, schilf, shoreTop, tanne, topFirs, treibholz, uferHolz, uferStein,
 } from '../art/bergfluss';
-import { bus, getState, playerById } from './store';
+import { bus, getState, playerById, viewerId } from './store';
 import { type Figure, figure } from './textures';
 import { BLUE_INK, Countdown, NameTags, RED_INK, background, ensureTex, ink, panel, prop, tagName, txt } from './ui';
 import { Pix } from '../art/pix';
@@ -29,6 +29,38 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 /** Ufer/Stege des Bergflusses – Wasser zwischen den Kieskanten, Boards fahren in SUP.TOP…SUP.BOTTOM */
 const SUP_GEO: RiverGeo = { w: SUP.LENGTH + 140, h: WORLD.H, waterTop: SUP.TOP - 10, waterBottom: SUP.BOTTOM + 10, startDock: 24, finish: SUP.LENGTH, finishDock: SUP.LENGTH + 30 };
 
+/** Höhe der Fortschrittsleiste oben (zwei Spuren ab 4 Boards) – der Splitscreen beginnt darunter */
+const supHudH = (boards: number) => (boards > 3 ? 42 : 30);
+/** Das Board steht leicht links der Mitte seiner Ansicht (Anteil der Ansichtsbreite) – man sieht, was kommt */
+const SUP_LOOK = 0.1;
+
+/**
+ * Splitscreen fürs SUP-Rennen: eine Ansicht pro Board unter der Fortschrittsleiste (`top`), ab 3 Boards zwei Spalten –
+ * eine Ansicht allein in der letzten Reihe wird doppelt so breit. Der Zoom richtet sich nach der Zellenhöhe, damit jede
+ * Ansicht ≈ 160 Welt-Pixel Fluss zeigt (in Viertel-Schritten, ×2-Auflösung bleibt so bei 0,5 pixelgenau).
+ * Ein Board: ganzes Bild wie früher, Leiste liegt darüber.
+ */
+export function supCells(n: number, top: number): { x: number; y: number; w: number; h: number; zoom: number }[] {
+  if (n <= 1) return [{ x: 0, y: 0, w: WORLD.W, h: WORLD.H, zoom: 1 }];
+  const cols = n <= 2 ? 1 : 2;
+  const rows = Math.ceil(n / cols);
+  const h = (WORLD.H - top) / rows;
+  const zoom = Math.max(0.5, Math.min(1, Math.round((h / 160) * 4) / 4));
+  return Array.from({ length: n }, (_, i) => {
+    const r = Math.floor(i / cols);
+    const w = WORLD.W / Math.min(cols, n - r * cols);
+    const y0 = Math.round(top + r * h);
+    return { x: Math.round((i % cols) * w), y: y0, w: Math.round(w), h: Math.round(top + (r + 1) * h) - y0, zoom };
+  });
+}
+
+/** Eine Ansicht des Splitscreens: Kamera, die einem Board folgt, mit Namen und Platz in der Ecke */
+interface SupPane {
+  id: number;
+  cam: Phaser.Cameras.Scene2D.Camera;
+  place: Phaser.GameObjects.Text | null;
+}
+
 /**
  * SUP-Rennen auf einem Wildwasser-Bergfluss im Tannenwald: Start am Holzsteg, Ziel am Bootshaus.
  * Hindernisse (interne Typen bleiben): `rock` = Flussfels mit Gischt, `jelly` = Treibholz, `buoy` = Markierungspfahl.
@@ -46,9 +78,30 @@ export class SupScene extends Phaser.Scene {
   private supFx = new Map<number, { fallen: boolean; finished: boolean }>();
   private finishers = 0;
   private fans: { cheer(): void } | null = null;
+  /**
+   * Splitscreen: jedes Board hat seine eigene Kamera und bleibt in deren Mitte (früher folgte eine Kamera dem
+   * Führenden – wer zurücklag, fiel aus dem Bild). Am Handy (TV-Bild im Handy-Modus) nur die Ansicht des eigenen Boards.
+   * Fortschrittsleiste, Banner und Rahmen sieht nur die HUD-Kamera (über allen Ansichten), die Welt nur die Ansichten.
+   */
+  private panes: SupPane[] = [];
+  private hudCam: Phaser.Cameras.Scene2D.Camera | null = null;
+  /** HUD-Objekte, die vor dem Splitscreen entstehen (Leiste, Banner, Libellen) – die Ansichten blenden sie aus */
+  private hudTop: Phaser.GameObjects.GameObject[] = [];
+  private hudBuilding = false;
 
   constructor() {
     super('sup');
+  }
+
+  /** HUD-Objekte anlegen: alles, was in `fn` entsteht, zeigt nur die HUD-Kamera (wie `CameraRig.hud`) */
+  private asHud<T>(fn: () => T): T {
+    const was = this.hudBuilding;
+    this.hudBuilding = true;
+    try {
+      return fn();
+    } finally {
+      this.hudBuilding = was;
+    }
   }
 
   create() {
@@ -58,6 +111,18 @@ export class SupScene extends Phaser.Scene {
     this.hudKey = '';
     this.supFx.clear();
     this.finishers = 0;
+    this.panes = [];
+    this.hudCam = null;
+    this.hudTop = [];
+    this.hudBuilding = false;
+    // Neue Objekte: Welt (Kielwasser, Spritzer, Partikel …) sieht die HUD-Kamera nicht, HUD-Objekte keine Ansicht
+    const onAdded = (go: Phaser.GameObjects.GameObject) => {
+      if (!this.hudBuilding) this.hudCam?.ignore(go);
+      else if (this.panes.length) for (const p of this.panes) p.cam.ignore(go);
+      else this.hudTop.push(go);
+    };
+    this.events.on(Phaser.Scenes.Events.ADDED_TO_SCENE, onAdded);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.ADDED_TO_SCENE, onAdded));
     this.juice = new Juice(this, { depth: 900 });
     const g = SUP_GEO;
     const W = g.w;
@@ -87,11 +152,14 @@ export class SupScene extends Phaser.Scene {
     // Leben auf dem Fluss: Strömung, treibende Blätter, Libellen, springende Forellen
     this.flow();
     this.leaves(12);
-    this.dragonflies(2);
+    // Libellen schwirren bildfest über den ganzen Bildschirm (auch über den Splitscreen hinweg)
+    this.asHud(() => this.dragonflies(2));
     this.time.addEvent({ delay: 2400, loop: true, callback: () => Math.random() < 0.75 && this.fishJump() });
     this.cameras.main.setBounds(0, 0, W, WORLD.H);
-    this.hud = this.add.container(0, 0).setScrollFactor(0).setDepth(1000);
-    this.banner = txt(this, WORLD.W / 2, 110, '', { size: 24, color: C.gold }).setScrollFactor(0).setDepth(1001);
+    this.asHud(() => {
+      this.hud = this.add.container(0, 0).setScrollFactor(0).setDepth(1000);
+      this.banner = txt(this, WORLD.W / 2, 110, '', { size: 24, color: C.gold }).setScrollFactor(0).setDepth(1001);
+    });
     const fn = (s: GameState) => this.onState(s);
     bus.on('state', fn);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => bus.off('state', fn));
@@ -134,12 +202,79 @@ export class SupScene extends Phaser.Scene {
       });
       this.boards.set(b.id, { root, board, shadow, figs, x: b.x, y: b.y, strokes: 0, wakeAt: 0 });
     }
+    this.buildPanes(s.mini.state);
+  }
+
+  /** Splitscreen anlegen: TV alle Boards, Handy (TV-Bild im Handy-Modus) nur das eigene; Zuschauer am Handy wie der TV */
+  private buildPanes(st: SupState) {
+    const me = viewerId();
+    const mine = me ? st.boards.find((b) => b.left === me || b.right === me) : undefined;
+    const shown = mine ? [mine] : st.boards;
+    const cells = supCells(shown.length, supHudH(st.boards.length));
+    shown.forEach((b, i) => {
+      const c = cells[i];
+      // Erste Ansicht = Hauptkamera (Juice, Kamera-Bounds), weitere kommen dazu – alle vor der HUD-Kamera
+      const cam = i === 0 ? this.cameras.main.setViewport(c.x, c.y, c.w, c.h) : this.cameras.add(c.x, c.y, c.w, c.h);
+      cam.setZoom(c.zoom).setBounds(0, 0, SUP_GEO.w, WORLD.H).setBackgroundColor(0x2d1b12);
+      cam.ignore(this.hudTop);
+      this.panes.push({ id: b.id, cam, place: null });
+    });
+    // HUD-Kamera zuletzt: liegt über allen Ansichten und zeigt nur Leiste, Banner, Rahmen und Namen
+    const hud = this.cameras.add(0, 0, WORLD.W, WORLD.H);
+    for (const go of this.children.list) if (!this.hudTop.includes(go)) hud.ignore(go);
+    this.hudCam = hud;
+    this.followPanes(true);
+    if (shown.length < 2) return;
+    this.asHud(() => {
+      const g = this.add.graphics().setDepth(990);
+      shown.forEach((b, i) => {
+        const c = cells[i];
+        // Rahmen in Boardfarbe: welche Ansicht zu welchem Team gehört
+        g.lineStyle(2, 0x2d1b12).strokeRect(c.x, c.y, c.w, c.h);
+        g.lineStyle(1, b.color).strokeRect(c.x + 1.5, c.y + 1.5, c.w - 3, c.h - 3);
+        const short = (id: string) => tagName(playerById(id)?.name ?? '?').slice(0, 9).toUpperCase();
+        const names = b.left === b.right ? short(b.left) : `${short(b.left)} & ${short(b.right)}`;
+        const tag = txt(this, c.x + 6, c.y + 6, names, { size: 8, color: hex(b.color), origin: [0, 0] }).setDepth(992);
+        this.add.rectangle(c.x + 2, c.y + 2, tag.width + 8, 14, 0x2d1b12, 0.75).setOrigin(0, 0).setDepth(991);
+        this.panes[i].place = txt(this, c.x + c.w - 5, c.y + 4, '', { size: 16, color: C.gold, origin: [1, 0] }).setDepth(991);
+      });
+    });
+  }
+
+  /** Jede Ansicht auf ihr Board (leicht vorausschauend); `cut` = ohne Nachziehen (beim Anlegen) */
+  private followPanes(cut = false) {
+    for (const p of this.panes) {
+      const a = this.boards.get(p.id);
+      if (!a) continue;
+      const tx = a.x + (p.cam.width / p.cam.zoom) * SUP_LOOK;
+      const cx = p.cam.midPoint.x;
+      const cy = p.cam.midPoint.y;
+      if (cut || !Number.isFinite(cx)) p.cam.centerOn(tx, a.y);
+      // Weich nachziehen: Boards werden schon geglättet, die Kamera fängt nur Sprünge beim Kentern/Abprallen ab
+      else p.cam.centerOn(cx + (tx - cx) * 0.25, cy + (a.y - cy) * 0.25);
+    }
+  }
+
+  /** Platz je Board (im Ziel nach Zeit, sonst nach Strecke) für die Ecken des Splitscreens */
+  private placePanes(boards: SupBoard[]) {
+    if (!this.panes.some((p) => p.place)) return;
+    const order = [...boards].sort((a, b) => (a.finished !== b.finished ? (a.finished ? -1 : 1) : a.finished ? (a.finishMs ?? 0) - (b.finishMs ?? 0) : b.x - a.x));
+    for (const p of this.panes) {
+      const i = order.findIndex((b) => b.id === p.id);
+      p.place?.setText(i >= 0 ? `${i + 1}.` : '');
+    }
+  }
+
+  /** Ausschnitt einer zufälligen Ansicht (Welt) – Strömung, Blätter und Forellen entstehen dort, wo jemand hinsieht */
+  private someView() {
+    const cam = this.panes.length ? this.panes[Math.floor(Math.random() * this.panes.length)].cam : this.cameras.main;
+    const v = cam.worldView;
+    return { x: v.width ? v.x : cam.scrollX, w: v.width || WORLD.W };
   }
 
   update() {
     const s = this.latest;
     if (s?.mini?.kind !== 'sup') return;
-    let lead = 0;
     const now = this.time.now;
     for (const b of s.mini.state.boards) {
       const a = this.boards.get(b.id);
@@ -153,15 +288,13 @@ export class SupScene extends Phaser.Scene {
       a.shadow.setRotation(b.heading);
       const wobble = Math.sin(this.time.now / 90) * b.balance * 6;
       for (const f of a.figs) f.setAngle(b.fallen ? 80 : wobble).setAlpha(b.fallen ? 0.5 : 1);
-      lead = Math.max(lead, a.x);
       // Kielwasser hinter fahrenden Boards
       if (!b.fallen && Math.hypot(a.x - px, a.y - py) > 0.45 && now - a.wakeAt > 130) {
         a.wakeAt = now;
         this.wake(a.x, a.y, b.heading);
       }
     }
-    const cam = this.cameras.main;
-    cam.scrollX += (Math.max(0, lead - 260) - cam.scrollX) * 0.08;
+    this.followPanes();
   }
 
   // ---------------------------------------------------------------- Fluss-Ambient (nur Tweens, ohne Server)
@@ -180,11 +313,11 @@ export class SupScene extends Phaser.Scene {
 
   /** Strömungslinien, die im Bild flussabwärts (nach rechts) ziehen */
   private flow() {
-    const cam = this.cameras.main;
     for (let i = 0; i < 30; i++) {
       const line = this.add.rectangle(0, 0, 8, 1, 0xcff3e6, 1).setDepth(-900).setAlpha(0);
       const go = () => {
-        const x = cam.scrollX + rnd(-30, 470);
+        const v = this.someView();
+        const x = v.x + rnd(-30, v.w - 10);
         const mid = (SUP.TOP + SUP.BOTTOM) / 2;
         const y = Math.round(mid + (Math.random() - 0.5) * (SUP.BOTTOM - SUP.TOP + 14) * (Math.random() < 0.6 ? 0.7 : 1));
         const d = rnd(1500, 2400);
@@ -218,12 +351,12 @@ export class SupScene extends Phaser.Scene {
 
   /** Blätter und Nadelzweige treiben langsam flussabwärts */
   private leaves(n: number) {
-    const cam = this.cameras.main;
     for (let i = 0; i < n; i++) {
       const kind = i % 4;
       const img = this.add.image(0, 0, ensureTex(this, `bf_blatt${kind}`, () => blatt(kind))).setDepth(-890).setAlpha(0);
       const go = () => {
-        const x = cam.scrollX + rnd(-40, 450);
+        const v = this.someView();
+        const x = v.x + rnd(-40, v.w - 30);
         const y = rnd(SUP.TOP - 4, SUP.BOTTOM + 6);
         const d = rnd(9000, 15000);
         img.setPosition(x, y).setAngle(rnd(0, 360)).setAlpha(0);
@@ -258,9 +391,9 @@ export class SupScene extends Phaser.Scene {
   /** Eine Forelle springt irgendwo im Bild aus dem Wasser (nicht direkt an Boards oder Hindernissen) */
   private fishJump() {
     const st = this.latest?.mini?.kind === 'sup' ? this.latest.mini.state : null;
-    const cam = this.cameras.main;
     for (let tries = 0; tries < 6; tries++) {
-      const x = cam.scrollX + rnd(30, 430);
+      const v = this.someView();
+      const x = v.x + rnd(30, v.w - 50);
       const y = rnd(SUP.TOP + 14, SUP.BOTTOM - 6);
       if (x > SUP.LENGTH - 30) continue;
       if (st?.boards.some((b) => Math.hypot(b.x - x, b.y - y) < 44)) continue;
@@ -313,7 +446,8 @@ export class SupScene extends Phaser.Scene {
       if (b.fallen && !fx.fallen) {
         sfx('splash', { pitch: 0.7 });
         this.juice.burst(a.x, a.y, 'splash', 16);
-        this.juice.shake(1);
+        // Nur die Ansicht des gekenterten Boards wackelt (Juice.shake träfe immer die erste)
+        this.panes.find((p) => p.id === b.id)?.cam.shake(100, 0.003);
       }
       if (b.finished && !fx.finished) {
         this.finishers += 1;
@@ -330,6 +464,12 @@ export class SupScene extends Phaser.Scene {
     const key = JSON.stringify([Math.ceil(st.endsIn / 1000), st.boards.map((b) => [Math.round((b.x / st.length) * 120), b.fallen, b.finished])]);
     if (key === this.hudKey) return;
     this.hudKey = key;
+    this.placePanes(st.boards);
+    this.asHud(() => this.drawHud(st));
+  }
+
+  /** Fortschrittsleiste oben (nur HUD-Kamera) */
+  private drawHud(st: SupState) {
     this.hud.removeAll(true);
     // Fortschrittsbalken statt Textzeile: Strecke von Start bis Ziel, pro Board ein Marker in Boardfarbe
     const n = st.boards.length;

@@ -157,7 +157,7 @@ export function syncMiniTv(s: PhoneGameState | null | undefined) {
 function show(m: Embed, el: HTMLElement, s: GameState) {
   if (broken) return;
   try {
-    m.showMiniTv(el, s);
+    m.showMiniTv(el, s, store.playerId ?? null);
   } catch (e) {
     console.error('TV-Bild', e);
     if (m.miniTvBooted()) return;

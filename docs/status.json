@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T19:26:32.000Z",
+  "updated": "2026-12-20T20:10:00.000Z",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
@@ -54,6 +54,11 @@
     {
       "title": "Handy-UI aufpoliert: Emojis und Symbole (✓ ✕ ▶ ★) überall optisch mittig neben der Pixelschrift (automatisch, emoji.ts), weiche Übergänge (Screens blenden ein, Blätter fahren hoch, Toasts ploppen auf), Lobby kompakt – eigene Figur im Kopf, Spieler als Figuren-Leiste (Tipp = Profil mit VIP übergeben/Entfernen), Spielwahl gleich darunter, Spielkacheln halb so hoch, im Handy-Modus keine ausgegrauten Modi; Ansage-Karte nicht mehr über der Regelkarte, „Abbrechen“ im Rahmen",
       "pr": 0,
+      "date": "2026-12-20"
+    },
+    {
+      "title": "SUP-Rennen: jedes Team sieht sein eigenes Board in der Mitte – am TV Splitscreen mit einer Ansicht pro Board (2 untereinander, ab 3 im Raster, Rahmen in Boardfarbe, Namen + Platz in der Ecke), im Handy-Modus zeigt jedes Handy nur das eigene Board; vorher folgte die Kamera dem Führenden und Nachzügler fielen aus dem Bild",
+      "pr": 153,
       "date": "2026-12-20"
     },
     {
@@ -1022,6 +1027,10 @@
     "entschaerfer": {
       "status": "umgesetzt",
       "notes": "„Beim Funk sollte man selber einen Startknopf haben, um das Morse-Signal zu kriegen – das soll nicht automatisch immer durchlaufen“ (20.12.) → Knopf ▶ EMPFANGEN: Lämpchen morst das Wort einmal, dann aus; nochmal drücken = von vorn (#143)"
+    },
+    "sup": {
+      "status": "umgesetzt",
+      "notes": "„Jedes Team sollte sein eigenes Boot zentriert sehen können und damit dann fahren können – jetzt verschwindet man aus dem Bild, wenn die anderen wegfahren“ → Splitscreen pro Board am TV, eigenes Board am Handy (20.12.)"
     }
   },
   "general": [
