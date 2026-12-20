@@ -112,7 +112,7 @@ function buildDrive(mode: 'tilt' | 'touch', rerender: () => void) {
         ${
           mode === 'tilt'
             ? '<div class="k3-wheel"><div class="k3-wheel-in"></div><b class="k3-tiltdeg">0°</b></div><div class="k3-leftlabel">👆 = Mitte</div>'
-            : '<div class="k3-stick"><div class="k3-base"></div><div class="k3-knob"></div></div><div class="k3-leftlabel">◀ ▶</div>'
+            : '<div class="k3-stick"><div class="k3-base"><i>◀</i><i>▶</i></div><div class="k3-knob"></div></div>'
         }
       </div>
       <div class="k3-right">
@@ -151,45 +151,80 @@ function buildDrive(mode: 'tilt' | 'touch', rerender: () => void) {
 
   // Linke Hälfte: schwebender Stick bzw. Kipp-Lenkung
   const left = q(root, '.k3-left');
+  /** Stick loslassen (Finger weg, Handy gedreht, Fenster verlassen) – zurück an seinen Ruheplatz */
+  let releaseStick = () => {};
   if (mode === 'touch') {
+    // Der Stick steht sichtbar an seinem Ruheplatz (sonst sieht man links nichts und weiß nicht, wo man lenkt –
+    // Feedback 20.12.). Daumen woanders in der linken Hälfte = dort ist die Mitte (schwebend wie bisher);
+    // Daumen auf ◀/▶ des stehenden Sticks = sofort in diese Richtung, wie ein echter Stick.
     const stick = q(root, '.k3-stick');
     const knob = q(root, '.k3-knob');
     let active: number | null = null;
     let baseX = 0;
     const DEAD = 6;
     const FULL = 58;
-    left.addEventListener('pointerdown', (e) => {
-      if (active !== null) return;
-      e.preventDefault();
-      left.setPointerCapture(e.pointerId);
-      active = e.pointerId;
-      const p = localPoint(left, e);
-      baseX = p.x;
-      stick.style.left = `${p.x}px`;
-      stick.style.top = `${p.y}px`;
-      stick.classList.add('on');
-      knob.style.transform = '';
-    });
-    left.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== active) return;
-      const px = localPoint(left, e).x;
+    /** halbe Größe der Stick-Mulde (`.k3-base`) und des Knopfs, mit etwas Spielraum */
+    const BASE_W = 70 + 10;
+    const BASE_H = 34 + 14;
+    const KNOB_R = 30;
+    const steerTo = (px: number) => {
       const d = px - baseX;
       const mag = Math.max(0, Math.abs(d) - DEAD) / (FULL - DEAD);
       inp.steer = Math.round(Math.sign(d) * Math.min(1, mag) * 100) / 100;
       knob.style.transform = `translateX(${Math.max(-FULL, Math.min(FULL, d))}px)`;
       // Stick „wandert“ mit, wenn der Daumen weit über den Anschlag hinausgeht
       if (Math.abs(d) > FULL + 24) baseX = px - Math.sign(d) * (FULL + 24);
+    };
+    releaseStick = () => {
+      active = null;
+      inp.steer = 0;
+      stick.classList.remove('on');
+      stick.style.left = '';
+      stick.style.top = '';
+      stick.style.bottom = '';
+      knob.style.transform = '';
+    };
+    left.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      // Ein zweiter Finger links bleibt ohne Wirkung – außer der alte hängt (Loslassen kam nie an): dann übernimmt der neue
+      if (active !== null && left.hasPointerCapture(active)) return;
+      try {
+        left.setPointerCapture(e.pointerId);
+      } catch {
+        /* egal – Ereignisse kommen auch ohne Capture */
+      }
+      active = e.pointerId;
+      const p = localPoint(left, e);
+      // Ruheplatz in Zonen-Koordinaten (Layout, gilt auch bei Pseudo-Quer)
+      const hx = stick.offsetLeft;
+      const hy = stick.offsetTop;
+      const onBase = !stick.classList.contains('on') && Math.abs(p.x - hx) <= BASE_W && Math.abs(p.y - hy) <= BASE_H;
+      if (onBase && Math.abs(p.x - hx) > KNOB_R) {
+        baseX = hx;
+      } else {
+        baseX = p.x;
+        stick.style.left = `${p.x}px`;
+        stick.style.top = `${p.y}px`;
+        stick.style.bottom = 'auto';
+      }
+      stick.classList.add('on');
+      knob.style.transform = '';
+      steerTo(p.x);
+      push(inp.steer !== 0);
+    });
+    left.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== active) return;
+      steerTo(localPoint(left, e).x);
       push();
     });
     const up = (e: PointerEvent) => {
       if (e.pointerId !== active) return;
-      active = null;
-      inp.steer = 0;
-      stick.classList.remove('on');
+      releaseStick();
       push(true);
     };
     left.addEventListener('pointerup', up);
     left.addEventListener('pointercancel', up);
+    left.addEventListener('lostpointercapture', up);
   } else {
     left.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -302,6 +337,7 @@ function buildDrive(mode: 'tilt' | 'touch', rerender: () => void) {
   onInputReset(right, () => {
     fingers.clear();
     applyButtons();
+    releaseStick();
     inp.steer = 0;
     setAuto(false, false);
     send('steer', { x: 0, gas: false, brake: false, drift: false, auto: false });
