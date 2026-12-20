@@ -24,7 +24,7 @@ let soundSet = false;
 /** Soll gerade das TV-Bild laufen? (Handy-Modus, Spiel mit TV-Welt – im Spiel oder in der Aufwärmrunde) */
 export function miniTvWanted(s: PhoneGameState | null | undefined): boolean {
   if (!s?.handy || !s.tvMini || !handyTvPicture(s.tvMini.kind)) return false;
-  if (blind(s.tvMini)) return false;
+  if (blind(s.tvMini) || ownPicture(s.tvMini)) return false;
   return s.phase === 'mini' || (s.phase === 'intro' && !!s.intro?.warm);
 }
 
@@ -32,6 +32,23 @@ export function miniTvWanted(s: PhoneGameState | null | undefined): boolean {
 function blind(mini: NonNullable<PhoneGameState['tvMini']>): boolean {
   if (mini.kind !== 'verstecken' || mini.state.sub !== 'hide') return false;
   return store.priv?.kind === 'verstecken' && store.priv.state.role === 'seeker';
+}
+
+/**
+ * Bild-Leiste (`HANDY_BAND_KINDS`), deren Handy-Screen gerade selbst das Spielfeld zeigt – dann wäre die Leiste doppelt und
+ * nähme der Steuerung den Platz: Darts beim Werfen (eigene Scheibe), Wasserpistole im eigenen Duell (eigenes Duellfeld).
+ * Zuschauen, Zwischenstand und Ergebnis laufen mit Leiste.
+ */
+function ownPicture(mini: NonNullable<PhoneGameState['tvMini']>): boolean {
+  const me = store.playerId;
+  if (!me) return false;
+  if (mini.kind === 'darts') return mini.state.sub === 'throw' && mini.state.players.some((p) => p.id === me);
+  if (mini.kind === 'wpistole') {
+    const st = mini.state;
+    if (!st.players[me] || st.sub === 'table' || st.sub === 'over') return false;
+    return st.sub === 'intro' || st.duels.some((d) => d.a.id === me || d.b.id === me);
+  }
+  return false;
 }
 
 /** Läuft das TV-Bild gerade (für Screens, die sich danach richten) */

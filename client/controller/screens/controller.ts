@@ -1,63 +1,8 @@
 import type { ArenaPhone, ArenaPrivate, SupState, TidyState } from '../../../shared/types';
 import { TEAM_INFO } from '../../../shared/flunky';
 import { type Screen, app, avatarCanvas, el, me, message, myColor, nameOf, q, secondsLeft, send, store, tapButton, tvBild } from '../core';
-import { stickZone, localPoint } from '../stick';
+import { stickZone } from '../stick';
 import { haptic } from '../haptic';
-
-// ------------------------------------------------------------------ Joystick
-
-/** Fester Joystick (Mitte = Kreismitte) – nur noch für den Fallen-Parcours; alle anderen nutzen stickZone() aus stick.ts */
-export function joystick(container: HTMLElement, onMove: (x: number, y: number) => void) {
-  const pad = el(`<div class="stick-pad"><div class="stick-knob"></div></div>`).firstElementChild as HTMLElement;
-  const knob = pad.querySelector('.stick-knob') as HTMLElement;
-  container.append(pad);
-  let active: number | null = null;
-  let cx = 0;
-  let cy = 0;
-  let last = { x: 0, y: 0, t: 0 };
-  const R = 60;
-  const emit = (x: number, y: number, force = false) => {
-    const now = performance.now();
-    if (!force && now - last.t < 45 && Math.hypot(x - last.x, y - last.y) < 0.25) return;
-    last = { x, y, t: now };
-    onMove(Math.round(x * 100) / 100, Math.round(y * 100) / 100);
-  };
-  const move = (e: PointerEvent) => {
-    const p = localPoint(pad, e);
-    let dx = p.x - cx;
-    let dy = p.y - cy;
-    const d = Math.hypot(dx, dy);
-    if (d > R) {
-      dx = (dx / d) * R;
-      dy = (dy / d) * R;
-    }
-    knob.style.transform = `translate(${dx}px, ${dy}px)`;
-    emit(dx / R, dy / R);
-  };
-  pad.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    pad.setPointerCapture(e.pointerId);
-    active = e.pointerId;
-    cx = pad.clientWidth / 2;
-    cy = pad.clientHeight / 2;
-    move(e);
-  });
-  pad.addEventListener('pointermove', (e) => e.pointerId === active && move(e));
-  const up = (e: PointerEvent) => {
-    if (e.pointerId !== active) return;
-    active = null;
-    knob.style.transform = '';
-    emit(0, 0, true);
-  };
-  pad.addEventListener('pointerup', up);
-  pad.addEventListener('pointercancel', up);
-  // Wenn der Finger ruhig bleibt, trotzdem regelmäßig senden (falls ein Paket verloren ging)
-  const keepAlive = setInterval(() => {
-    if (!pad.isConnected) return clearInterval(keepAlive);
-    if (active !== null) emit(last.x, last.y, true);
-  }, 300);
-  return pad;
-}
 
 // ------------------------------------------------------------------ SUP
 

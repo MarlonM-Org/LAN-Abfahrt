@@ -1211,11 +1211,17 @@ export const HANDY_TV_KINDS: MiniKind[] = [
 ];
 /** TV-Spiele, die am Handy schon ihre eigene Ansicht zeichnen (Kart: Verfolger-Ansicht) – ohne TV-Bild */
 export const HANDY_OWN_VIEW: MiniKind[] = ['kart'];
+/**
+ * Handy-Spiele (`HANDY_KINDS`, ganz am Handy spielbar), deren TV-Szene trotzdem zeigt, was abgeht – Bahn, Wurf, Rennen,
+ * Kartoffel im Kreis …: ohne TV bekommen auch sie das TV-Bild am Handy, hochkant als Band über dem Screen.
+ */
+export const HANDY_BAND_KINDS: MiniKind[] = ['sprint', 'sekt', 'darts', 'bowling', 'boule', 'flunky', 'wpistole', 'angeln', 'drache', 'kartoffel', 'bomb'];
 /** Alles, was im Handy-Modus spielbar ist */
 export const HANDY_ALL: MiniKind[] = [...HANDY_KINDS, ...HANDY_TV_KINDS];
 export const isHandyKind = (kind: MiniKind) => HANDY_ALL.includes(kind);
 /** Braucht dieses Spiel im Handy-Modus das TV-Bild am Handy (voller Stand an die Handys)? */
-export const handyTvPicture = (kind: string) => HANDY_TV_KINDS.includes(kind as MiniKind) && !HANDY_OWN_VIEW.includes(kind as MiniKind);
+export const handyTvPicture = (kind: string) =>
+  (HANDY_TV_KINDS.includes(kind as MiniKind) && !HANDY_OWN_VIEW.includes(kind as MiniKind)) || HANDY_BAND_KINDS.includes(kind as MiniKind);
 /** Im Handy-Modus nur, wenn alle am selben Tisch sitzen (Erzähler, Augen zu) – Kachel mit 🪑 */
 export const HANDY_TISCH: MiniKind[] = ['wolfrunde'];
 export const HANDY = {

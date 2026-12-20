@@ -2313,8 +2313,12 @@ export class Room {
     const game = this.liveGame();
     // Spiele ohne Handy-Fassung schicken den vollen Stand (die umgestellten haben alle `phoneSnapshot()`)
     const phone: PhoneLive = { ...rest, mini: game?.phoneSnapshot ? game.phoneSnapshot(opts) : (mini as PhoneLive['mini']) };
-    // Handy-Modus, Spiel mit TV-Welt: dazu der volle Stand – jedes Handy zeigt die TV-Szene selbst
-    if (this.handy && mini && handyTvPicture(mini.kind)) phone.tvMini = mini;
+    // Handy-Modus, Spiel mit TV-Welt: dazu der volle Stand – jedes Handy zeigt die TV-Szene selbst (ohne Handy-Fassung ist
+    // `mini` schon der volle Stand: dann nur der Hinweis `tvSame`, nicht doppelt senden)
+    if (this.handy && mini && handyTvPicture(mini.kind)) {
+      if (game?.phoneSnapshot) phone.tvMini = mini;
+      else phone.tvSame = true;
+    }
     return phone;
   }
 

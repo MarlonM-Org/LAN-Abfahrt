@@ -470,7 +470,7 @@ function ensureStyle() {
 .dr-sense small { font-size: 8px; color: var(--ink-soft); }
 .dr-meter { height: 8px; background: var(--paper-dark); }
 .dr-meter i { display: block; height: 100%; width: 0; background: #2fb5a5; }
-.dr-pad { flex: 0 0 auto; min-height: 30vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; touch-action: none;
+.dr-pad { flex: 0 0 auto; min-height: calc(30 * var(--vh)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; touch-action: none;
   background: #b8322a; color: #fff6dc; box-shadow: inset 0 4px 0 #d8584a, inset 0 -6px 0 #7a1e1a, 0 3px 0 var(--outline); }
 .dr-pad b { font-size: 20px; }
 .dr-pad small { font-size: 9px; color: #ffe0c8; }

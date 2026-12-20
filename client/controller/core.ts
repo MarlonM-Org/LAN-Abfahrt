@@ -174,8 +174,8 @@ export function message(title: string, sub = ''): Builder {
 export function playerButtons(players: PlayerPublic[], onPick: (id: string) => void) {
   const grid = el(`<div class="player-grid"></div>`);
   const inner = q(grid, '.player-grid');
-  // Ab 9 Spielern drei Spalten mit kleineren Avataren, damit alle ohne viel Scrollen passen
-  const many = players.length > 8;
+  // Ab 9 Spielern (auf kleinen Handys ab 5) drei Spalten mit kleineren Avataren, damit alle ohne viel Scrollen passen
+  const many = players.length > 8 || (players.length > 4 && innerHeight < 700);
   if (many) inner.classList.add('many');
   for (const p of players) {
     const b = document.createElement('button');

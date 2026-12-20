@@ -2585,9 +2585,11 @@ export type PhoneLive = Omit<GameLive, 'mini'> & {
   mini: PhoneMiniSnapshot | null;
   /**
    * Handy-Modus (kein TV) bei Spielen mit TV-Welt (`handyTvPicture()`): der volle Stand wie am TV – das Handy zeigt damit
-   * die TV-Szene selbst (`client/controller/miniTv.ts`). Fehlt sonst.
+   * die TV-Szene selbst (`client/controller/miniTv.ts`). Fehlt sonst – und bei Spielen ohne Handy-Fassung, deren `mini`
+   * schon der volle Stand ist: dann steht nur `tvSame` (nicht doppelt senden), das Handy setzt `tvMini = mini`.
    */
   tvMini?: MiniSnapshot;
+  tvSame?: true;
 };
 /** `meta` + Handy-Stand – das, was die Handy-Screens lesen (`store.state`) */
 export type PhoneGameState = GameMeta & PhoneLive;

@@ -10,6 +10,7 @@ import {
   DRINK_KINDS,
   HANDY_ALL,
   HANDY_KINDS,
+  HANDY_BAND_KINDS,
   HANDY_OWN_VIEW,
   HANDY_TISCH,
   HANDY_TV_KINDS,
@@ -25,10 +26,12 @@ import { BALANCE_KINDS } from '../shared/balance';
 /**
  * Tests ohne Browser für den Handy-Modus (unterwegs ohne TV): `npm run test:handy`
  * Listen `HANDY_KINDS` (ganz am Handy) und `HANDY_TV_KINDS` (TV-Bild am Handy): gültig, getrennt, alle Arcade-Spiele
- * außer Balance-Board und Guess the Song, jede TV-Szene registriert, Trinkrunde komplett, Arcade-Abschnitte gefiltert;
+ * außer Balance-Board und Guess the Song, jede TV-Szene registriert, Bild-Leiste `HANDY_BAND_KINDS` (Bowling, Darts …:
+ * Teil von `HANDY_KINDS`, mit Szene), Trinkrunde komplett, Arcade-Abschnitte gefiltert;
  * Handy-Screens ohne festen „Schau auf den TV“-Text (nur über `tvHint()`/`tvBild()`/`handyMode()`), und im echten Raum über
  * Socket.IO: ohne TV nach der Gnadenfrist an, mit TV sofort aus, kurze Wackler schalten nicht um, Sperren (Einzelspiel,
- * Zufall, Abstimmung, Turnier, Spielbrett, Story), voller Stand `tvMini` nur im Handy-Modus bei TV-Welt-Spielen, Kart
+ * Zufall, Abstimmung, Turnier, Spielbrett, Story), voller Stand fürs Spielbild nur im Handy-Modus bei TV-Welt- und Bild-Leisten-Spielen
+ * (`tvMini` bei eigener Handy-Fassung, sonst nur `tvSame`), Kart
  * ohne Splitscreen, kein Laufen am Turm, `HANDY_MODUS=1|0` erzwingt.
  */
 
@@ -64,6 +67,13 @@ eq('HANDY_ALL = beide Listen', HANDY_ALL.length, HANDY_KINDS.length + HANDY_TV_K
 const sceneList = readFileSync(new URL('../client/host/sceneList.ts', import.meta.url), 'utf8');
 const sceneKeys = /SCENE_KEYS = \[([\s\S]*?)\]/.exec(sceneList)?.[1] ?? '';
 eq('Jedes TV-Bild-Spiel hat eine registrierte Szene', HANDY_TV_KINDS.filter((k) => handyTvPicture(k) && !sceneKeys.includes(`'${k}'`)), []);
+// Bild-Leiste: Handy-Spiele, bei denen der TV zeigt, was passiert (Bahn, Scheibe, Wurf) – Spielbild oben, Screen darunter
+eq('Bild-Leiste ohne Dubletten', HANDY_BAND_KINDS.length, new Set(HANDY_BAND_KINDS).size);
+eq('… nur Spiele aus HANDY_KINDS', HANDY_BAND_KINDS.filter((k) => !HANDY_KINDS.includes(k)), []);
+eq('… bekommen das Spielbild', HANDY_BAND_KINDS.filter((k) => !handyTvPicture(k)), []);
+eq('… mit registrierter Szene', HANDY_BAND_KINDS.filter((k) => !sceneKeys.includes(`'${k}'`)), []);
+eq('Bowling zeigt die Bahn', HANDY_BAND_KINDS.includes('bowling'), true);
+eq('Andere Handy-Spiele ohne Spielbild', HANDY_KINDS.filter((k) => !HANDY_BAND_KINDS.includes(k) && handyTvPicture(k)), []);
 eq('Eine fertige Turnier-Playlist passt ganz aufs Handy', TURNIER_PLAYLISTS.some((p) => p.kinds.every(isHandyKind)), true);
 
 const secs = arcadeSections('az', [], ['skisprung', 'schaetz'], HANDY_ALL);
@@ -196,16 +206,32 @@ await sleep(60);
 
 eq('Handy-Spiel startet', R().startSingle('schaetz'), null);
 await sleep(60);
-eq('… ohne vollen Stand für das TV-Bild', [anna.live?.mini?.kind ?? anna.live?.intro?.kind, 'tvMini' in (anna.live ?? {})], ['schaetz', false]);
+eq('… ohne vollen Stand für das TV-Bild', [anna.live?.mini?.kind ?? anna.live?.intro?.kind, 'tvMini' in (anna.live ?? {}), 'tvSame' in (anna.live ?? {})], ['schaetz', false, false]);
 R().backToLobby();
 await sleep(60);
 
 // TV-Bild am Handy: Wackelturm hat eine Aufwärmrunde (echte Übungsinstanz) – schon dort kommt der volle Stand mit
-type TvLive = GameLive & { tvMini?: { kind: string; state: Record<string, unknown> } };
+// Ohne eigene Handy-Fassung ist `mini` schon der volle Stand: dann nur `tvSame` statt ihn doppelt zu schicken
+type TvLive = GameLive & { tvMini?: { kind: string; state: Record<string, unknown> }; tvSame?: true };
 eq('Wackelturm startet ohne TV', R().startSingle('turm'), null);
 await sleep(80);
 const tl = anna.live as TvLive | null;
-eq('Wackelturm: voller Stand fürs TV-Bild', [tl?.tvMini?.kind, Array.isArray(tl?.tvMini?.state.lanes) || typeof tl?.tvMini?.state === 'object'], ['turm', true]);
+eq('Wackelturm: voller Stand fürs TV-Bild (einmal, als tvSame)', [tl?.mini?.kind, tl?.tvSame, 'tvMini' in (tl ?? {})], ['turm', true, false]);
+R().backToLobby();
+await sleep(60);
+// Mit Handy-Fassung (Süßigkeiten-Klau hat `phoneSnapshot()`) geht der volle Stand zusätzlich als tvMini mit
+eq('Süßigkeiten-Klau startet ohne TV', R().startSingle('suess'), null);
+await sleep(80);
+const sl = anna.live as TvLive | null;
+eq('… Handy-Fassung + voller Stand fürs TV-Bild', [sl?.tvMini?.kind, 'tvSame' in (sl ?? {})], ['suess', false]);
+R().backToLobby();
+await sleep(60);
+eq('Bowling (Bild-Leiste) startet ohne TV', R().startSingle('bowling'), null);
+await sleep(60);
+anna.s.emit('vip:continue'); // Regelkarte überspringen
+await sleep(80);
+const bl = anna.live as TvLive | null;
+eq('… mit Spielbild', [bl?.mini?.kind ?? bl?.intro?.kind, !!(bl?.tvSame || bl?.tvMini)], ['bowling', true]);
 R().backToLobby();
 await sleep(60);
 eq('Kart startet ohne TV', R().startSingle('kart'), null);
