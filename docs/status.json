@@ -1,10 +1,19 @@
 {
-  "updated": "2026-12-20T16:59:06.000Z",
+  "updated": "2026-12-20T17:23:11.000Z",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [],
+  "inProgress": [
+    {
+      "type": "in Arbeit · Claude (Handy-Modus)",
+      "kind": "Qualität",
+      "title": "Handy-Modus: Knöpfe über dem Spielbild im laufenden Spiel fast unsichtbar",
+      "detail": "Marlon (20.12.): Die Steuerknöpfe (links/rechts, Schlag, Schild …) liegen quer gut sichtbar über dem TV-Bild am Handy und verdecken beim Drücken viel – sobald die Runde läuft, nur noch ganz leicht andeuten.",
+      "branch": "claude/great-ritchie-3ogjrt",
+      "since": "2026-12-20"
+    }
+  ],
   "queue": [
     {
       "area": "Spielbrett",
