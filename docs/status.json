@@ -52,6 +52,11 @@
   ],
   "done": [
     {
+      "title": "VIP übergeben vom Handy: Tipp auf einen Spieler in der Lobby → Profil-Blatt → 👑 VIP übergeben (nur an verbundene Menschen, gilt fest bis zur Weitergabe oder bis der Neue geht)",
+      "pr": 152,
+      "date": "2026-12-20"
+    },
+    {
       "title": "Kart bei wackliger Verbindung (Internet, Cloud, volles WLAN): andere Karts ruckeln nicht mehr – Darstellungs-Verzögerung passt sich der Verbindung an (100–300 ms), Sprünge werden ausgeblendet; Verbindungswackler im Spiel lassen den Screen stehen (📶 statt „Verbinde …“, Stick/GAS bleiben, eingerastetes Gas nach dem Wiederbeitritt wieder an); Verfolger-Ansicht und Canvas-Ersatz des Spielbilds auf Software-Leinwand (Handys mit wackligem Grafiktreiber)",
       "pr": 149,
       "date": "2026-12-20"
@@ -1201,6 +1206,10 @@
     },
     {
       "title": "Handy-Modus: Steuerknöpfe verdecken quer das Spielbild, vor allem beim Drücken → im laufenden Spiel nur noch angedeutet (20.12., #148)",
+      "status": "umgesetzt"
+    },
+    {
+      "title": "VIP per Tipp auf einen Spieler in der Lobby übergeben können (20.12., #152)",
       "status": "umgesetzt"
     }
   ]
