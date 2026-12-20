@@ -22,8 +22,10 @@ import {
   golfSkipScore,
   golfStep,
   golfWalls,
+  inRect,
   inSand,
   onCourse,
+  slopeEscape,
 } from '../shared/golf';
 import { GolfGame } from '../server/golf';
 import type { MiniCtx, MiniResult } from '../server/minigame';
@@ -351,6 +353,54 @@ const snap = (g: GolfGame) => g.snapshot().state as GolfState;
     }
   });
   check(slopes >= 3, `alle Pfeilfelder geprüft (${slopes})`);
+  // Ende eines Pfeilfelds an der Bande (Marlon 20.12.: Ball blieb auf den Pfeilen hängen, kein Schlag mehr): von überall
+  // im Feld kommt ein ruhender Ball bald zum Liegen – und zwar sichtbar neben dem Feld, nicht zitternd an der Bande
+  GOLF_HOLES.forEach((h, hi) => {
+    const w = golfWalls(h);
+    for (const sl of h.slopes) {
+      let worst = 0;
+      let bad = '';
+      for (const fx of [0.05, 0.3, 0.5, 0.7, 0.95]) {
+        for (const fy of [0.05, 0.3, 0.5, 0.7, 0.95]) {
+          const b = body(sl.x + sl.w * fx, sl.y + sl.h * fy);
+          let t = 0;
+          let end = '';
+          for (; t < GOLF.MAX_ROLL_S; t += 1 / 240) {
+            const ev = golfStep(b, h, w, t, 1 / 240);
+            end = ev.find((e) => e === 'stop' || e === 'hole' || e === 'water' || e === 'out' || e === 'tube') ?? '';
+            if (end) break;
+          }
+          worst = Math.max(worst, t);
+          const onField = inRect(sl, b.x, b.y, GOLF.BALL_R - 0.5);
+          if (end !== 'tube' && (end !== 'stop' || t > 6 || onField)) bad ||= `Start ${fx}/${fy}: ${end || 'rollt noch'} nach ${t.toFixed(1)} s bei ${b.x.toFixed(0)}/${b.y.toFixed(0)}`;
+        }
+      }
+      check(!bad, `Loch ${hi + 1}: Ball am Pfeilfeld-Ende rutscht vom Feld und liegt (längstens ${worst.toFixed(1)} s)${bad ? ' – ' + bad : ''}`);
+    }
+  });
+  // Mitten im Feld rollt der Ball frei: das Runterrutschen greift nur an der Bande
+  {
+    const hi = GOLF_HOLES.findIndex((h) => h.name === 'Bunker');
+    const h = GOLF_HOLES[hi];
+    const sl = h.slopes[0];
+    const w = golfWalls(h);
+    check(slopeEscape(body(sl.x + sl.w / 2, sl.y + sl.h / 2), h, w, sl.ax, sl.ay) === null, 'Bunker: mitten im Pfeilfeld kein Runterrutschen');
+    const e = slopeEscape(body(sl.x + sl.w - GOLF.BALL_R, sl.y + 6), h, w, sl.ax, sl.ay);
+    check(!!e && e[1] < -0.9, 'Bunker: an der Bande oben im Feld → rutscht nach oben');
+    const e2 = slopeEscape(body(sl.x + sl.w - GOLF.BALL_R, sl.y + sl.h - 6), h, w, sl.ax, sl.ay);
+    check(!!e2 && e2[1] > 0.9, 'Bunker: an der Bande unten im Feld → rutscht nach unten');
+    const e3 = slopeEscape(body(sl.x + sl.w - GOLF.BALL_R, sl.y + sl.h - 6, 0, -80), h, w, sl.ax, sl.ay);
+    check(!!e3 && e3[1] < -0.9, 'Bunker: rollt der Ball schon nach oben, rutscht er weiter nach oben');
+    // Schlag von unterhalb quer durch die Ende-Zone Richtung Loch: wird nicht zurückgeschoben
+    const b = body(sl.x + sl.w - 8, sl.y + sl.h + 14, 0, -220);
+    let minY = b.y;
+    for (let t = 0; t < 4; t += 1 / 240) {
+      const ev = golfStep(b, h, w, t, 1 / 240);
+      minY = Math.min(minY, b.y);
+      if (ev.includes('stop') || ev.includes('hole')) break;
+    }
+    check(minY < sl.y, `Bunker: Schlag quer durch die Ende-Zone kommt oben raus (bis y ${minY.toFixed(0)} < ${sl.y})`);
+  }
   // Sand: rollender Ball bleibt schnell stecken, Schlag aus dem Sand hat nur SAND_SHOT des Tempos
   const hs = GOLF_HOLES.findIndex((h) => h.sand.length);
   const h = GOLF_HOLES[hs];
