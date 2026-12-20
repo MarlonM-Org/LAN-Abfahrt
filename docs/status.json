@@ -1,10 +1,19 @@
 {
-  "updated": "2026-12-20T16:39:00.000Z",
+  "updated": "2026-12-20T16:51:20.000Z",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [],
+  "inProgress": [
+    {
+      "type": "in Arbeit · Claude (Startseite)",
+      "kind": "Qualität",
+      "title": "Startseite am Handy aufräumen: ⚙️ Einstellungen statt Kästen-Stapel",
+      "detail": "Marlon (20.12.): Handy-Modus-Hinweis nur einmal und klein („📱 Handy-Modus · kein TV“, wegklickbar), ewige Tabelle raus, eigener Startsatz/Eigene Fragen von der Startseite weg, Farbmodus nur noch über ein ⚙️ oben rechts (Einstellungen). Eigene Ideen: Figur per Tipp auf die eigene Figur, Handy-Übung und Bots in die Einstellungen, „Heute“ erst nach dem ersten Spiel.",
+      "branch": "claude/fervent-goodall-g3ihyl",
+      "since": "2026-12-20"
+    }
+  ],
   "queue": [
     {
       "area": "Spielbrett",
