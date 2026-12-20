@@ -69,6 +69,13 @@ body {
   background-size: 9px 9px;
 }
 
+/* Emojis & Symbole (emoji.ts wickelt sie in <x-emo>/<x-sym>, nur wo die Pixelschrift gilt): optisch mittig zur Versal-
+   höhe. Pixelschrift-Großbuchstaben: Mitte 0,56 em über der Grundlinie; Farb-Emojis: Mitte 0,34 em; Text-Symbole aus
+   Ersatzschriften (✓ ✕ ★ ▶ ←): Mitte 0,27 em und nur ~0,5 em hoch → anheben, Symbole etwas größer. line-height: 0 =
+   die Zeile wird davon nicht höher (nichts verrutscht). */
+x-emo { font-size: 1.15em; vertical-align: 0.13em; line-height: 0; }
+x-sym { font-size: 1.2em; vertical-align: 0.17em; line-height: 0; }
+
 /* „Du bist ORANGE“ – Farbmarke der eigenen Spielerfarbe */
 .me-color { display: inline-block; padding: 2px 5px; border: 2px solid var(--outline); }
 
@@ -342,11 +349,13 @@ button.report { background: #f0973a; }
 #app:has(> .abort) { padding-top: 34px; }
 /* Außerhalb des Spiels (Brett, Regelkarte, Ergebnis): deutlicher Gefahr-Knopf an derselben Stelle, 44 px hoch */
 :where(html:not(.in-game)) .abort {
-  min-height: 44px; padding: 0 12px; font-size: 9px;
+  /* innerhalb des Holzrahmens (früher lag er halb auf dem Rahmen) */
+  top: calc(18px + env(safe-area-inset-top, 0px)); right: calc(18px + env(safe-area-inset-right, 0px));
+  min-height: 40px; padding: 0 10px; font-size: 8px;
   background: var(--paper-light); color: var(--danger-ink); border: 3px solid var(--danger-line); box-shadow: 0 3px 0 #5e1810;
 }
 :where(html:not(.in-game)) .abort::before { content: '✕ '; }
-:where(html:not(.in-game)) #app:has(> .abort) { padding-top: 58px; }
+:where(html:not(.in-game)) #app:has(> .abort) { padding-top: 62px; }
 
 /* ---------------------------------------------------------------- Date Night */
 .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -1568,9 +1577,25 @@ body:has(#app .k3) .pl-fab { right: auto; left: calc(50% + 50px); top: calc(var(
 .pl-sheet [data-act=close] { position: sticky; bottom: 0; margin: 4px -12px 0; box-shadow: 0 -6px 0 var(--paper-light), inset 0 3px 0 #f3dcaa, inset 0 -3px 0 #cfae6f; }
 
 /* ---------------------------------------------------------------- Spieler-Profil (controller/profile.ts): Blatt über der Lobby */
-.pl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.pl-head .label-left { margin: 0; }
-.pl-head button.pl-me { padding: 6px 10px; font-size: 9px; }
+/* Lobby: Spieler als Figuren-Leiste (players.ts lobbyPlayerStrip) – Tipp = Profil-Blatt mit VIP-Aktionen */
+.pls-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; }
+:where(html:not(.in-game) #app) button.pls-chip { min-height: 0; }
+button.pls-chip {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 6px 3px 4px;
+  color: var(--ink); text-shadow: none; background: var(--paper-light); border: 2px solid var(--paper-dark);
+  box-shadow: 0 2px 0 var(--paper-dark);
+}
+button.pls-chip:active { transform: translateY(1px); box-shadow: none; filter: none; background: var(--paper-dark); }
+button.pls-chip.me { border-color: var(--me-color, var(--wood-dark)); box-shadow: 0 2px 0 var(--wood-dark); }
+.pls-chip canvas.avatar { margin: 0; }
+.pls-chip.off .pls-av, .pls-chip.off .pls-name { opacity: 0.5; filter: grayscale(0.8); }
+.pls-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 8px; line-height: 1.5; }
+.pls-st { min-height: 1.4em; font-size: 7px; line-height: 1.4; color: var(--ink-soft); }
+.pls-chip.off .pls-st { color: var(--red); }
+.pls-crown { position: absolute; top: 2px; right: 3px; font-style: normal; font-size: 12px; line-height: 1; }
+.pf-actions { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.pf-actions:has(.pf-vip:not(.hidden)):has(.pf-kick:not(.hidden)) { grid-template-columns: 3fr 2fr; }
+.pf-actions button { font-size: 9px; padding: 10px 6px; }
 .pl-row.pl-tap { cursor: pointer; }
 .pl-row.pl-tap:active { background: var(--paper-dark); }
 .pl-go { font-size: 14px; line-height: 1; opacity: 0.75; }
@@ -2025,20 +2050,29 @@ button.wr-win-liebe { background: #e46e98; box-shadow: inset 0 3px 0 #f59ab9, in
 .tile-wrap { position: relative; display: flex; }
 .tile-wrap > .arcade-tile { flex: 1; min-width: 0; }
 button.fav-star {
-  position: absolute; top: 0; left: 0; z-index: 1; width: 44px; height: 40px; min-height: 0; padding: 0 6px 4px 0;
+  position: absolute; top: 0; right: 0; z-index: 1; width: 36px; height: 32px; min-height: 0; padding: 0 0 6px 8px;
   font-size: 18px; line-height: 1; font-family: system-ui, sans-serif; color: var(--wood-dark); text-shadow: none;
   background: transparent; border: none; box-shadow: none;
 }
+button.fav-star { font-size: 15px; color: rgba(141, 86, 41, 0.45); }
 button.fav-star.on { color: #e0a20f; text-shadow: 1px 1px 0 var(--wood-darker); }
 button.fav-star:active { transform: scale(1.2); box-shadow: none; }
 .arcade-sort .mode-tab { font-size: 8px; padding: 10px 2px; line-height: 1.5; }
 .arcade-area { display: flex; flex-direction: column; gap: 10px; }
 .arcade-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.arcade-tile { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px 6px; font-size: 8px; line-height: 1.5; min-height: 78px; position: relative; }
-.arcade-tile .ic { font-size: 22px; line-height: 1.1; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
-.arcade-tile .insp { font-size: 6px; color: var(--ink-soft); line-height: 1.4; }
+/* Kachel: Symbol links, Name + „à la …“ rechts (halb so hoch wie früher, 69 Spiele scrollen schneller) */
+.arcade-tile {
+  display: flex; align-items: center; gap: 7px; padding: 7px 16px 7px 7px; font-size: 8px; line-height: 1.5; min-height: 56px;
+  position: relative; text-align: left; box-shadow: inset 0 2px 0 #f3dcaa, inset 0 -3px 0 #cfae6f, 0 2px 0 var(--wood-darker);
+}
+:where(html:not(.in-game) #app) button.arcade-tile { min-height: 56px; }
+.arcade-tile .ic { flex: none; width: 28px; text-align: center; font-size: 24px; line-height: 1; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
+.arcade-tile .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.arcade-tile .t { hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
+.arcade-tile .insp { font-size: 6px; color: var(--ink-soft); line-height: 1.4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .arcade-tile .max-hint { font-size: 6px; color: var(--red); }
-.arcade-tile .votes { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px; min-height: 0; }
+.arcade-tile .max-hint br { display: none; }
+.arcade-tile .votes { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 2px; min-height: 0; }
 .arcade-tile .votes:empty { display: none; }
 .arcade-tile .votes b { color: #fff4d6; background: var(--red); padding: 1px 4px; margin-right: 2px; font-size: 8px; }
 .arcade-tile .votes canvas.avatar { width: 12px; height: auto; margin: 0; }
@@ -2222,15 +2256,17 @@ button.nochmal-other { font-size: 12px; padding: 16px 12px; }
 .fold-panel > .btn-danger { width: 100%; margin-top: 8px; }
 .fold-panel > [hidden] { display: none; }
 .q-kind .q-n { white-space: nowrap; }
-/* Lobby: eigene Figur + Farb-Chip des Abends nebeneinander (statt „Hi Name! Du bist …“) */
-.row-center.me-row { align-items: center; gap: 12px; }
-.me-row canvas.avatar { margin: 0; }
-/* Startseite: ⚙️ oben rechts neben dem Titel, eigene Figur antippen = Figur ändern (✏️ in der Ecke) */
-.lobby-head { position: relative; display: flex; justify-content: center; align-items: center; min-height: 44px; }
+/* Startseite: eigene Figur oben links (antippen = Figur ändern, ✏️ in der Ecke), Titel, ⚙️ oben rechts.
+   Die Farbe des Abends steht als Marke unter der eigenen Figur in der Spieler-Leiste. */
+.lobby-head { position: relative; display: flex; justify-content: center; align-items: center; min-height: 56px; }
 .lobby-head h1 { margin: 0; }
 .lobby-head .st-gear { position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 44px; min-height: 44px; padding: 0; font-size: 18px; line-height: 1; }
-.me-row .me-av { position: relative; padding: 0; background: none; border: none; box-shadow: none; min-height: 0; }
-.me-row .me-av .me-edit { position: absolute; right: -6px; bottom: 2px; font-style: normal; font-size: 14px; line-height: 1; }
+:where(html:not(.in-game) #app) .lobby-head button.me-av { min-height: 0; }
+.lobby-head .me-av { position: absolute; left: 0; top: 50%; transform: translateY(-50%); padding: 0 6px 0 0; background: none; border: none; box-shadow: none; }
+.lobby-head .me-av canvas.avatar { margin: 0; }
+.lobby-head .me-av:active { transform: translateY(-50%) scale(0.94); box-shadow: none; }
+.lobby-head .me-av .me-edit { position: absolute; right: -4px; bottom: -2px; font-style: normal; font-size: 12px; line-height: 1; }
+.pls-st .me-color { padding: 0 3px; border-width: 1px; font-size: 7px; line-height: 1.5; }
 /* ⚙️ Einstellungen (settings.ts): Blatt wie das Profil */
 .st-panel .st-title { margin: 0; }
 .st-panel .st-tv { font-size: 8px; color: var(--ink-soft); text-align: center; margin: -4px 0 0; }
@@ -2239,7 +2275,6 @@ button.nochmal-other { font-size: 12px; padding: 16px 12px; }
 .st-panel .st-sec { display: flex; flex-direction: column; gap: 8px; }
 .st-panel .label-left { margin: 4px 0 0; }
 .st-panel .fs-panel { margin: 0; }
-.me-row .hello { font-size: 11px; }
 table.lb-session td:nth-child(2) { text-align: left; }
 table.lb tr.lb-head td { color: var(--ink-soft); font-size: 8px; }
 table.lb tr.off td { opacity: 0.55; }
@@ -2408,13 +2443,14 @@ html.pseudo-land #app { position: absolute; inset: 0; min-height: 0; overflow: a
 html.pseudo-land .lx, html.pseudo-land .it {
   padding: 8px max(24px, env(safe-area-inset-bottom, 0px)) 8px max(24px, env(safe-area-inset-top, 0px));
 }
-html.pseudo-land .orient-card { top: 8px; }
+html.pseudo-land .orient-card { top: 8px; transform: translateX(-50%); }
 .orient-card.oc-tap { pointer-events: auto; }
 .oc-unpseudo { display: block; min-height: 40px; margin: 6px 0 0; padding: 4px 8px; font-size: 7px; line-height: 1.4; color: #fff4d6; background: rgba(255, 244, 214, 0.15); border: 2px solid #cfc1a8; box-shadow: none; text-shadow: none; }
 
 /* Ansage-Karte vor jedem Spiel (nicht blockierend) */
+/* Mitte des Bildschirms wie ein Titel-Einblender (oben lag sie über Spielname und „Abbrechen“ der Regelkarte) */
 .orient-card {
-  position: fixed; left: 50%; top: calc(16px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 55;
+  position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 55;
   pointer-events: none; display: flex; align-items: center; gap: 12px; padding: 10px 16px; width: max-content; max-width: calc(100vw - 32px);
   background: rgba(20, 12, 8, 0.93); color: #fff4d6; border: 3px solid var(--gold); box-shadow: 0 4px 0 var(--outline); animation: oc-in 0.25s ease-out;
 }
@@ -2422,7 +2458,9 @@ html.pseudo-land .orient-card { top: 8px; }
 .orient-card b { display: block; font-size: 10px; font-weight: normal; color: var(--gold); margin-bottom: 6px; line-height: 1.5; }
 .orient-card small { font-size: 9px; line-height: 1.5; }
 .orient-card .oc-landscape { color: #9fe39a; }
-@keyframes oc-in { from { opacity: 0; translate: 0 -10px; } }
+@keyframes oc-in { from { opacity: 0; translate: 0 10px; scale: 0.96; } }
+@keyframes oc-out { to { opacity: 0; translate: 0 -8px; } }
+.orient-card.oc-out { animation: oc-out 0.2s ease-in forwards; }
 
 /* Ansage im Brett-Intro und ↔-Markierung für Quer-Spiele in den Spiellisten */
 .orient-line { color: var(--ink); background: var(--paper-light); border: 3px solid var(--wood-dark); padding: 8px; font-size: 10px; line-height: 1.6; }
@@ -3263,3 +3301,19 @@ html.mtv.land .pcq-top { background: rgba(29, 20, 16, 0.55); color: #fff7e6; bor
 html.mtv.land .pcq-hint, html.mtv.land .pcq-center, html.mtv.land .pcq-info { color: #fff7e6; text-shadow: 0 1px 0 #000, 0 0 3px #000; }
 html.mtv.land .pcq-center h2, html.mtv.land .pcq-center p, html.mtv.land .pcq-info small { color: #fff7e6; }
 html.mtv.land #app button.pc-card { opacity: 0.85; }
+
+/* ================================================================ Bewegung (weich statt hart umschalten)
+   Neue Screens blenden ein (main.ts fadeInScreen – nur Deckkraft, transform würde position: fixed in Spiel-Screens
+   verschieben), Blätter fahren hoch, Toasts ploppen auf, Knöpfe außerhalb der Spiele federn zurück.
+   Wer „Bewegung reduzieren“ eingestellt hat, bekommt alles ohne Animation. */
+@keyframes sheet-fade { from { opacity: 0; } }
+@keyframes sheet-up { from { opacity: 0; translate: 0 28px; scale: 0.98; } }
+@keyframes toast-in { from { opacity: 0; translate: 0 14px; scale: 0.94; } }
+.pf-sheet:not(.hidden), .pl-sheet:not(.hidden), .vm-sheet:not(.hidden) { animation: sheet-fade 0.18s ease-out; }
+.pf-sheet:not(.hidden) > .panel, .pl-sheet:not(.hidden) > .panel, .vm-sheet:not(.hidden) > .vm-panel { animation: sheet-up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.toast:not(.hidden) { animation: toast-in 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
+:where(html:not(.in-game)) button { transition: filter 0.12s, box-shadow 0.12s, background-color 0.15s, color 0.15s, opacity 0.2s; }
+:where(html:not(.in-game)) button:active { transition-duration: 0s; }
+@media (prefers-reduced-motion: reduce) {
+  .pf-sheet, .pl-sheet, .vm-sheet, .pf-sheet > .panel, .pl-sheet > .panel, .vm-sheet > .vm-panel, .toast, .orient-card { animation: none !important; }
+}

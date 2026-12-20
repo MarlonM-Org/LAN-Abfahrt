@@ -53,6 +53,8 @@ let cardKind: MiniKind | null = null;
 let cardUntil = 0;
 let cardStart = 0;
 let cardHolding = false;
+/** Regelkarte (Phase `intro` ohne Aufwärmrunde) zeigt Spiel, Symbol und Haltung selbst – dann keine Ansage-Karte darüber */
+let cardQuiet = false;
 let cardTimer: number | undefined;
 /** „Trotzdem so“ – gilt bis zum nächsten Spiel */
 let allowedFor: MiniKind | null = null;
@@ -127,6 +129,7 @@ export function syncOrientation(screenT: Screen) {
     want = override ?? MINI_INFO[k].orientation;
     lobbyLand = false;
     nag = !PASSIVE.test(key) && !['outdated', 'error', 'offline', 'joining', 'kicked'].includes(key);
+    cardQuiet = s?.phase === 'intro' && !s.intro?.warm;
     if (cardKind !== k) {
       cardKind = k;
       cardStart = performance.now();
@@ -175,7 +178,7 @@ function update() {
   }
   // Pseudo-Quer: Karte 4 s zeigen und darin „Anzeige nicht mehr drehen“ anbieten (sonst kommt man nie wieder raus)
   if (pseudoOn && cardKind && cardUntil < cardStart + 4000) cardUntil = cardStart + 4000;
-  const showCard = !!cardKind && !overlayOn && (cardHolding || now < cardUntil);
+  const showCard = !!cardKind && !overlayOn && !cardQuiet && (cardHolding || now < cardUntil);
   if (card) {
     const cardKey = `${cardKind}-${want}-${pseudoOn ? 'pseudo' : ''}`;
     if (showCard && card.dataset.kind !== cardKey) {
@@ -187,7 +190,15 @@ function update() {
       }</div>`;
       card.querySelector('.oc-unpseudo')?.addEventListener('click', () => setPseudoWanted(false));
     }
-    card.classList.toggle('hidden', !showCard);
+    // Ausblenden mit kurzer Animation (oc-out), Einblenden über die oc-in-Animation der Karte
+    if (showCard) card.classList.remove('hidden', 'oc-out');
+    else if (!card.classList.contains('hidden') && !card.classList.contains('oc-out')) {
+      card.classList.add('oc-out');
+      window.setTimeout(() => {
+        if (card.classList.contains('oc-out')) card.classList.add('hidden');
+        card.classList.remove('oc-out');
+      }, 200);
+    }
     card.classList.toggle('oc-tap', pseudoOn);
   }
   clearTimeout(cardTimer);

@@ -10,6 +10,7 @@ import { BOT_SKILLS, BOT_SKILL_LABEL } from '../../shared/players';
 import { el, escapeHtml, handyMode, q, socket, store, toast } from './core';
 import { farbsichtPanel } from './farbsicht';
 import { onboardingButton } from './onboarding';
+import { kickOthersButton } from './players';
 
 let sheet: HTMLElement | null = null;
 /** Auffrischen der offenen Abschnitte (Farbmodus-Markierung, Bot-Stärke, Zahl eigener Fragen, TV-Zeile) */
@@ -86,6 +87,15 @@ export function openSettings(opts: { vip: boolean; onEdit: () => void }) {
     const bots = botsPanel();
     body.append(bots.root);
     parts.push(bots.update);
+    // Einzelne Spieler entfernt der VIP per Tipp auf die Figur (Profil-Blatt), alle auf einmal hier
+    const others = el(`<div class="st-sec"><p class="label-left">👥 Spieler</p></div>`).firstElementChild as HTMLElement;
+    const kickAll = kickOthersButton();
+    others.append(kickAll);
+    body.append(others);
+    parts.push(() => {
+      const n = store.state?.players.filter((x) => !x.removed).length ?? 0;
+      kickAll.disabled = n < 2;
+    });
   }
 
   refresh = () => parts.forEach((p) => p());

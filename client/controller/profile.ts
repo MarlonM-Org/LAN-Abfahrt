@@ -85,7 +85,7 @@ function ensureSheet(): HTMLElement {
     <div class="pf-sheet hidden" role="dialog" aria-label="Spieler-Profil">
       <div class="panel pf-panel">
         <div class="pf-head"><div class="pf-av"></div><div class="pf-who"><h2 class="pf-name"></h2><p class="pf-since"></p></div></div>
-        <button class="btn-primary pf-vip hidden">👑 VIP übergeben</button>
+        <div class="pf-actions hidden"><button class="btn-primary pf-vip hidden">👑 VIP übergeben</button><button class="btn-danger pf-kick hidden">✕ Entfernen</button></div>
         <div class="pf-body"></div>
         <button class="btn-danger small pf-reset hidden">Profil zurücksetzen</button>
         <button class="secondary" data-act="close">Schließen</button>
@@ -129,6 +129,18 @@ export function openProfile(id?: string) {
   const vipBtn = q<HTMLButtonElement>(s, '.pf-vip');
   const target = !own && p && !p.bot && p.connected && !p.removed ? p : null;
   vipBtn.classList.toggle('hidden', !(me()?.isVip && target));
+  // VIP: jeden anderen (auch Bots und Offline) entfernen – früher ein Knopf je Zeile in der Lobby-Liste
+  const kickBtn = q<HTMLButtonElement>(s, '.pf-kick');
+  const kickable = !own && !!p && !p.removed && !!me()?.isVip;
+  kickBtn.classList.toggle('hidden', !kickable);
+  q(s, '.pf-actions').classList.toggle('hidden', vipBtn.classList.contains('hidden') && !kickable);
+  kickBtn.onclick = () => {
+    if (!p || !confirm(`${p.name} entfernen?`)) return;
+    socket.emit('vip:kick', p.id, (r: { ok: boolean; error?: string }) => {
+      toast(r.ok ? `${p.name} wurde entfernt.` : (r.error ?? 'Hat nicht geklappt.'));
+      if (r.ok) closeProfile();
+    });
+  };
   vipBtn.onclick = () => {
     if (!target || !confirm(`VIP an ${target.name} übergeben?`)) return;
     socket.timeout(4000).emit('vip:handover', target.id, (e: unknown, r?: { ok: boolean; error?: string }) => {

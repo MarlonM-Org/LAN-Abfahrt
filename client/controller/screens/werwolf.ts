@@ -438,7 +438,11 @@ function buildDead() {
     render: (front) => {
       front.classList.add('ww-allroles');
       const html = allRolesHtml(priv()?.allRoles ?? null);
-      if (front.innerHTML !== html) front.innerHTML = html;
+      // Vergleich über data-html: emoji.ts wickelt Emojis ein, innerHTML weicht danach ab
+      if (front.dataset.html !== html) {
+        front.dataset.html = html;
+        front.innerHTML = html;
+      }
     },
   });
   q(root, '.ww-allslot').replaceWith(card.root);
