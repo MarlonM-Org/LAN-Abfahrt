@@ -33,7 +33,7 @@ import { unlockAudio } from './audio';
  * - Läuft nur in der Lobby-Phase (pickScreen in main.ts fragt `onboardingScreen()`); der Spielstart wartet nicht darauf:
  *   Verlässt der Raum die Lobby, endet die Übung („später“) und das Handy ist ganz normal im Spiel.
  * - Server-Flag `player:onboarding` → `PlayerPublic.onboarding` → TV zeigt „🎓 übt noch“ an der Figur, die Handy-Liste ebenso.
- * - „Später“ oben rechts; jederzeit wieder über „🎓 Handy-Übung“ unten in der Lobby (`onboardingButton()`).
+ * - „Später“ oben rechts; jederzeit wieder über „🎓 Handy-Übung“ in den ⚙️ Einstellungen (`onboardingButton()`, `settings.ts`).
  * - Automatisierte Browser (Playwright) bekommen sie nur mit `?onboarding` in der Adresse (`onbAutoStart`).
  */
 
@@ -113,7 +113,7 @@ function end(how: 'done' | 'later', msg?: string) {
   rerender();
 }
 
-/** Lobby-Knopf „🎓 Handy-Übung“: jederzeit von vorn */
+/** Knopf „🎓 Handy-Übung“ (⚙️ Einstellungen): jederzeit von vorn */
 export function startOnboarding() {
   autoChecked = true;
   begin();
@@ -610,9 +610,9 @@ function buildFertig(stage: HTMLElement) {
   return check;
 }
 
-// ------------------------------------------------------------------ Lobby-Knopf
+// ------------------------------------------------------------------ Knopf in den Einstellungen
 
-/** „🎓 Handy-Übung“ unten in der Lobby (neben „Charakter ändern“) */
+/** „🎓 Handy-Übung“ in den ⚙️ Einstellungen (neben „🧍 Figur“, `settings.ts`) */
 export function onboardingButton(): HTMLElement {
   const done = readFlag().flag === 'done';
   const b = el(`<button class="secondary small ob-again">🎓 Handy-Übung${done ? '' : ' · 1 min'}</button>`).firstElementChild as HTMLButtonElement;
@@ -754,6 +754,6 @@ const CSS = `
   .big-btn.ob-a { min-height: 150px; }
 }
 
-/* Lobby-Knopf */
+/* Knopf in den Einstellungen */
 .ob-again { align-self: stretch; }
 `;

@@ -2612,8 +2612,6 @@ export interface GameMeta {
   botSkill: import('./players').BotSkill;
   /** Farbsicht-Modus des TVs (VIP/Laptop-Taste F) – TV und Handys rechnen die Spielerfarben selbst um (`shared/farbsicht.ts`) */
   colorMode?: import('./farbsicht').ColorMode;
-  /** Ewige Tabelle: Punkte pro Spielername über alle Abende (dauerhaft gespeichert, ohne Bots) */
-  leaderboard: LeaderEntry[];
   customQuestionCount: number;
   /** Eigene Startsätze für Stille Post */
   customPostCount: number;

@@ -1,7 +1,7 @@
 /**
  * Farbsicht-Modus am Handy: folgt dem TV (`GameMeta.colorMode`, VIP/Laptop) oder einer eigenen Wahl nur für dieses
  * Handy (localStorage). Die Spielerfarben rechnet `applyColorMode()` aus `shared/farbsicht.ts` um – der Server bleibt
- * unberührt. Dazu das Einstellungs-Panel für die Lobby (jeder: eigenes Handy, VIP zusätzlich: TV für alle) und
+ * unberührt. Dazu das Panel für die ⚙️ Einstellungen (jeder: eigenes Handy, VIP zusätzlich: TV für alle) und
  * `symbolHtml()` für Listen (Farbe nie allein).
  */
 import { COLOR_MODES, COLOR_MODE_INFO, type ColorMode, PLAYER_SYMBOLS, activeColorMode, applyColorMode, asColorMode, symbolSvg, symbolsOn } from '../../shared/farbsicht';
@@ -91,16 +91,16 @@ export function swatchHtml(colorIndex: number): string {
   return `<span class="pl-sym" style="background:${c.hex}">${symbolSvg(c.index, { size: 12, fill: c.ink, stroke: c.ink === '#2d1b12' ? '#fff4d6' : '#2d1b12' })}</span>`;
 }
 
-/** 🎨-Kasten in der Lobby auf/zu – bleibt bis zum Neuladen */
+/** 🎨-Kasten auf/zu (nur ohne `fixed`) – bleibt bis zum Neuladen */
 let fsOpen = false;
 
 /**
- * Lobby-Panel „Farbmodus“, zugeklappt hinter „▶ 🎨 Farbmodus“ (Marlon: sichtbar genug, dass Farbenblinde ihn finden;
- * ein aktiver Modus steht schon im Knopf): eigenes Handy (Wie TV / Modi) und – für den VIP – der Modus des Fernsehers
+ * Panel „Farbmodus“ für die ⚙️ Einstellungen (`fixed`: immer offen, Marlon 20.12.: nicht auf der Startseite), sonst
+ * zugeklappt hinter „▶ 🎨 Farbmodus“: eigenes Handy (Wie TV / Modi) und – für den VIP – der Modus des Fernsehers
  * für alle. Die Farb-Chips erst, wenn ein Modus aktiv ist. Gibt Element + Updater zurück (Knöpfe bleiben bestehen, nur
  * die Markierung wandert).
  */
-export function farbsichtPanel(vip: boolean) {
+export function farbsichtPanel(vip: boolean, opts: { fixed?: boolean } = {}) {
   ensureStyle();
   const root = el(`
     <div class="panel fold-panel fs-panel">
@@ -118,6 +118,13 @@ export function farbsichtPanel(vip: boolean) {
   `).firstElementChild as HTMLElement;
   const toggle = q<HTMLButtonElement>(root, '.fold-toggle');
   const body = q(root, '.fold-body');
+  // In den ⚙️ Einstellungen immer offen: Überschrift statt Klapp-Knopf
+  if (opts.fixed) {
+    // flach wie die anderen Abschnitte des Blatts (kein Kasten im Kasten)
+    root.classList.remove('panel');
+    root.classList.add('fs-fixed');
+    toggle.replaceWith(el(`<p class="label-left">🎨 Farbmodus</p>`));
+  }
   toggle.addEventListener('click', () => {
     fsOpen = !fsOpen;
     update();
@@ -149,7 +156,7 @@ export function farbsichtPanel(vip: boolean) {
   const update = () => {
     const active = activeColorMode();
     toggle.textContent = `${fsOpen ? '▼' : '▶'} 🎨 Farbmodus${active === 'normal' ? '' : ` · ${label(active)}`}`;
-    body.hidden = !fsOpen;
+    body.hidden = !fsOpen && !opts.fixed;
     // Gewählter Knopf: aktiv (Styleguide wie die Modus-Tabs) + ✓ davor – Farbe nie allein
     const mark = (b: HTMLButtonElement, on: boolean) => (b.classList.toggle('active', on), b.classList.toggle('secondary', !on));
     for (const [m, b] of tvBtns) mark(b, m === tvMode);

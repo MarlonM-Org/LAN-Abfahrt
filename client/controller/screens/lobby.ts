@@ -8,11 +8,10 @@ import {
 import { DATE_COMING_SOON, DATE_VERSIONS } from '../../../shared/dates';
 import { LS, app, avatarCanvas, el, escapeHtml, handyMode, myColor, paintAvatar, q, socket, store, toast } from '../core';
 import { lobbyPlayerList } from '../players';
-import { BOT_SKILLS, BOT_SKILL_LABEL } from '../../../shared/players';
 import { loadFavorites, toggleFavorite } from '../../favorites';
 import { sessionPanel } from './leaderboard';
-import { onboardingButton } from '../onboarding';
-import { farbsichtPanel, symbolHtml } from '../farbsicht';
+import { symbolHtml } from '../farbsicht';
+import { openSettings } from '../settings';
 import { lobbyTabs, walkAvailable } from './lobbyWalk';
 import { BOARD_PICKS, boardDef } from '../../../shared/boards';
 import { boardPreview } from '../../art/boards';
@@ -20,9 +19,22 @@ import { type StageCardItem, stageCards } from '../stageCards';
 
 /** VIP-Schalter im Party-Modus: auch lange Minispiele (> 4 min) aufs Brett – bleibt bis zum Neuladen */
 let partyLongGames = false;
-/** Zugeklappte Lobby-Kästen (Eigene Fragen, Ewige Tabelle): offen/zu bleibt bis zum Neuladen */
-let qOpen = false;
-let eternalOpen = false;
+/** Hinweis „📱 Handy-Modus · kein TV“ weggetippt (pro Handy gemerkt – einmal reicht, Marlon 20.12.) */
+const HANDY_HINT_KEY = 'lanabfahrt.handyHinweis';
+function handyHintGone(): boolean {
+  try {
+    return localStorage.getItem(HANDY_HINT_KEY) === 'weg';
+  } catch {
+    return false;
+  }
+}
+function hideHandyHint() {
+  try {
+    localStorage.setItem(HANDY_HINT_KEY, 'weg');
+  } catch {
+    /* privater Modus – dann nur bis zum Neuladen weg */
+  }
+}
 /** Party-Einstellung (VIP): Minispiel-Pool und Spiele-Roulette – bleiben bis zum Neuladen */
 let partyPool: PartyPool = 'alle';
 let partyRoulette = true;
@@ -308,27 +320,22 @@ export function buildEdit(onDone: () => void) {
 
 export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void = () => undefined) {
   const mode = store.state?.mode ?? 'arcade';
+  // Startseite schlank (Marlon, 20.12.): Selten Gebrauchtes – Farbmodus, Figur, Handy-Übung, eigene Fragen, Bots –
+  // steckt hinter dem ⚙️ oben rechts (`settings.ts`), die Figur ändert man auch per Tipp auf die eigene Figur
   const root = el(`
-    <h1>LAN-ABFAHRT</h1>
-    <div class="row-center me-row"><span class="hello"></span></div>
+    <div class="lobby-head"><h1>LAN-ABFAHRT</h1><button class="secondary small st-gear" aria-label="Einstellungen">⚙️</button></div>
+    <div class="row-center me-row"><button class="me-av" aria-label="Figur ändern"><i class="me-edit">✏️</i></button><span class="hello"></span></div>
     <div class="menu"></div>
     <div class="session-slot"></div>
-    <div class="panel fold-panel q-panel">
-      <button class="secondary small fold-toggle"></button>
-      <div class="fold-body">
-        <div class="mode-tabs q-kind"></div>
-        <input type="text" maxlength="120" class="q-input" />
-        <button class="small" data-act="addq">Hinzufügen</button>
-      </div>
-    </div>
-    <div class="bot-row"></div>
-    <button class="secondary small" data-act="edit">🧍 Figur</button>
   `);
-  // Eigene Farbe des Abends als Chip neben der eigenen Figur (statt „Hi Name! Du bist …“)
-  q(root, '.row-center').prepend(avatarCanvas(6, store.look));
+  q(root, '.st-gear').addEventListener('click', () => openSettings({ vip, onEdit }));
+  // Eigene Farbe des Abends als Chip neben der eigenen Figur (statt „Hi Name! Du bist …“); Tipp auf die Figur = ändern
+  const meAv = q(root, '.me-av');
+  meAv.prepend(avatarCanvas(6, store.look));
+  meAv.addEventListener('click', onEdit);
   // Arcade: Reiter „📋 Liste · 🕹️ Laufen“ (nur solange am TV gelaufen werden kann – sonst ausgeblendet)
   const tabs = lobbyTabs('list', onTab);
-  q(root, 'h1').after(tabs);
+  q(root, '.lobby-head').after(tabs);
   const plist = lobbyPlayerList();
   q(root, '.row-center').after(plist.root);
   const invite = onlineInvite();
@@ -337,14 +344,19 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
   const gated: { btn: HTMLButtonElement; min: number; max?: number; hint?: string }[] = [];
   /** Arcade-Kacheln + Abstimmung: wird im Updater aufgefrischt */
   let arcadeUpdate: ((n: number) => void) | null = null;
-  /** Ewige Tabelle (Arcade): folgt Spielerliste und Punkten */
-  let lbUpdate: (() => void) | null = null;
   /** Party: gewähltes Brett (vom Server) in der Brett-Wahl markieren */
   let partyUpdate: (() => void) | null = null;
-  if (mode === 'date') q(root, '.q-panel').classList.add('hidden');
-  // Handy-Modus (kein TV verbunden): nur Spiele, die ganz aufs Handy passen – Spielbrett und Story brauchen den TV
+  // Handy-Modus (kein TV verbunden): nur Spiele, die ganz aufs Handy passen – Spielbrett und Story brauchen den TV.
+  // Hinweis klein und nur, bis man ihn wegtippt (pro Handy gemerkt); danach steht es nur noch in den ⚙️ Einstellungen
   const handy = handyMode();
-  if (handy) menu.append(el(`<div class="panel handy-banner"><b>📱 Handy-Modus · kein TV</b></div>`));
+  if (handy && !handyHintGone()) {
+    const hint = el(`<div class="handy-hint"><span>📱 Handy-Modus · kein TV</span><button class="hh-x" aria-label="Hinweis ausblenden">✕</button></div>`).firstElementChild as HTMLElement;
+    q(hint, '.hh-x').addEventListener('click', () => {
+      hideHandyHint();
+      hint.remove();
+    });
+    menu.append(hint);
+  }
 
   if (vip) {
     menu.append(el(`<p>👑 Du wählst</p>`));
@@ -397,15 +409,6 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
       menu.append(el(`<div class="center"><h2>Arcade</h2><p>⏳ 👑 VIP wählt …</p></div>`));
     }
     if (vip || voteOpen) arcadeUpdate = arcadeTiles(menu, vip, voteOpen, gated, handy);
-    // VIP: Zurücksetzen nur im aufgeklappten Kasten (selten gebraucht, rot – nicht dauernd im Blick)
-    let reset: HTMLButtonElement | undefined;
-    if (vip) {
-      reset = el(`<button class="btn-danger small">Ewige Tabelle zurücksetzen</button>`).firstElementChild as HTMLButtonElement;
-      reset.addEventListener('click', () => confirm('Ewige Tabelle löschen?') && socket.emit('vip:resetLeaderboard'));
-    }
-    const lb = leaderboardPanel(reset);
-    lbUpdate = lb.update;
-    menu.append(lb.root);
   } else if (vip && mode === 'turnier') {
     menu.append(el(`<h2>Turnier</h2>`));
     for (const pl of TURNIER_PLAYLISTS.filter((p) => !handy || p.kinds.every(isHandyKind))) {
@@ -466,7 +469,8 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
     }
   }
 
-  // Leaderboard des Abends (alle Modi): Tabelle auf Wunsch, VIP: auf dem TV zeigen + zurücksetzen
+  // Leaderboard des Abends (alle Modi): erst ab dem ersten Spiel (vorher steht da nur „0“), Tabelle auf Wunsch,
+  // VIP: auf dem TV zeigen + zurücksetzen
   const ses = sessionPanel({ open: (store.state?.session.games ?? 0) > 0 });
   const slot = q(root, '.session-slot');
   slot.append(ses.root);
@@ -484,86 +488,6 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
     ses.root.append(row);
   }
 
-  // Bots zum Testen
-  let skillBtn: HTMLButtonElement | null = null;
-  if (vip) {
-    const row = q(root, '.bot-row');
-    const add = el(`<button class="secondary small">+ Bot</button>`).firstElementChild as HTMLButtonElement;
-    add.addEventListener('click', () => socket.emit('vip:addBot'));
-    const rm = el(`<button class="btn-danger small">Bots entfernen</button>`).firstElementChild as HTMLButtonElement;
-    rm.addEventListener('click', () => socket.emit('vip:removeBots'));
-    // Stärke in Action-Spielen: Leicht → Normal (menschliche Reaktionszeit) → Profi (sofort, exakt)
-    skillBtn = el(`<button class="secondary small" style="grid-column: 1 / -1"></button>`).firstElementChild as HTMLButtonElement;
-    skillBtn.addEventListener('click', () => {
-      const cur = BOT_SKILLS.indexOf(store.state?.botSkill ?? 'normal');
-      socket.emit('vip:botSkill', BOT_SKILLS[(cur + 1) % BOT_SKILLS.length]);
-    });
-    row.append(add, rm, skillBtn);
-  }
-
-  // Eigene Fragen (Wer würde eher / Ich hab noch nie) bzw. Startsätze für Stille Post / Fragen fürs Sprüche-Duell
-  type QKind = 'wwe' | 'nhie' | 'post' | 'quip' | 'werwars';
-  const qKinds: [QKind, string][] =
-    mode === 'drink' ? [['nhie', 'Ich hab noch nie'], ['wwe', 'Wer würde eher']] : [['post', 'Stille Post'], ['quip', 'Sprüche-Duell'], ['werwars', 'Wer war’s?']];
-  let qKind: QKind = qKinds[0][0];
-  // Zugeklappt: „▶ ✍️ Eigene Fragen“ – aufklappen nur, wer welche eintippen will (bleibt bis zum Neuladen)
-  const qToggle = q<HTMLButtonElement>(root, '.q-panel .fold-toggle');
-  const qBody = q(root, '.q-panel .fold-body');
-  const qPaint = () => {
-    qToggle.textContent = `${qOpen ? '▼' : '▶'} ✍️ Eigene Fragen`;
-    qBody.hidden = !qOpen;
-  };
-  qToggle.addEventListener('click', () => {
-    qOpen = !qOpen;
-    qPaint();
-  });
-  qPaint();
-  const qInput = q<HTMLInputElement>(root, '.q-input');
-  const kindTabs = q(root, '.q-kind');
-  const kindBtns: HTMLButtonElement[] = [];
-  if (qKinds.length === 1) kindTabs.classList.add('hidden');
-  if (qKinds.length === 3) kindTabs.classList.add('three');
-  const setKind = (k: QKind) => {
-    qKind = k;
-    kindBtns.forEach((b) => b.classList.toggle('active', b.dataset.k === k));
-    kindBtns.forEach((b) => b.classList.toggle('secondary', b.dataset.k !== k));
-    qInput.placeholder =
-      k === 'wwe'
-        ? 'Wer würde eher ... den Flug verpassen?'
-        : k === 'post'
-          ? 'z. B. Ein Hai beim Kindergeburtstag'
-          : k === 'quip'
-            ? 'z. B. Das beste Mitbringsel: ___'
-            : k === 'werwars'
-              ? 'z. B. Mein erstes Haustier'
-              : 'Ich hab noch nie ... im Zelt geschlafen.';
-  };
-  for (const [k, label] of qKinds) {
-    const b = el(`<button class="mode-tab small" data-k="${k}">${label}<span class="q-n"></span></button>`).firstElementChild as HTMLButtonElement;
-    b.addEventListener('click', () => setKind(k));
-    kindBtns.push(b);
-    kindTabs.append(b);
-  }
-  setKind(qKind);
-  q(root, '[data-act=addq]').addEventListener('click', () => {
-    const text = qInput.value.trim();
-    if (text.length < 4) return toast('Zu kurz.');
-    // Ack-Callback muss bei Socket.IO das letzte Argument sein (sonst wird er nie gerufen und die Eingabe bleibt stehen)
-    socket.emit('question:add', text, qKind, (r: { ok: boolean; question?: string }) => {
-      if (r.ok) {
-        qInput.value = '';
-        toast('✓ Gespeichert');
-      } else {
-        toast('Hat nicht geklappt.');
-      }
-    });
-  });
-  q(root, '[data-act=edit]').addEventListener('click', onEdit);
-  // Handy-Übung für neue Gäste jederzeit wieder (onboarding.ts)
-  q(root, '[data-act=edit]').after(onboardingButton());
-  // Farbsicht (Farbenblind-Modus): eigenes Handy, VIP zusätzlich den Fernseher
-  const farb = farbsichtPanel(vip);
-  q(root, '.bot-row').before(farb.root);
   app.append(root);
 
   // Laufen in der Halle schickt den Zustand bis zu 20×/s – ändern sich nur die Figuren-Positionen, frischt die Liste
@@ -582,25 +506,11 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
     const n = st?.players.filter((p) => p.connected && !p.removed).length ?? 0;
     tabs.classList.toggle('hidden', !walkAvailable());
     q(root, '.hello').innerHTML = ((c) => (c ? `<span class="me-color" style="background:${c.hex};color:${c.ink}">${symbolHtml(c.index, { onColor: true })}${c.name.toUpperCase()}</span>` : ''))(myColor());
-    farb.update();
     plist.update();
-    if (skillBtn) skillBtn.textContent = `Bot-Stärke: ${BOT_SKILL_LABEL[st?.botSkill ?? 'normal']}`;
     invite.update(st?.onlineUrl ?? null);
-    // Eigene Fragen: Zahl nur am Reiter („✍️ 3“) statt einer Zählzeile
-    const qCount: Record<QKind, number> = {
-      nhie: st?.customNhieCount ?? 0,
-      wwe: st?.customQuestionCount ?? 0,
-      post: st?.customPostCount ?? 0,
-      quip: st?.customQuipCount ?? 0,
-      werwars: st?.customWerwarsCount ?? 0,
-    };
-    for (const b of kindBtns) {
-      const c = qCount[b.dataset.k as QKind] ?? 0;
-      q(b, '.q-n').textContent = c ? ` ✍️${c}` : '';
-    }
     arcadeUpdate?.(n);
     partyUpdate?.();
-    lbUpdate?.();
+    slot.classList.toggle('hidden', !st?.session.games);
     ses.update();
     if (tvBtn) tvBtn.textContent = st?.showBoard ? '📺 Lobby' : '📺 Tabelle';
     if (resetSes) resetSes.disabled = !st?.session.games;
@@ -824,39 +734,3 @@ function turnierCustom(menu: HTMLElement, gated: { btn: HTMLButtonElement; min: 
   };
 }
 
-/**
- * Ewige Tabelle (alle Abende) – nur mit den Spielern, die gerade in der Runde sind (Platz unter ihnen), zugeklappt
- * („▶ 🏛️ Ewige Tabelle“). Die eigenen Punkte pro Spiel stehen im Profil. Frischt sich über `update()` auf, ohne den
- * Screen neu zu bauen.
- */
-function leaderboardPanel(extra?: HTMLElement) {
-  const root = el(`<div class="panel fold-panel"><button class="secondary small fold-toggle"></button><div class="fold-body lb-body"></div></div>`).firstElementChild as HTMLElement;
-  const toggle = q<HTMLButtonElement>(root, '.fold-toggle');
-  const body = q(root, '.lb-body');
-  if (extra) root.append(extra);
-  let key = '';
-  const paint = () => {
-    toggle.textContent = `${eternalOpen ? '▼' : '▶'} 🏛️ Ewige Tabelle`;
-    body.hidden = !eternalOpen;
-    if (extra) extra.hidden = !eternalOpen;
-  };
-  toggle.addEventListener('click', () => {
-    eternalOpen = !eternalOpen;
-    paint();
-  });
-  const update = () => {
-    const here = new Set((store.state?.players ?? []).filter((p) => !p.removed).map((p) => p.name));
-    const list = (store.state?.leaderboard ?? []).filter((e) => here.has(e.name));
-    const k = JSON.stringify([store.name, list]);
-    if (k === key) return;
-    key = k;
-    const rows = list
-      .slice(0, 12)
-      .map((e, i) => `<tr class="${e.name === store.name ? 'me' : ''}"><td>${i + 1}.</td><td>${escapeHtml(e.name)}</td><td>${e.points}</td><td>${e.wins}</td></tr>`)
-      .join('');
-    body.innerHTML = rows ? `<table class="lb"><tbody><tr class="lb-head"><td></td><td></td><td>Pkt</td><td>🏆</td></tr>${rows}</tbody></table>` : '<p>–</p>';
-  };
-  paint();
-  update();
-  return { root, update };
-}
