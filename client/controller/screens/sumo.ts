@@ -1,6 +1,6 @@
 import type { SumoState } from '../../../shared/types';
 import { SUMO } from '../../../shared/sumo';
-import { type Screen, app, avatarCanvas, el, me, message, myColor, nameOf, q, secondsLeft, send, store, tapButton } from '../core';
+import { type Screen, app, avatarCanvas, el, me, message, myColor, nameOf, q, secondsLeft, send, store, tapButton, tvBild } from '../core';
 import { stickZone } from '../stick';
 import { haptic } from '../haptic';
 import { spectatorBar } from '../spectator';
@@ -10,8 +10,8 @@ import { SPECTATOR } from '../../../shared/spectator';
 export function pickSumo(s: SumoState): Screen {
   const id = store.playerId!;
   const mine = s.players[id];
-  if (!mine) return ['spectate', message('Du schaust zu', 'Sumo-Steg läuft – schau auf den Fernseher!')];
-  if (s.sub === 'over') return ['su-over', message('Sumo-Steg vorbei!', 'Schau auf den Fernseher!')];
+  if (!mine) return ['spectate', message('Du schaust zu', tvBild('Sumo-Steg läuft – schau auf den Fernseher!'))];
+  if (s.sub === 'over') return ['su-over', message('Sumo-Steg vorbei!', tvBild('Schau auf den Fernseher!'))];
   // Raus: als Geist alle 5 s eine Welle über den Steg schicken + auf den Rundensieger tippen
   if (!mine.alive && (s.sub === 'play' || s.sub === 'roundOver')) return [`su-dead-${s.round}`, buildSumoGhost, 'any'];
   return ['su-ctl', () => {

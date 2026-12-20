@@ -1,5 +1,5 @@
 import '@fontsource/press-start-2p/400.css';
-import type { GameMeta, JoinResponse, PhoneGameState, PhoneLive, PhoneMiniSnapshot, PrivateState } from '../../shared/types';
+import type { GameMeta, JoinResponse, MiniSnapshot, PhoneGameState, PhoneLive, PhoneMiniSnapshot, PrivateState } from '../../shared/types';
 import { type Screen, LS, app, el, handyMode, kartViewPref, me, message, send, socket, store, toast } from './core';
 import { startTimeSync } from '../timesync';
 import { knownKind, watchServerVersion } from '../version';
@@ -83,6 +83,7 @@ import { pickBand } from './screens/band';
 import { onboardingScreen } from './onboarding';
 import { remapSnapshotColors } from '../../shared/farbsicht';
 import { ackState, deltaMemo, restoreLive, syncThrottle } from '../../shared/netdelta';
+import { syncMiniTv } from './miniTv';
 import { syncPhoneColorMode } from './farbsicht';
 
 initZoomGuard();
@@ -193,6 +194,7 @@ let meta: GameMeta | null = null;
 let live: PhoneLive | null = null;
 /** Felder, die nur als Änderung kommen (Waschbär-Bande: Krater), wieder zusammensetzen – Lücke → Schlüsselbild (shared/netdelta.ts) */
 const delta = deltaMemo();
+const tvDelta = deltaMemo();
 const syncOk = syncThrottle();
 socket.on('meta', (m: GameMeta) => {
   meta = m;
@@ -204,6 +206,11 @@ socket.on('state', (l: PhoneLive) => {
   ackState(socket, l);
   if (restoreLive(delta, l) && store.joined && syncOk()) send('sync');
   remapSnapshotColors(l.mini);
+  // Handy-Modus mit TV-Bild: der volle Stand für die TV-Szene (Änderungslisten wie am TV zusammensetzen)
+  if (l.tvMini) {
+    if (restoreLive(tvDelta, { mini: l.tvMini, miniSeq: l.miniSeq }) && store.joined && syncOk()) send('sync');
+    remapSnapshotColors(l.tvMini);
+  } else if (l.tvSame && l.mini) l.tvMini = l.mini as unknown as MiniSnapshot; // ohne Handy-Fassung: `mini` ist schon der volle Stand
   live = l;
   if (meta) onState({ ...meta, ...l });
 });
@@ -273,6 +280,8 @@ function renderNow() {
     if (screenKey.startsWith(WARM_PREFIX) && !key.startsWith(WARM_PREFIX)) window.dispatchEvent(new Event('input-reset'));
     screenKey = key;
     app.innerHTML = '';
+    // Neuer Screen beginnt oben – sonst startet ein Spiel so weit gescrollt wie die Spieleliste davor (oben abgeschnitten)
+    window.scrollTo(0, 0);
     try {
       updater = build();
       // Zuschauer-/Warte-Screens: Live-Stand, Wetten und Emote-Leiste (spectator.ts)
@@ -287,6 +296,7 @@ function renderNow() {
   syncVipAbort();
   syncWarmup(key);
   syncOrientation(screen);
+  syncMiniTv(store.state);
   try {
     updater?.();
   } catch (e) {

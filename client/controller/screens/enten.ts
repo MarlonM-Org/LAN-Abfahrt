@@ -1,7 +1,7 @@
 import type { EntenState } from '../../../shared/types';
 import { ENTEN } from '../../../shared/games';
 import { WORLD } from '../../../shared/flunky';
-import { type Screen, app, el, message, q, send, store, tapButton, toast } from '../core';
+import { type Screen, app, el, message, q, send, store, tapButton, toast, tvBild, handyMode, tvHint } from '../core';
 import { enableMotion, motionSupport, onMotion } from '../motion';
 import { type AimCalib, orientToAim, smoothAim, trackpadDelta, wrapDeg } from '../aim';
 import { hat, kick, unlockAudio } from '../audio';
@@ -18,6 +18,8 @@ const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 
 function currentMode(): AimMode {
   if (aimMode) return aimMode;
+  // Ohne TV liegt der Teich auf dem Handy selbst – Lichtpistole geht nicht, also wischen (Sensor bleibt per Knopf)
+  if (handyMode()) return (aimMode = 'touch');
   const sup = motionSupport();
   aimMode = sup === 'ok' || sup === 'needs-permission' ? 'ask' : 'touch';
   return aimMode;
@@ -31,7 +33,7 @@ function setAim(x: number, y: number) {
 export function pickEnten(s: EntenState): Screen {
   const me = s.players[store.playerId!];
   if (!me) return ['spectate', message('Du schaust zu')];
-  if (s.sub === 'over') return ['en-over', message('Feierabend am Teich!', 'Schau auf den Fernseher!')];
+  if (s.sub === 'over') return ['en-over', message('Feierabend am Teich!', tvBild('Schau auf den Fernseher!'))];
   const mode = currentMode();
   if (mode === 'ask') return ['en-ask', buildAsk];
   return [`en-${mode}`, () => buildGun(mode)];
@@ -78,7 +80,7 @@ function buildGun(mode: 'motion' | 'touch') {
       mode === 'motion'
         ? `<div class="en-mini"><div class="en-mini-field"><div class="en-pad-dot" style="background:${color}"></div></div><span class="en-mini-txt">Sensor …</span></div>
            <div class="en-tools"><button class="secondary small en-center">Zentrieren</button><button class="secondary small en-switch">Touchpad</button></div>
-           <p class="hint">Auf die TV-Mitte zielen, dann „Zentrieren“ tippen.</p>`
+           <p class="hint">${tvHint('Auf die TV-Mitte zielen, dann „Zentrieren“ tippen.', 'Handy bequem halten, „Zentrieren“ tippen, dann kippen.')}</p>`
         : `<div class="en-pad"><div class="en-pad-dot" style="background:${color}"></div><span>Touchpad – wischen zum Zielen</span></div>`
     }
     <div class="en-fire"><b>SCHUSS</b><small>nach unten wischen = nachladen</small></div>

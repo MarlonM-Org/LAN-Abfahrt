@@ -87,7 +87,8 @@ export class KartGame implements MiniGame {
     this.boxes = this.track.boxes.map((b) => ({ ...b, on: true, back: 0 }));
     // Splitscreen-Ansichten nur für Menschen (Bots brauchen keine); ohne Menschen (Test) die ersten Karts
     const humans = ids.filter((id) => !ctx.isBot?.(id));
-    this.splitOk = humans.length <= KART.SPLIT_MAX;
+    // Handy-Modus (kein TV): kein Splitscreen – jedes Handy zeigt seine Verfolger-Ansicht
+    this.splitOk = !ctx.handy && humans.length <= KART.SPLIT_MAX;
     this.paneOrder = (humans.length ? humans : ids).slice(0, KART.SPLIT_MAX);
     // Ohne Menschen (Test, `--kartview=phone`) zählt die Wahl der Bots – so lässt sich die TV-Regie in der Draufsicht prüfen
     for (const id of humans.length ? humans : ids) if (phonePref(id)) this.phoneWant.add(id);

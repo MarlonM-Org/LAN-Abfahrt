@@ -1,7 +1,7 @@
 import { WACKEL_PICKS, WACKEL_STAGE_IDS, type WackelPhone, type WackelPrivate, isWackelStage, wackelStage } from '../../../shared/wackel';
 import { wackelMixPreview, wackelPreview } from '../../art/wackelStages';
 import { haptic } from '../haptic';
-import { type Screen, app, avatarCanvas, el, me, message, myColor, nameOf, q, secondsLeft, send, socket, store } from '../core';
+import { type Screen, app, avatarCanvas, el, me, message, myColor, nameOf, q, secondsLeft, send, socket, store, tvBild } from '../core';
 import { floatingStick, holdButton } from './smash';
 import { type StageCardItem, stageCards } from '../stageCards';
 
@@ -39,11 +39,11 @@ export function pickWackel(s: WackelPhone): Screen {
   const mine = s.players[id];
   const stage = wackelStage(s.stage);
   const abyss = stage.fallY !== undefined;
-  if (!mine) return ['spectate', message('Du schaust zu', 'Wackel-Prügelei läuft – schau auf den Fernseher!')];
+  if (!mine) return ['spectate', message('Du schaust zu', tvBild('Wackel-Prügelei läuft – schau auf den Fernseher!'))];
   if (s.sub === 'over') {
     const best = Math.max(...Object.values(s.players).map((p) => p.wins));
     const won = mine.wins === best && Object.values(s.players).filter((p) => p.wins === best).length === 1;
-    return [`wk-over-${won}`, message(won ? 'Wackel-Champion!' : 'Wackel-Prügelei vorbei!', won ? (abyss ? 'Du hast dich als Einzige(r) oben gehalten!' : 'Du bist als Einzige(r) trocken geblieben!') : 'Schau auf den Fernseher!')];
+    return [`wk-over-${won}`, message(won ? 'Wackel-Champion!' : 'Wackel-Prügelei vorbei!', won ? (abyss ? 'Du hast dich als Einzige(r) oben gehalten!' : 'Du bist als Einzige(r) trocken geblieben!') : tvBild('Schau auf den Fernseher!'))];
   }
   if (!mine.alive && s.sub === 'play') {
     const swept = !!wackelMine()?.swept;

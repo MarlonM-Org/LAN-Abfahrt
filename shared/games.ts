@@ -1138,7 +1138,7 @@ export function arcadeSections(
   sort: ArcadeSort,
   reviewed: readonly MiniKind[] = [],
   favorites: readonly MiniKind[] = [],
-  /** Nur diese Spiele (Handy-Modus: `HANDY_KINDS`) */
+  /** Nur diese Spiele (Handy-Modus: `HANDY_ALL`) */
   only?: readonly MiniKind[],
 ): { title: string; kinds: MiniKind[] }[] {
   const pool = only ? ARCADE_KINDS.filter((k) => only.includes(k)) : ARCADE_KINDS;
@@ -1198,7 +1198,30 @@ export const HANDY_KINDS: MiniKind[] = [
   // Zielen, Werfen, Reagieren (Sensor oder Wischen, Ziel am Handy)
   'sprint', 'sekt', 'darts', 'bowling', 'boule', 'flunky', 'wpistole', 'angeln', 'drache', 'uboot', 'blitz', 'wrap',
 ];
-export const isHandyKind = (kind: MiniKind) => HANDY_KINDS.includes(kind);
+/**
+ * Handy-Modus, Stufe 2: Spiele, deren Welt sonst nur der TV zeigt. Ohne TV bekommen die Handys dafür den vollen Stand
+ * (`PhoneLive.tvMini`) und zeigen die TV-Szene selbst hinter Stick und Knöpfen (`client/controller/miniTv.ts` →
+ * `client/host/embed.ts`). Ausnahmen mit eigener Ansicht am Handy stehen in `HANDY_OWN_VIEW`. Nicht dabei: die
+ * Balance-Board-Spiele (Messwerte nur vom Laptop) und Guess the Song (Ton kommt vom TV).
+ */
+export const HANDY_TV_KINDS: MiniKind[] = [
+  'kart', 'turm', 'igel', 'smash', 'arena', 'wackel', 'kletter', 'parcours', 'sumo', 'bogen', 'zauber', 'kurve',
+  'kopfball', 'kopfkorb', 'autoball', 'golf', 'grill', 'umzug', 'koffer', 'suess', 'tidy', 'fangen', 'geist', 'ttt',
+  'verstecken', 'enten', 'sup', 'descent',
+];
+/** TV-Spiele, die am Handy schon ihre eigene Ansicht zeichnen (Kart: Verfolger-Ansicht) – ohne TV-Bild */
+export const HANDY_OWN_VIEW: MiniKind[] = ['kart'];
+/**
+ * Handy-Spiele (`HANDY_KINDS`, ganz am Handy spielbar), deren TV-Szene trotzdem zeigt, was abgeht – Bahn, Wurf, Rennen,
+ * Kartoffel im Kreis …: ohne TV bekommen auch sie das TV-Bild am Handy, hochkant als Band über dem Screen.
+ */
+export const HANDY_BAND_KINDS: MiniKind[] = ['sprint', 'sekt', 'darts', 'bowling', 'boule', 'flunky', 'wpistole', 'angeln', 'drache', 'kartoffel', 'bomb'];
+/** Alles, was im Handy-Modus spielbar ist */
+export const HANDY_ALL: MiniKind[] = [...HANDY_KINDS, ...HANDY_TV_KINDS];
+export const isHandyKind = (kind: MiniKind) => HANDY_ALL.includes(kind);
+/** Braucht dieses Spiel im Handy-Modus das TV-Bild am Handy (voller Stand an die Handys)? */
+export const handyTvPicture = (kind: string) =>
+  (HANDY_TV_KINDS.includes(kind as MiniKind) && !HANDY_OWN_VIEW.includes(kind as MiniKind)) || HANDY_BAND_KINDS.includes(kind as MiniKind);
 /** Im Handy-Modus nur, wenn alle am selben Tisch sitzen (Erzähler, Augen zu) – Kachel mit 🪑 */
 export const HANDY_TISCH: MiniKind[] = ['wolfrunde'];
 export const HANDY = {

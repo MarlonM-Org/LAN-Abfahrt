@@ -3,14 +3,6 @@ import Phaser from 'phaser';
 import { io } from 'socket.io-client';
 import type { GameLive, GameMeta, GameState, HostInfo } from '../../shared/types';
 import { WORLD } from '../../shared/flunky';
-import { LobbyScene } from './LobbyScene';
-import { BoardScene } from './BoardScene';
-import { ResultsScene } from './ResultsScene';
-import { FlunkyScene } from './FlunkyScene';
-import { WweScene } from './WweScene';
-import { SprintScene } from './SprintScene';
-import { MurderScene } from './MurderScene';
-import { TttScene } from './TttScene';
 import { mergeLive, mergeMeta, setAtLaptop, setState, setHostSocket, setViaTunnel } from './store';
 import { installHostControls } from './hostControls';
 import { startTimeSync } from '../timesync';
@@ -18,82 +10,18 @@ import { connectMusic, setScene, unlockMusic } from './music';
 import { isMusicMenuOpen, musicMenuScene, setupMusicMenu, toggleMusicMenu } from './musicMenu';
 import { watchServerVersion } from '../version';
 import { MINI_INFO, ORIENT_TEXT } from '../../shared/games';
-import { DATE_SCENES } from './DateScenes';
-import { DRINK_SCENES } from './DrinkScenes';
-import { CONTROLLER_SCENES } from './ControllerScenes';
-import { FliegerScene } from './FliegerScene';
-import { KurveScene } from './KurveScene';
-import { ArenaScene } from './ArenaScene';
-import { BowlingScene } from './BowlingScene';
-import { SektScene } from './SektScene';
-import { BouleScene } from './BouleScene';
-import { EntenScene } from './EntenScene';
-import { VersteckScene } from './VersteckScene';
-import { ParcoursScene } from './ParcoursScene';
-import { KART_SCENES } from './KartScene';
-import { TurmScene } from './TurmScene';
-import { IgelScene } from './IgelScene';
-import { SmashScene } from './SmashScene';
-import { StillepostScene } from './StillepostScene';
-import { FangenScene } from './FangenScene';
-import { GeistScene } from './GeistScene';
 import { initPlayersPanel } from './playersPanel';
 import { initWelcome } from './welcome';
-import { GrillScene } from './GrillScene';
-import { SumoScene } from './SumoScene';
-import { KOPF_SCENES } from './KopfballScene';
-import { TouristScene } from './TouristScene';
-import { SpruecheScene } from './SpruecheScene';
-import { BogenScene } from './BogenScene';
-import { ZauberScene } from './ZauberScene';
-import { DartsScene } from './DartsScene';
-import { GolfScene } from './GolfScene';
-import { AutoballScene } from './AutoballScene';
-import { WerwolfScene } from './WerwolfScene';
-import { WolfrundeScene } from './WolfrundeScene';
-import { PixelScene } from './PixelScene';
-import { WpistoleScene } from './WpistoleScene';
-import { AngelnScene } from './AngelnScene';
-import { KingsCupScene } from './KingsCupScene';
-import { KofferScene } from './KofferScene';
-import { SuessScene } from './SuessScene';
-import { SpionScene } from './SpionScene';
-import { UmzugScene } from './UmzugScene';
-import { WackelScene } from './WackelScene';
-import { FunkScene } from './FunkScene';
-import { IntroScene } from './IntroScene';
-import { WarmupScene, isWarmup } from './WarmupScene';
-import { PickFlashScene } from './PickFlashScene';
-import { SchaetzScene } from './SchaetzScene';
-import { LexikonScene } from './LexikonScene';
-import { LiederScene } from './LiederScene';
-import { WerwarsScene } from './WerwarsScene';
-import { MaexScene } from './MaexScene';
-import { SkisprungScene } from './SkisprungScene';
-import { TeppichScene } from './TeppichScene';
-import { KugelScene } from './KugelScene';
-import { BandScene } from './BandScene';
-import { MalerScene } from './MalerScene';
-import { UbootScene } from './UbootScene';
-import { AuktionScene } from './AuktionScene';
-import { DracheScene } from './DracheScene';
-import { ReplayScene } from './ReplayScene';
+import { isWarmup } from './WarmupScene';
 import { holdSceneSwitch, onHoldReleased, playBestOf, stopReplays } from './replay';
-import { GeheimcodeScene } from './GeheimcodeScene';
-import { EntschaerferScene } from './EntschaerferScene';
-import { BlitzScene } from './BlitzScene';
-import { KartoffelScene } from './KartoffelScene';
-import { KletterScene } from './KletterScene';
-import { WerbinichScene } from './WerbinichScene';
 import { installBalanceBoard } from './balanceBoard';
+import { ALL_SCENES, SCENE_KEYS } from './sceneList';
 import { hdFactor, installHd } from './hd';
 import { remapSnapshotColors } from '../../shared/farbsicht';
 import { ackState, deltaMemo, restoreLive, syncThrottle } from '../../shared/netdelta';
 import { initFarbsichtTv, syncTvColorMode } from './farbsicht';
 
-import { StirnScene } from './StirnScene';
 
-const SCENE_KEYS = ['lobby', 'board', 'intro', 'results', 'flunky', 'wwe', 'sprint', 'murder', 'story', 'descent', 'rhythm', 'wrap', 'stars', 'nhie', 'hilo', 'bomb', 'kingscup', 'sup', 'tidy', 'flieger', 'kurve', 'arena', 'bowling', 'sekt', 'enten', 'ttt', 'verstecken', 'parcours', 'kart', 'turm', 'igel', 'smash', 'stillepost', 'fangen', 'geist', 'grill', 'boule', 'sumo', 'kopfball', 'kopfkorb', 'tourist', 'sprueche', 'werwolf', 'wolfrunde', 'pixel', 'bogen', 'darts', 'golf', 'autoball', 'wpistole', 'zauber', 'angeln', 'koffer', 'suess', 'spion', 'umzug', 'wackel', 'werwars', 'maexchen', 'schaetz', 'lexikon', 'lieder', 'funk', 'skisprung', 'teppich', 'kugel', 'maler', 'band', 'uboot', 'auktion', 'drache', 'stirn', 'geheimcode', 'entschaerfer', 'blitz', 'kartoffel', 'kletter', 'werbinich'];
 
 /** Welche Phaser-Szene gehört zu welchem Zustand? */
 function sceneKey(s: GameState): string {
@@ -121,7 +49,7 @@ async function start() {
     pixelArt: true,
     backgroundColor: '#2d1b12',
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    scene: [LobbyScene, BoardScene, IntroScene, ResultsScene, FlunkyScene, WweScene, SprintScene, MurderScene, ...DATE_SCENES, ...DRINK_SCENES, KingsCupScene, ...CONTROLLER_SCENES, FliegerScene, KurveScene, ArenaScene, BowlingScene, SektScene, EntenScene, TttScene, VersteckScene, ParcoursScene, ...KART_SCENES, TurmScene, IgelScene, SmashScene, StillepostScene, FangenScene, GeistScene, GrillScene, BouleScene, SumoScene, ...KOPF_SCENES, TouristScene, SpruecheScene, WerwolfScene, WolfrundeScene, PixelScene, BogenScene, DartsScene, GolfScene, AutoballScene, WpistoleScene, ZauberScene, AngelnScene, KofferScene, SuessScene, SpionScene, UmzugScene, WackelScene, WerwarsScene, MaexScene, SchaetzScene, LexikonScene, LiederScene, FunkScene, SkisprungScene, TeppichScene, KugelScene, MalerScene, BandScene, UbootScene, AuktionScene, DracheScene, StirnScene, GeheimcodeScene, EntschaerferScene, BlitzScene, KartoffelScene, KletterScene, WerbinichScene, WarmupScene, PickFlashScene, ReplayScene],
+    scene: ALL_SCENES,
   });
 
   let currentKey = '';

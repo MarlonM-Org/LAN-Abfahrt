@@ -335,6 +335,11 @@ const CSS = `
 .sz-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .sz-pad button { font-size: 18px; padding: 14px 0; touch-action: none; }
 .sz-pad button[data-k='000'] { font-size: 13px; }
+@media (max-height: 680px) {
+  .sz-pad { gap: 6px; }
+  .sz-pad button { padding: 10px 0; font-size: 16px; }
+  .sz-display { padding: 8px; min-height: 46px; }
+}
 .sz-ok { font-size: 13px; padding: 16px 8px; background: var(--green); box-shadow: inset 0 4px 0 #7fd47f, inset 0 -6px 0 #2f7d32, 0 3px 0 var(--outline); }
 .sz-list { display: flex; flex-direction: column; gap: 6px; }
 .sz-card { display: grid; grid-template-columns: 34px 1fr auto; grid-template-areas: "odds val chips" "odds by chips"; align-items: center; column-gap: 8px; text-align: left; padding: 8px 10px; background: var(--paper-light); color: var(--ink); text-shadow: none; border-color: var(--wood-dark); box-shadow: inset 0 -3px 0 var(--paper-dark), 0 3px 0 var(--wood-darker); }

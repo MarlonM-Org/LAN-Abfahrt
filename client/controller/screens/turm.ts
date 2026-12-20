@@ -3,7 +3,7 @@ import { TURM, TURM_SHAPES } from '../../../shared/games';
 import { turmPiece } from '../../art/turm';
 import { haptic } from '../haptic';
 import { onInputReset } from '../stick';
-import { type Screen, app, el, message, q, send, store } from '../core';
+import { type Screen, app, el, message, q, send, store, tvBild } from '../core';
 
 const meters = (h: number) => `${(h / TURM.BLOCK).toFixed(1).replace('.', ',')} m`;
 
@@ -48,7 +48,7 @@ function paintNext(c: HTMLCanvasElement, shape: number, v: number) {
 export function pickTurm(s: TurmState): Screen {
   const me = s.lanes.find((l) => l.id === store.playerId);
   if (!me) return ['spectate', message('Du schaust zu')];
-  if (s.sub === 'over') return ['turm-over', message(me.place ? `Gipfel! Platz ${me.place}` : 'Zeit um!', `Dein Turm: ${meters(me.height)}\nSchau auf den Fernseher!`)];
+  if (s.sub === 'over') return ['turm-over', message(me.place ? `Gipfel! Platz ${me.place}` : 'Zeit um!', tvBild(`Dein Turm: ${meters(me.height)}\nSchau auf den Fernseher!`))];
   if (me.place) return [`turm-done-${me.place}`, message(`Gipfel erreicht – Platz ${me.place}!`, 'Schau zu, wie die anderen wackeln ...')];
   if (me.frozen) return ['turm-frozen', message('Keine Leben mehr!', `Dein Turm ist eingefroren bei ${meters(me.height)}.`)];
 

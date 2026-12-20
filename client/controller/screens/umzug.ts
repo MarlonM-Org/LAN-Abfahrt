@@ -1,7 +1,7 @@
 import { UMZUG_KINDS, type UmzugState, umzugGoals, umzugName } from '../../../shared/umzug';
 import { TEAM_INFO } from '../../../shared/flunky';
 import { umzugItemPix } from '../../art/umzug';
-import { type Screen, app, el, message, q, send, store, tapButton } from '../core';
+import { type Screen, app, el, message, q, send, store, tapButton, tvBild } from '../core';
 import { onInputReset, stickZone } from '../stick';
 import { haptic } from '../haptic';
 
@@ -24,16 +24,16 @@ function paintItem(cv: HTMLCanvasElement, k: number | null) {
 export function pickUmzug(s: UmzugState): Screen {
   const id = store.playerId!;
   const me = s.players[id];
-  if (!me) return ['spectate', message('Du schaust zu', 'Umzugschaos läuft – schau auf den Fernseher!')];
+  if (!me) return ['spectate', message('Du schaust zu', tvBild('Umzugschaos läuft – schau auf den Fernseher!'))];
   if (s.sub === 'over') {
     const h = s.houses[me.k];
     const sub = s.teams
       ? s.winner === h.team
-        ? 'Euer Team war schneller! Schau auf den Fernseher.'
+        ? tvBild('Euer Team war schneller! Schau auf den Fernseher.')
         : s.winner
-          ? 'Das andere Team war schneller – schau auf den Fernseher!'
-          : 'Unentschieden – schau auf den Fernseher!'
-      : `${s.stars} von 3 Sternen – schau auf den Fernseher!`;
+          ? tvBild('Das andere Team war schneller – schau auf den Fernseher!')
+          : tvBild('Unentschieden – schau auf den Fernseher!')
+      : tvBild(`${s.stars} von 3 Sternen – schau auf den Fernseher!`);
     return ['um-over', message('Der Vermieter ist da!', `${me.st[0]}× getragen · ${me.st[1]}× Schweres geschleppt${me.st[3] ? ` · ${me.st[3]}× zerbrochen` : ''}\n${sub}`)];
   }
   return [

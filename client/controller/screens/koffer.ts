@@ -2,7 +2,7 @@ import { KOFFER_ITEMS, type KofferState } from '../../../shared/koffer';
 import { kofferPiece } from '../../art/koffer';
 import { haptic } from '../haptic';
 import { onInputReset } from '../stick';
-import { type Screen, app, el, message, q, send, store } from '../core';
+import { type Screen, app, el, message, q, send, store, tvBild } from '../core';
 
 const ICON = {
   left: `<svg viewBox="0 0 24 24" width="34" height="34"><path d="M16 3 L5 12 L16 21 Z" fill="currentColor"/></svg>`,
@@ -55,7 +55,7 @@ export function pickKoffer(s: KofferState): Screen {
           <p class="koffer-big">${me.liters} Liter</p>
           <p>${me.count} Teile · ${me.pct} % voll</p>
           ${me.lost ? `<p>${me.lost}× rausgefallen</p>` : ''}
-          <p>Schau auf den Fernseher!</p>
+          <p>${tvBild('Schau auf den Fernseher!')}</p>
         </div>`),
       );
       return null;

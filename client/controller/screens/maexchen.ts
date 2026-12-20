@@ -411,7 +411,7 @@ function ensureStyle() {
 .mx-v.sel { background: var(--gold); color: var(--ink); box-shadow: inset 0 0 0 3px var(--red), 0 3px 0 var(--wood-darker); }
 .mx.peek .mx-v.mine { box-shadow: inset 0 0 0 3px var(--green), 0 3px 0 var(--wood-darker); }
 .mx-send { min-height: 58px; font-size: 13px; background: var(--red); }
-.mx-doubt { min-height: 18vh; flex: none; background: #c0392b; box-shadow: inset 0 4px 0 #e86a5c, inset 0 -6px 0 #8a2419, 0 3px 0 var(--outline); }
+.mx-doubt { min-height: calc(18 * var(--vh)); flex: none; background: #c0392b; box-shadow: inset 0 4px 0 #e86a5c, inset 0 -6px 0 #8a2419, 0 3px 0 var(--outline); }
 .mx-accept { min-height: 64px; font-size: 13px; }
 `;
   document.head.append(st);

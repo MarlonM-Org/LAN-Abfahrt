@@ -1,7 +1,7 @@
 import { type KletterPhone, type KletterPrivate, klMap, klTime } from '../../../shared/kletter';
 import { onInputReset, stickZone } from '../stick';
 import { haptic } from '../haptic';
-import { type Screen, app, avatarCanvas, el, me, message, nameOf, q, secondsLeft, send, store } from '../core';
+import { type Screen, app, avatarCanvas, el, me, message, nameOf, q, secondsLeft, send, store, tvBild } from '../core';
 
 /**
  * Gipfelsturm am Handy (quer, gemeinsames Querlayout `.lx`):
@@ -19,11 +19,11 @@ export function pickKletter(s: KletterPhone): Screen {
   const id = store.playerId!;
   const p = mine();
   // Nicht im Rennen (kam später dazu): eigene Werte gibt es dann keine
-  if (!p || (store.state?.inGame && !store.state.inGame.includes(id))) return ['spectate', message('Du schaust zu', 'Gipfelsturm läuft – schau auf den Fernseher!')];
+  if (!p || (store.state?.inGame && !store.state.inGame.includes(id))) return ['spectate', message('Du schaust zu', tvBild('Gipfelsturm läuft – schau auf den Fernseher!'))];
   const done = p?.done ?? 0;
   if (!s.practice && (done > 0 || s.sub === 'over')) {
     const title = done === 1 ? '🏆 Erster oben!' : done > 1 ? `🏁 Platz ${done}` : 'Zeit um!';
-    const sub = done > 0 ? `⏱ ${klTime(p?.ms ?? 0)} · Schau auf den Fernseher!` : `⬆ ${p?.best ?? 0} m · Schau auf den Fernseher!`;
+    const sub = done > 0 ? tvBild(`⏱ ${klTime(p?.ms ?? 0)} · Schau auf den Fernseher!`) : tvBild(`⬆ ${p?.best ?? 0} m · Schau auf den Fernseher!`);
     return [`kl-over-${done}`, () => {
       haptic(done === 1 ? 'win' : done > 1 ? [40, 40, 80] : 'tap');
       return message(title, sub)();
