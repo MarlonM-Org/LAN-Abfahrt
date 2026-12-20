@@ -1,19 +1,10 @@
 {
-  "updated": "2026-12-20T17:37:01.000Z",
+  "updated": "2026-12-20T17:57:55.000Z",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [
-    {
-      "type": "in Arbeit · Claude (Handy-Modus)",
-      "kind": "Bug",
-      "title": "Handy-Modus: Spielbild bleibt auf manchen Android-Handys schwarz (Oppo, Chrome)",
-      "detail": "Marlon (20.12.): Auf einem Oppo-Handy in Chrome sieht man im Handy-Modus nur die Steuerung, kein Spielbild. Verdacht: WebGL-Renderer von Phaser scheitert auf der GPU → Selbsttest beim Start, sonst Canvas-Renderer; Fehler sichtbar machen.",
-      "branch": "claude/festive-darwin-0yt0n5",
-      "since": "2026-12-20"
-    }
-  ],
+  "inProgress": [],
   "queue": [
     {
       "area": "Spielbrett",
@@ -60,6 +51,11 @@
     }
   ],
   "done": [
+    {
+      "title": "Handy-Modus: Spielbild auf Android-Handys mit kaputtem WebGL (Oppo, Chrome) – Selbsttest vor dem ersten Spiel (16 Farbfelder zurücklesen), sonst Canvas-Ersatz; auch bei Shader-Fehler und verlorenem Kontext; Hinweis statt dunkler Fläche, Log-Zeile [Spielbild] am Server, ?render=canvas|webgl|auto",
+      "pr": 149,
+      "date": "2026-12-20"
+    },
     {
       "title": "Handy-Modus quer: Steuerknöpfe über dem Spielbild sind ab 2,5 s nach dem Rundenstart nur noch ein Hauch (Knöpfe, Stick-Rahmen/-Ring; gedrückt kaum kräftiger), Aufwärmrunde und Wahl-Knöpfe mit Text bleiben deutlich",
       "pr": 148,
@@ -1009,6 +1005,10 @@
     }
   },
   "general": [
+    {
+      "title": "Oppo-Handy (Chrome): im Handy-Modus nur Steuerung, kein Spielbild",
+      "status": "umgesetzt"
+    },
     {
       "title": "Lobby/Spielauswahl blieb hängen (alte Handy-Version)",
       "status": "umgesetzt"
