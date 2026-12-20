@@ -52,6 +52,11 @@
   ],
   "done": [
     {
+      "title": "Status-Artefakt abgeschaltet – Roadmap, Claims und Feedback nur noch in docs/status.json",
+      "pr": 144,
+      "date": "2026-12-20"
+    },
+    {
       "title": "Bombenentschärfer: Startknopf fürs Funkgerät – das Lämpchen morst erst auf ▶ EMPFANGEN, das Wort genau einmal (TV + Handy synchron, Fortschrittsbalken), nochmal drücken = von vorn; Bots drücken selbst, Bot-Experten rufen das Wort erst nach dem Signal zu",
       "pr": 143,
       "date": "2026-12-20"
