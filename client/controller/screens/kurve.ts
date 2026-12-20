@@ -3,7 +3,7 @@ import { KURVE_POWER_INFO } from '../../../shared/games';
 import { playerColor } from '../../../shared/players';
 import { haptic } from '../haptic';
 import { spectatorBar } from '../spectator';
-import { type Screen, app, el, message, nameOf, q, send, store } from '../core';
+import { type Screen, app, el, message, nameOf, q, send, store, tvBild } from '../core';
 
 /**
  * Halte-Knopf, der mehrere Finger verträgt: gedrückt, solange mindestens ein Pointer drauf ist.
@@ -47,7 +47,7 @@ export function pickKurve(s: KurveState): Screen {
   const id = store.playerId!;
   const me = s.players[id];
   if (!me) return ['spectate', message('Du schaust zu')];
-  if (s.sub === 'over') return ['kv-over', message('Endstand!', 'Schau auf den Fernseher!')];
+  if (s.sub === 'over') return ['kv-over', message('Endstand!', tvBild('Schau auf den Fernseher!'))];
   // Ein einziger Screen für alle Runden – so bleiben gehaltene Finger beim Phasenwechsel erhalten
   return ['kv-play', () => {
     // Spurfarbe = Spielerfarbe des Abends (der Server übernimmt `PlayerPublic.color`)
@@ -105,7 +105,7 @@ export function pickKurve(s: KurveState): Screen {
       q(root, '.score').textContent = `${p.score} Punkte`;
       const alive = Object.values(st.players).filter((h) => h.alive).length;
       let status: string;
-      if (st.sub === 'countdown') status = `Gleich geht’s los! Dein Kopf blinkt ${playerColor(p.color).name} auf dem TV.`;
+      if (st.sub === 'countdown') status = tvBild(`Gleich geht’s los! Dein Kopf blinkt ${playerColor(p.color).name} auf dem TV.`);
       else if (st.sub === 'roundEnd') status = st.roundWinner ? (st.roundWinner === id ? 'Du gewinnst die Runde!' : `${nameOf(st.roundWinner)} gewinnt die Runde.`) : 'Runde vorbei!';
       else if (!p.alive) status = 'Crash! Du bist raus – warte auf die nächste Runde.';
       else if (p.fx.length) status = p.fx.map((f) => (f === 'slow' ? 'Du wirst ausgebremst!' : KURVE_POWER_INFO[f].label)).join(' ');

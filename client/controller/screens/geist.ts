@@ -1,6 +1,6 @@
 import type { GeistPrivate, GeistState } from '../../../shared/types';
 import { GEIST, conePolygon, drawGeistMap } from '../../../shared/geist';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, send, store, tapButton } from '../core';
+import { type Screen, app, el, escapeHtml, message, nameOf, q, send, store, tapButton, tvBild, tvHint } from '../core';
 import { stickZone } from '../stick';
 import { haptic } from '../haptic';
 import { ghostSprite } from '../../art/geist';
@@ -28,7 +28,7 @@ export function pickGeist(g: GeistState): Screen {
       return [`g-end-${g.round}`, message(won ? 'GEWONNEN!' : 'VERLOREN!', g.roundReason ?? '')];
     }
     case 'over':
-      return ['g-over', message('Geisterjagd vorbei!', 'Schau auf den Fernseher!')];
+      return ['g-over', message('Geisterjagd vorbei!', tvBild('Schau auf den Fernseher!'))];
   }
 }
 
@@ -38,7 +38,7 @@ function buildIntro(g: GeistState, ghost: boolean) {
       <h1>DU BIST DER GEIST!</h1>
       <div class="ghost-face"></div>
       <div class="panel">
-        <p class="label-left">Auf dem Fernseher bist du unsichtbar – nur dein Handy zeigt dir, wo du bist.</p>
+        <p class="label-left">${tvHint('Auf dem Fernseher bist du unsichtbar – nur dein Handy zeigt dir, wo du bist.', 'Für die Jäger bist du unsichtbar – nur deine Karte zeigt dir, wo du bist.')}</p>
         <p class="label-left">Schleich dich an die Jäger an und berühre sie: BUH! Aber nicht im Lichtkegel – Licht tut weh.</p>
         <p class="label-left">Bei Blitzen sieht dich kurz jeder!</p>
         ${mates(g).length ? `<p class="label-left">Mitgeist: <b>${escapeHtml(mates(g).map(nameOf).join(', '))}</b> – ihr spukt zu zweit (grauer Kreis auf der Karte).</p>` : ''}

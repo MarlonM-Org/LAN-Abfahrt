@@ -597,7 +597,7 @@ const CSS = `
 .bd-btns.n1 { grid-template-columns: 1fr; }
 .bd-btns.n2 { grid-template-columns: 1fr 1fr; }
 .bd-btns.n3 { grid-template-columns: 1fr 1fr 1fr; }
-.bd-lane { min-height: 15vh; font-size: 11px; padding: 8px 2px; touch-action: none; border-color: #120f17; }
+.bd-lane { min-height: calc(15 * var(--vh)); font-size: 11px; padding: 8px 2px; touch-action: none; border-color: #120f17; }
 .bd-btns.n3 .bd-lane { font-size: 9px; }
 .bd-lane.l0 { background: #e46e98; box-shadow: inset 0 3px 0 #f59ab9, inset 0 -5px 0 #b0306a, 0 3px 0 #120f17; }
 .bd-lane.l1 { background: #f0b13a; box-shadow: inset 0 3px 0 #ffd27a, inset 0 -5px 0 #c08316, 0 3px 0 #120f17; }

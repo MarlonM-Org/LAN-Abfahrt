@@ -1,11 +1,19 @@
 {
-  "updated": "2026-12-20T14:31:35.000Z",
-  "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
+  "updated": "2026-12-20T15:36:21.000Z",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [],
+  "inProgress": [
+    {
+      "type": "in Arbeit · Claude (Text-Diät 2)",
+      "kind": "Qualität",
+      "title": "Text-Diät 2: Texte aufräumen – alle 12 Pakete aus dem Text-Audit",
+      "detail": "Marlon (20.12.): „sehr viel Text, den man nicht lesen möchte – Zielen kann man ausprobieren, alles kurz und stichpunktartig“. Gebaut wird alles aus docs/review/texte/: A Zielen & Werfen ohne Anleitung (✊ HALTEN), B Wurf-Auswertung nur Kraftbalken (Messwerte mit ?debug), C ein Zuschauer-/Warte-/Ende-Baustein, D Action-Spiele ohne Dauer-Tipps, E Rollen & geheime Karten (Halten für alle), F Quiz/Kreativ/Trinken, G Spielbrett, H Regelkarte schlanker, I Schnellkarte (beim 1. Mal des Abends volle Karte), J Lobby & Ergebnis (Farbmodus hinter 🎨), K Untertitel ≤ 30 Zeichen, L Regel in CLAUDE.md + check:texte für Handy-Screens. Versteckte Regeln behalten je eine Symbol-Zeile, Date-Night-Story bleibt am TV.",
+      "branch": "claude/fervent-goodall-g3ihyl",
+      "since": "2026-12-20"
+    }
+  ],
   "queue": [
     {
       "area": "Spielbrett",
@@ -35,7 +43,7 @@
       "title": "Noch unentschieden",
       "detail": "Vorschläge ohne Entscheidung von Marlon:",
       "steps": [
-        "Testrunde: 42 von 63 Spielen haben noch kein Feedback von Marlon – nach jedem Spieleabend Status-Seite pflegen",
+        "Testrunde: 42 von 63 Spielen haben noch kein Feedback von Marlon – nach jedem Spieleabend Feedback in docs/status.json eintragen",
         "Gestrichen (24.11.): Pixel-Avatare aus Fotos"
       ]
     },
@@ -53,8 +61,18 @@
   ],
   "done": [
     {
+      "title": "Status-Artefakt abgeschaltet – Roadmap, Claims und Feedback nur noch in docs/status.json",
+      "pr": 144,
+      "date": "2026-12-20"
+    },
+    {
       "title": "Bombenentschärfer: Startknopf fürs Funkgerät – das Lämpchen morst erst auf ▶ EMPFANGEN, das Wort genau einmal (TV + Handy synchron, Fortschrittsbalken), nochmal drücken = von vorn; Bots drücken selbst, Bot-Experten rufen das Wort erst nach dem Signal zu",
       "pr": 143,
+      "date": "2026-12-20"
+    },
+    {
+      "title": "Handy-Modus Stufe 2: ohne TV laufen jetzt alle Arcade-Spiele – bei Action-Spielen (Wackelturm, Waschbär-Bande, Smash, Gipfelsturm, Kopfball …) zeigt jedes Handy das TV-Spielfeld selbst, Stick und Knöpfe halbdurchsichtig darüber; Kart fährt jeder in der eigenen Verfolger-Ansicht, Ententeich/SUP mit Spielfeld oben; Versteck-Sucher sieht beim Verstecken nichts. Dazu Spielbild-Leiste oben bei Bowling, Boule, Darts, Flunkyball, Sektkorken, Wasserpistole, Angeln, Drachenboot, Liegestuhl-Sprint, Heiße Kartoffel und Tick-Tack-Bumm; Layouts passen sich der Bildschirmhöhe an (alle Spiele auf 360 × 560 hochkant und 640 × 300 quer geprüft, Süßigkeiten-Klau im Querlayout, Cockpit kompakt, Seite startet oben). Nicht dabei: Balance-Board-Spiele und Guess the Song",
+      "pr": 142,
       "date": "2026-12-20"
     },
     {
@@ -778,7 +796,7 @@
       "date": "2026-11-05"
     },
     {
-      "title": "Status-Seite (dieses Artefakt)",
+      "title": "Status-Seite (Claude-Artefakt, am 20.12. abgeschaltet)",
       "pr": 23,
       "date": "2026-11-05"
     },
@@ -872,7 +890,7 @@
     },
     "bowling": {
       "status": "umgesetzt",
-      "notes": "„Spin fehlt – Handy mit Handgelenk drehen sollte Links- oder Rechtsdrall geben“ (30.11.) → Handgelenk-Drehung beim Schwung gibt Drall (↺ links, ↻ rechts, Totzone 20°, voll ab 100°), Kugel biegt sichtbar, Live-Anzeige am Handy, Drall-Spur am TV (#132). Am echten Handy prüfen: Richtung der Drehung, Stärke, Wischen mit Bogen · vorher: Titel ohne „Strand“ (#122) · vorher: Handy zeigt nach jedem Wurf Kurve, Kraft vs. Ideal, Richtung + Tipp"
+      "notes": "„Am Handy sieht man die Bahn gar nicht – überall muss man sehen, was abgeht; auf manchen Handys ist was abgeschnitten“ (20.12.) → im Handy-Modus oben die echte Bahn als Spielbild-Leiste (auch Boule, Darts, Flunky & Co.), Layouts nach Bildschirmhöhe (#142) · vorher: „Spin fehlt – Handy mit Handgelenk drehen sollte Links- oder Rechtsdrall geben“ (30.11.) → Handgelenk-Drehung beim Schwung gibt Drall (↺ links, ↻ rechts, Totzone 20°, voll ab 100°), Kugel biegt sichtbar, Live-Anzeige am Handy, Drall-Spur am TV (#132). Am echten Handy prüfen: Richtung der Drehung, Stärke, Wischen mit Bogen · vorher: Titel ohne „Strand“ (#122) · vorher: Handy zeigt nach jedem Wurf Kurve, Kraft vs. Ideal, Richtung + Tipp"
     },
     "boule": {
       "status": "umgesetzt",
@@ -1145,8 +1163,12 @@
       "status": "umgesetzt"
     },
     {
-      "title": "Texte am Handy/TV viel zu lang („liest keiner“) – Zielen/Werfen ausprobieren statt erklären, alles stichpunktartig → Text-Audit mit 7 Gutachtern: 1.147 Vorschläge in 12 Paketen, Marlon entscheidet, was gebaut wird (docs/review/texte/, https://claude.ai/artifact/C8Kv2g2zUYYM9S2Dppbca4)",
-      "status": "offen"
+      "title": "Handy-Modus: Spielbild bei allen Spielen, nichts abgeschnitten auf kleinen Handys",
+      "status": "umgesetzt"
+    },
+    {
+      "title": "Texte am Handy/TV viel zu lang („liest keiner“) – Zielen/Werfen ausprobieren statt erklären, alles stichpunktartig → Text-Audit mit 7 Gutachtern: 1.147 Vorschläge in 12 Paketen, Marlon: alle 12 bauen (20.12.) (docs/review/texte/, https://claude.ai/artifact/C8Kv2g2zUYYM9S2Dppbca4)",
+      "status": "in Arbeit"
     }
   ]
 }

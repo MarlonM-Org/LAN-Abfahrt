@@ -1,7 +1,7 @@
 import type { BogenState } from '../../../shared/types';
 import { BOGEN, BOGEN_POWERS, bogenSnap } from '../../../shared/bogen';
 import { haptic } from '../haptic';
-import { type Screen, app, avatarCanvas, colorOfId, el, me, message, nameOf, q, send, store } from '../core';
+import { type Screen, app, avatarCanvas, colorOfId, el, me, message, nameOf, q, send, store, tvBild } from '../core';
 import { floatingStick, holdButton } from './smash';
 
 /** Pfeile als kleine Symbole (Farbbeutel-Pfeile pink) */
@@ -19,11 +19,11 @@ const AIM_GLYPH = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
 export function pickBogen(s: BogenState): Screen {
   const id = store.playerId!;
   const mine = s.players[id];
-  if (!mine) return ['spectate', message('Du schaust zu', 'Bogen-Arena läuft – schau auf den Fernseher!')];
+  if (!mine) return ['spectate', message('Du schaust zu', tvBild('Bogen-Arena läuft – schau auf den Fernseher!'))];
   if (s.sub === 'over') {
     const best = Math.max(...Object.values(s.players).map((p) => p.wins));
     const won = mine.wins === best && Object.values(s.players).filter((p) => p.wins === best).length === 1;
-    return [`bg-over-${won}`, message(won ? 'Meisterschütze!' : 'Bogen-Arena vorbei!', won ? 'Du hast die Bogen-Arena gewonnen!' : 'Schau auf den Fernseher!')];
+    return [`bg-over-${won}`, message(won ? 'Meisterschütze!' : 'Bogen-Arena vorbei!', won ? 'Du hast die Bogen-Arena gewonnen!' : tvBild('Schau auf den Fernseher!'))];
   }
   // Raus (bis die nächste Runde startet): Zuschauer-Leiste mit Wetten hängt main.ts an (Key mit „dead“)
   if (!mine.alive && (s.sub === 'play' || s.sub === 'roundOver')) {

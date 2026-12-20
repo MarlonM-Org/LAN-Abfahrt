@@ -1,7 +1,7 @@
 import type { ParcoursGain, ParcoursState } from '../../../shared/types';
 import { GAIN_KINDS, PARCOURS as P, PART_DEFS, type PartType, gainTotal, parcoursMap } from '../../../shared/parcours';
 import { partPix } from '../../art/parcours';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, send, store, tapButton } from '../core';
+import { type Screen, app, el, escapeHtml, message, nameOf, q, send, store, tapButton, tvBild } from '../core';
 import { onInputReset, stickZone } from '../stick';
 import { haptic } from '../haptic';
 
@@ -216,7 +216,7 @@ function buildPlace(s: ParcoursState, type: PartType) {
     status.textContent = b.ok ? 'Passt hier!' : 'Hier nicht möglich';
     status.classList.toggle('bad', !b.ok);
     const warn = afkText(b.afk, 'build');
-    hint.textContent = warn || 'Schieb den Geist auf dem Fernseher an die richtige Stelle.';
+    hint.textContent = warn || tvBild('Schieb den Geist auf dem Fernseher an die richtige Stelle.');
     hint.classList.toggle('warn', !!warn);
   };
 }
@@ -317,7 +317,7 @@ function buildScore(s: ParcoursState) {
   const verdict = s.sub === 'over' ? 'Spiel vorbei!' : s.last?.verdict === 'easy' ? 'Zu leicht!' : s.last?.verdict === 'hard' ? 'Zu schwer!' : 'Wertung';
   const lines =
     s.sub === 'over'
-      ? 'Schau auf den Fernseher!'
+      ? tvBild('Schau auf den Fernseher!')
       : s.last?.verdict !== 'ok'
         ? s.last?.verdict === 'easy'
           ? 'Alle sind angekommen – niemand bekommt Punkte.'

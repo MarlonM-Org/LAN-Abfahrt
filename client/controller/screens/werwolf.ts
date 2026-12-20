@@ -98,7 +98,7 @@ function roleCard(big = false) {
 function grid(ids: string[]) {
   const root = el(`<div class="player-grid ww-grid"></div>`);
   const inner = q(root, '.ww-grid');
-  const many = ids.length > 8;
+  const many = ids.length > 8 || (ids.length > 4 && innerHeight < 700);
   if (many) inner.classList.add('many');
   const buttons = new Map<string, HTMLButtonElement>();
   for (const id of ids) {

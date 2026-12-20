@@ -4,7 +4,7 @@ import { KB, KB_WORDS, type KbState } from '../../../shared/kopfball';
 import { stickZone } from '../stick';
 import { slideButtons } from '../slide';
 import { haptic } from '../haptic';
-import { type Screen, app, avatarCanvas, el, me, message, nameOf, q, secondsLeft, send, store } from '../core';
+import { type Screen, app, avatarCanvas, el, me, message, nameOf, q, secondsLeft, send, store, tvBild } from '../core';
 
 /**
  * Kopfball-Duell / Kopf-Korb am Handy (quer, gemeinsames Querlayout `.lx`):
@@ -28,10 +28,10 @@ export function pickKopfball(s: KbState): Screen {
   const id = store.playerId!;
   const mine = s.players[id];
   const title = s.mode === 'korb' ? 'Kopf-Korb' : 'Kopfball-Duell';
-  if (!mine) return ['spectate', message('Du schaust zu', `${title} läuft – schau auf den Fernseher!`)];
+  if (!mine) return ['spectate', message('Du schaust zu', tvBild(`${title} läuft – schau auf den Fernseher!`))];
   if (s.sub === 'over') {
     const res = s.winner ? (s.winner === mine.t ? 'Gewonnen!' : 'Verloren …') : 'Unentschieden!';
-    return [`kb-over-${s.mode}`, message(`Abpfiff – ${res}`, `${s.score.A}:${s.score.B} · Schau auf den Fernseher!`)];
+    return [`kb-over-${s.mode}`, message(`Abpfiff – ${res}`, tvBild(`${s.score.A}:${s.score.B} · Schau auf den Fernseher!`))];
   }
   // Ein Screen fürs ganze Spiel, damit gehaltene Finger beim Anstoß/Tor erhalten bleiben
   return [`kb-play-${s.mode}`, () => buildPad(mine.t, s.mode)];

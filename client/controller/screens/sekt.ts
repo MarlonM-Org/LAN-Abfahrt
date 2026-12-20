@@ -484,7 +484,7 @@ function ensureStyle() {
 .sk-call.bad { color: #fff4d6; background: #8a2a22; border-color: var(--outline); }
 .sk-call.hot { color: #fff4d6; background: #d8473c; border-color: var(--outline); animation: sk-blink 0.24s steps(2) infinite; }
 @keyframes sk-blink { 50% { background: #ff7a5a; } }
-.sk-mid { display: flex; gap: 12px; align-items: stretch; height: 30vh; min-height: 140px; }
+.sk-mid { display: flex; gap: 12px; align-items: stretch; height: calc(30 * var(--vh)); min-height: 140px; }
 .sk-gauge { position: relative; width: 62px; flex: none; overflow: hidden; background: #4a3424; border: 3px solid var(--outline); box-shadow: inset 0 0 0 2px #6a4a34; }
 .sk-red { position: absolute; left: 0; right: 0; top: 0; height: 12%; background: repeating-linear-gradient(-45deg, #c0392b 0 6px, #9f2c22 6px 12px); transition: height 90ms linear; }
 .sk-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: #46b04a; box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.45); transition: height 80ms linear; }
@@ -502,7 +502,7 @@ function ensureStyle() {
 .sk-meter i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, #7fd4ff, #2f74f0); transition: width 90ms linear; }
 .sk-ok { min-height: 14px; font-size: 8px; color: var(--ink-soft); }
 .sk-ok.on { color: #2f7d32; }
-.sk-pad { flex: 1; min-height: 28vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px; text-align: center; touch-action: none; -webkit-touch-callout: none; cursor: pointer;
+.sk-pad { flex: 1; min-height: calc(28 * var(--vh)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px; text-align: center; touch-action: none; -webkit-touch-callout: none; cursor: pointer;
   color: #fff4d6; text-shadow: 1px 1px 0 var(--outline); border: 3px solid var(--outline);
   background: #c98a4a radial-gradient(circle at 20% 30%, #a96c34 0 2px, transparent 3px) 0 0 / 14px 14px;
   box-shadow: inset 0 5px 0 #e2ab6a, inset 0 -7px 0 #8d5629, 0 3px 0 var(--outline); }

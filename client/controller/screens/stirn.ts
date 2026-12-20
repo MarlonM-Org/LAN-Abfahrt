@@ -605,6 +605,7 @@ function ensureStyle() {
 .st-myteam.st-tA { background: #fbe7a2; } .st-myteam.st-tB { background: #bfe2f6; }
 .st-cats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .st-cat { padding: 10px 6px; font-size: 9px; color: var(--ink-soft); text-shadow: none; opacity: 0.75; }
+@media (max-height: 680px) { .st-cat { padding: 6px 4px; font-size: 8px; } .st-cats { gap: 4px; } }
 .st-cat.on { background: #9be37f; color: var(--ink); opacity: 1; box-shadow: inset 0 0 0 3px #2f7d32, 0 3px 0 var(--outline); }
 .st-rounds { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 10px; }
 .st-rounds b { font-size: 18px; min-width: 28px; text-align: center; color: var(--red); }

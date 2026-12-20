@@ -1,7 +1,7 @@
 import { GRILL_INGS, GRILL_RECIPES, type GrillItem, type GrillState, grillHint, itemLabel, newBase } from '../../../shared/grill';
 import { TEAM_INFO } from '../../../shared/flunky';
 import { grillItemKey, grillItemPix } from '../../art/grill';
-import { type Screen, app, el, message, q, send, store, tapButton } from '../core';
+import { type Screen, app, el, message, q, send, store, tapButton, tvBild } from '../core';
 import { onInputReset, stickZone } from '../stick';
 import { haptic } from '../haptic';
 
@@ -23,11 +23,11 @@ export function pickGrill(s: GrillState): Screen {
     const k = s.kitchens[me.k];
     const sub = s.teams
       ? s.winner === k.team
-        ? 'Euer Team hat gewonnen! Schau auf den Fernseher.'
+        ? tvBild('Euer Team hat gewonnen! Schau auf den Fernseher.')
         : s.winner
-          ? 'Knapp verloren – schau auf den Fernseher!'
-          : 'Unentschieden – schau auf den Fernseher!'
-      : `${s.stars} von 3 Sternen – schau auf den Fernseher!`;
+          ? tvBild('Knapp verloren – schau auf den Fernseher!')
+          : tvBild('Unentschieden – schau auf den Fernseher!')
+      : tvBild(`${s.stars} von 3 Sternen – schau auf den Fernseher!`);
     return ['gr-over', message('Feierabend!', `${me.sv}× serviert · ${me.ch}× geschnippelt\n${sub}`)];
   }
   return [
@@ -114,7 +114,7 @@ export function pickGrill(s: GrillState): Screen {
           q(root, '.gr-grab-s').textContent = p.h ? 'ablegen · kombinieren · servieren' : 'aufheben';
         }
         let hint = grillHint(p.h);
-        if (st.sub === 'countdown') hint = 'Gleich geht’s los! Schau auf die Bestellzettel am Fernseher.';
+        if (st.sub === 'countdown') hint = tvBild('Gleich geht’s los! Schau auf die Bestellzettel am Fernseher.');
         else if (p.w) hint = p.h?.x ? 'Löschen ...' : 'Schnippel, schnippel ...';
         else if (k.slots.some((sl) => sl.f) && !p.h) hint = 'FEUER! Feuerlöscher holen und AKTION halten!';
         q(root, '.gr-hint').textContent = hint;

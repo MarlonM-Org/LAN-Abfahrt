@@ -1,63 +1,8 @@
 import type { ArenaPhone, ArenaPrivate, SupState, TidyState } from '../../../shared/types';
 import { TEAM_INFO } from '../../../shared/flunky';
-import { type Screen, app, avatarCanvas, el, me, message, myColor, nameOf, q, secondsLeft, send, store, tapButton } from '../core';
-import { stickZone, localPoint } from '../stick';
+import { type Screen, app, avatarCanvas, el, me, message, myColor, nameOf, q, secondsLeft, send, store, tapButton, tvBild } from '../core';
+import { stickZone } from '../stick';
 import { haptic } from '../haptic';
-
-// ------------------------------------------------------------------ Joystick
-
-/** Fester Joystick (Mitte = Kreismitte) – nur noch für den Fallen-Parcours; alle anderen nutzen stickZone() aus stick.ts */
-export function joystick(container: HTMLElement, onMove: (x: number, y: number) => void) {
-  const pad = el(`<div class="stick-pad"><div class="stick-knob"></div></div>`).firstElementChild as HTMLElement;
-  const knob = pad.querySelector('.stick-knob') as HTMLElement;
-  container.append(pad);
-  let active: number | null = null;
-  let cx = 0;
-  let cy = 0;
-  let last = { x: 0, y: 0, t: 0 };
-  const R = 60;
-  const emit = (x: number, y: number, force = false) => {
-    const now = performance.now();
-    if (!force && now - last.t < 45 && Math.hypot(x - last.x, y - last.y) < 0.25) return;
-    last = { x, y, t: now };
-    onMove(Math.round(x * 100) / 100, Math.round(y * 100) / 100);
-  };
-  const move = (e: PointerEvent) => {
-    const p = localPoint(pad, e);
-    let dx = p.x - cx;
-    let dy = p.y - cy;
-    const d = Math.hypot(dx, dy);
-    if (d > R) {
-      dx = (dx / d) * R;
-      dy = (dy / d) * R;
-    }
-    knob.style.transform = `translate(${dx}px, ${dy}px)`;
-    emit(dx / R, dy / R);
-  };
-  pad.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    pad.setPointerCapture(e.pointerId);
-    active = e.pointerId;
-    cx = pad.clientWidth / 2;
-    cy = pad.clientHeight / 2;
-    move(e);
-  });
-  pad.addEventListener('pointermove', (e) => e.pointerId === active && move(e));
-  const up = (e: PointerEvent) => {
-    if (e.pointerId !== active) return;
-    active = null;
-    knob.style.transform = '';
-    emit(0, 0, true);
-  };
-  pad.addEventListener('pointerup', up);
-  pad.addEventListener('pointercancel', up);
-  // Wenn der Finger ruhig bleibt, trotzdem regelmäßig senden (falls ein Paket verloren ging)
-  const keepAlive = setInterval(() => {
-    if (!pad.isConnected) return clearInterval(keepAlive);
-    if (active !== null) emit(last.x, last.y, true);
-  }, 300);
-  return pad;
-}
 
 // ------------------------------------------------------------------ SUP
 
@@ -69,7 +14,7 @@ export function pickSup(s: SupState): Screen {
     const role = b.left === b.right ? 'Du paddelst allein – beide Seiten!' : b.left === id ? `Du paddelst LINKS, ${nameOf(b.right)} rechts.` : `Du paddelst RECHTS, ${nameOf(b.left)} links.`;
     return ['sup-count', message('Gleich geht’s los!', `${role}\n🛶 links paddeln → Kurve nach rechts · ⚖️ gleichmäßig, sonst 💦`)];
   }
-  if (s.sub === 'over') return ['sup-over', message(b.finished ? 'Im Ziel!' : 'Zeit ist um!', 'Schau auf den Fernseher!')];
+  if (s.sub === 'over') return ['sup-over', message(b.finished ? 'Im Ziel!' : 'Zeit ist um!', tvBild('Schau auf den Fernseher!'))];
   const sides: ('left' | 'right')[] = b.left === b.right ? ['left', 'right'] : [b.left === id ? 'left' : 'right'];
   return [`sup-race-${sides.join()}`, () => {
     const root = el(`
@@ -106,7 +51,7 @@ export function pickSup(s: SupState): Screen {
 export function pickTidy(s: TidyState): Screen {
   const me = s.players[store.playerId!];
   if (!me) return ['spectate', message('Du schaust zu')];
-  if (s.sub === 'over') return ['td-over', message('Aufgeräumt!', 'Schau auf den Fernseher!')];
+  if (s.sub === 'over') return ['td-over', message('Aufgeräumt!', tvBild('Schau auf den Fernseher!'))];
   // Countdown und Spiel auf demselben Screen: wer den Stick schon hält, läuft beim Start sofort los
   return ['td-ctl', () => {
     const team = TEAM_INFO[me.team];
@@ -149,7 +94,7 @@ export function pickArena(s: ArenaPhone): Screen {
   const id = store.playerId!;
   const mine = arenaMine();
   if (!mine) return ['spectate', message('Du schaust zu')];
-  if (s.sub === 'over') return ['ar-over', message('Arena vorbei!', 'Schau auf den Fernseher!')];
+  if (s.sub === 'over') return ['ar-over', message('Arena vorbei!', tvBild('Schau auf den Fernseher!'))];
   // Raus (bis die nächste Runde startet): nur noch zuschauen – Zuschauer-Leiste mit Live-Stand, Emotes und Wetten hängt
   // main.ts an (Key mit „dead“). In der Aufwärmrunde geht es nach PRACTICE_RESPAWN_MS von selbst wieder rein.
   if (!mine.alive && (s.sub === 'play' || s.sub === 'roundOver')) {

@@ -1,7 +1,7 @@
 import type { Look, MiniKind } from '../../../shared/types';
 import { BEARDS, HAIRS, HAIR_STYLES, LOOK_EXTRAS, SHIRTS, SKINS, randomLook } from '../../../shared/avatar';
 import {
-  ARCADE_GROUPS, ARCADE_SORTS, ARCADE_SORT_KEY, type ArcadeSort, DATE_KINDS, DRINK_KINDS, HANDY_KINDS, HANDY_TISCH, KURZPARTY, MINI_INFO, PARTY_KINDS, PARTY_POOLS,
+  ARCADE_GROUPS, ARCADE_SORTS, ARCADE_SORT_KEY, type ArcadeSort, DATE_KINDS, DRINK_KINDS, HANDY_ALL, HANDY_TISCH, KURZPARTY, MINI_INFO, PARTY_KINDS, PARTY_POOLS,
   PARTY_ROUND_OPTIONS, type PartyPool, ROULETTE_OFFERS, TURNIER_CUSTOM, TURNIER_KINDS, TURNIER_PLAYLISTS, arcadeSections, arcadeSortOf, fitsPlayers, isHandyKind,
   miniInspired, partyPoolKinds,
 } from '../../../shared/games';
@@ -342,7 +342,7 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
   if (mode === 'date') q(root, '.q-panel').classList.add('hidden');
   // Handy-Modus (kein TV verbunden): nur Spiele, die ganz aufs Handy passen – Spielbrett und Story brauchen den TV
   const handy = handyMode();
-  if (handy) menu.append(el(`<div class="panel handy-banner"><b>📱 Handy-Modus</b><small>Kein TV verbunden – hier stehen nur Spiele, die ganz auf dein Handy passen. Bei vielen redet ihr miteinander: zusammen oder per Anruf.</small></div>`));
+  if (handy) menu.append(el(`<div class="panel handy-banner"><b>📱 Handy-Modus</b><small>Kein TV verbunden – alles läuft auf euren Handys. Bei Action-Spielen zeigt dein Handy das Spielfeld selbst, quer gehalten. Bei vielen anderen redet ihr miteinander: zusammen oder per Anruf.</small></div>`));
 
   if (vip) {
     menu.append(el(`<p>Du bist der VIP – du wählst, was gespielt wird.</p>`));
@@ -668,7 +668,7 @@ function arcadeTiles(menu: HTMLElement, vip: boolean, voteOpen: boolean, gated: 
     }
     tiles.length = 0;
     areaEl.innerHTML = '';
-    const sections = arcadeSections(sort, reviewed, favs, handy ? HANDY_KINDS : undefined);
+    const sections = arcadeSections(sort, reviewed, favs, handy ? HANDY_ALL : undefined);
     for (const g of sections) {
       if (sections.length > 1) areaEl.append(el(`<h2>${escapeHtml(g.title)}</h2>`));
       const grid = el(`<div class="arcade-grid"></div>`);

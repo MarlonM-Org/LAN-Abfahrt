@@ -1,6 +1,6 @@
 import type { GolfBallPub, GolfState } from '../../../shared/types';
 import { GOLF, type GolfHole, golfAimHit, golfBounds, golfHole, golfIdealPutt, golfOnTee, inSand, moverSeg, spinnerBlades } from '../../../shared/golf';
-import { type Screen, app, el, escapeHtml, me, message, nameOf, q, send, socket, store, timerText, toast } from '../core';
+import { type Screen, app, el, escapeHtml, me, message, nameOf, q, send, socket, store, timerText, toast, tvBild, tvHint } from '../core';
 import { type MotionSample, enableMotion, motionSupport, onMotion } from '../motion';
 import { PUTT_SCALE, dragToPutt, swingToPutt } from '../golfPutt';
 import { failFeedback, feedbackCard, forgetFeedback, lastFeedback, motionInfo, rememberFeedback } from '../motionFeedback';
@@ -63,7 +63,7 @@ async function askSensor(): Promise<SensorState> {
 function sensorStatus(): { text: string; tone: '' | 'ok' | 'bad' } {
   const sup = motionSupport();
   if (sup === 'unsupported') return { text: 'Kein Bewegungssensor – du puttest mit dem Finger.', tone: '' };
-  if (sup === 'insecure') return { text: 'Sensor geht nur über https:// (QR-Code am TV) – hier wird gezogen.', tone: '' };
+  if (sup === 'insecure') return { text: tvHint('Sensor geht nur über https:// (QR-Code am TV) – hier wird gezogen.', 'Sensor geht nur über https:// – hier wird gezogen.'), tone: '' };
   if (sensor === 'denied') return { text: 'Verweigert. Tab schließen, Seite neu öffnen, „Erlauben“ tippen.', tone: 'bad' };
   if (sensor === 'nodata') return { text: 'Keine Sensordaten – du puttest mit dem Finger.', tone: 'bad' };
   if (sensor === 'on') return { text: 'Sensor aktiv ✓', tone: 'ok' };
@@ -83,7 +83,7 @@ export function pickGolf(s: GolfState): Screen {
   }
   if (s.sub === 'tee') {
     const h = golfHole(s.hole);
-    return [`golf-tee-${s.hole}`, message(`Loch ${s.hole + 1}: ${h.name}`, `Par ${h.par} · Gleich geht's los – Handy quer halten und auf den Fernseher schauen!`)];
+    return [`golf-tee-${s.hole}`, message(`Loch ${s.hole + 1}: ${h.name}`, tvBild(`Par ${h.par} · Gleich geht's los – Handy quer halten und auf den Fernseher schauen!`))];
   }
   if (s.sub === 'play') return [`golf-play-${s.hole}`, () => buildPlay(s.hole)];
   // Scorekarte: „wait“ im Key → kein Dreh-Overlay (zwischen den Löchern darf das Handy liegen, wie es will)
@@ -768,11 +768,11 @@ function buildPlay(hole: number) {
       ht = 'Nächstes Loch geht gleich los.';
     } else if (b.m) {
       m = b.k ? 'Angestoßen!' : b.tube ? 'Wusch – durchs Looping!' : 'Ball rollt …';
-      st = b.k ? 'Ein anderer Ball hat deinen getroffen – kostet dich nichts.' : 'Schau auf den Fernseher!';
+      st = b.k ? 'Ein anderer Ball hat deinen getroffen – kostet dich nichts.' : tvBild('Schau auf den Fernseher!');
       ht = b.k ? 'Gleich kannst du von der neuen Stelle aus putten.' : 'Gleich bist du wieder dran.';
     } else if (pending(b)) {
       m = 'Schlag unterwegs …';
-      st = 'Schau auf den Fernseher!';
+      st = tvBild('Schau auf den Fernseher!');
     } else {
       m = 'Dein Schlag!';
       st = others.length ? `Alle putten gleichzeitig – ${namesList(others)} auch.` : 'Nur noch du auf diesem Loch.';
@@ -812,7 +812,7 @@ function buildCard(s: GolfState) {
         : `Loch ${s.hole + 1}`;
   const note = s.ended && !over ? `<p class="gf-ended">Loch vorzeitig beendet: Wer noch spielte, bekommt Schläge + 2, mindestens ${s.par[s.hole] + 1}.</p>` : '';
   const root = el(`
-    <div class="center gf-cardhead"><h2>${escapeHtml(head)}</h2><p>${over ? `Du: ${strokesTxt(total(s, id))} (${rel(total(s, id))})` : `Gesamt: ${strokesTxt(total(s, id))} (${rel(total(s, id))}) · Schau auf den Fernseher – gleich geht es weiter!`}</p>${note}</div>
+    <div class="center gf-cardhead"><h2>${escapeHtml(head)}</h2><p>${over ? `Du: ${strokesTxt(total(s, id))} (${rel(total(s, id))})` : `Gesamt: ${strokesTxt(total(s, id))} (${rel(total(s, id))}) · ${tvBild('Schau auf den Fernseher – gleich geht es weiter!')}`}</p>${note}</div>
     <button class="gf-vip hidden"></button>
     <div class="panel gf-card">
       <div class="gf-row gf-head"><span></span><i></i><span>Spieler</span><span class="gf-this">L${s.hole + 1}</span><b>Ges.</b></div>

@@ -2,7 +2,7 @@ import type { Team } from '../../../shared/types';
 import type { AfbState } from '../../../shared/autoball';
 import { TEAM_INFO } from '../../../shared/flunky';
 import { onInputReset, stickZone } from '../stick';
-import { type Screen, app, el, message, q, secondsLeft, send, store } from '../core';
+import { type Screen, app, el, message, q, secondsLeft, send, store, tvBild } from '../core';
 import { haptic } from '../haptic';
 
 /**
@@ -22,10 +22,10 @@ const fmtClock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart
 
 export function pickAutoball(s: AfbState): Screen {
   const car = s.cars[store.playerId!];
-  if (!car) return ['spectate', message('Du schaust zu', 'Schau auf den Fernseher!')];
+  if (!car) return ['spectate', message('Du schaust zu', tvBild('Schau auf den Fernseher!'))];
   if (s.sub === 'over') {
     const res = s.winner ? (s.winner === car.t ? 'Gewonnen!' : 'Verloren ...') : 'Unentschieden!';
-    return ['afb-over', message(`Abpfiff – ${res}`, `${s.score.A}:${s.score.B} · Schau auf den Fernseher!`)];
+    return ['afb-over', message(`Abpfiff – ${res}`, tvBild(`${s.score.A}:${s.score.B} · Schau auf den Fernseher!`))];
   }
   return ['afb-drive', () => buildDrive(car.t)];
 }

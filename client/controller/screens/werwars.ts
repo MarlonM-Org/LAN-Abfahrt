@@ -174,7 +174,7 @@ function buildGuess(s: WerwarsState, p: WerwarsPrivate) {
   `);
   const grid = q(root, '.player-grid');
   const players = (store.state?.players ?? []).filter((x) => s.players.includes(x.id) && x.id !== id);
-  const many = players.length > 8;
+  const many = players.length > 8 || (players.length > 4 && innerHeight < 700);
   if (many) grid.classList.add('many');
   let picked: string | null = p.myGuess;
   const buttons = players.map((pl) => {
@@ -318,5 +318,5 @@ const CSS = `
 .player-btn.ww-pick:disabled { opacity: 0.4; }
 .player-btn.ww-pick.active:disabled { opacity: 1; filter: none; }
 /* Weiter-Knopf in Glut-Orange wie das Lagerfeuer am TV */
-.big-btn.ww-next { flex: none; min-height: 18vh; font-size: 16px; background: #dd7a2c; box-shadow: inset 0 4px 0 #f5a95c, inset 0 -6px 0 #a4441a, 0 3px 0 var(--outline); }
+.big-btn.ww-next { flex: none; min-height: calc(18 * var(--vh)); font-size: 16px; background: #dd7a2c; box-shadow: inset 0 4px 0 #f5a95c, inset 0 -6px 0 #a4441a, 0 3px 0 var(--outline); }
 `;

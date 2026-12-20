@@ -3,7 +3,7 @@ import { AV_H, AV_W, drawAvatar } from '../../../shared/avatar';
 import { ITEM_INFO, type ItemKind, SPECIALS, type SmashCharId, pctColor } from '../../../shared/smash';
 import { DIR_GLYPH, SMASH_CHARS, SMASH_CHAR_IDS, SMASH_MOVES, SPEC_DIRS } from '../../../shared/smashChars';
 import { FIGURE_ART, drawFigure, drawFigurePortrait } from '../../../shared/smashFiguren';
-import { type Screen, app, avatarCanvas, el, escapeHtml, me, message, myColor, q, send, store, tapButton } from '../core';
+import { type Screen, app, avatarCanvas, el, escapeHtml, me, message, myColor, q, send, store, tapButton, tvBild } from '../core';
 import { onInputReset, stickZone } from '../stick';
 import { haptic } from '../haptic';
 
@@ -130,10 +130,10 @@ const smashMine = (): SmashPrivate | null => (store.priv?.kind === 'smash' ? sto
 export function pickSmash(s: SmashPhone): Screen {
   const id = store.playerId!;
   const f = smashMine();
-  if (!f) return ['spectate', message('Du schaust zu', 'Smash-Arena läuft – schau auf den Fernseher!')];
+  if (!f) return ['spectate', message('Du schaust zu', tvBild('Smash-Arena läuft – schau auf den Fernseher!'))];
   if (s.sub === 'over') {
     const won = s.winner === id;
-    return [`sm-over-${won}`, message(won ? 'Du hast gewonnen!' : 'SPIEL!', won ? 'Champion der Arena!' : 'Schau auf den Fernseher!')];
+    return [`sm-over-${won}`, message(won ? 'Du hast gewonnen!' : 'SPIEL!', won ? 'Champion der Arena!' : tvBild('Schau auf den Fernseher!'))];
   }
   if (f.state === 'out') return ['sm-out', message('K.O. – du bist raus!', `${f.kos === 1 ? '1 K.O.' : `${f.kos} K.O.s`} verteilt. Feuer die anderen an!`)];
 

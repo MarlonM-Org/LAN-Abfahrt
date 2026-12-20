@@ -1,6 +1,6 @@
 import type { DescentState, DateRunState, StarsState, WrapState } from '../../../shared/types';
 import { INGREDIENT_NAMES, WRAP_RECIPE } from '../../../shared/dategames';
-import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, q, send, socket, store, tapButton } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, q, send, socket, store, tapButton, tvBild } from '../core';
 import { standingsPanel } from '../handy';
 import { ingredient } from '../../art/food';
 import { Pix } from '../../art/pix';
@@ -50,7 +50,7 @@ function buildJump() {
     <div class="top-row"><span class="timer"></span><span class="hits"></span></div>
     <div class="meter"><div></div></div>
     <button class="big-btn jump">SPRINGEN!</button>
-    <p class="hint">Steine rollen von hinten heran – schau auf den Fernseher!</p>
+    <p class="hint">${tvBild('Steine rollen von hinten heran – schau auf den Fernseher!')}</p>
   `);
   const btn = q<HTMLButtonElement>(root, '.big-btn');
   tapButton(btn, () => {
@@ -88,7 +88,7 @@ export function pickWrap(w: WrapState): Screen {
   const p = w.players[store.playerId!];
   if (!p) return ['spectate', message('Du schaust zu')];
   const handy = handyMode();
-  if (w.sub === 'over') return [`wr-over-${handy}`, handy ? buildWrapEnd : message('Guten Appetit!', 'Schau auf den Fernseher!')];
+  if (w.sub === 'over') return [`wr-over-${handy}`, handy ? buildWrapEnd : message('Guten Appetit!', tvBild('Schau auf den Fernseher!'))];
   if (p.done) return ['wr-done', message('Wrap ist fertig!', `${other()} wird begeistert sein.`)];
   return ['wr-build', buildWheel];
 }
@@ -232,7 +232,7 @@ function buildWrapEnd() {
 
 export function pickStars(s: StarsState): Screen {
   const handy = handyMode();
-  if (s.sub === 'over') return [`st-over-${handy}`, message('Was für eine Nacht.', handy ? `✨ ${s.completed}/${s.rounds} Sternbilder gefunden` : 'Schau auf den Fernseher!')];
+  if (s.sub === 'over') return [`st-over-${handy}`, message('Was für eine Nacht.', handy ? `✨ ${s.completed}/${s.rounds} Sternbilder gefunden` : tvBild('Schau auf den Fernseher!'))];
   return [`st-${s.round}`, buildSky];
 }
 

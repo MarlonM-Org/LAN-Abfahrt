@@ -66,6 +66,22 @@ export function tvHint(tv: string, handy = ''): string {
   return handyMode() ? handy : tv;
 }
 
+/**
+ * Spiele mit TV-Welt (Handy-Modus, Stufe 2): ohne TV zeigt das Handy das Spielfeld selbst (`miniTv.ts`) – aus
+ * „Schau auf den Fernseher!“ wird dann „Schau aufs Spielfeld!“, aus „am Fernseher“ „im Bild“. Mit TV unverändert.
+ */
+export function tvBild(text: string): string {
+  if (!handyMode()) return text;
+  return text
+    .replace(/([Ss])chau auf den (Fernseher|TV)/g, '$1chau aufs Spielfeld')
+    .replace(/\bauf den (Fernseher|TV)\b/g, 'aufs Spielfeld')
+    .replace(/\bzum (Fernseher|TV)\b/g, 'zum Spielfeld')
+    .replace(/\b([Aa])uf dem (Fernseher|TV)\b/g, (_m, a: string) => (a === 'A' ? 'Im Bild' : 'im Bild'))
+    .replace(/\b(am|vor dem) (Fernseher|TV)\b/g, 'im Bild')
+    .replace(/\bder Fernseher\b/g, 'das Spielfeld')
+    .replace(/\bTV-Mitte\b/g, 'Bildmitte');
+}
+
 /** Eigene Spielerfarbe des Abends (Rahmen von #app, „Du bist ORANGE“ in der Lobby) */
 export function myColor() {
   const m = me();
@@ -158,8 +174,8 @@ export function message(title: string, sub = ''): Builder {
 export function playerButtons(players: PlayerPublic[], onPick: (id: string) => void) {
   const grid = el(`<div class="player-grid"></div>`);
   const inner = q(grid, '.player-grid');
-  // Ab 9 Spielern drei Spalten mit kleineren Avataren, damit alle ohne viel Scrollen passen
-  const many = players.length > 8;
+  // Ab 9 Spielern (auf kleinen Handys ab 5) drei Spalten mit kleineren Avataren, damit alle ohne viel Scrollen passen
+  const many = players.length > 8 || (players.length > 4 && innerHeight < 700);
   if (many) inner.classList.add('many');
   for (const p of players) {
     const b = document.createElement('button');

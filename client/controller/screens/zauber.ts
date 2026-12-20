@@ -1,7 +1,7 @@
 import type { ZauberState } from '../../../shared/types';
 import { ZAUBER } from '../../../shared/zauber';
 import { haptic } from '../haptic';
-import { type Screen, app, avatarCanvas, el, me, message, myColor, nameOf, q, secondsLeft, send, store } from '../core';
+import { type Screen, app, avatarCanvas, el, me, message, myColor, nameOf, q, secondsLeft, send, store, tvBild } from '../core';
 import { floatingStick, holdButton } from './smash';
 
 /**
@@ -14,11 +14,11 @@ import { floatingStick, holdButton } from './smash';
 export function pickZauber(s: ZauberState): Screen {
   const id = store.playerId!;
   const mine = s.players[id];
-  if (!mine) return ['spectate', message('Du schaust zu', 'Zauber-Arena läuft – schau auf den Fernseher!')];
+  if (!mine) return ['spectate', message('Du schaust zu', tvBild('Zauber-Arena läuft – schau auf den Fernseher!'))];
   if (s.sub === 'over') {
     const best = Math.max(...Object.values(s.players).map((p) => p.wins));
     const won = mine.wins === best && Object.values(s.players).filter((p) => p.wins === best).length === 1;
-    return [`zb-over-${won}`, message(won ? 'Erzmagier!' : 'Zauber-Arena vorbei!', won ? 'Du hast die Zauber-Arena gewonnen!' : 'Schau auf den Fernseher!')];
+    return [`zb-over-${won}`, message(won ? 'Erzmagier!' : 'Zauber-Arena vorbei!', won ? 'Du hast die Zauber-Arena gewonnen!' : tvBild('Schau auf den Fernseher!'))];
   }
   if (!mine.alive && s.sub === 'play') {
     const msg = message('Verpufft!', 'Puff – du bist für diese Runde raus. Feuer die anderen an!');

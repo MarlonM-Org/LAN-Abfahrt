@@ -1,6 +1,6 @@
 import type { TttPrivate, TttShopItem, TttState } from '../../../shared/types';
 import { ROOMS, TTT, TTT_ROLES, TTT_SHOP } from '../../../shared/games';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, secondsLeft, send, store, tapButton } from '../core';
+import { type Screen, app, el, escapeHtml, message, nameOf, q, secondsLeft, send, store, tapButton, tvBild } from '../core';
 import { stickZone } from '../stick';
 import { haptic } from '../haptic';
 
@@ -16,11 +16,11 @@ export function pickTtt(s: TttState): Screen {
     case 'play':
       return p.alive
         ? [`ttt-play-${s.round}-${p.role}`, buildPlay]
-        : [`ttt-dead-${s.round}`, message('Ausgeknockt – zuschauen', 'Psst! Nichts verraten. Schau auf den Fernseher, wer gewinnt.')];
+        : [`ttt-dead-${s.round}`, message('Ausgeknockt – zuschauen', tvBild('Psst! Nichts verraten. Schau auf den Fernseher, wer gewinnt.'))];
     case 'roundEnd':
       return [`ttt-end-${s.round}`, () => buildRoundEnd(s, p)];
     case 'over':
-      return ['ttt-over', message('Alle Runden gespielt!', `Du hast ${s.scores[store.playerId!] ?? 0} Punkte. Schau auf den Fernseher!`)];
+      return ['ttt-over', message('Alle Runden gespielt!', tvBild(`Du hast ${s.scores[store.playerId!] ?? 0} Punkte. Schau auf den Fernseher!`))];
   }
 }
 
@@ -68,7 +68,7 @@ function buildRoles(s: TttState) {
       <p class="label-left">Verräter (${s.traitorCount}): Knockt alle anderen aus. Im Geheimfach gibt’s Tricks.</p>
       ${det}
       <p class="label-left">ANGRIFF = Nudelholz (oder Korkenpistole/Kerzenleuchter). BENUTZEN = aufheben/untersuchen.</p>
-      <p class="label-left">💡 Stromausfall: Im Dunkeln zeigt der Fernseher nur Umrisse ohne Namen. Lichtschalter oben links im Raum – BENUTZEN macht Licht. Verräter knipsen es heimlich aus.</p>
+      <p class="label-left">💡 Stromausfall: Im Dunkeln zeigt ${tvBild('der Fernseher')} nur Umrisse ohne Namen. Lichtschalter oben links im Raum – BENUTZEN macht Licht. Verräter knipsen es heimlich aus.</p>
     </div>
     </div>
   `);
@@ -154,7 +154,7 @@ function buildPlay() {
     });
     stash.append(rooms);
   } else if (p0.role === 'detective') {
-    stash.append(el(`<h2>Spurensucher</h2><p>Untersuche Ausgeknockte mit BENUTZEN. Nach ${TTT.TRACKER_MS / 1000} s zeigt der Fernseher die Shirt-Farbe des Täters.</p>`));
+    stash.append(el(tvBild(`<h2>Spurensucher</h2><p>Untersuche Ausgeknockte mit BENUTZEN. Nach ${TTT.TRACKER_MS / 1000} s zeigt der Fernseher die Shirt-Farbe des Täters.</p>`)));
   } else {
     stash.append(el(`<h2>Leer.</h2><p>Du bist unschuldig – trau niemandem! Bleib in Gruppen, mach überall Licht und untersuche Ausgeknockte.</p>`));
   }
