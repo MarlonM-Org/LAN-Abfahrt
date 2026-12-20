@@ -1,20 +1,11 @@
 {
-  "updated": "2026-12-20T13:30:00.000Z",
+  "updated": "2026-12-20T13:24:35.000Z",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [
-    {
-      "type": "in Arbeit · Claude",
-      "kind": "entschaerfer",
-      "title": "Bombenentschärfer: Startknopf fürs Funkgerät",
-      "detail": "Das Lämpchen morst erst, wenn der Entschärfer ▶ EMPFANGEN drückt – das Wort genau einmal (TV + Handy gleichzeitig, mit Fortschrittsbalken), nochmal drücken = von vorn; Bots drücken selbst, Bot-Experten rufen das Wort erst nach dem Signal zu. Fertig auf dem Branch, wartet auf PR/Merge.",
-      "branch": "claude/wizardly-wright-mll2gh",
-      "since": "2026-12-20"
-    }
-  ],
+  "inProgress": [],
   "queue": [
     {
       "area": "Spielbrett",
@@ -62,8 +53,8 @@
   ],
   "done": [
     {
-      "title": "Handy-Modus Stufe 2: ohne TV laufen jetzt alle Arcade-Spiele – bei Action-Spielen (Wackelturm, Waschbär-Bande, Smash, Gipfelsturm, Kopfball …) zeigt jedes Handy das TV-Spielfeld selbst, Stick und Knöpfe halbdurchsichtig darüber; Kart fährt jeder in der eigenen Verfolger-Ansicht, Ententeich/SUP mit Spielfeld oben; Versteck-Sucher sieht beim Verstecken nichts. Nicht dabei: Balance-Board-Spiele und Guess the Song",
-      "pr": 142,
+      "title": "Bombenentschärfer: Startknopf fürs Funkgerät – das Lämpchen morst erst auf ▶ EMPFANGEN, das Wort genau einmal (TV + Handy synchron, Fortschrittsbalken), nochmal drücken = von vorn; Bots drücken selbst, Bot-Experten rufen das Wort erst nach dem Signal zu",
+      "pr": 143,
       "date": "2026-12-20"
     },
     {
@@ -980,8 +971,8 @@
       "notes": "„Die Bögen sind falsch rum – die Sehne muss innen zur Figur zeigen, nicht nach außen“ (03.12.) → Bogen-Grafik gespiegelt (Bauch in Schussrichtung, Sehne zur Figur), Bogen 2 px weiter vor die Figur, damit die Sehne am Körperrand statt übers Gesicht läuft (#139)"
     },
     "entschaerfer": {
-      "status": "in Arbeit",
-      "notes": "„Beim Funk sollte man selber einen Startknopf haben, um das Morse-Signal zu kriegen – das soll nicht automatisch immer durchlaufen“ (20.12.) → Knopf ▶ EMPFANGEN: Lämpchen morst das Wort einmal, dann aus; nochmal drücken = von vorn (Branch claude/wizardly-wright-mll2gh)"
+      "status": "umgesetzt",
+      "notes": "„Beim Funk sollte man selber einen Startknopf haben, um das Morse-Signal zu kriegen – das soll nicht automatisch immer durchlaufen“ (20.12.) → Knopf ▶ EMPFANGEN: Lämpchen morst das Wort einmal, dann aus; nochmal drücken = von vorn (#143)"
     }
   },
   "general": [
