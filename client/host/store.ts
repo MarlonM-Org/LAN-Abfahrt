@@ -51,6 +51,16 @@ export const setAtLaptop = (v: boolean) => {
 };
 export const isAtLaptop = () => atLaptop;
 
+/**
+ * Wer schaut zu? Am TV niemand (alle sehen dasselbe Bild); im TV-Bild am Handy (Handy-Modus, `embed.ts`) der Spieler
+ * dieses Handys – Szenen mit einer Ansicht pro Team (SUP-Rennen) zeigen dort nur die eigene.
+ */
+let viewer: string | null = null;
+export const setViewer = (id: string | null) => {
+  viewer = id;
+};
+export const viewerId = () => viewer;
+
 /** performance.now() beim letzten `meta` – „offline seit …“ (offlineMs) zählt ab da weiter */
 export const metaReceivedAt = () => metaAt;
 
