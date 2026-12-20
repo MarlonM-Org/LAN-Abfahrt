@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T18:42:47.000Z",
+  "updated": "2026-12-20T19:05:17.000Z",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
@@ -51,6 +51,11 @@
     }
   ],
   "done": [
+    {
+      "title": "SUP-Rennen: jedes Team sieht sein eigenes Board in der Mitte – am TV Splitscreen mit einer Ansicht pro Board (2 untereinander, ab 3 im Raster, Rahmen in Boardfarbe, Namen + Platz in der Ecke), im Handy-Modus zeigt jedes Handy nur das eigene Board; vorher folgte die Kamera dem Führenden und Nachzügler fielen aus dem Bild",
+      "pr": 153,
+      "date": "2026-12-20"
+    },
     {
       "title": "VIP übergeben vom Handy: Tipp auf einen Spieler in der Lobby → Profil-Blatt → 👑 VIP übergeben (nur an verbundene Menschen, gilt fest bis zur Weitergabe oder bis der Neue geht)",
       "pr": 152,
@@ -1017,6 +1022,10 @@
     "entschaerfer": {
       "status": "umgesetzt",
       "notes": "„Beim Funk sollte man selber einen Startknopf haben, um das Morse-Signal zu kriegen – das soll nicht automatisch immer durchlaufen“ (20.12.) → Knopf ▶ EMPFANGEN: Lämpchen morst das Wort einmal, dann aus; nochmal drücken = von vorn (#143)"
+    },
+    "sup": {
+      "status": "umgesetzt",
+      "notes": "„Jedes Team sollte sein eigenes Boot zentriert sehen können und damit dann fahren können – jetzt verschwindet man aus dem Bild, wenn die anderen wegfahren“ → Splitscreen pro Board am TV, eigenes Board am Handy (20.12.)"
     }
   },
   "general": [
