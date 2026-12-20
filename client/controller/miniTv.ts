@@ -54,6 +54,31 @@ function ownPicture(mini: NonNullable<PhoneGameState['tvMini']>): boolean {
 /** Läuft das TV-Bild gerade (für Screens, die sich danach richten) */
 export const miniTvOn = () => active;
 
+/**
+ * Knöpfe nur noch angedeutet (Marlon 20.12.: „verdeckt stark den Bildschirm, wenn man klickt“): Läuft die echte Runde
+ * (Phase `mini`, nicht die Aufwärmrunde), bekommt `<html>` nach `GHOST_MS` die Klasse `mtv-ghost` – quer werden Knöpfe,
+ * Stick-Fläche und -Ring dann fast unsichtbar (Styles am Ende von `style.css`). Die kurze Frist zeigt beim Start noch,
+ * wo was liegt; jede neue Runde (`miniSeq`) beginnt wieder sichtbar.
+ */
+export const GHOST_MS = 2500;
+let ghostTimer: ReturnType<typeof setTimeout> | undefined;
+let ghostRun: number | null = null;
+
+function syncGhost(run: boolean, seq: number) {
+  const root = document.documentElement;
+  if (!run) {
+    clearTimeout(ghostTimer);
+    ghostRun = null;
+    root.classList.remove('mtv-ghost');
+    return;
+  }
+  if (ghostRun === seq) return;
+  ghostRun = seq;
+  root.classList.remove('mtv-ghost');
+  clearTimeout(ghostTimer);
+  ghostTimer = setTimeout(() => root.classList.add('mtv-ghost'), GHOST_MS);
+}
+
 function container(): HTMLElement {
   if (box) return box;
   box = document.createElement('div');
@@ -79,6 +104,7 @@ function container(): HTMLElement {
 export function syncMiniTv(s: PhoneGameState | null | undefined) {
   const want = miniTvWanted(s);
   document.documentElement.classList.toggle('mtv', want);
+  syncGhost(want && s!.phase === 'mini', s?.miniSeq ?? 0);
   if (!want) {
     latest = null;
     if (active) {

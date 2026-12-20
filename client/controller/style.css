@@ -3227,6 +3227,18 @@ html.mtv.land .st-ring { opacity: 0.6; }
 /* Knopf-Felder ohne <button> (Autoball: GAS/BREMSE/BOOST mit Rüberrutschen) */
 html.mtv.land .lx-right [data-b] { opacity: 0.4; }
 html.mtv.land .lx-right [data-b].down { opacity: 0.75; }
+/* Läuft die echte Runde, nur noch ein Hauch (html.mtv-ghost aus miniTv.ts, 2,5 s nach dem Start; Aufwärmrunde bleibt
+   deutlich): Knöpfe, Stick-Rahmen und -Ring fast unsichtbar, auch gedrückt nur wenig kräftiger – das Spielfeld bleibt frei.
+   Nur die Steuerknöpfe (.big-btn, Smash-Kreise, Autoball-Felder) – Wahl-Knöpfe mit Text (Figuren, Waffen, Laden, Fallen-
+   Karten), Abbrechen, Meldungs-Karten (.center) und die Zuschauer-Leiste bleiben lesbar. */
+html.mtv.land #app :is(.big-btn, .sm-btn), html.mtv.land .lx-right [data-b], html.mtv.land .st-ring, html.mtv.land .st-label { transition: opacity 0.8s; }
+html.mtv.land.mtv-ghost #app :is(.big-btn, .sm-btn), html.mtv.land.mtv-ghost .lx-right [data-b] { opacity: 0.1; }
+html.mtv.land.mtv-ghost #app :is(.big-btn, .sm-btn):is(:active, .held, .down, .pressed, .hold),
+html.mtv.land.mtv-ghost .lx-right [data-b].down { opacity: 0.25; transition-duration: 0s; }
+html.mtv.land.mtv-ghost .st-zone { border-color: rgba(255, 247, 230, 0.07) !important; }
+html.mtv.land.mtv-ghost .st-label { opacity: 0; }
+html.mtv.land.mtv-ghost .st-ring { opacity: 0.1; }
+html.mtv.land.mtv-ghost .st-ring.on { opacity: 0.3; transition-duration: 0s; }
 /* Fallen-Parcours: eigener Quer-Rahmen (.pcq) – durchsichtig, Karten zum Wählen gut lesbar */
 html.mtv.land .pcq { background: transparent; background-image: none; border-color: transparent; box-shadow: none; }
 html.mtv.land .pcq-top { background: rgba(29, 20, 16, 0.55); color: #fff7e6; border-radius: 6px; padding: 2px 6px; }
