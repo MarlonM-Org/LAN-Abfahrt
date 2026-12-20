@@ -463,9 +463,9 @@ export const BLITZ_SPENT_COINS = 2;
  * Schnellziehen: auf „JETZT!“ warten, dann tippen – zu früh = Fehlstart
  */
 export const BLITZ_SPIELE: Record<BlitzKind, { icon: string; title: string; goal: string; button: string; playMs: number }> = {
-  tipp: { icon: '👆', title: 'Tipp-Sturm', goal: 'Tippe so schnell du kannst!', button: 'TIPP!', playMs: 5000 },
-  stopp: { icon: '⏱️', title: 'Stoppuhr', goal: 'Stoppe blind bei genau 5,00 s!', button: 'STOPP!', playMs: 9000 },
-  reflex: { icon: '🤠', title: 'Schnellziehen', goal: 'Warte auf JETZT! – zu früh = raus!', button: 'ZIEH!', playMs: 7000 },
+  tipp: { icon: '👆', title: 'Tipp-Sturm', goal: 'Schnell tippen!', button: 'TIPP!', playMs: 5000 },
+  stopp: { icon: '⏱️', title: 'Stoppuhr', goal: 'Blind bei 5,00 s stoppen!', button: 'STOPP!', playMs: 9000 },
+  reflex: { icon: '🤠', title: 'Schnellziehen', goal: 'Erst bei JETZT! tippen', button: 'ZIEH!', playMs: 7000 },
 };
 export const BLITZ_SPIEL_KINDS = Object.keys(BLITZ_SPIELE) as BlitzKind[];
 export const BLITZ_FELD = {
@@ -501,22 +501,23 @@ export const KURZPARTY = { ROUNDS: 3, BUDGET_MIN: 45 };
 /**
  * Kurzformen fürs Spielbrett (`MiniCtx.kurz`): Das Brett startet diese Spiele in kürzerer Form – außerhalb des Bretts
  * (Arcade, Turnier, Einzelspiel aus der Lobby) ändert sich nichts. Mit der VIP-Option „Lange Spiele“ laufen sie auf dem
- * Brett in voller Länge. `desc` steht am TV/Handy (Roulette, Ansage), `min` = geschätzte Dauer fürs Zeitbudget.
+ * Brett in voller Länge. `desc` steht am TV/Handy (Roulette, Ansage) – Stichpunkt, 2–4 Wörter –, `min` = geschätzte
+ * Dauer fürs Zeitbudget.
  * Wackelturm und Waschbär-Bande kommen nur als Kurzform aufs Brett (voll sind sie zu lang).
  */
 export const KURZFORM: Partial<Record<MiniKind, { desc: string; min: number }>> = {
   // Countdown 3,5 s + 90 s + Auswertung 3 s
-  turm: { desc: '90 Sekunden – die Höhe zählt', min: 1.75 },
+  turm: { desc: '90 s', min: 1.75 },
   // Countdown 6 s + Hochwasser ab 1:30, spätestens nach 4 min Schluss (meist früher) + Zeitlupe
-  igel: { desc: 'Kleinere Insel, 1 Waschbär, 60 LP, Hochwasser ab 1:30', min: 3.5 },
+  igel: { desc: 'Kleine Insel · 1 🦝', min: 3.5 },
   // Countdown 3,5 s + 60 s + Heckklappe 6 s
-  koffer: { desc: '60 Sekunden packen', min: 1.25 },
+  koffer: { desc: '60 s', min: 1.25 },
   // Vorstellung 10 s + 3 Bahnen à Abschlag 3 s + ≈ 45 s + Karte 12 s
   golf: { desc: '3 Löcher', min: 3.5 },
   // Einzähler + höchstens 8 s Schütteln + Weite + Siegerehrung ≈ 25 s
-  sekt: { desc: 'Blitz-Spiel: 1 Durchgang', min: 0.5 },
+  sekt: { desc: '1 Durchgang', min: 0.5 },
   // Countdown 3 s + höchstens 90 s (halbe Strecke ab dem mittleren Fähnchen) + Jubel 4 s
-  kletter: { desc: 'Halbe Strecke, 90 Sekunden', min: 1.75 },
+  kletter: { desc: '½ Strecke · 90 s', min: 1.75 },
 };
 
 /** Geschätzte Minuten pro Längen-Kategorie (`MINI_LENGTH`) – fürs Zeitbudget der Kurzparty */
@@ -580,17 +581,17 @@ export function partyPoolKinds(pool: PartyPool, o: { kurzform: boolean; reviewed
 /** Spiele-Roulette: so viele Vorschläge vor jedem Minispiel */
 export const ROULETTE_OFFERS = 3;
 
-/** Items vom Kiosk (höchstens eins im Inventar), nach Preis sortiert */
+/** Items vom Kiosk (höchstens eins im Inventar), nach Preis sortiert – `desc` steht nur am Kiosk (Stichpunkt, ≤ 4 Wörter) */
 export const ITEM_KINDS: ItemKind[] = ['gluck', 'schild', 'dice2', 'wind', 'ring', 'taxi', 'doppel', 'klau'];
 export const ITEM_INFO: Record<ItemKind, { icon: string; title: string; desc: string; price: number; /** Vor dem Würfeln einsetzen (sonst passiv) */ active: boolean }> = {
-  gluck: { icon: '🍀', title: 'Glückswürfel', desc: 'Würfelt nur 1–3 – zum genauen Zielen', price: 3, active: true },
-  schild: { icon: '🛡️', title: 'Schutzschild', desc: 'Hält Rot, Pech oder Windstoß einmal ab', price: 4, active: false },
-  dice2: { icon: '🎲', title: 'Doppelwürfel', desc: 'Nächster Wurf mit zwei Würfeln', price: 5, active: true },
-  wind: { icon: '💨', title: 'Windstoß', desc: 'Pustet alle anderen 1–3 Felder zurück', price: 6, active: true },
-  ring: { icon: '💍', title: 'Tauschring', desc: 'Tausch den Platz mit jemandem – dann würfeln', price: 7, active: true },
-  taxi: { icon: '🚕', title: 'Taxi zur Bar', desc: 'Fährt dich statt zu würfeln direkt zur Bar', price: 8, active: true },
-  doppel: { icon: '🍸', title: 'Doppelcocktail', desc: 'Dein nächster Cocktail zählt doppelt', price: 10, active: false },
-  klau: { icon: '🦜', title: 'Cocktail-Klau', desc: `Klaut dem Führenden einen Cocktail (sonst +${KLAU_COINS})`, price: 12, active: true },
+  gluck: { icon: '🍀', title: 'Glückswürfel', desc: '🎲 nur 1–3', price: 3, active: true },
+  schild: { icon: '🛡️', title: 'Schutzschild', desc: 'Blockt 1× 🟥/Pech/💨', price: 4, active: false },
+  dice2: { icon: '🎲', title: 'Doppelwürfel', desc: '🎲🎲 2 Würfel', price: 5, active: true },
+  wind: { icon: '💨', title: 'Windstoß', desc: 'Alle anderen 1–3 zurück', price: 6, active: true },
+  ring: { icon: '💍', title: 'Tauschring', desc: 'Platz tauschen', price: 7, active: true },
+  taxi: { icon: '🚕', title: 'Taxi zur Bar', desc: 'Direkt zur 🍹', price: 8, active: true },
+  doppel: { icon: '🍸', title: 'Doppelcocktail', desc: 'Nächster 🍹 ×2', price: 10, active: false },
+  klau: { icon: '🦜', title: 'Cocktail-Klau', desc: '1 🍹 vom Ersten', price: 12, active: true },
 };
 export const ITEM_MIN_PRICE = Math.min(...ITEM_KINDS.map((k) => ITEM_INFO[k].price));
 /** Der Kiosk hat bei jedem Besuch ein wechselndes Sortiment: so viele bezahlbare Items (zufällig, nach Preis sortiert) */

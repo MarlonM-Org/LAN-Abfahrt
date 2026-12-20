@@ -2,7 +2,8 @@
  * Tests ohne Browser für die Spielbretter (Party 3.0, Stufe 2–4): `npm run test:brett`
  * - Bretter als Themenwelten (`shared/boards.ts`): jedes Brett gültig (alle Felder erreichbar, keine Sackgasse ohne
  *   Rückweg, Gabelung trifft sich wieder, Teleport-Paar, Spezialfelder, Bar-Plätze, nichts unter Kopfzeile/Tafel),
- *   ähnlich lang wie das Gartenfest; Gartenfest unverändert (Felder, Wege, Texte, Ereignisse); eigene Ereignisse
+ *   ähnlich lang wie das Gartenfest; Gartenfest unverändert (Felder, Wege, Ereignis-Wirkung; Texte seit Text-Diät 2 als
+ *   Symbol + Zahl); Kopfzeile kurz (≤ 30 Zeichen, nichts angehängt, Begrüßung mit Ziel); eigene Ereignisse
  *   (Nebelhorn, Möwe, Steinschlag, Nebel), Fähre/Seilbahn, Gabelungen, Zufall ohne Wiederholung, alte Speicherstände,
  *   Brett-Wahl im echten Raum (VIP, Laptop, nicht über den Tunnel, `PARTY_BOARD`)
  * - Brett: Blitz-, Showdown- und Gartenbahn-Felder, Wege-Helfer (`fieldSteps`, `prevField`), Bar nur auf blauen Feldern
@@ -28,7 +29,7 @@ import {
   BAHN_PRICE, BLITZ_FELD, BLITZ_COINS, BLITZ_SPIELE, BLITZ_SPIEL_KINDS, BLITZ_SPENT_COINS, BOARD_TIMING, ITEM_INFO, ITEM_KINDS, ITEM_MIN_PRICE, KIOSK_OFFER,
   OVERTAKE, SHOWDOWN_COINS, blitzValue,
 } from '../shared/games';
-import { BOARDS, BOARD_IDS, type BoardId, boardProblems, forkInfo, resolveBoardPick } from '../shared/boards';
+import { BOARDS, BOARD_IDS, type BoardId, PARTY_GOAL, boardProblems, forkInfo, resolveBoardPick } from '../shared/boards';
 import * as W from '../shared/boards';
 import { MOD_BOARD, MOD_LINES, type ModKey, modLine } from '../shared/moderator';
 import { Board, type BoardCtx, type PartySave, parseSave } from '../server/board';
@@ -55,6 +56,9 @@ const ok = (name: string, cond: boolean, info = '') => {
   console.log(`${cond ? '  ok ' : ' FEHLER'} ${name}${cond || !info ? '' : ` – ${info}`}`);
 };
 const eq = (name: string, got: unknown, want: unknown) => ok(name, JSON.stringify(got) === JSON.stringify(want), `${JSON.stringify(got)} statt ${JSON.stringify(want)}`);
+/** Sichtbare Zeichen (Emoji mit Variationszeichen = 1) */
+const seg = new Intl.Segmenter('de', { granularity: 'grapheme' });
+const chars = (t: string) => [...seg.segment(t)].length;
 
 // ---------------------------------------------------------------- Virtuelle Uhr (setTimeout/setInterval/Date.now)
 
@@ -185,8 +189,8 @@ function untilDone(r: Rig, id: string, max = 30_000) {
     ok(`${b.name}: im ersten Umlauf (Kurzparty) Kiosk, Ereignis, Duell, Blitz, Showdown und Station`, ['shop', 'event', 'duel', 'blitz', 'showdown', 'bahn'].every((t) => first.includes(t as never)));
     ok(`${b.name}: erste Bar auf blauem Feld in Reichweite (≤ 8 Felder vom Start)`, b.firstBar.every((i) => b.types[i] === 'blue' && W.fieldSteps(b, b.start, i) <= 8));
     ok(`${b.name}: Rückwärts vom Start auf den Rundweg, von der Abkürzung zur Gabelung`, W.prevField(b, b.start) === b.loop[b.loop.length - 1] && W.prevField(b, b.fork.short[0]) === b.fork.at);
-    ok(`${b.name}: eigene Ereignisse (≥ 6, Text-Diät ≤ 44 Zeichen mit langem Namen)`, BOARD_EVENTS[id].length >= 6 && (id === 'garten' || BOARD_EVENTS[id].every((e) => [...e.text('Maximilian')].length <= 44)), BOARD_EVENTS[id].map((e) => e.text('Maximilian')).filter((t) => [...t].length > 44).join(' | '));
-    ok(`${b.name}: Name, Begrüßung, Gabelung und Teleport benannt`, !!b.name && b.welcome.includes('Willkommen') && !!b.fork.question && !!b.teleport.name && !!b.teleport.icon);
+    ok(`${b.name}: eigene Ereignisse (≥ 6, Text-Diät: Emoji vorn, ≤ 30 Zeichen mit „Ben“, ≤ 40 mit „Maximilian“)`, BOARD_EVENTS[id].length >= 6 && BOARD_EVENTS[id].every((e) => !/^[\p{L}\p{N}]/u.test(e.text('Ben')) && chars(e.text('Ben')) <= 30 && chars(e.text('Maximilian')) <= 40), BOARD_EVENTS[id].map((e) => e.text('Maximilian')).filter((t) => chars(t) > 40).join(' | '));
+    ok(`${b.name}: Name, Begrüßung, Gabelung und Teleport benannt`, !!b.name && b.welcome.startsWith(b.icon) && !!b.fork.question && !!b.teleport.name && !!b.teleport.icon);
   }
 
   // Gartenfest wie seit Stufe 3/4 (Regressionstest gegen den alten Stand)
@@ -197,15 +201,16 @@ function untilDone(r: Rig, id: string, max = 30_000) {
   for (let a = 0; a < G.fields.length; a++) for (let b = 0; b < G.fields.length; b++) sum = (sum * 31 + W.fieldSteps(G, a, b) + 7) % 1000000007;
   eq('… alle Weglängen unverändert (Prüfsumme über alle Paare)', sum, 548193334);
   eq('… Gabelung 12 → 20, Gartenbahn 10 ↔ 22, erste Bar 5/8, Start 0', [G.fork.at, G.fork.merge, G.teleport.fields, G.firstBar, G.start], [12, 20, [10, 22], [5, 8], 0]);
-  eq('… Knöpfe an der Gabelung wie bisher', [G.fork.shortLabel.title, G.fork.longLabel.title, forkInfo(G)], ['Abkürzung', 'Langer Weg', { short: '3 Felder kürzer · ein rotes Feld · keine Bar', long: 'Ereignis · Duell · Blitz · zwei rote Felder' }]);
-  eq('… Ereignisse wie bisher', BOARD_EVENTS.garten.map((e) => [e.text('X'), !!e.bad]), [
-    ['Tombola-Gewinn! X bekommt 5 Münzen.', false], ['X wird von einer Wespe gestochen und kauft teure Salbe: −4', true], ['Der Nachbar beschwert sich über X: −3', true],
-    ['X bringt das Pfand weg: +4', false], ['X schmeißt eine Runde – alle anderen bekommen 1 Münze von X!', true], ['Spülmaschinen-Dienst! X kassiert von allen 1 Münze.', false],
-    ['Stühlerücken! X tauscht den Platz mit jemand anderem.', false],
+  // Text-Diät 2: Gabelung und Ereignisse als Symbole (Marlon hat die neuen Texte freigegeben) – Wirkung wie bisher
+  eq('… Knöpfe an der Gabelung wie bisher, darunter Feld-Symbole', [G.fork.shortLabel.title, G.fork.longLabel.title, forkInfo(G)], ['Abkürzung', 'Langer Weg', { short: '−3 Felder · 🟥 · ✗🍹', long: '❓ ⚔️ ⚡ · 🟥🟥' }]);
+  eq('… Ereignisse wie bisher (Reihenfolge, Pech), Texte als „Emoji Stichwort! Name ±Zahl“', BOARD_EVENTS.garten.map((e) => [e.text('X'), !!e.bad]), [
+    ['🎟️ Tombola! X +5', false], ['🐝 Wespe! X −4', true], ['😠 Nachbar! X −3', true],
+    ['♻️ Pfand! X +4', false], ['🍻 Runde! X zahlt allen 1', true], ['🍽️ Spüldienst! X +1 von allen', false],
+    ['🪑 Stühlerücken! X ⇄', false],
   ]);
   eq('… Sprüche ohne Brett-Ersatz (Gartenbahn, Gartenfest)', [MOD_LINES.bahn[0]('A', ''), MOD_LINES.champion[0]('A', ''), Object.keys(MOD_BOARD.garten).length], ['A nimmt die Gartenbahn!', 'A gewinnt das Gartenfest!', 0]);
   const gr = rig(3);
-  ok('… Begrüßung wie bisher', gr.s.message.startsWith('Willkommen zum Gartenfest!') && gr.s.board === 'garten');
+  eq('… Begrüßung: Brett + Ziel der Party (statt Zeitplan)', [gr.s.message, gr.s.board], [`🌷 Gartenfest · ${PARTY_GOAL}`, 'garten']);
   ok('Hafen/Berg: eigene Sprüche für Fähre/Seilbahn und Sieger', modLine('bahn', 'A', '', {}, () => 0, 'hafen') === 'A nimmt die Fähre!' && modLine('champion', 'A', '', {}, () => 0, 'berg') === 'A gewinnt den Hüttenabend!');
 
   // Zufall: nie dasselbe Brett wie zuletzt; feste Wahl bleibt
@@ -238,7 +243,7 @@ function untilDone(r: Rig, id: string, max = 30_000) {
   console.log('\nBretter: Ereignisse, Fähre/Seilbahn, Gabelungen');
   const H = BOARDS.hafen;
   const B = BOARDS.berg;
-  const evt = (board: BoardId, start: string) => BOARD_EVENTS[board].find((e) => e.text('X').startsWith(start))!;
+  const evt = (board: BoardId, word: string) => BOARD_EVENTS[board].find((e) => e.text('X').includes(word))!;
   // Nebelhorn: alle anderen 1 Feld zurück, wer ein Schild hat, hält sich fest (Schild bleibt)
   const h = rig(4, 3, 'hafen');
   Object.assign(h.s.pos, { p0: 3, p1: 0, p2: 25, p3: 9 });
@@ -247,9 +252,9 @@ function untilDone(r: Rig, id: string, max = 30_000) {
   eq('Nebelhorn: alle anderen 1 Feld zurück (Start → Einmündung, Kistengasse → Gabelung), Schild hält und bleibt', [h.s.pos.p0, h.s.pos.p1, h.s.pos.p2, h.s.pos.p3, h.s.items.p3], [3, 24, 19, 9, 'schild']);
   ok('… TV-Effekt horn (und Schild)', !!h.s.fx?.some((f) => f.kind === 'horn' && f.ids.length === 2 && f.by === 'p0') && !!h.s.fx?.some((f) => f.kind === 'shield'));
   h.s.coins.p1 = 2;
-  evt('hafen', 'Eine Möwe').apply(h.board, 'p1');
+  evt('hafen', 'Möwe').apply(h.board, 'p1');
   ok('Möwe klaut 3 Münzen (nie unter 0), TV-Effekt gull', h.s.coins.p1 === 0 && !!h.s.fx?.some((f) => f.kind === 'gull'));
-  ok('Möwe/Zoll/Fischbrötchen sind Pech (Schild hält), Schnäppchen/Flaschenpost nicht', ['Eine Möwe', 'Zollkontrolle', 'Fischbrötchen'].every((t) => evt('hafen', t).bad) && !evt('hafen', 'Fischmarkt').bad && !evt('hafen', 'Flaschenpost').bad);
+  ok('Möwe/Zoll/Fischbrötchen sind Pech (Schild hält), Schnäppchen/Flaschenpost nicht', ['Möwe', 'Zoll', 'Brötchen'].every((t) => evt('hafen', t).bad) && !evt('hafen', 'Fischmarkt').bad && !evt('hafen', 'Flaschenpost').bad);
   // Steinschlag und Nebel (Berghütte)
   const m = rig(3, 3, 'berg');
   m.s.pos.p0 = 9;
@@ -289,11 +294,11 @@ function untilDone(r: Rig, id: string, max = 30_000) {
     r.board.dispose();
   }
   ok('… ohne Nebel wieder 1–6', normalMax > 3);
-  ok('Steinschlag/Nebel/Wanderkarte sind Pech (Schild hält), Murmeltier/Hüttenwirt nicht', ['Steinschlag', 'Nebel', 'X verliert'].every((t) => evt('berg', t).bad) && !evt('berg', 'Murmeltier').bad && !evt('berg', 'Hüttenwirt').bad);
+  ok('Steinschlag/Nebel/Wanderkarte sind Pech (Schild hält), Murmeltier/Hüttenwirt nicht', ['Steinschlag', 'Nebel', 'Wanderkarte'].every((t) => evt('berg', t).bad) && !evt('berg', 'Murmeltier').bad && !evt('berg', 'Hüttenwirt').bad);
   // Schild hält ein Pech-Ereignis auf dem Ereignisfeld ab (Zufall festgelegt: Nebel)
   {
     const r = rig(2, 3, 'berg');
-    const fogIdx = BOARD_EVENTS.berg.findIndex((e) => e.text('X').startsWith('Nebel'));
+    const fogIdx = BOARD_EVENTS.berg.findIndex((e) => e.text('X').includes('Nebel'));
     const real = Math.random;
     r.s.items.p0 = 'schild';
     go(r, { p0: 3, p1: 1 }, { pos: { p0: 0, p1: 0 }, bar: 23 });
@@ -311,7 +316,7 @@ function untilDone(r: Rig, id: string, max = 30_000) {
     go(r, { p0: 2, p1: 1 }, { pos: { p0: start, p1: b.start }, coins: { p0: 10 }, items: { p0: 'schild' }, bar: b.barFields[0] });
     advance(3000, () => !!r.s.ask);
     const a = r.s.ask;
-    ok(`${b.teleport.name} ${from} → ${to}: Frage mit Ziel und Preis`, a?.kind === 'bahn' && a.to === to && a.price === BAHN_PRICE && r.s.message.includes(b.teleport.name));
+    ok(`${b.teleport.name} ${from} → ${to}: Frage mit Ziel und Preis (Kopfzeile „${r.s.message}“)`, a?.kind === 'bahn' && a.to === to && a.price === BAHN_PRICE && r.s.message.startsWith(b.teleport.icon) && r.s.message.includes(`${BAHN_PRICE} 🪙?`));
     const before = r.s.coins.p0;
     r.board.answer('p0', a!.seq, true);
     advance(T.BAHN_MS + 50);
@@ -326,7 +331,7 @@ function untilDone(r: Rig, id: string, max = 30_000) {
       go(r, { p0: roll, p1: 1 }, { pos: { p0: from, p1: b.start }, coins: { p0: 2 }, items: { p0: 'schild' }, bar: b.barFields.find((i) => i !== b.fork.at && !b.fork.long.includes(i))! });
       advance(3000, () => !!r.s.ask);
       const a = r.s.ask;
-      ok(`${b.name}: Gabelung fragt (${b.fork.question})`, a?.kind === 'fork' && r.s.message.includes(b.fork.question));
+      ok(`${b.name}: Gabelung fragt (Kopfzeile „${r.s.message}“)`, a?.kind === 'fork' && r.s.message === '⇄ p0');
       r.board.answer('p0', a!.seq, choice);
       untilDone(r, 'p0');
       eq(`… ${choice === 'short' ? b.fork.shortLabel.title : b.fork.longLabel.title}: landet auf Feld ${choice === 'short' ? short : long}`, r.s.pos.p0, choice === 'short' ? short : long);
@@ -348,7 +353,7 @@ function untilDone(r: Rig, id: string, max = 30_000) {
   eq('8 Items', ITEM_KINDS.length, 8);
   eq('… alle mit eigenem Emoji', new Set(ITEM_KINDS.map((k) => ITEM_INFO[k].icon)).size, 8);
   ok('… nach Preis sortiert, 3–12 Münzen', ITEM_KINDS.every((k, i) => i === 0 || ITEM_INFO[ITEM_KINDS[i - 1]].price <= ITEM_INFO[k].price) && ITEM_MIN_PRICE === 3 && ITEM_INFO.klau.price === 12);
-  ok('… Beschreibung kurz (≤ 50 Zeichen, Text-Diät)', ITEM_KINDS.every((k) => [...ITEM_INFO[k].desc].length <= 50 && [...ITEM_INFO[k].title].length <= 15));
+  ok('… Beschreibung als Stichpunkt (≤ 4 Wörter, ≤ 24 Zeichen, Text-Diät 2)', ITEM_KINDS.every((k) => chars(ITEM_INFO[k].desc) <= 24 && ITEM_INFO[k].desc.split(' ').length <= 4 && chars(ITEM_INFO[k].title) <= 15), ITEM_KINDS.map((k) => ITEM_INFO[k].desc).filter((d) => chars(d) > 24 || d.split(' ').length > 4).join(' | '));
   eq('Passiv: Schild und Doppelcocktail', ITEM_KINDS.filter((k) => !ITEM_INFO[k].active), ['schild', 'doppel']);
   const seen = new Set<string>();
   let allOk = true;
@@ -905,6 +910,7 @@ for (const boardId of BOARD_IDS) {
   const bName = BOARDS[boardId].name;
   console.log(`\nKomplette Partien auf „${bName}“ (alle Mechaniken, virtuelle Uhr, Spieler handeln wie Bots)`);
   const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+  const msgs = new Set<string>();
   const tally = { blitz: 0, showdown: 0, bahn: 0, overtake: 0, wind: 0, swap: 0, doppel: 0, horn: 0, gull: 0, rock: 0, fog: 0, standings: 0, ranking: 0, items: new Set<string>(), short: new Set<string>() };
   let finishedAll = true;
   let offlineOk = true;
@@ -941,6 +947,7 @@ for (const boardId of BOARD_IDS) {
       });
       function drive() {
         const s = board.state;
+        if (s.message) msgs.add(s.message);
         for (const f of s.fx ?? []) {
           if (seenFx.has(f.seq)) continue;
           seenFx.add(f.seq);
@@ -1025,6 +1032,11 @@ for (const boardId of BOARD_IDS) {
   ok('Alle Partien (2–12 Spieler) laufen bis zum Endstand – auf diesem Brett', finishedAll && onBoard);
   ok('… auch mit einem Handy, das immer wieder weg ist', offlineOk);
   console.log(`      in 24 Partien: ${tally.blitz} Blitz-Spiele, ${tally.showdown} Showdowns, ${tally.bahn}× ${def.teleport.name}, ${tally.overtake}× überholt, ${tally.wind} Windstöße, ${tally.swap} Platztausche, ${tally.doppel} Doppelcocktails, ${tally.short.size}× ${def.fork.shortLabel.title}, Ereignisse: ${tally.horn} Nebelhorn, ${tally.gull} Möwe, ${tally.rock} Steinschlag, ${tally.fog} Nebel`);
+  // Text-Diät 2: Kopfzeile = eine Meldung (≤ 30 Zeichen bei kurzen Namen), beim Landen höchstens die Teile dieses Zugs mit „ · “;
+  // ausgenommen Begrüßung (Brett + Ziel) und die Namensliste „Ab Platz 5: …“ der Rangliste
+  const longMsgs = [...msgs].filter((m) => m.split(' · ').some((part) => chars(part) > 30) && !m.startsWith(def.welcome) && !m.startsWith('Ab Platz 5:'));
+  ok(`Kopfzeile kurz: jeder Teil ≤ 30 Zeichen (${msgs.size} verschiedene Meldungen)`, longMsgs.length === 0, longMsgs.slice(0, 6).join(' | '));
+  const MSG_DEBUG = process.env.BRETT_MELDUNGEN; if (MSG_DEBUG) for (const m of [...msgs].sort((x, y) => chars(y) - chars(x)).slice(0, 25)) console.log(`        ${chars(m)} ${m}`);
   ok('Blitz-Spiele und Showdowns kommen vor', tally.blitz > 5 && tally.showdown > 5);
   // Die Gabelung der Hafenstadt liegt spät (Feld 19) – in der Kurzparty selten erreicht, geprüft wird sie oben gezielt
   ok(`${def.teleport.name}, Überholen, Windstoß${boardId === 'hafen' ? '' : ` und ${def.fork.shortLabel.title}`} kommen vor`, tally.bahn > 0 && tally.overtake > 10 && tally.wind > 0 && (boardId === 'hafen' || tally.short.size > 0));

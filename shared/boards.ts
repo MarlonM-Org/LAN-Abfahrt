@@ -12,6 +12,12 @@ import type { FieldType, Point } from './types';
  */
 
 export type BoardId = 'garten' | 'hafen' | 'berg';
+
+/**
+ * Ziel der Party in einer Zeile – Begrüßung am TV und erster Würfel-Screen am Handy. Gewertet wird nach Cocktails,
+ * bei Gleichstand nach Münzen (`placesOf` in `server/board.ts`).
+ */
+export const PARTY_GOAL = '🍹 Meiste Cocktails gewinnt!';
 /** Wahl in der Party-Einstellung: ein Brett oder „Zufall“ (nicht dasselbe wie beim letzten Mal) */
 export type BoardPick = BoardId | 'zufall';
 
@@ -33,11 +39,8 @@ export interface BoardFork {
   /** Knöpfe am Handy */
   shortLabel: { icon: string; title: string };
   longLabel: { icon: string; title: string };
-  /** „Abkürzung oder langer Weg?“ */
+  /** „Abkürzung oder langer Weg?“ (Sprecher am TV) */
   question: string;
-  /** „nimmt die Abkürzung!“ / „nimmt den langen Weg.“ */
-  shortSay: string;
-  longSay: string;
 }
 
 /** Teleport-Paar (Typ `bahn`): gegen Münzen von einer Station zur anderen – Name immer weiblich („an der …“, „mit der …“) */
@@ -45,8 +48,6 @@ export interface BoardTeleport {
   fields: [number, number];
   name: string;
   icon: string;
-  /** Handy: wohin die Fahrt geht („zur anderen Station – eine halbe Runde weiter“) */
-  desc: string;
 }
 
 export interface BoardDef {
@@ -56,7 +57,7 @@ export interface BoardDef {
   icon: string;
   /** Ein kurzer Satz für die Brett-Wahl */
   desc: string;
-  /** „Willkommen zum Gartenfest!“ */
+  /** „🌷 Gartenfest“ – Kopfzeile am TV beim Start (dahinter das Ziel der Party) */
   welcome: string;
   /** Für den Sprecher: „Wer gewinnt das Gartenfest?“ */
   party: string;
@@ -151,7 +152,7 @@ const GARTEN = makeBoard({
   name: 'Gartenfest',
   icon: '🌷',
   desc: 'Landhaus-Garten mit Gartenbahn',
-  welcome: 'Willkommen zum Gartenfest!',
+  welcome: '🌷 Gartenfest',
   party: 'das Gartenfest',
   fields: gartenFields,
   start: 0,
@@ -163,10 +164,8 @@ const GARTEN = makeBoard({
     shortLabel: { icon: '🏃', title: 'Abkürzung' },
     longLabel: { icon: '🍹', title: 'Langer Weg' },
     question: 'Abkürzung oder langer Weg?',
-    shortSay: 'nimmt die Abkürzung!',
-    longSay: 'nimmt den langen Weg.',
   },
-  teleport: { fields: [10, 22], name: 'Gartenbahn', icon: '🚂', desc: 'zur anderen Station – eine halbe Runde weiter' },
+  teleport: { fields: [10, 22], name: 'Gartenbahn', icon: '🚂' },
   firstBar: [5, 8],
   panel: { x1: 214, x2: 168, y: 92 },
   planExtraMin: 0,
@@ -190,7 +189,7 @@ const HAFEN = makeBoard({
   name: 'Hafenstadt bei Nacht',
   icon: '⚓',
   desc: 'Kaimauern, Kräne, Fähre übers Becken',
-  welcome: 'Willkommen in der Hafenstadt!',
+  welcome: '⚓ Hafenstadt',
   party: 'die Hafennacht',
   fields: fieldsOf(
     [
@@ -233,10 +232,8 @@ const HAFEN = makeBoard({
     shortLabel: { icon: '📦', title: 'Kistengasse' },
     longLabel: { icon: '🐟', title: 'Fischmarkt' },
     question: 'Kistengasse oder Fischmarkt?',
-    shortSay: 'nimmt die Kistengasse!',
-    longSay: 'geht über den Fischmarkt.',
   },
-  teleport: { fields: [4, 16], name: 'Fähre', icon: '⛴️', desc: 'quer übers Hafenbecken zum anderen Anleger' },
+  teleport: { fields: [4, 16], name: 'Fähre', icon: '⛴️' },
   firstBar: [5, 8],
   panel: { x1: 214, x2: 168, y: 92 },
   planExtraMin: 0,
@@ -255,7 +252,7 @@ const BERG = makeBoard({
   name: 'Berghütte',
   icon: '🏔️',
   desc: 'Serpentinen, Klettersteig, Seilbahn',
-  welcome: 'Willkommen auf der Berghütte!',
+  welcome: '🏔️ Berghütte',
   party: 'den Hüttenabend',
   fields: fieldsOf(
     [
@@ -297,10 +294,8 @@ const BERG = makeBoard({
     shortLabel: { icon: '🧗', title: 'Klettersteig' },
     longLabel: { icon: '🥾', title: 'Serpentinen' },
     question: 'Klettersteig oder Serpentinen?',
-    shortSay: 'nimmt den Klettersteig!',
-    longSay: 'nimmt die Serpentinen.',
   },
-  teleport: { fields: [4, 16], name: 'Seilbahn', icon: '🚡', desc: 'zur anderen Station – Tal ↔ Gipfel' },
+  teleport: { fields: [4, 16], name: 'Seilbahn', icon: '🚡' },
   firstBar: [5, 8],
   panel: { x1: 120, x2: 88, y: 100 },
   // Die Gabelung liegt früh (Feld 8): im Schnitt rund eine Entscheidung mehr pro Runde als im Gartenfest
@@ -355,27 +350,24 @@ export function fieldSteps(b: BoardDef, from: number, to: number): number {
   return -1;
 }
 
-const COUNT_WORDS = ['kein', 'ein', 'zwei', 'drei', 'vier', 'fünf'];
-const redText = (n: number) => (n === 1 ? 'ein rotes Feld' : `${COUNT_WORDS[n] ?? n} rote Felder`);
-const SPECIAL_NAMES: [FieldType, string][] = [['event', 'Ereignis'], ['duel', 'Duell'], ['blitz', 'Blitz'], ['showdown', 'Showdown'], ['shop', 'Kiosk'], ['bahn', 'Station']];
+/** Spezialfelder als Symbol – wie auf den Feldsteinen am TV (❓ Ereignis, ⚔️ Duell, ⚡ Blitz …) */
+const SPECIAL_ICONS: [FieldType, string][] = [['event', '❓'], ['duel', '⚔️'], ['blitz', '⚡'], ['showdown', '🤠'], ['shop', '🛒']];
 
 /**
- * Was am Handy unter den Knöpfen der Gabelung steht – aus dem Wege-Graphen: Abkürzung „3 Felder kürzer · ein rotes
- * Feld · keine Bar“, langer Weg „Ereignis · Duell · Blitz · zwei rote Felder“ (davor steht, ob die Bar dort ist).
+ * Was am Handy unter den Knöpfen der Gabelung steht – aus dem Wege-Graphen, als Symbole wie die Feldsteine:
+ * Abkürzung „−3 Felder · 🟥 · ✗🍹“, langer Weg „❓ ⚔️ ⚡ · 🟥🟥“ (davor steht „🍹 hier!“, wenn die Bar dort ist).
  */
 export function forkInfo(b: BoardDef): { short: string; long: string } {
   const describe = (ids: number[]) => {
     const types = ids.map((i) => b.types[i]);
-    const reds = types.filter((t) => t === 'red').length;
-    const special = SPECIAL_NAMES.filter(([t]) => types.includes(t)).map(([, n]) => n);
-    return { reds, special };
+    const reds = '🟥'.repeat(types.filter((t) => t === 'red').length);
+    const special = [...SPECIAL_ICONS, ['bahn', b.teleport.icon] as [FieldType, string]].filter(([t]) => types.includes(t)).map(([, n]) => n).join(' ');
+    return [special, reds].filter(Boolean);
   };
-  const s = describe(b.fork.short);
-  const l = describe(b.fork.long);
   const saved = b.fork.long.length - b.fork.short.length;
   return {
-    short: [`${saved} ${saved === 1 ? 'Feld' : 'Felder'} kürzer`, ...s.special, s.reds ? redText(s.reds) : 'kein rotes Feld', 'keine Bar'].join(' · '),
-    long: [...l.special, ...(l.reds ? [redText(l.reds)] : [])].join(' · '),
+    short: [`−${saved} ${saved === 1 ? 'Feld' : 'Felder'}`, ...describe(b.fork.short), '✗🍹'].join(' · '),
+    long: describe(b.fork.long).join(' · '),
   };
 }
 
