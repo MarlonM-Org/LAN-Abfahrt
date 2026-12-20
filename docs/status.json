@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T17:30:22.000Z",
+  "updated": "2026-12-20T17:36:32.000Z",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
@@ -51,6 +51,11 @@
     }
   ],
   "done": [
+    {
+      "title": "Minigolf: Ball bleibt nicht mehr auf den Pfeilen hängen – am Ende eines Pfeilfelds (vor der Bande) rutscht er quer vom Feld (Bunker nach oben/unten, Schranke nach links/rechts) und liegt nach 1–4 s sichtbar daneben, statt 14 s an der Bande zu zittern",
+      "pr": 149,
+      "date": "2026-12-20"
+    },
     {
       "title": "Handy-Modus quer: Steuerknöpfe über dem Spielbild sind ab 2,5 s nach dem Rundenstart nur noch ein Hauch (Knöpfe, Stick-Rahmen/-Ring; gedrückt kaum kräftiger), Aufwärmrunde und Wahl-Knöpfe mit Text bleiben deutlich",
       "pr": 148,
@@ -952,7 +957,7 @@
     },
     "golf": {
       "status": "umgesetzt",
-      "notes": "„Der Sand hält einen nicht genug zurück, man kommt zu leicht raus. Und die Pfeile nach rechts schieben gar nicht – das muss sein“ (03.12.) → Sand bremst stärker (800 statt 560) und Schläge aus dem Sand haben nur 70 % Tempo (Handy zeigt „🏖️ Im Sand“), Pfeilfelder stärker als die Rollbremse (Loch 3 nach rechts 45 → 190, Loch 5 nach unten 40 → 170) – schieben jetzt auch langsame Bälle · vorher: Quer, Ball-Kollision (angestoßen eingelocht zählt), VIP „Nächstes Loch“ (Schläge + 2, mind. Par + 1, max. 7), Sensor-Knopf mit iPhone-Erlaubnis; „Du spielst gar nicht“ vermutlich: Server puttete schon nach ~5 s Handy-weg für dich → jetzt 20 s + Hinweis (#104)"
+      "notes": "„Wenn man von den Pfeilen geschoben wird, darf man nicht mehr schlagen … das sollte am Ende von sich wegschieben, nach oben oder unten“ (20.12.) → der Ball zitterte an der Bande am Ende des Pfeilfelds (galt nie als liegend, erst nach 14 s); jetzt rutscht er in den letzten 14 px vor der Bande quer vom Feld (in Rollrichtung, sonst zur näheren Kante) und liegt nach 1–4 s daneben (#149) · vorher: „Der Sand hält einen nicht genug zurück, man kommt zu leicht raus. Und die Pfeile nach rechts schieben gar nicht – das muss sein“ (03.12.) → Sand bremst stärker (800 statt 560) und Schläge aus dem Sand haben nur 70 % Tempo (Handy zeigt „🏖️ Im Sand“), Pfeilfelder stärker als die Rollbremse (Loch 3 nach rechts 45 → 190, Loch 5 nach unten 40 → 170) – schieben jetzt auch langsame Bälle · vorher: Quer, Ball-Kollision (angestoßen eingelocht zählt), VIP „Nächstes Loch“ (Schläge + 2, mind. Par + 1, max. 7), Sensor-Knopf mit iPhone-Erlaubnis; „Du spielst gar nicht“ vermutlich: Server puttete schon nach ~5 s Handy-weg für dich → jetzt 20 s + Hinweis (#104)"
     },
     "koffer": {
       "status": "umgesetzt",

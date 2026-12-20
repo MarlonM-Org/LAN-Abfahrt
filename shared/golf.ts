@@ -104,6 +104,10 @@ export const GOLF = {
   /** Sog in Lochnähe */
   CUP_PULL: 300,
   STOP_V: 4,
+  /** Ball am Ende eines Pfeilfelds (vor der Bande): rutscht mindestens so schnell quer vom Feld (`slopeEscape`) */
+  SLOPE_ESC_V: 45,
+  /** … und zwar in den letzten so vielen Pixeln vor der Bande (Ende-Zone des Felds) */
+  SLOPE_END: 14,
   WALL_E: 0.7,
   /** Ball gegen Ball: Stoßzahl (1 = verlustfrei) – der getroffene Ball übernimmt gut 90 % des Tempos */
   BALL_E: 0.84,
@@ -556,6 +560,43 @@ export function slopeAt(h: GolfHole, x: number, y: number): [number, number] {
   return [ax, ay];
 }
 
+/**
+ * Ende eines Pfeilfelds: Drückt das Feld den Ball gegen eine Bande, bliebe er dort ewig zitternd liegen (nie „liegt“,
+ * also kein neuer Schlag – Marlon 20.12.). In den letzten `SLOPE_END` Pixeln vor der Bande schiebt das Feld deshalb
+ * nicht mehr gegen die Bande, sondern quer vom Feld herunter: in die Richtung, in die der Ball schon rollt, sonst zur
+ * näheren Feldkante (bei Waagerecht-Pfeilen nach oben oder unten) – außer dort ist auch eine Bande. Liefert die
+ * Richtung (Einheitsvektor) oder `null` außerhalb der Ende-Zone.
+ */
+export function slopeEscape(b: GolfBody, h: GolfHole, walls: number[][], ax: number, ay: number): [number, number] | null {
+  const a = Math.hypot(ax, ay);
+  if (a <= GOLF.MU) return null;
+  const { x, y } = b;
+  const ux = ax / a;
+  const uy = ay / a;
+  // Bande auf den nächsten `reach` Pixeln in Richtung (dx, dy)? (pixelweise, sonst läge der Prüfpunkt schon dahinter)
+  const blocked = (dx: number, dy: number, reach: number) => {
+    for (let k = 1; k <= reach; k++) {
+      if (walls.some((w) => segDist(x + dx * k, y + dy * k, w[0], w[1], w[2], w[3]) < GOLF.BALL_R)) return true;
+    }
+    return false;
+  };
+  if (!blocked(ux, uy, GOLF.SLOPE_END)) return null;
+  const s = h.slopes.find((r) => inRect(r, x, y));
+  if (!s) return null;
+  // Weg bis zur Feldkante entlang (px, py)
+  const exit = (px: number, py: number) =>
+    Math.min(
+      px > 1e-6 ? (s.x + s.w - x) / px : px < -1e-6 ? (x - s.x) / -px : Infinity,
+      py > 1e-6 ? (s.y + s.h - y) / py : py < -1e-6 ? (y - s.y) / -py : Infinity,
+    );
+  let px = -uy;
+  let py = ux;
+  const along = b.vx * px + b.vy * py;
+  if (Math.abs(along) > 10 ? along < 0 : exit(-px, -py) < exit(px, py)) (px = -px), (py = -py);
+  if (blocked(px, py, 2)) (px = -px), (py = -py);
+  return [px, py];
+}
+
 export const inSand = (h: GolfHole, x: number, y: number) => h.sand.some((s) => inRect(s, x, y));
 export const inWater = (h: GolfHole, x: number, y: number) => h.water.some((s) => inRect(s, x, y));
 
@@ -592,6 +633,18 @@ export function golfStep(
   const [sx, sy] = slopeAt(h, b.x, b.y);
   b.vx += sx * dt;
   b.vy += sy * dt;
+  const esc = sx || sy ? slopeEscape(b, h, walls, sx, sy) : null;
+  if (esc) {
+    // Gegen die Bande drücken bringt nichts (und bremst über die Bande das Rutschen): stattdessen quer vom Feld runter,
+    // mindestens mit SLOPE_ESC_V – so rollt der Ball noch ein Stück über die Feldkante und liegt sichtbar daneben
+    b.vx -= sx * dt;
+    b.vy -= sy * dt;
+    const along = b.vx * esc[0] + b.vy * esc[1];
+    if (along < GOLF.SLOPE_ESC_V) {
+      b.vx += (GOLF.SLOPE_ESC_V - along) * esc[0];
+      b.vy += (GOLF.SLOPE_ESC_V - along) * esc[1];
+    }
+  }
   // Sog am Loch
   const cdx = h.cup.x - b.x;
   const cdy = h.cup.y - b.y;
