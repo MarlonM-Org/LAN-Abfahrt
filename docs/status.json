@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T17:45:06.000Z",
+  "updated": "2026-12-20T18:02:18.000Z",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
@@ -51,6 +51,11 @@
     }
   ],
   "done": [
+    {
+      "title": "VIP übergeben vom Handy: Tipp auf einen Spieler in der Lobby → Profil-Blatt → 👑 VIP übergeben (nur an verbundene Menschen, gilt fest bis zur Weitergabe oder bis der Neue geht)",
+      "pr": 0,
+      "date": "2026-12-20"
+    },
     {
       "title": "Minigolf: Ball bleibt nicht mehr auf den Pfeilen hängen – am Ende eines Pfeilfelds (vor der Bande) rutscht er quer vom Feld (Bunker nach oben/unten, Schranke nach links/rechts) und liegt nach 1–4 s sichtbar daneben, statt 14 s an der Bande zu zittern",
       "pr": 150,
@@ -1187,6 +1192,10 @@
     },
     {
       "title": "Handy-Modus: Steuerknöpfe verdecken quer das Spielbild, vor allem beim Drücken → im laufenden Spiel nur noch angedeutet (20.12., #148)",
+      "status": "umgesetzt"
+    },
+    {
+      "title": "VIP per Tipp auf einen Spieler in der Lobby übergeben können (20.12., #PR)",
       "status": "umgesetzt"
     }
   ]
