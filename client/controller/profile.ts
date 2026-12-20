@@ -8,7 +8,7 @@
 import type { MiniKind } from '../../shared/types';
 import { MINI_INFO } from '../../shared/games';
 import { type ProfileGame, type ProfileResponse, type ProfileView, shortDate } from '../../shared/profile';
-import { avatarCanvas, el, escapeHtml, q, socket, store, toast } from './core';
+import { avatarCanvas, el, escapeHtml, me, q, socket, store, toast } from './core';
 
 let sheet: HTMLElement | null = null;
 /** Wessen Profil gerade offen ist (Spieler-ID; leer = das eigene) – für „neu laden“ nach dem Zurücksetzen */
@@ -85,6 +85,7 @@ function ensureSheet(): HTMLElement {
     <div class="pf-sheet hidden" role="dialog" aria-label="Spieler-Profil">
       <div class="panel pf-panel">
         <div class="pf-head"><div class="pf-av"></div><div class="pf-who"><h2 class="pf-name"></h2><p class="pf-since"></p></div></div>
+        <button class="btn-primary pf-vip hidden">👑 VIP übergeben</button>
         <div class="pf-body"></div>
         <button class="btn-danger small pf-reset hidden">Profil zurücksetzen</button>
         <button class="secondary" data-act="close">Schließen</button>
@@ -124,6 +125,17 @@ export function openProfile(id?: string) {
   q(s, '.pf-since').textContent = own ? (p?.name ?? store.name) : 'nur ansehen';
   q(s, '.pf-body').innerHTML = '<p>Lade …</p>';
   q(s, '.pf-reset').classList.add('hidden');
+  // VIP: Tipp auf einen anderen Menschen in der Spielerliste → VIP an ihn übergeben (Server: „vip:handover“)
+  const vipBtn = q<HTMLButtonElement>(s, '.pf-vip');
+  const target = !own && p && !p.bot && p.connected && !p.removed ? p : null;
+  vipBtn.classList.toggle('hidden', !(me()?.isVip && target));
+  vipBtn.onclick = () => {
+    if (!target || !confirm(`VIP an ${target.name} übergeben?`)) return;
+    socket.timeout(4000).emit('vip:handover', target.id, (e: unknown, r?: { ok: boolean; error?: string }) => {
+      if (e || !r?.ok) return toast(r?.error ?? 'Hat nicht geklappt.');
+      closeProfile();
+    });
+  };
   s.classList.remove('hidden');
   q(s, '.panel').scrollTop = 0;
   socket.timeout(4000).emit('profile:get', { id }, (err: unknown, r?: ProfileResponse) => {
