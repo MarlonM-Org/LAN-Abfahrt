@@ -58,7 +58,7 @@ export function pickBomb(s: BombState): Screen {
   if (s.holder === id) {
     return [`bo-hold-${s.passSeq}`, () => {
       const root = el(`
-        <p>Kategorie</p>
+        <p>🗣️ Laut sagen:</p>
         <h1>${escapeHtml(s.category)}</h1>
         <button class="big-btn boom">WEITERGEBEN!</button>
       `);
