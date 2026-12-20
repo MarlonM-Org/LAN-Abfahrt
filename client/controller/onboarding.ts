@@ -28,7 +28,7 @@ import { unlockAudio } from './audio';
  * selbst ab (Häkchen + Haptik):
  *   🕹️ Stick kreisen (`stickZone()` wie in den Spielen) · 🔘 tippen, tippen, halten · 📳 kippen + schütteln (holt die
  *   Sensor-Erlaubnis wie die Sensor-Spiele; ohne HTTPS/Erlaubnis überspringbar) · ↔️ quer halten mit zwei Daumen
- *   (Haltung über das dritte Tupel-Element, Lock/„Trotzdem spielen 🔄“ wie im Spiel, orientation.ts) · 🏁 Fertig mit Zoom-Check.
+ *   (Haltung über das dritte Tupel-Element, Lock/„🔄 Trotzdem spielen“ wie im Spiel, orientation.ts) · 🏁 Fertig mit Zoom-Check.
  *
  * - Läuft nur in der Lobby-Phase (pickScreen in main.ts fragt `onboardingScreen()`); der Spielstart wartet nicht darauf:
  *   Verlässt der Raum die Lobby, endet die Übung („später“) und das Handy ist ganz normal im Spiel.
@@ -126,7 +126,7 @@ socket.on('state', (l: { phase?: string }) => {
   // Mitten in ein Spiel beigetreten: diesmal keine Übung (beim nächsten Laden des Handys wieder). Im Ergebnis
   // beigetreten: Die Übung kommt, sobald die Lobby da ist.
   if (l.phase !== 'results') autoChecked = true;
-  if (running) end('later', '🎓 Spiel startet – Übung später in der Lobby');
+  if (running) end('later', '🎓 Übung später in der Lobby');
 });
 // Neue Spielerliste: Flag ggf. nachziehen (z. B. nach Wiederverbinden hat der Server es vergessen)
 socket.on('meta', () => requestAnimationFrame(() => syncFlag()));
@@ -206,7 +206,7 @@ function headHtml() {
   return `<div class="ob-head"><span class="ob-cap" aria-hidden="true">🎓</span>${stepsHtml()}<button class="secondary small ob-later">Später</button></div>`;
 }
 function wireHead(root: ParentNode) {
-  q(root, '.ob-later').addEventListener('click', () => end('later', '🎓 Übung später: unten in der Lobby'));
+  q(root, '.ob-later').addEventListener('click', () => end('later', '🎓 Übung später in der Lobby'));
   paintSteps();
 }
 
@@ -353,7 +353,6 @@ function buildSensor(stage: HTMLElement, mode: SensorMode) {
         <div class="ob-card">
           <div class="ob-phone wobble" aria-hidden="true"><i></i></div>
           <button class="btn-primary ob-allow">📳 Sensor erlauben</button>
-          <p class="ob-note">Für Spiele mit Kippen &amp; Schütteln</p>
         </div>
       `),
     );
@@ -378,7 +377,7 @@ function buildSensor(stage: HTMLElement, mode: SensorMode) {
         <div class="ob-card">
           <span class="ob-bigicon">${icon}</span>
           <p class="ob-line">${line}</p>
-          <p class="ob-note">Kein Problem: Jedes Sensor-Spiel geht auch mit Tippen 👆</p>
+          <p class="ob-note">👆 geht auch per Tippen</p>
           <button class="btn-primary ob-next">Weiter ▶</button>
         </div>
       `),
@@ -397,7 +396,7 @@ function buildSensor(stage: HTMLElement, mode: SensorMode) {
         <p class="ob-tasktitle">📳 schütteln</p>
         <div class="ob-shakerow"><span class="ob-cup">🎲</span><span class="ob-shakepips"><i></i><i></i><i></i><i></i></span></div>
       </div>
-      <p class="ob-nosig hidden">📵 Kein Signal vom Sensor – einfach weiter ▸</p>
+      <p class="ob-nosig hidden">📵 Kein Sensor · Weiter ▸</p>
     `),
   );
   const ball = q(stage, '.ob-ball');
@@ -455,8 +454,8 @@ function buildQuerTurn(stage: HTMLElement) {
         <div class="ob-phone turn" aria-hidden="true"><i></i></div>
         <p class="ob-line">Handy quer drehen ↻</p>
         <div class="ob-lock hidden">
-          <p class="ob-note">Dreht sich nicht? Ausrichtungssperre im Kontrollzentrum aus 🔒 – oder:</p>
-          <button class="secondary ob-pseudo">Trotzdem spielen 🔄<small>Anzeige wird gedreht – Sperre kann anbleiben</small></button>
+          <p class="ob-note">🔒 Drehsperre aus – oder:</p>
+          <button class="secondary ob-pseudo">🔄 Trotzdem spielen</button>
         </div>
       </div>
     `),
@@ -474,7 +473,7 @@ function buildQuerExempt(stage: HTMLElement) {
     el(`
       <div class="ob-card">
         <span class="ob-bigicon">💻</span>
-        <p class="ob-line">Großer Bildschirm: jede Haltung passt</p>
+        <p class="ob-line">✓ passt so</p>
         <button class="btn-primary ob-next">Weiter ▶</button>
       </div>
     `),

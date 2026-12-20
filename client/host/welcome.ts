@@ -6,7 +6,6 @@
  */
 import type { Socket } from 'socket.io-client';
 import { AV_H, AV_W, drawAvatar } from '../../shared/avatar';
-import { MINI_INFO } from '../../shared/games';
 import type { ProfileWelcome } from '../../shared/profile';
 
 const SHOW_MS = 3000;
@@ -52,13 +51,8 @@ export function initWelcome(socket: Socket) {
     name.textContent = `${w.name}!`;
     const sub = document.createElement('small');
     sub.textContent = `${w.evening}. Abend`;
+    // Ohne „Lieblingsspiel: …“ – das steht im Profil (Text-Diät 2)
     text.append('Willkommen zurück,', name, sub);
-    const info = w.favorite ? MINI_INFO[w.favorite] : undefined;
-    if (info) {
-      const fav = document.createElement('small');
-      fav.textContent = `Lieblingsspiel: ${info.icon} ${info.title}`;
-      text.append(fav);
-    }
     el.append(text);
     box.append(el);
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));

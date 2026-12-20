@@ -28,7 +28,7 @@ function stageSlot(root: HTMLElement): () => void {
     return () => {};
   }
   if (onStage()) {
-    slot.append(el(`<p class="stage-me">🏆 Du stehst auf der Siegerbühne!</p>`));
+    slot.append(el(`<p class="stage-me">🏆 Bühne!</p>`));
     const btn = el(`<button class="hocke-btn">HOCKE</button>`).firstElementChild as HTMLButtonElement;
     slot.append(btn);
     const pose = (down: boolean) => socket.emit('results:pose', { down });
@@ -57,11 +57,7 @@ function stageSlot(root: HTMLElement): () => void {
     key = k;
     const names = ids.map((id) => escapeHtml(nameOf(id).replace(/^Bot\s+/, '')));
     slot.style.display = names.length ? '' : 'none';
-    hint.innerHTML = !names.length
-      ? ''
-      : names.length === 1
-        ? `🏆 ${names[0]} posiert auf der Siegerbühne`
-        : `🏆 ${names.slice(0, -1).join(', ')} & ${names.at(-1)} posieren auf der Siegerbühne`;
+    hint.innerHTML = !names.length ? '' : names.length === 1 ? `🏆 ${names[0]}` : `🏆 ${names.slice(0, -1).join(', ')} & ${names.at(-1)}`;
   };
 }
 
@@ -104,7 +100,7 @@ function buildTurnier(r: ResultsState, vip: boolean) {
       <p>${r.final ? `${t.icon} ${escapeHtml(t.name)}` : `${escapeHtml(r.title)} · Spiel ${t.index + 1}/${t.kinds.length}`}</p>
       ${r.hearts === undefined && !r.sips ? `<h1>${row ? `${row.place}. Platz` : 'Ergebnis'}</h1>` : ''}
       <p>${escapeHtml(row?.detail ?? '')}</p>
-      ${r.hearts !== undefined ? `<h2 class="pink">♥ ${r.hearts} / ${r.maxHearts}</h2>` : ''}
+      ${r.hearts !== undefined ? `<h2 class="pink">♥ ${r.hearts}/${r.maxHearts}</h2>` : ''}
       ${r.final && first ? '<h2 class="yellow">Du gewinnst das Turnier!</h2>' : ''}
       <h2 class="yellow pts">${pts !== undefined ? `+${pts} Punkte` : ''}</h2>
       <div class="stage-slot"></div>
@@ -118,12 +114,12 @@ function buildTurnier(r: ResultsState, vip: boolean) {
   const actions = q(root, '.nochmal-actions');
   if (vip) {
     const next = t.kinds[t.index + 1];
-    const label = r.final ? 'Zurück zur Lobby' : next ? `Weiter: ${MINI_INFO[next].icon} ${escapeHtml(MINI_INFO[next].title)}<br/><small>Spiel ${t.index + 2} von ${t.kinds.length}</small>` : 'Weiter zur Siegerehrung';
+    const label = r.final ? 'Zurück zur Lobby' : next ? `▶ ${MINI_INFO[next].icon} ${escapeHtml(MINI_INFO[next].title)} · ${t.index + 2}/${t.kinds.length}` : '▶ 🏆 Siegerehrung';
     const btn = el(`<button class="nochmal-btn">${label}</button>`).firstElementChild as HTMLButtonElement;
     btn.addEventListener('click', () => socket.emit('vip:continue'));
     actions.append(btn);
   } else {
-    actions.append(el(`<p class="center wait-vip">${r.final ? 'Danke fürs Mitspielen!' : 'Gleich geht’s weiter ...'}</p>`));
+    actions.append(el(`<p class="center wait-vip">${r.final ? 'Danke fürs Mitspielen!' : '⏳'}</p>`));
   }
   app.append(root);
   navigator.vibrate?.(first ? [80, 60, 80] : 60);
@@ -135,8 +131,8 @@ function buildTurnier(r: ResultsState, vip: boolean) {
     const tt = s?.turnier;
     if (!tt) return;
     const mine = tt.table.rows.find((x) => x.id === store.playerId);
-    q(root, '.my-total').textContent = mine ? `Turnier: ${mine.rank}. Platz · ${mine.points} Pkt` : '';
-    q(root, '.tour-title').textContent = `${tt.icon} ${tt.name} · nach ${tt.played} von ${tt.kinds.length} Spielen`;
+    q(root, '.my-total').textContent = mine ? `🏆 ${mine.rank}. · ${mine.points} Pkt` : '';
+    q(root, '.tour-title').textContent = `${tt.icon} ${tt.name} · ${tt.played}/${tt.kinds.length}`;
     const k = JSON.stringify([tt.table, s?.evening]);
     if (k === key) return;
     key = k;
@@ -158,7 +154,7 @@ function buildSingle(r: ResultsState, vip: boolean) {
       <p>${escapeHtml(r.title)}<span class="series"></span></p>
       ${r.hearts === undefined && !r.sips ? `<h1>${row ? `${row.place}. Platz` : 'Ergebnis'}</h1>` : ''}
       <p>${escapeHtml(row?.detail ?? '')}</p>
-      ${r.hearts !== undefined ? `<h2 class="pink">♥ ${r.hearts} / ${r.maxHearts}</h2>` : ''}
+      ${r.hearts !== undefined ? `<h2 class="pink">♥ ${r.hearts}/${r.maxHearts}</h2>` : ''}
       ${r.sips && row ? `<p class="pink">${r.sips[row.playerId] ?? 0} Schlücke</p>` : ''}
       <h2 class="yellow pts">${pts !== undefined ? `+${pts} Punkte` : ''}</h2>
       <div class="stage-slot"></div>
@@ -182,7 +178,7 @@ function buildSingle(r: ResultsState, vip: boolean) {
       actions.append(rnd);
     }
   } else {
-    actions.append(el(`<p class="center wait-vip">Der Spielleiter entscheidet ...<br/><small>Nochmal oder ein anderes Spiel</small></p>`));
+    actions.append(el(`<p class="center wait-vip">⏳ 👑 VIP wählt</p>`));
   }
   const table = sessionPanel();
   root.append(table.root);
@@ -222,7 +218,7 @@ function build(r: ResultsState, vip: boolean) {
       ${r.hearts === undefined && !r.sips ? `<h1>${row ? `${row.place}. Platz` : 'Ergebnis'}</h1>` : ''}
       <p>${escapeHtml(row?.detail ?? '')}</p>
       ${party && !r.final && row ? `<h2 class="yellow">+${row.coins} Münzen</h2>` : ''}
-      ${r.hearts !== undefined ? `<h1 class="pink">♥ ${r.hearts} / ${r.maxHearts}</h1><p>gemeinsam verdient</p>` : ''}
+      ${r.hearts !== undefined ? `<h1 class="pink">♥ ${r.hearts}/${r.maxHearts}</h1>` : ''}
       ${r.sips && row ? `<h2 class="pink">${r.sips[row.playerId] ?? 0} Schlücke</h2>` : ''}
       ${r.final && first ? '<h2 class="yellow">Du bist Party-Champion!</h2>' : ''}
       <div class="stage-slot"></div>
@@ -243,7 +239,7 @@ function build(r: ResultsState, vip: boolean) {
     btn.addEventListener('click', () => socket.emit('vip:continue'));
     root.append(btn);
   } else {
-    root.append(el(`<p>Gleich geht’s weiter ...</p>`));
+    root.append(el(`<p>⏳</p>`));
   }
   app.append(root);
   navigator.vibrate?.(first ? [80, 60, 80] : 60);

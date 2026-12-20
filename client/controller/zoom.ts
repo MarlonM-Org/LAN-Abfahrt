@@ -1,7 +1,7 @@
 /**
  * Zoom-Schutz fürs Handy (iPhone + Android):
  *  1. Zoom-Gesten blocken (iOS gesture*, Doppeltipp, Zwei-Finger-Wischen außerhalb von Stick/Knöpfen)
- *  2. Trotzdem eingetretenen Zoom erkennen (visualViewport.scale) → Overlay „Zoom zurücksetzen“ + Viewport-Reset
+ *  2. Trotzdem eingetretenen Zoom erkennen (visualViewport.scale) → Overlay „🔍 Zoom raus“ + Viewport-Reset
  *  3. Android: einmal Vollbild versuchen (mehr Platz, keine Browserleisten)
  * Wird einmalig aus main.ts gestartet.
  */
@@ -48,8 +48,7 @@ function buildOverlay(): HTMLElement {
   o.innerHTML = `
     <div class="zr-box">
       <div class="zr-pinch" aria-hidden="true"><span class="zr-f zr-f1"></span><span class="zr-f zr-f2"></span></div>
-      <h2>Zoom zurücksetzen</h2>
-      <p>Zwei Finger zusammenziehen</p>
+      <h2>🔍 Zoom raus</h2>
     </div>`;
   document.body.append(o);
   return o;

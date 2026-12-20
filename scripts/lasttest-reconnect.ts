@@ -275,7 +275,8 @@ async function appText(): Promise<string> {
     return '';
   }
 }
-const BAD_TEXT = /Verbinde|Trete bei|Gerade läuft ein Spiel|Du schaust zu|Handy-Code veraltet/;
+// Warte-/Fehler-Screens aus controller/main.ts (Text-Diät 2: „📶 Verbinde …“, „⏳ Beitreten …“, „⏳ Spiel läuft – gleich …“, „👀 Nächstes Spiel: du“, „⚠ ↻ Seite neu laden“)
+const BAD_TEXT = /Verbinde|Beitreten …|Spiel läuft – gleich|Nächstes Spiel: du|Du schaust zu|npm run build/;
 
 function myId(): Promise<string | null> {
   return page.evaluate(() => localStorage.getItem('lanabfahrt.playerId'));

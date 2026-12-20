@@ -57,7 +57,7 @@ export function initPlayersPanel(socket: Socket) {
   panel.innerHTML = `
     <h3><span>Spieler</span><span class="hint">P = schließen</span></h3>
     <div class="list"></div>
-    <div class="foot"><button data-act="all">Alle entfernen</button><span class="hint">Entfernte können per QR-Code neu beitreten.</span></div>
+    <div class="foot"><button data-act="all">Alle entfernen</button></div>
     <div class="profiles"></div>
     <div class="msg"></div>`;
   document.body.append(toggle, panel);
