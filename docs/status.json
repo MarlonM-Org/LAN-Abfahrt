@@ -1,10 +1,19 @@
 {
-  "updated": "2026-12-20T17:30:22.000Z",
+  "updated": "2026-12-20T17:37:01.000Z",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [],
+  "inProgress": [
+    {
+      "type": "in Arbeit · Claude (Handy-Modus)",
+      "kind": "Bug",
+      "title": "Handy-Modus: Spielbild bleibt auf manchen Android-Handys schwarz (Oppo, Chrome)",
+      "detail": "Marlon (20.12.): Auf einem Oppo-Handy in Chrome sieht man im Handy-Modus nur die Steuerung, kein Spielbild. Verdacht: WebGL-Renderer von Phaser scheitert auf der GPU → Selbsttest beim Start, sonst Canvas-Renderer; Fehler sichtbar machen.",
+      "branch": "claude/festive-darwin-0yt0n5",
+      "since": "2026-12-20"
+    }
+  ],
   "queue": [
     {
       "area": "Spielbrett",
