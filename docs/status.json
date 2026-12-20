@@ -53,7 +53,7 @@
   "done": [
     {
       "title": "VIP übergeben vom Handy: Tipp auf einen Spieler in der Lobby → Profil-Blatt → 👑 VIP übergeben (nur an verbundene Menschen, gilt fest bis zur Weitergabe oder bis der Neue geht)",
-      "pr": 0,
+      "pr": 152,
       "date": "2026-12-20"
     },
     {
@@ -1195,7 +1195,7 @@
       "status": "umgesetzt"
     },
     {
-      "title": "VIP per Tipp auf einen Spieler in der Lobby übergeben können (20.12., #PR)",
+      "title": "VIP per Tipp auf einen Spieler in der Lobby übergeben können (20.12., #152)",
       "status": "umgesetzt"
     }
   ]
