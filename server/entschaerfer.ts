@@ -344,16 +344,7 @@ export class EntschaerferGame implements MiniGame {
     this.deadline = Date.now() + ENT.END_MS;
     this.ctx.onChange();
     const safe = s.results.filter((r) => r === 'safe').length;
-    const subtitle =
-      safe === s.bombs
-        ? s.bombs === 1
-          ? 'Bombe entschärft – das Labor steht noch!'
-          : `Alle ${s.bombs} Bomben entschärft – das Labor steht noch!`
-        : safe === 0
-          ? s.bombs === 1
-            ? 'BUMM! Die Bombe ist hochgegangen.'
-            : 'Keine Bombe entschärft – vom Labor ist nicht viel übrig.'
-          : `${safe} von ${s.bombs} Bomben entschärft!`;
+    const subtitle = safe === s.bombs ? `🧨 ${safe}/${s.bombs} entschärft!` : safe === 0 ? `💥 0/${s.bombs} – Labor weg` : `🧨 ${safe}/${s.bombs} entschärft`;
     // Koop: alle gemeinsam auf Platz 1; Münzen (Spielbrett) nach Anteil entschärfter Bomben
     const coins = [Math.round(2 + (8 * safe) / s.bombs)];
     const details = Object.fromEntries(

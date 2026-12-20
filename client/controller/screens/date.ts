@@ -1,6 +1,6 @@
 import type { DescentState, DateRunState, StarsState, WrapState } from '../../../shared/types';
 import { INGREDIENT_NAMES, WRAP_RECIPE } from '../../../shared/dategames';
-import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, q, send, socket, store, tapButton, tvBild } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, iconMessage, message, nameOf, overMsg, q, send, socket, store, tapButton, tvHint, watchMsg } from '../core';
 import { standingsPanel } from '../handy';
 import { ingredient } from '../../art/food';
 import { Pix } from '../../art/pix';
@@ -16,11 +16,12 @@ export function pickStory(d: DateRunState, canAdvance: boolean): Screen {
   const card = d.card;
   if (!card) return ['story-wait', message('Gleich geht’s weiter ...')];
   return [`story-${d.chapter}-${card.title}-${canAdvance}`, () => {
+    // Story-Text steht groß am TV – am Handy nur Titel, Herzen und Knopf (im Handy-Modus auch der Text)
     const root = el(`
       <div class="center">
         <p class="pink">${escapeHtml(card.kicker)}</p>
         <h1>${escapeHtml(card.title)}</h1>
-        <p class="story">${escapeHtml(card.text).replace(/\n/g, '<br/>')}</p>
+        ${handyMode() ? `<p class="story">${escapeHtml(card.text).replace(/\n/g, '<br/>')}</p>` : ''}
         ${d.chapter >= 0 && d.chapter < d.chapters.length ? `<p class="pink">♥ ${d.totalHearts} / ${d.maxHearts}</p>` : ''}
       </div>
     `);
@@ -38,10 +39,10 @@ export function pickStory(d: DateRunState, canAdvance: boolean): Screen {
 
 export function pickDescent(d: DescentState): Screen {
   const r = d.runners[store.playerId!];
-  if (!r) return ['spectate', message('Du schaust zu')];
-  if (d.sub === 'countdown') return ['de-count', message('Gleich geht’s los!', 'Tippe SPRINGEN, um über Steine, Flaschen und Tauben zu hüpfen.')];
-  if (d.sub === 'over') return ['de-over', message(r.finished ? 'Unten angekommen!' : 'Zeit ist um!', `${r.hits}x gestolpert`)];
-  if (r.finished) return ['de-done', message('Du bist unten!', `Warte auf ${other()} ... feuer an!`)];
+  if (!r) return ['spectate', watchMsg()];
+  if (d.sub === 'countdown') return ['de-count', message('Gleich geht’s los!')];
+  if (d.sub === 'over') return ['de-over', iconMessage(r.finished ? '🏁' : '⏱', r.finished ? 'Unten!' : 'Zeit um!', `💥 ${r.hits}`)];
+  if (r.finished) return ['de-done', iconMessage('🏁', 'Du bist unten!', `📣 ${other()} anfeuern!`)];
   return ['de-run', buildJump];
 }
 
@@ -50,7 +51,7 @@ function buildJump() {
     <div class="top-row"><span class="timer"></span><span class="hits"></span></div>
     <div class="meter"><div></div></div>
     <button class="big-btn jump">SPRINGEN!</button>
-    <p class="hint">${tvBild('Steine rollen von hinten heran – schau auf den Fernseher!')}</p>
+    <p class="hint">${tvHint('📺 👀')}</p>
   `);
   const btn = q<HTMLButtonElement>(root, '.big-btn');
   tapButton(btn, () => {
@@ -63,7 +64,7 @@ function buildJump() {
     const r = d?.runners[store.playerId!];
     if (!d || !r) return;
     q(root, '.timer').textContent = `${Math.ceil(d.endsIn / 1000)}s`;
-    q(root, '.hits').textContent = `${r.hits}x gestolpert`;
+    q(root, '.hits').textContent = `💥 ${r.hits}`;
     q(root, '.meter > div').style.width = `${(r.s / d.length) * 100}%`;
     btn.classList.toggle('fail', r.stunned);
     btn.textContent = r.stunned ? 'AUTSCH!' : r.jumpLeft > 0 ? 'HUI!' : 'SPRINGEN!';
@@ -86,10 +87,10 @@ function icon(id: string) {
 
 export function pickWrap(w: WrapState): Screen {
   const p = w.players[store.playerId!];
-  if (!p) return ['spectate', message('Du schaust zu')];
+  if (!p) return ['spectate', watchMsg()];
   const handy = handyMode();
-  if (w.sub === 'over') return [`wr-over-${handy}`, handy ? buildWrapEnd : message('Guten Appetit!', tvBild('Schau auf den Fernseher!'))];
-  if (p.done) return ['wr-done', message('Wrap ist fertig!', `${other()} wird begeistert sein.`)];
+  if (w.sub === 'over') return [`wr-over-${handy}`, handy ? buildWrapEnd : overMsg('', '🌯')];
+  if (p.done) return ['wr-done', iconMessage('🌯', 'Fertig!')];
   return ['wr-build', buildWheel];
 }
 
@@ -184,7 +185,7 @@ function buildWheel() {
     q(root, '.timer').textContent = `${Math.ceil(w.endsIn / 1000)}s`;
     q(root, '.who').textContent = `für ${nameOf(w.forWhom[store.playerId!])}`;
     const next = WRAP_RECIPE[pl.step];
-    q(root, '.next').textContent = next ? `Nächste Zutat: ${INGREDIENT_NAMES[next]}` : 'Fertig!';
+    q(root, '.next').textContent = next ? `👉 ${INGREDIENT_NAMES[next]}` : 'Fertig!';
     const rec = q(root, '.recipe');
     if (rec.dataset.step !== String(pl.step)) {
       rec.dataset.step = String(pl.step);
@@ -232,7 +233,7 @@ function buildWrapEnd() {
 
 export function pickStars(s: StarsState): Screen {
   const handy = handyMode();
-  if (s.sub === 'over') return [`st-over-${handy}`, message('Was für eine Nacht.', handy ? `✨ ${s.completed}/${s.rounds} Sternbilder gefunden` : tvBild('Schau auf den Fernseher!'))];
+  if (s.sub === 'over') return [`st-over-${handy}`, overMsg(`✨ ${s.completed}/${s.rounds}`, '🌌')];
   return [`st-${s.round}`, buildSky];
 }
 
@@ -242,7 +243,6 @@ function buildSky() {
     <h2 class="name"></h2>
     <p class="hint"></p>
     <canvas class="sky"></canvas>
-    <p>Wische von Stern zu Stern, um eine Linie zu ziehen.</p>
   `);
   const canvas = q<HTMLCanvasElement>(root, 'canvas');
   app.append(root);

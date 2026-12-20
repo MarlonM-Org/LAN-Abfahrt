@@ -187,22 +187,20 @@ export class WerwolfScene extends Phaser.Scene {
     const head = this.add.image(WORLD.W / 2, 70, ensureTex(this, 'wolf_head', wolfHead)).setScale(2);
     this.layer.add(head);
     this.tweens.add({ targets: head, angle: { from: -6, to: 6 }, duration: 600, yoyo: true, repeat: -1 });
-    this.layer.add(ink(this, WORLD.W / 2, 96, 'Schaut heimlich auf eure Rolle!', { color: RED_INK }));
-    this.layer.add(ink(this, WORLD.W / 2, 112, 'Karte am Handy antippen –\nniemand darf mitlesen.', { color: '#7a5a3a' }));
-    this.layer.add(ink(this, WORLD.W / 2, 140, `Im Dorf: ${roleSummary(w.roleCounts)}`, { color: BLUE_INK, wrap: 340 }));
+    this.layer.add(ink(this, WORLD.W / 2, 104, '🤫 Rolle am 📱', { color: RED_INK }));
+    this.layer.add(ink(this, WORLD.W / 2, 136, `Im Dorf: ${roleSummary(w.roleCounts)}`, { color: BLUE_INK, wrap: 340 }));
   }
 
   private renderNight(w: WolfState) {
     this.layer.add(panel(this, 60, 50, 360, 120, 'dark'));
     this.layer.add(txt(this, WORLD.W / 2, 58, `NACHT ${w.day}`, { size: 16, color: GOLD }));
-    this.layer.add(txt(this, WORLD.W / 2, 82, 'Alle Augen zu – Handys umdrehen!', { color: '#fff4d6' }));
-    this.layer.add(txt(this, WORLD.W / 2, 96, 'Jeder tippt heimlich am eigenen Handy.', { color: '#b9c3ff' }));
+    this.layer.add(txt(this, WORLD.W / 2, 88, '🙈 Heimlich tippen!', { color: '#fff4d6' }));
     const line = w.sub === 'witch' ? 'Die Hexe braut ihre Tränke ...' : 'Die Werwölfe schleichen durchs Dorf ...';
     const t = txt(this, WORLD.W / 2, 118, line, { color: w.sub === 'witch' ? '#7fd47f' : '#ff9a8a' });
     this.layer.add(t);
     this.tweens.add({ targets: t, alpha: { from: 1, to: 0.45 }, duration: 900, yoyo: true, repeat: -1 });
     if (w.sub === 'night') this.layer.add(txt(this, WORLD.W / 2, 144, `${w.nightDone}/${w.nightTotal} fertig`, { color: GOLD }));
-    else this.layer.add(txt(this, WORLD.W / 2, 144, 'Alle anderen zählen Schäfchen.', { color: '#b9c3ff' }));
+    else this.layer.add(txt(this, WORLD.W / 2, 144, '🐑', { size: 16, color: '#b9c3ff' }));
   }
 
   /** Tote mit aufgedeckter Rolle */
@@ -229,26 +227,24 @@ export class WerwolfScene extends Phaser.Scene {
       });
     }
     if (w.sub === 'dawn' && w.suspect) {
-      this.layer.add(ink(this, WORLD.W / 2, 152, `Nachts am meisten verdächtigt: ${playerById(w.suspect)?.name ?? '?'}`, { color: BLUE_INK }));
+      this.layer.add(ink(this, WORLD.W / 2, 152, `🤔 Verdacht: ${playerById(w.suspect)?.name ?? '?'}`, { color: BLUE_INK }));
     }
   }
 
   private renderDay(w: WolfState) {
     this.bigPanel();
     this.layer.add(ink(this, WORLD.W / 2, 58, `TAG ${w.day}: DISKUTIERT!`, { size: 16, color: RED_INK }));
-    this.layer.add(ink(this, WORLD.W / 2, 84, 'Wer von euch ist ein Werwolf?', {}));
-    this.layer.add(ink(this, WORLD.W / 2, 100, 'Tote reden nicht mehr mit!', { color: '#7a5a3a' }));
+    this.layer.add(ink(this, WORLD.W / 2, 88, '💀 Tote schweigen', { color: '#7a5a3a' }));
     const head = this.add.image(WORLD.W / 2, 132, ensureTex(this, 'wolf_head', wolfHead)).setScale(1.5);
     this.layer.add(head);
     this.tweens.add({ targets: head, y: 128, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-    this.layer.add(ink(this, WORLD.W / 2, 154, 'Danach wird am Handy abgestimmt.', { color: BLUE_INK }));
   }
 
   private renderVote(w: WolfState, players: PlayerPublic[]) {
     this.bigPanel();
     this.layer.add(ink(this, WORLD.W / 2, 58, 'ABSTIMMUNG', { size: 16, color: BLUE_INK }));
-    this.layer.add(ink(this, WORLD.W / 2, 84, 'Wer muss das Dorf verlassen?', {}));
-    this.layer.add(ink(this, WORLD.W / 2, 100, 'Am Handy wählen – Gleichstand: niemand.', { color: '#7a5a3a' }));
+    this.layer.add(ink(this, WORLD.W / 2, 84, '📱 Wer muss raus?', {}));
+    this.layer.add(ink(this, WORLD.W / 2, 100, 'Gleichstand = niemand', { color: '#7a5a3a' }));
     const voters = players.filter((p) => w.alive[p.id] && p.connected).length;
     this.layer.add(ink(this, WORLD.W / 2, 130, `${w.voted.length}/${voters} Stimmen`, { size: 16 }));
   }
@@ -269,7 +265,7 @@ export class WerwolfScene extends Phaser.Scene {
       this.tweens.add({ targets: r, scale: { from: 1.3, to: 1 }, duration: 500, ease: 'Back.Out' });
     } else {
       this.layer.add(ink(this, WORLD.W / 2, 56, w.tie ? 'Gleichstand!' : 'Niemand muss raus.', { size: 16, color: BLUE_INK }));
-      this.layer.add(ink(this, WORLD.W / 2, 78, w.tie ? 'Bei Gleichstand fliegt niemand raus.' : 'Die Werwölfe reiben sich die Pfoten ...', { color: '#7a5a3a' }));
+      if (!w.tie) this.layer.add(ink(this, WORLD.W / 2, 78, 'Die Werwölfe reiben sich die Pfoten ...', { color: '#7a5a3a' }));
     }
     rows.forEach(([t, voters], i) => {
       this.layer.add(fitText(ink(this, 80, 100 + i * 16, `${name(t)}: ${voters.length}`, { origin: [0, 0], color: t === w.lynched ? RED_INK : '#3d2414' }), 124));

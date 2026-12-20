@@ -154,7 +154,7 @@ export class TouristScene extends Phaser.Scene {
     this.layer.removeAll(true);
     this.layer.add(ink(this, 14, 13, `Runde ${t.round}/${t.rounds}`, { origin: [0, 0] }));
     this.layer.add(ink(this, 14, 25, t.touristCount > 1 ? '2 Touristen!' : '1 Tourist', { origin: [0, 0], color: BLUE_INK }));
-    this.layer.add(ink(this, WORLD.W / 2, 23, t.sub === 'vote' ? 'Uhr angehalten' : 'Fragt euch reihum aus!', { color: '#7a5a3a' }));
+    if (t.sub === 'vote') this.layer.add(ink(this, WORLD.W / 2, 23, '⏸', { color: '#7a5a3a' }));
 
     if (t.sub === 'intro') this.renderIntro(t);
     else if (t.sub === 'play') this.renderAsk(t);
@@ -163,7 +163,6 @@ export class TouristScene extends Phaser.Scene {
     else {
       this.layer.add(panel(this, 120, 80, 240, 50));
       this.layer.add(ink(this, WORLD.W / 2, 92, 'Spiel vorbei!', { size: 16 }));
-      this.layer.add(ink(this, WORLD.W / 2, 114, 'Gleich gibt’s die Punkte ...'));
     }
     this.renderRow(t, players);
   }
@@ -171,9 +170,8 @@ export class TouristScene extends Phaser.Scene {
   private renderIntro(t: TourState) {
     this.layer.add(panel(this, 70, 56, 340, 100));
     this.layer.add(ink(this, WORLD.W / 2, 66, `RUNDE ${t.round}`, { size: 24, color: RED_INK }));
-    this.layer.add(ink(this, WORLD.W / 2, 100, 'Schaut heimlich auf eure Handys!', {}));
-    this.layer.add(ink(this, WORLD.W / 2, 116, 'Nur der Tourist kennt den Ort nicht.', { color: '#7a5a3a' }));
-    this.layer.add(ink(this, WORLD.W / 2, 136, `${playerById(t.asker)?.name ?? '?'} stellt die erste Frage`, { color: BLUE_INK }));
+    this.layer.add(ink(this, WORLD.W / 2, 104, '🤫 Karte am 📱', {}));
+    this.layer.add(ink(this, WORLD.W / 2, 130, `❓ ${playerById(t.asker)?.name ?? '?'} fängt an`, { color: BLUE_INK }));
   }
 
   private renderAsk(t: TourState) {
@@ -205,7 +203,7 @@ export class TouristScene extends Phaser.Scene {
         this.layer.add(f);
         this.tweens.add({ targets: f.getData('img'), y: -4, duration: 300, yoyo: true, repeat: -1 });
       }
-      this.layer.add(ink(this, WORLD.W / 2, 154, 'Wen fragst du? Tippe es am Handy an.', { color: BLUE_INK }));
+      this.layer.add(ink(this, WORLD.W / 2, 154, '📱 Wen fragst du?', { color: BLUE_INK }));
     }
   }
 
@@ -223,14 +221,14 @@ export class TouristScene extends Phaser.Scene {
     }
     const need = Object.keys(t.points).length - 2;
     if (v.passed === null) {
-      this.layer.add(ink(this, 112, 104, 'Alle\nanderen\nstimmen\nab', { color: '#7a5a3a' }));
+      this.layer.add(ink(this, 112, 110, '🗳', { size: 16, color: '#7a5a3a' }));
       this.layer.add(ink(this, 368, 104, `${v.voted.length}/${need}\nStimmen`, { color: BLUE_INK }));
-      this.layer.add(ink(this, WORLD.W / 2, 154, 'Nur einstimmig fliegt der Verdacht auf!', { color: '#7a5a3a' }));
+      this.layer.add(ink(this, WORLD.W / 2, 154, 'Nur einstimmig!', { color: '#7a5a3a' }));
     } else {
       const res = v.passed ? 'Einstimmig!' : 'Abgelehnt!';
       this.layer.add(ink(this, 122, 110, res, { color: v.passed ? RED_INK : GREEN_INK }));
       this.layer.add(ink(this, 368, 110, `${v.yes} ja\n${v.no} nein`));
-      this.layer.add(ink(this, WORLD.W / 2, 154, v.passed ? 'Wer ist es wirklich ...?' : 'Weiter geht’s – die Uhr läuft wieder!', { color: '#7a5a3a' }));
+      this.layer.add(ink(this, WORLD.W / 2, 154, v.passed ? 'Wer ist es wirklich ...?' : '▶ Weiter', { color: '#7a5a3a' }));
     }
   }
 

@@ -112,8 +112,7 @@ export class WerbinichScene extends Phaser.Scene {
   private renderSetup(w: WbState) {
     this.layer.add(panel(this, 70, 40, 340, 170));
     this.layer.add(ink(this, WORLD.W / 2, 58, 'WER BIN ICH?', { size: 24, color: RED_INK }));
-    this.layer.add(ink(this, WORLD.W / 2, 96, 'Alle sehen deine Figur – nur du nicht.', { color: INK }));
-    this.layer.add(ink(this, WORLD.W / 2, 116, 'Der VIP wählt am Handy Welten & Tipp.', { color: '#7a5a3a' }));
+    this.layer.add(ink(this, WORLD.W / 2, 104, '📱 VIP wählt …', { color: '#7a5a3a' }));
     this.layer.add(ink(this, WORLD.W / 2, 140, wbSummary(w.config), { color: RED_INK }));
     const list = w.config.unis.map((u) => WB_UNI[u]?.name ?? u).join(' · ');
     const t = ink(this, WORLD.W / 2, 158, list, { wrap: 316, color: INK });

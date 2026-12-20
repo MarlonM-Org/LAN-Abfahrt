@@ -117,10 +117,10 @@ function buildSetup() {
     }
     const fits = wbCandidates(c, n).length;
     q(app, '.wb-tipp-sum').textContent = !wahl
-      ? `Jede Runde eine andere Gemeinsamkeit (${fits} passen für ${n} Spieler).`
+      ? `🎲 ${fits} passen`
       : c.cats.length
         ? `${c.cats.length} gewählt · ${fits} ${fits === 1 ? 'passt' : 'passen'} für ${n} Spieler`
-        : 'Tippe eine oder mehrere Kategorien an.';
+        : '👆 Kategorien wählen';
     for (const [id, b] of uniBtns) b.classList.toggle('on', c.unis.includes(id));
     for (const [gid, b] of groupBtns) {
       const ids = WB_UNIVERSES.filter((u) => u.group === gid).map((u) => u.id);
@@ -132,7 +132,7 @@ function buildSetup() {
     const noCat = wahl && !c.cats.length;
     go.disabled = tooFew || noCat || w.players.length < WB.MIN_PLAYERS;
     go.textContent = w.players.length < WB.MIN_PLAYERS ? `Mindestens ${WB.MIN_PLAYERS} Spieler` : tooFew ? 'Mehr Welten wählen' : noCat ? 'Kategorie wählen' : `Los! (${n} Spieler)`;
-    q(app, '.wb-go-sum').textContent = `${pool} Figuren${!fits && !tooFew && !noCat ? ' · keine Kategorie passt – dann bunt gemischt' : ''}`;
+    q(app, '.wb-go-sum').textContent = `${pool} Figuren${!fits && !tooFew && !noCat ? ' · 🎲 bunt gemischt' : ''}`;
   };
 }
 
@@ -180,7 +180,7 @@ function buildPlay() {
   });
   const giveUp = (e: Event) => {
     if (!(e.target as HTMLElement).closest('button[data-act=give]')) return;
-    if (confirm('Deine Figur aufdecken? Dann zählst du nicht mehr als erraten.')) send('give');
+    if (confirm('Aufgeben & aufdecken?')) send('give');
   };
   card.addEventListener('click', giveUp);
   meBox.addEventListener('click', giveUp);
@@ -188,7 +188,7 @@ function buildPlay() {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-swap]');
     if (!b) return;
     const target = b.dataset.swap!;
-    if (confirm(`${nameOf(target)} bekommt eine andere Figur – „kennen wir nicht“?`)) send('swap', { target, char: priv()?.others[target] });
+    if (confirm(`Neue Figur für ${nameOf(target)}?`)) send('swap', { target, char: priv()?.others[target] });
   });
 
   return () => {
@@ -212,7 +212,6 @@ function buildPlay() {
         card.innerHTML = `
           <small>DU BIST DRAN</small>
           <b class="wb-big">❓</b>
-          <p>Stell Ja/Nein-Fragen zu deiner Figur.<br>Bei „Nein“ gibst du ab.</p>
           <button class="btn-primary wb-next" data-act="next">➡️ Weiter</button>
           <div class="wb-row"><button class="wb-yes" data-act="solved">✅ Erraten!</button><button class="btn-danger small" data-act="give">🏳️ Auflösen</button></div>`;
       } else {
@@ -233,7 +232,7 @@ function buildPlay() {
     const mk = JSON.stringify([st, w.shown[id], mine, playing]);
     if (mk !== meKey) {
       meKey = mk;
-      if (!playing) meBox.innerHTML = '<p>Du schaust zu – du siehst alle Figuren.</p>';
+      if (!playing) meBox.innerHTML = '<p>👀 Zuschauer</p>';
       else if (st === 'open') meBox.innerHTML = mine ? '' : `<span>Deine Figur: <b>❓</b></span><button class="btn-danger small" data-act="give">🏳️ Auflösen</button>`;
       else {
         const ch = WB_CHAR[w.shown[id]];
@@ -279,7 +278,6 @@ function buildEnd() {
           return `<div class="wb-li done ${s}"><span class="wb-who">${dot(pid)}${escapeHtml(nameOf(pid))}</span><b class="wb-char">${escapeHtml(ch?.name ?? '?')}</b><span class="wb-st">${s === 'solved' ? `✅ ${w.turns[pid]}×` : s === 'given' ? '🏳️' : '❓'}</span></div>`;
         })
         .join('')}</div>
-      <p>Gleich kommt das Ergebnis.</p>
     </div>`),
   );
   return null;

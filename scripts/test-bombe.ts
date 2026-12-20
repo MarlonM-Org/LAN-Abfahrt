@@ -374,7 +374,7 @@ console.log('Strikes, BUMM, ENTSCHÄRFT:');
   check(t.snap().sub === 'over' && t.results.length === 1, 'nach der letzten Bombe: Ende');
   const r = t.results[0];
   check(r.groups.length === 1 && r.groups[0].length === 3, 'Koop: alle gemeinsam in einer Gruppe');
-  check(r.coins?.[0] === Math.round(2 + 8 / 3) && /1 von 3/.test(r.subtitle), `Münzen nach Anteil (${r.coins?.[0]}), Untertitel „${r.subtitle}“`);
+  check(r.coins?.[0] === Math.round(2 + 8 / 3) && /1\/3/.test(r.subtitle), `Münzen nach Anteil (${r.coins?.[0]}), Untertitel „${r.subtitle}“`);
   check(Object.keys(r.details).length === 3 && /Entschärft/.test(r.details[d1]) && Object.values(r.details).every((d) => [...d].length <= 18), `Details pro Spieler, kurz („${r.details[d1]}“)`);
   t.game.dispose();
 }
@@ -391,7 +391,7 @@ console.log('Jedes Modul einzeln (alle Arten, alle Stufen):');
       t.run(ENT.RESULT_MS + 200);
     }
     t.run(ENT.END_MS + 200);
-    if (t.results[0]?.coins?.[0] !== 10 || !/Alle 3/.test(t.results[0]?.subtitle ?? '')) allOk = false;
+    if (t.results[0]?.coins?.[0] !== 10 || !/3\/3/.test(t.results[0]?.subtitle ?? '')) allOk = false;
     t.game.dispose();
   }
   check(allOk, '60 Partien × 3 Bomben richtig gelöst: immer ENTSCHÄRFT ohne Strike, 10 Münzen');
