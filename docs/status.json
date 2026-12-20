@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T17:57:55.000Z",
+  "updated": "2026-12-20T18:42:47.000Z",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
@@ -51,6 +51,11 @@
     }
   ],
   "done": [
+    {
+      "title": "Kart bei wackliger Verbindung (Internet, Cloud, volles WLAN): andere Karts ruckeln nicht mehr – Darstellungs-Verzögerung passt sich der Verbindung an (100–300 ms), Sprünge werden ausgeblendet; Verbindungswackler im Spiel lassen den Screen stehen (📶 statt „Verbinde …“, Stick/GAS bleiben, eingerastetes Gas nach dem Wiederbeitritt wieder an); Verfolger-Ansicht und Canvas-Ersatz des Spielbilds auf Software-Leinwand (Handys mit wackligem Grafiktreiber)",
+      "pr": 149,
+      "date": "2026-12-20"
+    },
     {
       "title": "Handy-Modus: Spielbild auf Android-Handys mit kaputtem WebGL (Oppo, Chrome) – Selbsttest vor dem ersten Spiel (16 Farbfelder zurücklesen), sonst Canvas-Ersatz; auch bei Shader-Fehler und verlorenem Kontext; Hinweis statt dunkler Fläche, Log-Zeile [Spielbild] am Server, ?render=canvas|webgl|auto",
       "pr": 149,
@@ -890,7 +895,7 @@
   "feedback": {
     "kart": {
       "status": "umgesetzt",
-      "notes": "„Gerade noch ziemlich ass“ – Driften ging nicht, weil man GAS/Stick loslassen musste → GAS rastet ein, BREMSE löst, DRIFT und ITEM als eigene große Knöpfe (24.11.); SNES-Look bleibt. Offen für Marlon: soll langes Halten von GAS auch einrasten (heute ja) oder nur kurzes Antippen? · vorher: Handy-Ansicht pro Spieler, Joystick, Drift, KIPPEN (#14), TV-Regie (#84), Rückansicht (#87)"
+      "notes": "20.12. (viele Spieler): „richtiges Flackern, konnten nicht lenken, manche sahen Strecke und Karts nicht“ → andere Karts mit Verzögerung nach Verbindung + ausgeblendeten Sprüngen, Screen bleibt bei Wacklern stehen, Software-Leinwand (#149) · vorher: „Gerade noch ziemlich ass“ – Driften ging nicht, weil man GAS/Stick loslassen musste → GAS rastet ein, BREMSE löst, DRIFT und ITEM als eigene große Knöpfe (24.11.); SNES-Look bleibt. Offen für Marlon: soll langes Halten von GAS auch einrasten (heute ja) oder nur kurzes Antippen? · vorher: Handy-Ansicht pro Spieler, Joystick, Drift, KIPPEN (#14), TV-Regie (#84), Rückansicht (#87)"
     },
     "enten": {
       "status": "positiv",

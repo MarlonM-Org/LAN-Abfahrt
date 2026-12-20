@@ -1,6 +1,6 @@
 import '@fontsource/press-start-2p/400.css';
 import type { GameMeta, JoinResponse, MiniSnapshot, PhoneGameState, PhoneLive, PhoneMiniSnapshot, PrivateState } from '../../shared/types';
-import { type Screen, LS, app, el, handyMode, iconMessage, kartViewPref, me, message, send, socket, store, toast, watchMsg } from './core';
+import { type Screen, LS, REJOINED, app, el, handyMode, iconMessage, kartViewPref, me, message, send, socket, store, toast, watchMsg } from './core';
 import { startTimeSync } from '../timesync';
 import { knownKind, watchServerVersion } from '../version';
 import { buildEdit, buildLobby } from './screens/lobby';
@@ -91,6 +91,37 @@ initButtonHaptics();
 
 let screenKey = '';
 let updater: (() => void) | null = null;
+/** Zuletzt gezeigter Screen – bei einem Verbindungswackler bleibt er stehen (`holdScreen`) */
+let shown: Screen | null = null;
+
+/**
+ * Verbindungswackler mitten im Spiel (WLAN, Mobilfunk, Cloud): Der Spiel-Screen bleibt bis zu `HOLD_MS` stehen, statt
+ * auf „Verbinde …“ und danach frisch aufgebaut zu werden – das flackerte, und gehaltene Finger (Stick, GAS) waren weg.
+ * Oben blinkt nur 📶 (`#netlost`). Nach dem Wiederbeitritt bekommt der Screen das Fenster-Event `REJOINED` (Kart schickt
+ * dann seine Eingaben neu, der Server hatte sie beim Trennen losgelassen).
+ */
+const HOLD_MS = 8000;
+let lostAt = 0;
+const inGame = (s: PhoneGameState | null | undefined) => s?.phase === 'mini' || (s?.phase === 'intro' && !!s.intro?.warm);
+
+function holdScreen(): Screen | null {
+  if (!lostAt || !shown) return null;
+  if (Date.now() - lostAt < HOLD_MS) return shown;
+  lostAt = 0;
+  return null;
+}
+
+let netBadge: HTMLElement | null = null;
+function showNetBadge(on: boolean) {
+  if (!on && !netBadge) return;
+  if (!netBadge) {
+    netBadge = document.createElement('div');
+    netBadge.id = 'netlost';
+    netBadge.textContent = '📶';
+    document.body.append(netBadge);
+  }
+  netBadge.classList.toggle('on', on);
+}
 
 // ---------------------------------------------------------------- Netzwerk
 
@@ -109,11 +140,16 @@ function join() {
       store.joined = true;
       store.editing = false;
       requestWakeLock();
+      if (lostAt) {
+        lostAt = 0;
+        window.dispatchEvent(new Event(REJOINED));
+      }
     } else if (r.kicked) {
       return onKicked();
     } else {
       toast(r.error ?? 'Beitreten hat nicht geklappt.');
       store.joined = false;
+      lostAt = 0;
       retryInLobby = !!store.state && store.state.phase !== 'lobby';
     }
     render();
@@ -148,6 +184,11 @@ socket.on('connect', () => {
   else render();
 });
 socket.on('disconnect', (reason) => {
+  // Mitten im Spiel: Screen stehen lassen (holdScreen), nach HOLD_MS doch „Verbinde …“
+  if (store.joined && !store.kicked && inGame(store.state)) {
+    lostAt = Date.now();
+    setTimeout(render, HOLD_MS + 50);
+  }
   store.joined = false;
   joinPending = false;
   // Vom Server getrennt → socket.io verbindet nicht von selbst neu
@@ -292,7 +333,9 @@ function renderNow() {
       message('Hoppla!', '↻ Seite neu laden')();
     }
   }
-  setInGame(store.state?.phase === 'mini' || (store.state?.phase === 'intro' && !!store.state.intro?.warm));
+  shown = screen;
+  showNetBadge(!!lostAt && (!socket.connected || !store.joined));
+  setInGame(inGame(store.state));
   syncVipAbort();
   syncWarmup(key);
   syncOrientation(screen);
@@ -320,6 +363,10 @@ function pickScreen(): Screen {
   if (store.editing || !store.name) return ['edit', () => buildEdit(afterEdit)];
   // Online (Tunnel/Cloud) bzw. Handy-Modus: kein Heim-WLAN im Spiel – dann nur „gleich weiter“
   const remote = handyMode() || !!store.state?.onlineUrl?.startsWith(location.origin);
+  if (!socket.connected || !store.joined) {
+    const held = holdScreen();
+    if (held) return held;
+  }
   if (!socket.connected) return ['offline', iconMessage('📶', 'Verbinde …', remote ? '' : 'Selbes WLAN wie der PC?', false)];
   const s = store.state;
   if (!store.joined && retryInLobby) return ['waitlobby', iconMessage('⏳', '', 'Spiel läuft – gleich bist du dabei', false)];

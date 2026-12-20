@@ -397,14 +397,19 @@ export class KartGame implements MiniGame {
     const pl = asRecord(payload);
     if (action === 'steer') {
       // { x: Lenkung, gas, brake, drift } – fehlende Felder bleiben, wie sie sind
-      // `auto: false` = Handy setzt die Eingaben zurück (gedreht, Overlay) – eingerastetes Gas lösen
+      // `auto: false` = Handy setzt die Eingaben zurück (gedreht, Overlay) – eingerastetes Gas lösen, `auto: true` siehe unten
       const was = { gas: c.inp.gas, brake: c.inp.brake };
       c.inp.steer = clamp(Number(pl.x) || 0, -1, 1);
       if (typeof pl.gas === 'boolean') c.inp.gas = pl.gas;
       if (typeof pl.brake === 'boolean') c.inp.brake = pl.brake;
       if (typeof pl.drift === 'boolean') c.inp.drift = pl.drift;
       if (pl.auto === false) c.autoGas = false;
-      else this.latchGas(c, was);
+      else {
+        this.latchGas(c, was);
+        // `auto: true` = Handy hat nach einem Verbindungswackler neu beigetreten und hält das Gas noch eingerastet
+        // (`playerDisconnected` hat es gelöst) – weiterfahren statt stehen bleiben
+        if (pl.auto === true && !c.inp.brake && !c.finished) c.autoGas = true;
+      }
     } else if (action === 'brake') {
       const was = { gas: c.inp.gas, brake: c.inp.brake };
       c.inp.brake = !!pl.on;

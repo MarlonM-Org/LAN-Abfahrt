@@ -169,9 +169,14 @@ class ProbeScene extends Phaser.Scene {
 }
 
 function newGame(parent: HTMLElement, type: number, probe: boolean): Phaser.Game {
+  // Canvas-Ersatz auf einer Software-Leinwand (ohne Grafikchip): Wenn schon WebGL nicht taugt, ist auf so einem Handy
+  // auch die beschleunigte 2D-Leinwand nicht sicher
+  const own = type === Phaser.CANVAS ? document.createElement('canvas') : undefined;
+  const context = own?.getContext('2d', { willReadFrequently: true }) ?? undefined;
   return new Phaser.Game({
     type,
     parent,
+    ...(own && context ? { canvas: own, context } : {}),
     width: WORLD.W * hd,
     height: WORLD.H * hd,
     pixelArt: true,
