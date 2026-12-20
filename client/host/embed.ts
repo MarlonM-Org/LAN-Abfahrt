@@ -12,7 +12,7 @@ import Phaser from 'phaser';
 import { WORLD } from '../../shared/flunky';
 import type { GameState } from '../../shared/types';
 import { ALL_SCENES, SCENE_KEYS } from './sceneList';
-import { setHostSocket, setState } from './store';
+import { setHostSocket, setState, setViewer } from './store';
 import { hdFactor, installHd } from './hd';
 import { setMuted, unlockMusic } from './music';
 import { setSpeechOn } from './speech';
@@ -50,8 +50,11 @@ export function miniTvSound(on: boolean) {
   setMuted(!on);
 }
 
-/** Szene des laufenden Spiels zeigen (startet sie bei neuem Spiel bzw. neuer Instanz neu, sonst nur den Stand) */
-export function showMiniTv(parent: HTMLElement, s: GameState) {
+/**
+ * Szene des laufenden Spiels zeigen (startet sie bei neuem Spiel bzw. neuer Instanz neu, sonst nur den Stand);
+ * `viewer` = Spieler dieses Handys (Szenen mit einer Ansicht pro Team zeigen nur seine, `viewerId()` in `store.ts`)
+ */
+export function showMiniTv(parent: HTMLElement, s: GameState, viewer: string | null) {
   if (!s.mini) return;
   if (!game) boot(parent);
   const g = game!;
@@ -61,6 +64,7 @@ export function showMiniTv(parent: HTMLElement, s: GameState) {
   }
   const key = s.mini.kind;
   const inst = s.miniSeq ?? 0;
+  setViewer(viewer);
   setState(s);
   if (key !== currentKey || inst !== currentInst) {
     currentKey = key;

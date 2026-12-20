@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T17:45:06.000Z",
+  "updated": "2026-12-20T18:17:49.000Z",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
@@ -51,6 +51,10 @@
     }
   ],
   "done": [
+    {
+      "title": "SUP-Rennen: jedes Team sieht sein eigenes Board in der Mitte – am TV Splitscreen mit einer Ansicht pro Board (2 untereinander, ab 3 im Raster, Rahmen in Boardfarbe, Namen + Platz in der Ecke), im Handy-Modus zeigt jedes Handy nur das eigene Board; vorher folgte die Kamera dem Führenden und Nachzügler fielen aus dem Bild",
+      "date": "2026-12-20"
+    },
     {
       "title": "Minigolf: Ball bleibt nicht mehr auf den Pfeilen hängen – am Ende eines Pfeilfelds (vor der Bande) rutscht er quer vom Feld (Bunker nach oben/unten, Schranke nach links/rechts) und liegt nach 1–4 s sichtbar daneben, statt 14 s an der Bande zu zittern",
       "pr": 150,
@@ -1002,6 +1006,10 @@
     "entschaerfer": {
       "status": "umgesetzt",
       "notes": "„Beim Funk sollte man selber einen Startknopf haben, um das Morse-Signal zu kriegen – das soll nicht automatisch immer durchlaufen“ (20.12.) → Knopf ▶ EMPFANGEN: Lämpchen morst das Wort einmal, dann aus; nochmal drücken = von vorn (#143)"
+    },
+    "sup": {
+      "status": "umgesetzt",
+      "notes": "„Jedes Team sollte sein eigenes Boot zentriert sehen können und damit dann fahren können – jetzt verschwindet man aus dem Bild, wenn die anderen wegfahren“ → Splitscreen pro Board am TV, eigenes Board am Handy (20.12.)"
     }
   },
   "general": [

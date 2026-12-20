@@ -120,7 +120,7 @@ export function syncMiniTv(s: PhoneGameState | null | undefined) {
   // Für die TV-Szene: der volle Mini-Stand statt der Handy-Fassung (Emotes zeigt das Handy nicht)
   latest = { ...(s as PhoneGameState), mini: s!.tvMini!, emotes: [] } as unknown as GameState;
   if (embed) {
-    embed.showMiniTv(el, latest);
+    embed.showMiniTv(el, latest, store.playerId ?? null);
     return;
   }
   if (loading) return;
@@ -130,7 +130,7 @@ export function syncMiniTv(s: PhoneGameState | null | undefined) {
     .then((m) => {
       embed = m;
       el.classList.remove('loading');
-      if (active && latest) m.showMiniTv(el, latest);
+      if (active && latest) m.showMiniTv(el, latest, store.playerId ?? null);
     })
     .catch((e) => {
       // Chunk nicht geladen (Funkloch): beim nächsten Stand noch einmal versuchen
