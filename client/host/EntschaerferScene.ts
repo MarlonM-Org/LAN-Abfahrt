@@ -14,7 +14,7 @@ import {
   entFlashAt,
   entGlyphPixels,
   entHoldCount,
-  entMorseLit,
+  entMorseRx,
 } from '../../shared/entschaerfer';
 import { CASE, NEON, TABLE_Y, battery, benchProps, bombCase, caseH, dynamite, modulePlate, moduleSlots, neonFixture, paintLabor, scorch } from '../art/entschaerfer';
 import { bus, getState, playerById } from './store';
@@ -39,6 +39,10 @@ interface ModVis {
   flashSeq: number;
   flashT0: number;
   echo: { c: EntLamp; until: number } | null;
+  /** Funkgerät: Fortschrittsbalken des Empfangs und wann (performance.now()) der letzte Empfang `rx` begann */
+  bar?: Phaser.GameObjects.Rectangle;
+  rx: number;
+  rxT0: number;
 }
 
 /**
@@ -192,7 +196,7 @@ export class EntschaerferScene extends Phaser.Scene {
       const led = this.add.rectangle(85, 5, 7, 6, 0xb02a20).setOrigin(0, 0).setStrokeStyle(1, 0x0d0f11);
       c.add(led);
       this.bomb.add(c);
-      const v: ModVis = { c, g: g2, led, key: '', lit: [], flashSeq: -1, flashT0: 0, echo: null };
+      const v: ModVis = { c, g: g2, led, key: '', lit: [], flashSeq: -1, flashT0: 0, echo: null, rx: 0, rxT0: 0 };
       this.setupMod(v, s.mods[i]);
       return v;
     });
@@ -209,7 +213,8 @@ export class EntschaerferScene extends Phaser.Scene {
       });
     } else if (m.kind === 'morse') {
       const core = this.add.circle(20, 36, 8, 0xffe27a).setStrokeStyle(1, 0xffffff).setVisible(false);
-      v.c.add(core);
+      v.bar = this.add.rectangle(9, 52, 0, 3, 0xffe27a).setOrigin(0, 0);
+      v.c.add([core, v.bar]);
       v.lit = [core];
       v.counter = txt(this, 66, 20, '', { size: 16, color: '#7dff8a', shadow: false });
       v.c.add(v.counter);
@@ -224,7 +229,7 @@ export class EntschaerferScene extends Phaser.Scene {
   /** Modul neu zeichnen, wenn sich sein Aussehen geändert hat */
   private drawMod(v: ModVis, m: EntModView, i: number, s: EntState) {
     v.led.setFillStyle(m.done ? 0x45e04f : 0xb02a20);
-    const key = JSON.stringify(m.kind === 'knopf' ? { ...m, heldMs: 0 } : m) + (s.sub === 'boom' ? 'x' : '');
+    const key = JSON.stringify(m.kind === 'knopf' ? { ...m, heldMs: 0 } : m.kind === 'morse' ? { ...m, rxAge: 0 } : m) + (s.sub === 'boom' ? 'x' : '');
     if (key === v.key) return;
     v.key = key;
     const g = v.g;
@@ -300,6 +305,13 @@ export class EntschaerferScene extends Phaser.Scene {
         g.fillStyle(0x0d0f11).fillCircle(20, 36, 11);
         g.fillStyle(0x5e4a14).fillCircle(20, 36, 8);
         g.fillStyle(0xffffff, 0.15).fillCircle(17, 33, 2);
+        // Empfangs-Balken unter dem Lämpchen
+        g.fillStyle(0x0c1a10).fillRect(8, 51, 24, 5);
+        g.lineStyle(1, 0x3d5a44).strokeRect(7.5, 50.5, 25, 6);
+        if (m.rx !== v.rx) {
+          v.rx = m.rx;
+          v.rxT0 = performance.now() - m.rxAge;
+        }
         g.fillStyle(0x0c1a10).fillRect(42, 17, 48, 22);
         g.lineStyle(1, 0x3d5a44).strokeRect(41.5, 16.5, 49, 23);
         g.lineStyle(1, 0x6c747b).lineBetween(42, 59, 90, 59);
@@ -373,6 +385,9 @@ export class EntschaerferScene extends Phaser.Scene {
           break;
         case 'tx':
           sfx('whoosh', { x });
+          break;
+        case 'rx':
+          sfx('zisch', { x, vol: 0.5 });
           break;
         case 'release':
           break;
@@ -554,7 +569,9 @@ export class EntschaerferScene extends Phaser.Scene {
           (v.c.list[v.c.list.indexOf(core) - 1] as Phaser.GameObjects.Arc).setVisible(lit);
         });
       } else if (m.kind === 'morse') {
-        v.lit[0]?.setVisible(!m.done && s.sub === 'defuse' && entMorseLit(m.code, now));
+        const r = v.rx && !m.done && s.sub === 'defuse' ? entMorseRx(m.code, now - v.rxT0) : null;
+        v.lit[0]?.setVisible(!!r?.lit);
+        v.bar?.setSize(r?.playing ? Math.round(22 * r.progress) : 0, 3);
       } else if (m.kind === 'knopf' && v.counter) {
         v.counter.setText(m.held ? String(Math.min(9, entHoldCount(m.heldMs + since))) : '-');
       }
