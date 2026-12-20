@@ -1,7 +1,7 @@
 import type { BogenState } from '../../../shared/types';
 import { BOGEN, BOGEN_POWERS, bogenSnap } from '../../../shared/bogen';
 import { haptic } from '../haptic';
-import { type Screen, app, avatarCanvas, colorOfId, el, me, message, nameOf, q, send, store, tvBild } from '../core';
+import { type Screen, app, avatarCanvas, colorOfId, el, iconMessage, me, nameOf, outMsg, overMsg, q, send, store, watchMsg } from '../core';
 import { floatingStick, holdButton } from './smash';
 
 /** Pfeile als kleine Symbole (Farbbeutel-Pfeile pink) */
@@ -19,15 +19,15 @@ const AIM_GLYPH = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
 export function pickBogen(s: BogenState): Screen {
   const id = store.playerId!;
   const mine = s.players[id];
-  if (!mine) return ['spectate', message('Du schaust zu', tvBild('Bogen-Arena läuft – schau auf den Fernseher!'))];
+  if (!mine) return ['spectate', watchMsg()];
   if (s.sub === 'over') {
     const best = Math.max(...Object.values(s.players).map((p) => p.wins));
     const won = mine.wins === best && Object.values(s.players).filter((p) => p.wins === best).length === 1;
-    return [`bg-over-${won}`, message(won ? 'Meisterschütze!' : 'Bogen-Arena vorbei!', won ? 'Du hast die Bogen-Arena gewonnen!' : tvBild('Schau auf den Fernseher!'))];
+    return [`bg-over-${won}`, won ? iconMessage('🏆', 'Meisterschütze!') : overMsg()];
   }
   // Raus (bis die nächste Runde startet): Zuschauer-Leiste mit Wetten hängt main.ts an (Key mit „dead“)
   if (!mine.alive && (s.sub === 'play' || s.sub === 'roundOver')) {
-    const msg = message('Getroffen!', 'Puff – du bist für diese Runde raus. Tipp auf den Sieger!');
+    const msg = outMsg();
     return [`bg-dead-${s.round}`, () => {
       haptic([60, 40, 120]);
       return msg();
@@ -49,7 +49,7 @@ export function pickBogen(s: BogenState): Screen {
           <div class="sm-zone">
             <div class="sm-ring"><div class="sm-knob"></div></div>
             <span class="bg-aim"></span>
-            <span class="sm-zone-label">Laufen + Zielen (8 Richtungen) · ▼ = durch Planken fallen</span>
+            <span class="sm-zone-label">🕹 laufen · zielen · ▼ fallen</span>
           </div>
           <div class="bg-btns">
             <button class="sm-btn bg-dash">DASH<i class="cd"></i></button>
@@ -98,11 +98,10 @@ export function pickBogen(s: BogenState): Screen {
       q(root, '.bg-title').textContent = title;
       let hint = '';
       // Text-Diät: Symbol + Stichwort statt Sätzen
-      if (st.sub === 'countdown') hint = `Runde ${st.round} … 🎯 1 Treffer = raus (auch 🦘 Kopfsprung)`;
-      else if (st.sub === 'roundOver') hint = st.roundWinner === id ? '🏆 Rundensieg – du stehst als Letzte(r)!' : st.roundWinner ? `🏆 ${nameOf(st.roundWinner)}` : '🤝 Unentschieden';
-      else if (p.arrows === 0) hint = '🏹 Köcher leer → über steckende Pfeile laufen!';
-      else if (p.dash) hint = '💨 Ausweichen – Pfeile jetzt fangen!';
-      else hint = '🕹 = Schussrichtung · DASH fängt Pfeile';
+      if (st.sub === 'countdown') hint = `Runde ${st.round} · 🎯🦘 = raus`;
+      else if (st.sub === 'roundOver') hint = st.roundWinner === id ? '🏆 Rundensieg!' : st.roundWinner ? `🏆 ${nameOf(st.roundWinner)}` : '🤝 Unentschieden';
+      else if (p.arrows === 0) hint = '🏹 leer → einsammeln';
+      else if (p.dash) hint = '💨 fangen!';
       q(root, '.bg-hint').textContent = hint;
       const dash = q(root, '.bg-dash');
       (q(root, '.bg-dash .cd') as HTMLElement).style.height = `${Math.min(1, p.cd / BOGEN.DASH_CD_MS) * 100}%`;

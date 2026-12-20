@@ -440,7 +440,7 @@ export class WpistoleGame implements MiniGame {
       if (p.fouls) parts.push(`💦${p.fouls}`);
       details[id] = parts.join(' · ');
     }
-    const subtitle = `🏆 ${this.ctx.nameOf(champ)} zieht am schnellsten!${fastest ? ` · ⚡ ${this.ctx.nameOf(fastest)} ${wpSec(this.players.get(fastest)!.best)}` : ''}`;
+    const subtitle = `🏆 ${this.ctx.nameOf(champ)}${fastest ? ` · ⚡ ${this.ctx.nameOf(fastest)} ${wpSec(this.players.get(fastest)!.best)}` : ''}`;
     this.timers.later(WP.OVER_MS, () => {
       this.timers.clear();
       this.ctx.finish({ groups, details, subtitle });

@@ -1,29 +1,23 @@
 import type { BouleState, BouleTrack, Point } from '../../../shared/types';
 import { BOULE, bouleAim, boulePowerFor } from '../../../shared/boule';
-import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, q, send, store, tvHint } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, iconMessage, nameOf, q, send, store, tvHint, watchMsg } from '../core';
 import type { BowlThrow } from '../bowlingThrow';
 import { mountThrowInput } from '../throwInput';
-import { failFeedback, feedbackCard, forgetFeedback, lastFeedback, rememberFeedback } from '../motionFeedback';
+import { failFeedback, feedbackCard, forgetFeedback, lastFeedback, motionDebug, rememberFeedback } from '../motionFeedback';
 import { bouleFeedback } from '../throwFeedback';
 
 const boule = () => (store.state?.mini?.kind === 'boule' ? store.state.mini.state : null);
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
-const pts = (n: number) => `${n} ${n === 1 ? 'Punkt' : 'Punkte'}`;
 
 export function pickBoule(s: BouleState): Screen {
   const id = store.playerId!;
-  if (!(id in s.ballsPer)) return ['spectate', message('Du schaust zu', 'Nächstes Spiel bist du dabei!')];
+  if (!(id in s.ballsPer)) return ['spectate', watchMsg()];
   if (s.sub === 'intro') {
     forgetFeedback('boule');
     const mine = mySide(s);
-    const team = s.teams && mine ? `Du spielst für ${mine.name}. ` : '';
-    return [
-      'bo-intro',
-      message(
-        'Boule!',
-        `${team}⚪ ${s.ballsPer[id]} pro Aufnahme · 🐷 nah ran · 🔙 hinten wirft · 🏆 ${s.target} Punkte (max. ${s.maxEnds} Aufnahmen)`,
-      ),
-    ];
+    // Regeln zeigen Regelkarte + TV-Chips – am Handy nur Team und Kugeln
+    const balls = `⚪×${s.ballsPer[id]}`;
+    return ['bo-intro', iconMessage('🐷', 'Boule!', s.teams && mine ? `Team ${mine.name} · ${balls}` : balls)];
   }
   if (s.sub === 'aim' && s.turn === id) return [`bo-aim-${s.aimSeq}`, () => buildAim(s)];
   return ['bo-watch', () => buildWatch()];
@@ -164,7 +158,6 @@ function buildAim(s: BouleState) {
   const id = store.playerId!;
   const jackPow = s.jack ? Math.round(boulePowerFor(bouleAim(s.jack).dist) * 100) : 50;
   const jackAng = s.jack ? bouleAim(s.jack).angle / BOULE.ANGLE_MAX : 0;
-  const dirTxt = Math.abs(jackAng) < 0.15 ? 'gerade' : jackAng > 0 ? 'etwas rechts' : 'etwas links';
   const lead = s.leader ? s.sides.find((x) => x.id === s.leader) : null;
   const root = el(`
     <h2>Du bist dran!</h2>
@@ -172,13 +165,11 @@ function buildAim(s: BouleState) {
     <div class="bo-head">
       <canvas class="bo-map" width="96" height="150"></canvas>
       <div class="bo-info">
-        <p class="bo-lead">${lead ? `${escapeHtml(lead.name)} liegt vorn` : 'Noch keine Kugel im Spiel'}</p>
-        <p>Schweinchen: <b>${jackPow} %</b> Kraft, ${dirTxt}</p>
+        <p class="bo-lead">${lead ? `🐷 ${escapeHtml(lead.name)}` : ''}</p>
         <div class="bo-style">
-          <button class="small bo-legen on">Legen</button>
-          <button class="small bo-schiessen">Schießen</button>
+          <button class="small bo-legen on">🌈 Legen</button>
+          <button class="small bo-schiessen">💥 Schießen</button>
         </div>
-        <p class="bo-style-hint">Hoher Bogen, rollt aus</p>
       </div>
     </div>
     <div class="bw-area bo-area"></div>
@@ -193,12 +184,10 @@ function buildAim(s: BouleState) {
   let shoot = false;
   const legen = q(root, '.bo-legen');
   const schiessen = q(root, '.bo-schiessen');
-  const hint = q(root, '.bo-style-hint');
   const setStyle = (v: boolean) => {
     shoot = v;
     legen.classList.toggle('on', !v);
     schiessen.classList.toggle('on', v);
-    hint.textContent = v ? 'Flach & hart – Kugeln wegschießen!' : 'Hoher Bogen, rollt aus';
     send('style', { shoot: v });
   };
   legen.addEventListener('click', () => setStyle(false));
@@ -207,12 +196,7 @@ function buildAim(s: BouleState) {
   const input = mountThrowInput(
     area,
     root,
-    {
-      ask: '📱 Wie echtes Boule: Knopf halten, von unten schwingen, loslassen.',
-      motionHint: '📱 Halten · schwingen · loslassen · 💪 = Weite · ↔ = Richtung',
-      padText: 'Kugel nach oben wischen!<br/>Schnell = weit · schräg = Richtung · im Bogen = Effet',
-      padClass: 'bo-pad',
-    },
+    { padClass: 'bo-pad' },
     (t: BowlThrow, info) => {
       navigator.vibrate?.(40);
       send('throw', { seq, ...t, shoot });
@@ -221,7 +205,7 @@ function buildAim(s: BouleState) {
       card.set(fb);
       q(root, '.bo-head').classList.add('hidden');
       area.innerHTML = '';
-      area.append(el(`<div class="center"><h2>${shoot ? 'Schuss!' : 'Wurf!'}</h2><p>${tvHint('Schau auf den Fernseher!')}</p></div>`));
+      area.append(el(`<div class="center"><h2>${shoot ? '💥 Schuss!' : '⚪ Wurf!'}</h2><p>${tvHint('📺')}</p></div>`));
     },
     { onStart: () => card.dim(), onFail: (reason, info) => card.set(failFeedback(reason, info)) },
   );
@@ -341,8 +325,9 @@ function buildWatch() {
   `);
   app.append(root);
   const board = q(root, '.bo-board');
-  const card = feedbackCard();
-  (hm ? q(root, '.bo-hrow') : board).before(card.root);
+  // Auswertung des letzten Wurfs beim Zuschauen nur mit ?debug (sonst nur auf dem eigenen Ziel-Screen)
+  const card = motionDebug() ? feedbackCard() : null;
+  if (card) (hm ? q(root, '.bo-hrow') : board).before(card.root);
   const map = hm ? watchMap(q<HTMLCanvasElement>(root, '.bo-wmap'), q<HTMLCanvasElement>(root, '.bo-zoom'), () => update()) : null;
   let boardKey = '';
   const update = () => {
@@ -352,34 +337,33 @@ function buildWatch() {
     const id = store.playerId!;
     const mine = mySide(s);
     const lead = s.sides.find((x) => x.id === s.leader);
-    const leadTxt = lead ? `${lead.id === mine?.id ? (s.teams ? 'Dein Team liegt' : 'Du liegst') : `${lead.name} liegt`} am Schweinchen.` : '';
+    const leadTxt = lead ? `🐷 ${lead.id === mine?.id ? (s.teams ? 'Dein Team' : 'Du') : lead.name}` : '';
     let head = '';
     let sub = '';
     if (s.sub === 'over') {
       const best = Math.max(...s.sides.map((x) => x.score));
-      head = mine && mine.score === best ? (s.teams ? 'Dein Team gewinnt!' : 'Du hast gewonnen!') : 'Spiel vorbei!';
-      sub = mine ? `${s.teams ? 'Dein Team hat' : 'Du hast'} ${pts(mine.score)}.` : '';
+      head = mine && mine.score === best ? '🏆 Gewonnen!' : '🏁 Vorbei!';
+      sub = mine ? `⭐ ${mine.score}` : '';
     } else if (s.sub === 'place') {
       head = `Aufnahme ${s.end}`;
-      sub = 'Das Schweinchen fliegt …';
+      sub = '🐷 …';
     } else if (s.sub === 'roll' && s.last) {
       head = s.last.playerId === id ? 'Deine Kugel rollt …' : `${nameOf(s.last.playerId)} ${s.last.shoot ? 'schießt' : 'legt'} …`;
       // Ohne TV rollt die Kugel auf der Karte – danach steht da, wer jetzt liegt
-      sub = tvHint('Schau auf den Fernseher!', map?.rolling() ? '' : leadTxt);
+      sub = tvHint('📺', map?.rolling() ? '' : leadTxt);
     } else if (s.sub === 'measure' && s.endResult) {
       const r = s.endResult;
       const side = s.sides.find((x) => x.id === r.side);
-      head = side ? `${side.id === mine?.id ? (s.teams ? 'Dein Team' : 'Du') : side.name}: +${pts(r.points)}` : 'Keiner punktet';
-      sub = 'Es wird gemessen …';
+      head = side ? `${side.id === mine?.id ? (s.teams ? 'Dein Team' : 'Du') : side.name}: +${r.points} ⭐` : 'Keiner punktet';
+      sub = '📏 …';
     } else {
       head = s.turn ? `${nameOf(s.turn)} ist dran` : '';
       sub = leadTxt;
-      if (s.turn && mine?.members.includes(s.turn) && s.turn !== id) sub += '\nDein Team ist dran – gebt Tipps!';
     }
     q(root, '.headline').textContent = head;
     q(root, '.sub').textContent = sub;
     const fb = lastFeedback('boule');
-    if (fb !== card.current) card.set(fb);
+    if (card && fb !== card.current) card.set(fb);
 
     const key = JSON.stringify([s.sides.map((x) => x.score), s.left, s.turn, s.sub === 'over']);
     if (key === boardKey) return;

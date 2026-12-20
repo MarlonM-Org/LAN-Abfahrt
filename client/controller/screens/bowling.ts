@@ -1,21 +1,21 @@
 import type { BowlingRoll, BowlingState } from '../../../shared/types';
 import { BOWL, PIN_POS, scoreFrames } from '../../../shared/bowling';
-import { type Screen, app, el, escapeHtml, handyMode, message, myColor, nameOf, q, send, store, tvHint } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, iconMessage, myColor, nameOf, q, send, store, tvHint, watchMsg } from '../core';
 import { Pix } from '../../art/pix';
 import { type BowlThrow, bowlSwingToThrow, bowlSwipeToThrow, wristTwist } from '../bowlingThrow';
 import { mountThrowInput } from '../throwInput';
 import { twistGauge } from '../twistGauge';
-import { failFeedback, feedbackCard, forgetFeedback, lastFeedback, rememberFeedback } from '../motionFeedback';
+import { failFeedback, feedbackCard, forgetFeedback, lastFeedback, motionDebug, rememberFeedback } from '../motionFeedback';
 import { bowlingFeedback } from '../throwFeedback';
 
 const bowling = () => (store.state?.mini?.kind === 'bowling' ? store.state.mini.state : null);
 
 export function pickBowling(s: BowlingState): Screen {
   const id = store.playerId!;
-  if (!s.order.includes(id)) return ['spectate', message('Du schaust zu', 'Nächstes Spiel bist du dabei!')];
+  if (!s.order.includes(id)) return ['spectate', watchMsg()];
   if (s.sub === 'intro') {
     forgetFeedback('bowling');
-    return ['bw-intro', message('Bowling!', `🎳 ${s.frames} Frames · reihum · 💥 10 Pins = Strike`)];
+    return ['bw-intro', iconMessage('🎳', 'Bowling!', `${s.frames} Frames`)];
   }
   if (s.sub === 'over') return ['bw-over', () => buildWatch(true)];
   if (s.sub === 'aim' && s.turn === id) return [`bw-aim-${s.aimSeq}`, () => buildAim(s)];
@@ -32,7 +32,6 @@ function buildAim(s: BowlingState) {
     <div class="top-row"><span>Frame ${s.frame + 1}/${s.frames} · Wurf ${s.ball + 1}</span><span class="bw-pins">${pinsLeft} Pins</span></div>
     ${handyMode() ? '<div class="bw-hrack"></div>' : ''}
     <div class="bw-startbox">
-      <p class="label-left">Startposition</p>
       <div class="bw-start">
         <button class="small secondary bw-left">◀</button>
         <div class="bw-strip"><div class="bw-gutter l"></div><div class="bw-gutter r"></div><div class="bw-marker"></div></div>
@@ -52,7 +51,7 @@ function buildAim(s: BowlingState) {
   const area = q(root, '.bw-area');
   const strip = q(root, '.bw-strip');
   const marker = q(root, '.bw-marker');
-  // Feedback zum letzten Wurf bleibt stehen, bis der nächste beginnt
+  // Kraftbalken zum letzten Wurf bleibt stehen, bis der nächste beginnt (volle Karte nur mit ?debug)
   const card = feedbackCard();
   area.before(card.root);
   card.set(lastFeedback('bowling'));
@@ -109,9 +108,6 @@ function buildAim(s: BowlingState) {
     area,
     root,
     {
-      ask: '📱 Wie echtes Bowling: Knopf halten, Arm schwingen, loslassen.',
-      motionHint: '📱 Halten · schwingen · loslassen',
-      padText: 'Kugel nach oben wischen!<br/>Schnell = hart · schräg = Richtung · im Bogen = Drall',
       swing: bowlSwingToThrow,
       swipe: bowlSwipeToThrow,
       motionWidget: gauge.root,
@@ -124,7 +120,7 @@ function buildAim(s: BowlingState) {
       card.set(fb);
       q(root, '.bw-startbox').classList.add('hidden');
       area.innerHTML = '';
-      area.append(el(`<div class="center"><h2>Wurf!</h2><p>${tvHint('Schau auf den Fernseher!')}</p></div>`));
+      area.append(el(`<div class="center"><h2>🎳 Wurf!</h2><p>${tvHint('📺')}</p></div>`));
     },
     {
       onStart: () => {
@@ -238,8 +234,6 @@ function watchRack(slot: HTMLElement, onDone: () => void) {
 
 // ------------------------------------------------------------------ Zuschauen
 
-const MARK_TEXT: Record<string, string> = { strike: 'STRIKE!', spare: 'SPARE!', gutter: 'Rinne …', miss: 'Daneben!' };
-
 function nextPlayer(s: BowlingState): string | null {
   const i = s.order.indexOf(s.turn);
   for (let k = 1; k <= s.order.length; k++) {
@@ -263,8 +257,9 @@ function buildWatch(over: boolean) {
   `);
   app.append(root);
   const board = q(root, '.bw-board');
-  const card = feedbackCard();
-  board.before(card.root);
+  // Auswertung des letzten Wurfs beim Zuschauen nur mit ?debug (sonst nur auf dem eigenen Ziel-Screen)
+  const card = motionDebug() ? feedbackCard() : null;
+  if (card) board.before(card.root);
   const rack = hm ? watchRack(q(root, '.bw-hrack'), () => update()) : null;
   let boardKey = '';
   const update = () => {
@@ -279,24 +274,21 @@ function buildWatch(over: boolean) {
       const totals = s.order.map((p) => scoreFrames(s.rolls[p], s.frames).total);
       const best = Math.max(...totals);
       const mine = scoreFrames(s.rolls[id], s.frames).total;
-      head = mine === best ? 'Du hast gewonnen!' : 'Spiel vorbei!';
-      sub = `Du hast ${mine} Pins.`;
+      head = mine === best ? '🏆 Gewonnen!' : '🏁 Vorbei!';
+      sub = `🎳 ${mine}`;
     } else if (s.sub === 'roll' && last) {
       head = last.playerId === id ? 'Deine Kugel rollt …' : `${nameOf(last.playerId)} wirft …`;
       // Ohne TV fallen die Pins oben in der Anzeige – danach steht das Ergebnis da
-      sub = tvHint('Schau auf den Fernseher!', rack?.rolling() ? '' : rollText(last));
+      sub = tvHint('📺', rack?.rolling() ? '' : rollText(last));
     } else {
       const mineNext = s.turn !== id && nextPlayer(s) === id;
       head = mineNext ? 'Gleich bist du dran!' : `${nameOf(s.turn)} ist dran`;
-      const lines = [];
-      if (mineNext) lines.push(`Erst noch ${nameOf(s.turn)}.`);
-      if (last) lines.push(`Zuletzt ${nameOf(last.playerId)}: ${MARK_TEXT[last.mark] ?? `${last.knocked} Pins`}`);
-      sub = lines.join('\n');
+      sub = last ? `${nameOf(last.playerId)}: ${rollText(last)}` : '';
     }
     q(root, '.headline').textContent = head;
     q(root, '.sub').textContent = sub;
     const fb = lastFeedback('bowling');
-    if (fb !== card.current) card.set(fb);
+    if (card && fb !== card.current) card.set(fb);
 
     // Während die Kugel rollt, das Ergebnis noch nicht verraten (der TV bzw. die Pin-Anzeige zeigt es gleich)
     const rolls = { ...s.rolls };
