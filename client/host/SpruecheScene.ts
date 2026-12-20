@@ -219,8 +219,7 @@ export class SpruecheScene extends Phaser.Scene {
     else if (st.sub === 'scores') this.renderScores(st);
     else {
       this.layer.add(panel(this, 104, 100, 272, 50));
-      this.layer.add(ink(this, WORLD.W / 2, 112, 'Das war das Sprüche-Duell!', { color: RED_INK }));
-      this.layer.add(ink(this, WORLD.W / 2, 130, 'Gleich gibt’s die Auswertung ...'));
+      this.layer.add(ink(this, WORLD.W / 2, 120, 'Das war das Sprüche-Duell!', { color: RED_INK }));
     }
   }
 
@@ -236,8 +235,8 @@ export class SpruecheScene extends Phaser.Scene {
     const big = ink(this, WORLD.W / 2, 82, st.final ? 'FINALE!' : `RUNDE ${st.round}`, { size: 24 });
     this.layer.add(big);
     this.layer.add(ink(this, WORLD.W / 2, 114, `Punkte ×${st.multiplier}`, { size: 16, color: '#b9770e' }));
-    const desc = st.final ? 'Alle beantworten dieselbe Frage – jeder hat 3 Stimmen!' : 'Jeder bekommt 2 Fragen, jede Frage hat 2 Autoren.';
-    this.layer.add(ink(this, WORLD.W / 2, 140, desc, { wrap: 290 }));
+    // Finale weicht ab (eine Frage für alle, mehrere Stimmen) – sonst steht alles auf der Regelkarte
+    if (st.final) this.layer.add(ink(this, WORLD.W / 2, 140, `Eine Frage für alle · ${SPRUECHE.FINAL_PICKS} ❤`, { wrap: 290 }));
     if (fresh) {
       big.setScale(0.2);
       this.tweens.add({ targets: big, scale: 1, duration: 420, ease: 'Back.Out' });
@@ -278,7 +277,7 @@ export class SpruecheScene extends Phaser.Scene {
         this.tweens.add({ targets: b, y: bubbleY - 9, duration: 500 + (i % 3) * 90, yoyo: true, repeat: -1 });
       }
     });
-    this.layer.add(ink(this, WORLD.W / 2, 258, `${doneCount}/${n} fertig · Antworten am Handy tippen`).setBackgroundColor('#f7e4b5').setPadding(4, 2, 4, 2));
+    this.layer.add(ink(this, WORLD.W / 2, 258, `✍ ${doneCount}/${n}`).setBackgroundColor('#f7e4b5').setPadding(4, 2, 4, 2));
   }
 
   // ---------------------------------------------------------------- Duell
@@ -377,11 +376,10 @@ export class SpruecheScene extends Phaser.Scene {
     if (!reveal) {
       this.timerY = 78;
       this.layer.add(
-        ink(this, WORLD.W / 2, 196, st.voters.length ? `Stimmt am Handy ab! (${st.voted.length}/${st.voters.length})` : 'Keiner kann abstimmen ...', { size: 8 })
+        ink(this, WORLD.W / 2, 196, st.voters.length ? `🗳 ${st.voted.length}/${st.voters.length}` : 'Keiner kann abstimmen ...', { size: 8 })
           .setBackgroundColor('#f7e4b5')
           .setPadding(4, 3, 4, 3),
       );
-      this.layer.add(txt(this, WORLD.W / 2, 216, 'Wer was geschrieben hat, bleibt bis zur Auflösung geheim.', { color: '#f7e4b5' }));
       this.tweens.add({ targets: vs, scale: 1.15, duration: 450, yoyo: true, repeat: -1 });
       return;
     }
@@ -459,7 +457,7 @@ export class SpruecheScene extends Phaser.Scene {
     if (!reveal) {
       this.timerY = 78;
       this.layer.add(
-        ink(this, WORLD.W / 2, 248, `Bis zu ${SPRUECHE.FINAL_PICKS} Stimmen am Handy verteilen! (${st.voted.length}/${st.voters.length} fertig)`)
+        ink(this, WORLD.W / 2, 248, `❤×${SPRUECHE.FINAL_PICKS} · ${st.voted.length}/${st.voters.length}`)
           .setBackgroundColor('#f7e4b5')
           .setPadding(4, 3, 4, 3),
       );

@@ -1,9 +1,9 @@
 import type { WweState } from '../../../shared/types';
-import { type Screen, app, el, escapeHtml, nameOf, playerButtons, q, send, store, timerText } from '../core';
+import { type Screen, app, el, escapeHtml, nameOf, playerButtons, q, send, store, timerText, waitLine, watchMsg } from '../core';
 
 export function pickWwe(w: WweState): Screen {
   const id = store.playerId!;
-  if (!(id in w.points)) return ['spectate', () => (app.append(el(`<div class="center"><h2>Du schaust zu</h2></div>`)), null)];
+  if (!(id in w.points)) return ['spectate', watchMsg()];
   if (w.sub === 'question') {
     return w.voted.includes(id) ? [`wwe-voted-${w.round}`, buildVoted] : [`wwe-q-${w.round}`, () => buildQuestion(w)];
   }
@@ -39,14 +39,13 @@ function buildQuestion(w: WweState) {
 
 function buildVoted() {
   const w = wwe()!;
-  const root = el(`${header(w)}<div class="center"><h2>Abgestimmt!</h2><p class="wait"></p></div>`);
+  const root = el(`${header(w)}<div class="center"><h2>✓</h2><p class="wait"></p></div>`);
   app.append(root);
   return () => {
     const s = wwe();
     if (!s) return;
     q(root, '.timer').textContent = timerText((sec) => ` · ${sec}s`);
-    const missing = Object.keys(s.points).length - s.voted.length;
-    q(root, '.wait').textContent = missing > 0 ? `Warte noch auf ${missing} ...` : 'Alle haben abgestimmt!';
+    q(root, '.wait').textContent = waitLine(Object.keys(s.points).length - s.voted.length, false);
   };
 }
 
@@ -67,7 +66,7 @@ function buildReveal(w: WweState) {
         ${
           w.drinking
             ? `<h2 class="${w.sips?.[id] ? 'pink' : ''}">${w.sips?.[id] ? `Trink ${w.sips[id]} Schl${w.sips[id] === 1 ? 'uck' : 'ücke'}!` : 'Kein Schluck für dich.'}</h2>`
-            : `<h2 class="${gotPoint ? 'yellow' : ''}">${gotPoint ? '+1 Punkt – mit der Mehrheit!' : 'Kein Punkt diesmal'}</h2><p>Deine Punkte: ${w.points[id] ?? 0}</p>`
+            : `<h2 class="${gotPoint ? 'yellow' : ''}">${gotPoint ? '+1 ⭐' : '+0'}</h2><p>⭐ ${w.points[id] ?? 0}</p>`
         }
       </div>
     `),

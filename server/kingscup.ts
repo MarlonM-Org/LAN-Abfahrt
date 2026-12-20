@@ -160,11 +160,11 @@ export class KingsCupGame implements MiniGame {
         this.drink([s.drawer], `${who} trinkt!`);
         return this.result();
       case 'show':
-        s.announce = { title: rule.text, main: [], extra: [], drink: false, note: 'Ehrensache – ihr wisst selbst, wer gemeint ist.' };
+        s.announce = { title: rule.text, main: [], extra: [], drink: false };
         return this.result();
       case 'qm':
         s.qm = s.drawer;
-        s.announce = { title: `${who} ist Fragenmeister!`, main: [], extra: [], drink: false, note: 'Wer eine Frage von ihm beantwortet, trinkt.' };
+        s.announce = { title: `${who} ist Fragenmeister!`, main: [], extra: [], drink: false };
         return this.result();
       case 'race':
         return this.startRace();
@@ -199,7 +199,7 @@ export class KingsCupGame implements MiniGame {
     const order = s.waterfall ?? [];
     // Jeder trinkt einmal mit – Kumpel sind sowieso dabei
     for (const id of order) s.drinks[id] = (s.drinks[id] ?? 0) + 1;
-    s.announce = { title: 'Wasserfall vorbei!', main: order, extra: [], drink: true, note: 'Alle haben getrunken.' };
+    s.announce = { title: 'Wasserfall vorbei!', main: order, extra: [], drink: true };
     this.result();
   }
 
@@ -221,11 +221,14 @@ export class KingsCupGame implements MiniGame {
     this.ctx.onChange();
     const ids = this.ids;
     const sips = Object.fromEntries(ids.map((id) => [id, s.drinks[id] ?? 0]));
+    // Ergebnis-Muster „🍺 Name · Zahl“: wer am meisten getrunken hat (Text-Diät 2)
+    const most = Math.max(0, ...ids.map((id) => sips[id]));
+    const top = ids.filter((id) => most && sips[id] === most).map((id) => this.name(id));
     this.timers.later(800, () =>
       this.ctx.finish({
         groups: groupByScore(ids, (id) => sips[id]),
-        details: Object.fromEntries(ids.map((id) => [id, `${sips[id]}× getrunken`])),
-        subtitle: `${s.drawn} Karten gezogen – auf den König!`,
+        details: Object.fromEntries(ids.map((id) => [id, `🍺 ${sips[id]}×`])),
+        subtitle: top.length ? `🍺 ${top.join(', ')} · ${most}×` : `🃏 ${s.drawn} · ✓ Keiner trinkt`,
         sips,
       }),
     );
@@ -243,7 +246,7 @@ export class KingsCupGame implements MiniGame {
     } else {
       // Neue 8 ersetzt den bisherigen Kumpel des Ziehenden
       s.mates = { ...s.mates, [s.drawer]: target };
-      s.announce = { title: `${who} & ${this.name(target)} sind Kumpel!`, main: [s.drawer, target], extra: [], drink: false, note: 'Trinkt einer, trinkt der andere mit.' };
+      s.announce = { title: `${who} & ${this.name(target)} sind Kumpel!`, main: [s.drawer, target], extra: [], drink: false };
     }
     this.result();
   }
@@ -327,7 +330,7 @@ export class KingsCupGame implements MiniGame {
     const c = s.chain;
     if (s.sub !== 'chain' || !c) return;
     if (c.step >= c.maxSteps) {
-      s.announce = { title: 'Alle geschafft!', main: [], extra: [], drink: false, note: `${c.maxSteps}× ${c.mode === 'reim' ? 'gereimt' : 'genannt'} – keiner muss trinken.` };
+      s.announce = { title: 'Alle geschafft!', main: [], extra: [], drink: false, note: `✓ ${c.maxSteps}×` };
       return this.result();
     }
     c.turn = this.nextLive(c.turn);

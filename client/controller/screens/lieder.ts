@@ -1,6 +1,6 @@
 import type { LiederPrivate, LiederState } from '../../../shared/types';
 import { LIEDER_COLORS } from '../../../shared/lieder';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, send, socket, store, timerText } from '../core';
+import { type Screen, app, el, escapeHtml, iconMessage, nameOf, overMsg, q, send, socket, store, timerText, waitLine } from '../core';
 import { haptic } from '../haptic';
 
 /** Lokale Genre-Auswahl – überlebt einen Neuaufbau des Screens (kurzer WLAN-Aussetzer) */
@@ -26,7 +26,7 @@ export function pickLieder(s: LiederState, vip: boolean): Screen {
   injectCss();
   const id = store.playerId!;
   const r = s.round;
-  if (!s.players.includes(id)) return ['ls-spectate', message('Du hörst zu', 'Schau auf den Fernseher!')];
+  if (!s.players.includes(id)) return ['ls-spectate', iconMessage('🎧')];
   switch (s.sub) {
     case 'pick':
       return s.picked.includes(id) ? ['ls-picked', buildPicked] : [`ls-pick-${s.perPlayer}`, buildPick];
@@ -39,7 +39,7 @@ export function pickLieder(s: LiederState, vip: boolean): Screen {
     case 'reveal':
       return [`ls-rev-${r}-${vip}`, () => buildReveal(vip)];
     default:
-      return ['ls-over', message('Das war Guess the Song!', s.note ?? 'Gleich gibt’s die Auswertung ...')];
+      return ['ls-over', overMsg()];
   }
 }
 
@@ -57,7 +57,6 @@ function buildPick() {
   const root = el(`
     <div class="top-row"><span>Guess the Song</span><span class="timer"></span></div>
     <h2 class="ls-h">Wähle ${n === 1 ? 'dein Genre' : `${n} Genres`}</h2>
-    <p class="ls-hint">Reihum kommt je ein Lied aus deinen Genres dran – raten müssen aber alle!</p>
     <div class="ls-genres">
       ${s.genres.map((g) => `<button class="secondary ls-g" data-g="${escapeHtml(g.id)}"><span class="ls-gi">${g.icon}</span><span class="ls-gn">${escapeHtml(g.name)}</span><span class="ls-gc">${g.n} Lieder</span></button>`).join('')}
     </div>
@@ -113,8 +112,7 @@ function buildPicked() {
     const cur = st();
     if (!cur) return;
     tickTimer(root);
-    const missing = cur.players.length - cur.picked.length;
-    q(root, '.wait').textContent = missing > 0 ? `Warte noch auf ${missing} ...` : 'Alle sind bereit!';
+    q(root, '.wait').textContent = waitLine(cur.players.filter((p) => !cur.picked.includes(p)).map(nameOf), false);
   };
 }
 
@@ -126,9 +124,8 @@ function buildPlan() {
   const root = el(`
     <div class="center">
       <h2>${s.rounds} Songs</h2>
-      <p>Deine Genres kommen in</p>
+      <p>Deine Runden:</p>
       <div class="ls-mine">${mine.map((p) => `<span>Runde ${p.round}: ${escapeHtml(genreLabel(s, p.genre))}</span>`).join('') || '<span>–</span>'}</div>
-      <p>Erst 4 Antworten, später 6, am Ende 8. Schnell sein lohnt sich!</p>
     </div>
   `);
   app.append(root);
@@ -165,7 +162,7 @@ function buildPlay() {
     <div class="ls-opts n${n}">
       ${s.options.map((t, i) => `<button class="ls-o" data-i="${i}" style="--c:${LIEDER_COLORS[i % LIEDER_COLORS.length]}">${escapeHtml(t)}</button>`).join('')}
     </div>
-    <p class="ls-status">Welcher Song läuft?</p>
+    <p class="ls-status"></p>
   `);
   let sent: number | null = priv()?.choice ?? null;
   root.querySelectorAll<HTMLButtonElement>('.ls-o').forEach((b) =>
@@ -188,7 +185,7 @@ function buildPlay() {
     });
     const cur = st();
     const missing = cur ? cur.players.length - cur.answered.length : 0;
-    q(root, '.ls-status').textContent = choice === null ? 'Welcher Song läuft?' : missing > 0 ? `Eingeloggt! Warte noch auf ${missing} ...` : 'Alle haben getippt!';
+    q(root, '.ls-status').textContent = choice === null ? '' : waitLine(missing);
   };
   show();
   app.append(root);
@@ -226,9 +223,9 @@ function buildReveal(vip: boolean) {
       <p>Das war</p>
       <h1 class="ls-title">${escapeHtml(a?.title ?? '?')}</h1>
       <p>${escapeHtml([a?.artist, a?.year].filter(Boolean).join(' · '))}</p>
-      <h2 class="${right ? 'yellow' : ''}">${choice === undefined ? 'Nicht getippt' : right ? `Richtig! +${gain}` : 'Leider falsch'}</h2>
-      <p>${right && ms !== undefined ? `${(ms / 1000).toFixed(1).replace('.', ',')} s${s.first === id ? ' – Schnellste:r! ⚡' : ''}` : choice !== undefined && choice !== null ? `Du hattest: ${escapeHtml(s.options[choice] ?? '?')}` : ''}</p>
-      <p>Platz ${place} · ${s.points[id] ?? 0} Punkte</p>
+      <h2 class="${right ? 'yellow' : ''}">${choice === undefined ? 'Nicht getippt' : right ? `Richtig! +${gain}` : '✗'}</h2>
+      <p>${right && ms !== undefined ? `${s.first === id ? '⚡ ' : ''}${(ms / 1000).toFixed(1).replace('.', ',')} s${s.first === id ? ' 🥇' : ''}` : choice !== undefined && choice !== null ? `✗ ${escapeHtml(s.options[choice] ?? '?')}` : ''}</p>
+      <p>#${place} · ⭐ ${s.points[id] ?? 0}</p>
     </div>
   `);
   if (vip) q(root, '.center').append(nextButton(s.round >= s.rounds ? 'Zur Auswertung' : 'Nächster Song'));
@@ -249,7 +246,7 @@ function injectCss() {
 
 const CSS = `
 .ls-h { margin: 0; }
-.ls-hint, .ls-sub, .ls-note { font-size: 9px; line-height: 1.6; margin: 0; }
+.ls-sub, .ls-note { font-size: 9px; line-height: 1.6; margin: 0; }
 .ls-note { color: var(--red); }
 .ls-genres { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ls-g { display: grid; grid-template-columns: 26px 1fr; grid-template-areas: "i n" "i c"; align-items: center; column-gap: 6px; text-align: left; padding: 8px; min-height: 52px; }

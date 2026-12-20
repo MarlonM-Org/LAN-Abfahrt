@@ -1,7 +1,7 @@
 import type { PostStroke } from '../../../shared/types';
 import { POST, POST_BRUSHES, POST_COLORS, POST_ERASER, POST_PAPER, paintDrawing, paintStroke } from '../../../shared/stillepost';
 import { MALER, type MalerChat, type MalerOp, type MalerPrivate, type MalerState, applyInkOp, cloneStrokes, strokePoints } from '../../../shared/maler';
-import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, q, send, store, tapButton, timerText, toast, tvHint } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, nameOf, overMsg, q, send, store, tapButton, timerText, toast, tvHint, watchMsg } from '../core';
 import { haptic } from '../haptic';
 import { type StandRow, standingsHtml, standingsPanel, whoHtml } from '../handy';
 
@@ -50,7 +50,7 @@ export function pickMaler(s: MalerState): Screen {
   const r = s.round;
   const hm = handyMode() ? '-hm' : '';
   if (!s.players.includes(id)) {
-    if (!hm) return ['ml-spectate', message('Du schaust zu', tvHint('Schau auf den Fernseher!'))];
+    if (!hm) return ['ml-spectate', watchMsg()];
     // Handy-Modus: Zuschauer sehen Wortwahl, Bild und Auflösung wie die Rater (nur ohne Tipp-Feld)
     if (s.sub === 'choose') return [`ml-spectate-wait-${r}`, buildWait];
     if (s.sub === 'draw') return [`ml-spectate-draw-${r}`, buildWatch];
@@ -66,7 +66,7 @@ export function pickMaler(s: MalerState): Screen {
     case 'reveal':
       return [`ml-reveal-${r}${hm}`, buildReveal];
     default:
-      return ['ml-end', message('Das war Montagsmaler!', 'Gleich gibt’s die Auswertung ...')];
+      return ['ml-end', overMsg()];
   }
 }
 
@@ -76,9 +76,9 @@ function buildChoose() {
   const s = st()!;
   const root = el(`
     ${head(s)}
-    <h2>Du bist dran! Was willst du malen?</h2>
-    <div class="ml-choices"><p>Einen Moment ...</p></div>
-    <p class="ml-sub">${tvHint('Die anderen sehen dein Bild live auf dem TV und raten auf ihren Handys.', 'Die anderen sehen dein Bild live am Handy und raten.')} Nicht schreiben – nur malen!</p>
+    <h2>Wort wählen:</h2>
+    <div class="ml-choices"><p>⏳</p></div>
+    <p class="ml-sub">🚫 Keine Buchstaben!</p>
   `);
   const box = q(root, '.ml-choices');
   let shown = '';
@@ -116,7 +116,6 @@ function buildWait() {
     ${hm ? handyHead(s) : head(s)}
     <div class="center">
       <h2>${escapeHtml(short(nameOf(s.drawer)))} sucht ein Wort aus ...</h2>
-      <p>${tvHint('Gleich wird gemalt – schau auf den TV und tipp los, sobald du’s erkennst!', player ? 'Gleich wird gemalt – tipp los, sobald du’s erkennst!' : 'Gleich wird gemalt!')}</p>
       <p class="ml-score"></p>
     </div>
   `);
@@ -127,7 +126,7 @@ function buildWait() {
   return () => {
     const cur = st();
     tick(root);
-    if (cur && player) q(root, '.ml-score').textContent = `Deine Punkte: ${cur.points[store.playerId!] ?? 0}`;
+    if (cur && player) q(root, '.ml-score').textContent = `⭐ ${cur.points[store.playerId!] ?? 0}`;
     if (cur && stand) stand.update(pointRows(cur, cur.drawer));
   };
 }
@@ -220,8 +219,9 @@ function buildDraw() {
     tools.append(b);
     return b;
   });
-  const undo = el(`<button class="secondary small">Zurück</button>`).firstElementChild as HTMLButtonElement;
-  const clear = el(`<button class="secondary small">Leeren</button>`).firstElementChild as HTMLButtonElement;
+  // Werkzeuge als Symbole (Text-Diät 2) – Name für Vorlesen/Langdruck über aria-label/title
+  const undo = el(`<button class="secondary small" aria-label="Zurück" title="Zurück">↶</button>`).firstElementChild as HTMLButtonElement;
+  const clear = el(`<button class="secondary small" aria-label="Leeren" title="Leeren">🗑</button>`).firstElementChild as HTMLButtonElement;
   tapButton(undo, () => {
     if (active || local.restoring || !local.strokes.length) return;
     haptic('tick');
@@ -236,16 +236,16 @@ function buildDraw() {
     if (active || local.restoring || !local.strokes.length) return;
     if (performance.now() - armed > 1800) {
       armed = performance.now();
-      clear.textContent = 'Sicher?';
+      clear.textContent = '🗑?';
       clear.classList.add('ml-armed');
       window.setTimeout(() => {
-        clear.textContent = 'Leeren';
+        clear.textContent = '🗑';
         clear.classList.remove('ml-armed');
       }, 1800);
       return;
     }
     armed = 0;
-    clear.textContent = 'Leeren';
+    clear.textContent = '🗑';
     clear.classList.remove('ml-armed');
     haptic('hit');
     local.strokes = [];
@@ -295,7 +295,7 @@ function buildDraw() {
     if (n && qx === active.p[n - 2] && qy === active.p[n - 1]) return;
     if (n && !force && Math.hypot(qx - active.p[n - 2], qy - active.p[n - 1]) < MALER.MIN_DIST) return;
     if (full()) {
-      if (!warned) toast('Das Bild ist voll – nimm „Zurück“, um Platz zu machen.');
+      if (!warned) toast('⚠ Bild voll – ↶');
       warned = true;
       return;
     }
@@ -370,7 +370,7 @@ function buildDraw() {
     const p = priv();
     if (p?.word) q(root, '.ml-word').textContent = p.word;
     const others = cur.players.length - 1;
-    q(root, '.ml-gotn').textContent = `${cur.guessed.length}/${others} haben’s`;
+    q(root, '.ml-gotn').textContent = `✓ ${cur.guessed.length}/${others}`;
     tick3?.update(cur.chat);
     // Wiederherstellen nach Neuladen: Schlüsselbild übernehmen und dem Server den eigenen Zähler mitteilen
     if (local.restoring) {
@@ -411,7 +411,7 @@ function buildGuess() {
   const hm = handyMode();
   const root = el(`
     ${hm ? handyHead(s) : head(s)}
-    ${tvHint(`<p class="ml-who">${escapeHtml(short(nameOf(s.drawer)))} malt – schau auf den TV!</p>`, '<div class="ml-view-slot"></div>')}
+    ${tvHint(`<p class="ml-who">✏️ ${escapeHtml(short(nameOf(s.drawer)))}</p>`, '<div class="ml-view-slot"></div>')}
     <div class="ml-hint"></div>
     <form class="ml-form" autocomplete="off">
       <input type="text" class="ml-input" maxlength="${MALER.GUESS_MAX}" placeholder="Dein Tipp ..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" />
@@ -485,11 +485,11 @@ function buildGuess() {
       tries = p.tries;
       const last = p.mine[p.mine.length - 1];
       if (last?.res === 'close') {
-        fb.textContent = `„${last.text}“ – knapp daneben!`;
+        fb.textContent = `≈ knapp!`;
         fb.className = 'ml-fb close';
         haptic('hit');
       } else if (last?.res === 'miss') {
-        fb.textContent = `„${last.text}“ – leider nein`;
+        fb.textContent = '✗';
         fb.className = 'ml-fb miss';
       }
     }
@@ -541,7 +541,7 @@ function buildGot() {
     const id = store.playerId!;
     q(root, '.ml-gain').textContent = hm ? `+${cur.gain[id] ?? 0} ⭐` : `+${cur.gain[id] ?? 0} Punkte`;
     const others = cur.players.length - 1;
-    q(root, '.ml-left').textContent = `${cur.guessed.length}/${others} haben’s${tvHint(' – schick dem TV ein Emoji!')}`;
+    q(root, '.ml-left').textContent = `✓ ${cur.guessed.length}/${others}`;
   };
 }
 
@@ -572,7 +572,7 @@ function buildWatch() {
       box.innerHTML = hintHtml(hint);
       box.classList.toggle('long', [...hint].length > 10);
     }
-    q(root, '.ml-left').textContent = `${cur.guessed.length}/${cur.players.length - 1} haben’s`;
+    q(root, '.ml-left').textContent = `✓ ${cur.guessed.length}/${cur.players.length - 1}`;
   };
 }
 
@@ -588,10 +588,10 @@ function buildReveal() {
   const hm = handyMode();
   const line = drawer
     ? gain
-      ? `+${gain} Punkte als Maler!`
-      : 'Keiner hat’s erraten ...'
+      ? `+${gain} ⭐`
+      : '✗ Keiner'
     : got
-      ? `+${gain} Punkte`
+      ? `+${gain} ⭐`
       : 'Nicht erraten';
   const sorted = [...s.players].sort((a, b) => (s.points[b] ?? 0) - (s.points[a] ?? 0));
   const place = sorted.findIndex((x) => (s.points[x] ?? 0) === (s.points[id] ?? 0)) + 1;
@@ -602,8 +602,8 @@ function buildReveal() {
       <h1 class="ml-reveal">${escapeHtml((s.word ?? '?').toUpperCase())}</h1>
       ${hm ? '<div class="ml-view-slot"></div>' : ''}
       ${player ? `<h2 class="${gain ? 'ml-plus' : ''}">${escapeHtml(line)}</h2>` : ''}
-      ${player && !hm ? `<p>Gesamt: ${s.points[id] ?? 0} Punkte · Platz ${place}</p>` : ''}
-      ${next ? `<p class="ml-sub">Als Nächstes malt: ${next === id ? '<b>du!</b>' : escapeHtml(short(nameOf(next)))}</p>` : '<p class="ml-sub">Das war das letzte Bild!</p>'}
+      ${player && !hm ? `<p>⭐ ${s.points[id] ?? 0} · #${place}</p>` : ''}
+      ${next ? `<p class="ml-sub">Nächster ✏️ ${next === id ? '<b>du!</b>' : escapeHtml(short(nameOf(next)))}</p>` : ''}
     </div>
   `);
   // Handy-Modus: fertiges Bild (in der Auflösung immer als Schlüsselbild im Stand) + Punktestand aller mit „+x“

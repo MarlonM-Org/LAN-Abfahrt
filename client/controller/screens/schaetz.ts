@@ -1,6 +1,6 @@
 import type { SchaetzPrivate, SchaetzState } from '../../../shared/types';
 import { SCHAETZ, fmtNum } from '../../../shared/schaetz';
-import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, q, send, socket, store, timerText, tvHint } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, overMsg, q, send, socket, store, timerText, waitLine, watchMsg } from '../core';
 import { haptic } from '../haptic';
 import { dotHtml, standingsHtml } from '../handy';
 
@@ -26,7 +26,7 @@ export function pickSchaetz(s: SchaetzState, vip: boolean): Screen {
   const id = store.playerId!;
   const r = s.round;
   if (s.sub === 'truth' && vip) return [`sz-truth-${r}`, () => buildPad(s, 'truth')];
-  if (!s.players.includes(id)) return ['sz-spectate', message('Du schaust zu', tvHint('Schau auf den Fernseher!', 'Beim nächsten Spiel bist du dabei!'))];
+  if (!s.players.includes(id)) return ['sz-spectate', watchMsg()];
   switch (s.sub) {
     case 'guess': {
       const p = priv();
@@ -34,21 +34,21 @@ export function pickSchaetz(s: SchaetzState, vip: boolean): Screen {
       return p.guess === null ? [`sz-guess-${r}`, () => buildPad(s, 'guess')] : [`sz-guessed-${r}`, buildGuessed];
     }
     case 'line':
-      return [`sz-line-${r}`, () => buildInfo(s, 'Die Karten werden sortiert ...', 'Gleich setzt du deine Chips.')];
+      return [`sz-line-${r}`, () => buildInfo(s, '⏳', '')];
     case 'bet':
       return [`sz-bet-${r}`, () => buildBet(s)];
     case 'truth': {
       const subj = s.subject === id;
-      return [`sz-truth-${r}-${subj}`, () => buildInfo(s, subj ? 'Jetzt du: Sag dem VIP die Wahrheit!' : 'Der VIP tippt die richtige Zahl ein ...', subj ? 'Wie viel ist es wirklich?' : `Frag ${short(nameOf(s.subject))}!`)];
+      return [`sz-truth-${r}-${subj}`, () => buildInfo(s, subj ? '🗣️ Sag dem VIP die echte Zahl!' : '⏳ VIP tippt', '')];
     }
     case 'drum':
-      return [`sz-drum-${r}`, () => buildInfo(s, 'Trommelwirbel ...', tvHint('Schau auf den Fernseher!', '🥁 Gleich kommt die Antwort!'))];
+      return [`sz-drum-${r}`, () => buildInfo(s, '🥁', '')];
     case 'reveal':
       return [`sz-rev-${r}-${vip}${hk()}`, () => buildReveal(s, vip)];
     case 'scores':
       return [`sz-scores-${r}-${vip}${hk()}`, () => buildScores(s, vip)];
     default:
-      return ['sz-over', message('Das war Schätzkönig!', 'Gleich gibt’s die Auswertung ...')];
+      return ['sz-over', overMsg()];
   }
 }
 
@@ -74,12 +74,12 @@ function buildPad(s: SchaetzState, mode: 'guess' | 'truth') {
   const truth = mode === 'truth';
   const root = el(`
     ${head(s)}
-    ${truth ? `<p class="sz-hint">${s.subject === store.playerId ? 'Es geht um dich: Tipp ehrlich die <b>echte</b> Zahl ein.' : `VIP: Frag ${escapeHtml(short(nameOf(s.subject)))} und tipp die <b>richtige</b> Zahl ein.`}</p>` : ''}
+    ${truth ? `<p class="sz-hint">${s.subject === store.playerId ? '<b>Echte</b> Zahl!' : `<b>Echte</b> Zahl (frag ${escapeHtml(short(nameOf(s.subject)))})`}</p>` : ''}
     <div class="sz-display"><span class="sz-num"></span><small>${escapeHtml(s.unit || 'Jahr')}</small></div>
     <div class="sz-pad">
       ${['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '000'].map((k) => `<button class="secondary" data-k="${k}">${k}</button>`).join('')}
     </div>
-    <button class="sz-ok" disabled>${truth ? 'Auflösen!' : 'Schätzung abgeben'}</button>
+    <button class="sz-ok" disabled>${truth ? 'Auflösen!' : 'Abgeben'}</button>
   `);
   const num = q(root, '.sz-num');
   const ok = q<HTMLButtonElement>(root, '.sz-ok');
@@ -148,8 +148,7 @@ function buildGuessed() {
     tickTimer(root);
     const g = priv()?.guess;
     q(root, '.sz-mine').textContent = g === null || g === undefined ? '?' : withUnit(g, cur.unit);
-    const missing = cur.players.length - cur.guessed.length;
-    q(root, '.wait').textContent = missing > 0 ? `Warte noch auf ${missing} ...` : 'Alle haben geschätzt!';
+    q(root, '.wait').textContent = waitLine(cur.players.filter((p) => !cur.guessed.includes(p)).map(nameOf), false);
   };
 }
 
@@ -159,8 +158,8 @@ function buildInfo(s: SchaetzState, title: string, sub: string) {
     ${head(s)}
     <div class="center">
       <h2>${escapeHtml(title)}</h2>
-      <p>${escapeHtml(sub)}</p>
-      ${g !== null && g !== undefined ? `<p>Deine Schätzung: <b>${escapeHtml(withUnit(g, s.unit))}</b></p>` : ''}
+      ${sub ? `<p>${escapeHtml(sub)}</p>` : ''}
+      ${g !== null && g !== undefined ? `<p>Du: <b>${escapeHtml(withUnit(g, s.unit))}</b></p>` : ''}
     </div>
   `);
   app.append(root);
@@ -174,7 +173,7 @@ function buildBet(s: SchaetzState) {
   const cards = s.cards ?? [];
   const mineGuess = priv()?.guess;
   const rows = [
-    `<button class="sz-card low" data-card="-1"><span class="sz-odds o5">×${s.lowOdds}</span><span class="sz-val">Alle zu hoch</span><span class="sz-by">kleiner als jede Karte</span><span class="sz-chips"></span></button>`,
+    `<button class="sz-card low" data-card="-1"><span class="sz-odds o5">×${s.lowOdds}</span><span class="sz-val">Alle zu hoch</span><span class="sz-by"></span><span class="sz-chips"></span></button>`,
     ...cards.map((c, i) => {
       const own = c.by.includes(id);
       const by = c.by.map((x) => short(nameOf(x))).join(', ');
@@ -183,10 +182,10 @@ function buildBet(s: SchaetzState) {
   ];
   const root = el(`
     <div class="top-row"><span class="sz-left"></span><span class="timer"></span></div>
-    <p class="sz-hint">Tipp auf die Karte, die am nächsten dran ist – <b>ohne drüber</b>. Eigene Karte geht auch!</p>
+    <p class="sz-hint">🪙 Nächste – <b>nicht drüber!</b></p>
     <div class="sz-list">${rows.join('')}</div>
-    <button class="secondary small sz-undo">Chips zurücknehmen</button>
-    ${mineGuess !== null && mineGuess !== undefined ? `<p>Deine Schätzung: ${escapeHtml(withUnit(mineGuess, s.unit))}</p>` : ''}
+    <button class="secondary small sz-undo">↶ Chips</button>
+    ${mineGuess !== null && mineGuess !== undefined ? `<p>Du: ${escapeHtml(withUnit(mineGuess, s.unit))}</p>` : ''}
   `);
   let lastTap = 0;
   root.querySelectorAll<HTMLButtonElement>('.sz-card').forEach((b) => {
@@ -210,7 +209,7 @@ function buildBet(s: SchaetzState) {
     tickTimer(root);
     const mine = cur.chips[id] ?? [];
     const left = SCHAETZ.CHIPS - mine.length;
-    q(root, '.sz-left').textContent = left > 0 ? `Chips übrig: ${'● '.repeat(left).trim()}` : 'Fertig! Warte auf die anderen ...';
+    q(root, '.sz-left').textContent = left > 0 ? `🪙 ${'● '.repeat(left).trim()}` : waitLine(cur.players.filter((p) => (cur.chips[p]?.length ?? 0) < SCHAETZ.CHIPS).map(nameOf));
     const total = new Map<number, number>();
     for (const picks of Object.values(cur.chips)) for (const k of picks) total.set(k, (total.get(k) ?? 0) + 1);
     root.querySelectorAll<HTMLButtonElement>('.sz-card').forEach((b) => {
@@ -249,13 +248,13 @@ function buildReveal(s: SchaetzState, vip: boolean) {
   const handy = handyMode();
   const root = el(`
     <div class="center${handy ? ' hm-compact' : ''}">
-      <p>${s.answerByMedian ? 'Keine Auflösung – der Median zählt' : 'Die richtige Antwort'}</p>
+      <p>${s.answerByMedian ? '≈ Median' : ''}</p>
       <h1>${s.answer !== null ? escapeHtml(withUnit(s.answer, s.unit)) : '?'}</h1>
       ${handy ? lineHtml(s) : ''}
-      ${g !== null && g !== undefined ? `<p>Du hast ${escapeHtml(fmtNum(g))} geschätzt.</p>` : ''}
-      <h2 class="${gain ? 'yellow' : ''}">${gain ? `+${gain} Punkte!` : 'Diesmal keine Punkte'}</h2>
-      <p>${[author ? `Deine Karte gewinnt (+${SCHAETZ.AUTHOR_BONUS})` : '', myChips ? `${myChips} Chip${myChips > 1 ? 's' : ''} richtig gesetzt` : ''].filter(Boolean).join(' · ')}</p>
-      ${handy ? pointsHtml(s, true) : `<p>Deine Punkte: ${s.points[id] ?? 0}</p>`}
+      ${g !== null && g !== undefined ? `<p>Du: ${escapeHtml(fmtNum(g))}</p>` : ''}
+      <h2 class="${gain ? 'yellow' : ''}">${gain ? `+${gain} ⭐` : '+0'}</h2>
+      <p>${[author ? `👑 +${SCHAETZ.AUTHOR_BONUS}` : '', myChips ? `🪙×${myChips} ✓` : ''].filter(Boolean).join(' · ')}</p>
+      ${handy ? pointsHtml(s, true) : `<p>⭐ ${s.points[id] ?? 0}</p>`}
     </div>
   `);
   if (vip) q(root, '.center').append(nextButton(s.round >= s.rounds ? 'Zur Auswertung' : 'Weiter'));
@@ -270,9 +269,9 @@ function buildScores(s: SchaetzState, vip: boolean) {
   const handy = handyMode();
   const root = el(`
     <div class="center">
-      <p>Zwischenstand nach Frage ${s.round}/${s.rounds}</p>
+      <p>Frage ${s.round}/${s.rounds}</p>
       <h1>Platz ${place}</h1>
-      <h2>${s.points[id] ?? 0} Punkte</h2>
+      <h2>⭐ ${s.points[id] ?? 0}</h2>
       ${handy ? pointsHtml(s) : ''}
     </div>
   `);

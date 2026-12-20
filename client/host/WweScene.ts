@@ -166,6 +166,6 @@ export class WweScene extends Phaser.Scene {
     if (w.drinking && w.sips) {
       const drinkers = Object.entries(w.sips).map(([id, n]) => `${playerById(id)?.name ?? '?'} trinkt ${n}`);
       if (drinkers.length) this.layer.add(ink(this, WORLD.W / 2, 254, drinkers.join(' · ')).setBackgroundColor('#f7e4b5').setPadding(3, 1, 3, 1));
-    } else if (w.sub === 'over') this.layer.add(ink(this, WORLD.W / 2, 254, 'Gleich gibt’s die Punkte ...'));
+    }
   }
 }

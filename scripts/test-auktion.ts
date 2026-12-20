@@ -115,7 +115,7 @@ function seeded(seed: number) {
   ok(`Gleichmäßig verteilt: Hinweise pro Spieler höchstens 1 auseinander (${spread}), genaue Werte auch (${exactSpread})`, spread <= 1 && exactSpread <= 1);
   ok('Alle Arten kommen vor', ['exact', 'range', 'min', 'max', 'fake', 'echt'].every((k) => kinds[k] > 0), JSON.stringify(kinds));
   console.log(`    Arten: ${Object.entries(kinds).map(([t, c]) => `${t} ${c}`).join(', ')}`);
-  eq('Texte', [hintText({ item: 0, kind: 'range', lo: 20, hi: 40 }), hintText({ item: 0, kind: 'fake', lo: null, hi: 4 }, false), hintText({ item: 0, kind: 'exact', lo: 45, hi: 45 })], ['Zwischen 20 und 40 € wert', 'Plunder – fast nichts wert!', 'Genau 45 € wert']);
+  eq('Texte', [hintText({ item: 0, kind: 'range', lo: 20, hi: 40 }), hintText({ item: 0, kind: 'fake', lo: null, hi: 4 }, false), hintText({ item: 0, kind: 'exact', lo: 45, hi: 45 })], ['20–40 €', 'Plunder!', '= 45 €']);
 }
 
 // ---------------------------------------------------------------- Ablauf mit Schein-Spielern

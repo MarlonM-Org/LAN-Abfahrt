@@ -245,16 +245,11 @@ export class BusfahrerGame implements MiniGame {
 
   private subtitle(d: BusDriver | null, sips: Record<string, number>) {
     const names = (ids: string[]) => ids.map((id) => this.ctx.nameOf(id)).join(', ');
-    if (!d) {
-      if (this.rows.length) return 'Alle Karten los – keiner muss Bus fahren!';
-      return 'Keiner musste trinken – der Bus fährt nüchtern weiter!';
-    }
-    if (!d.cards) {
-      const most = sips[d.ids[0]] ?? 0;
-      return d.ids.length === 1 ? `${names(d.ids)} fährt den Bus (${sipText(most)}).` : `Busfahrer: ${names(d.ids)} (je ${sipText(most)}).`;
-    }
-    const rest = `${d.cards === 1 ? '1 Karte' : `${d.cards} Karten`} übrig, +${sipText(d.sips)}`;
-    return d.ids.length === 1 ? `${names(d.ids)} fährt den Bus (${rest}).` : `Busfahrer: ${names(d.ids)} (je ${rest}).`;
+    // Ergebnis-Muster „Symbol Name · Zahl“ (Text-Diät 2)
+    if (!d) return this.rows.length ? '✓ Keiner fährt' : '✓ Keiner trinkt';
+    const je = d.ids.length > 1 ? 'je ' : '';
+    if (!d.cards) return `🚌 ${names(d.ids)} · ${je}🍺 ${sips[d.ids[0]] ?? 0}`;
+    return `🚌 ${names(d.ids)} · ${je}🃏 ${d.cards} · +🍺 ${d.sips}`;
   }
 
   // ---------------------------------------------------------------- VIP / Eingaben

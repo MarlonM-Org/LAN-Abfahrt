@@ -311,7 +311,7 @@ export class MalerScene extends Phaser.Scene {
     const fit = Math.max(1, Math.floor((bottom - this.chatTop) / CHAT_H));
     const lines = st.chat.slice(-fit);
     if (!lines.length) {
-      const hint = st.sub === 'draw' ? 'Tippt eure Tipps am Handy!' : st.sub === 'choose' ? 'Gleich geht’s los ...' : '';
+      const hint = st.sub === 'draw' ? '⌨️ am Handy' : '';
       if (hint) this.chatLayer.add(ink(this, PN.x + PN.w / 2, this.chatTop + 6, hint, { color: SOFT }));
       return;
     }
@@ -355,8 +355,7 @@ export class MalerScene extends Phaser.Scene {
       this.overlay.add(dots);
       this.tweens.add({ targets: dots, y: dots.y - 4, duration: 500, yoyo: true, repeat: -1 });
       fitInk(CV.y + 154, `${tagName(p?.name ?? '?')} ist dran!`, { size: 16, color: RED_INK });
-      fitInk(CV.y + 180, 'sucht sich am Handy ein Wort aus –', { color: SOFT });
-      fitInk(CV.y + 193, 'alle anderen raten gleich mit!', { color: SOFT });
+      fitInk(CV.y + 182, '🤔 wählt ein Wort', { color: SOFT });
     } else if (st.sub === 'draw') {
       const t = ink(this, cx, CV.y + CV.s / 2 - 8, 'Los geht’s!', { size: 16, color: RED_INK });
       this.overlay.add(t);
@@ -373,11 +372,10 @@ export class MalerScene extends Phaser.Scene {
       word.setScale(full * 0.3);
       this.tweens.add({ targets: word, scale: full, duration: 380, ease: 'Back.Out' });
       const n = st.guessed.length;
-      this.overlay.add(txt(this, cx, plateY + 43, `${n}/${st.players.length - 1} haben’s erraten`, { color: n ? '#9ad65a' : '#ff8a7a' }));
+      this.overlay.add(txt(this, cx, plateY + 43, `✓ ${n}/${st.players.length - 1}`, { color: n ? '#9ad65a' : '#ff8a7a' }));
     } else if (st.sub === 'over') {
       this.overlay.add(ink(this, cx, CV.y + 80, 'Das war', { size: 16, color: SOFT }));
       fitInk(CV.y + 102, 'Montagsmaler!', { size: 16, color: RED_INK });
-      fitInk(CV.y + 132, 'Gleich gibt’s die Auswertung ...', { color: SOFT });
     }
   }
 
