@@ -120,8 +120,10 @@ function updateBar() {
   const go = q(b, '.wu-go');
   go.classList.toggle('hidden', !vip);
   go.classList.toggle('hot', vip && mine && others.length > 0);
-  // Höhe der Leiste → #app rutscht genau darunter (hochkant bricht die Leiste um)
-  const h = `${Math.ceil(b.getBoundingClientRect().height)}px`;
+  // Höhe der Leiste → #app rutscht genau darunter (hochkant bricht die Leiste um). Layout-Höhe statt
+  // getBoundingClientRect: bei Pseudo-Quer ist die Seite um 90° gedreht, das Rechteck hätte die Bildschirmhöhe –
+  // #app läge dann ganz unter dem Bildschirm (Kart & Co. ohne Bild und Steuerung)
+  const h = `${b.offsetHeight}px`;
   if (document.documentElement.style.getPropertyValue('--wu-h') !== h) document.documentElement.style.setProperty('--wu-h', h);
 }
 
