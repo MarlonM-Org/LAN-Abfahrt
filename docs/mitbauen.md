@@ -1,6 +1,6 @@
 # Mitbauen: Roadmap-Punkte übernehmen
 
-Mehrere Leute (und ihre Claude-Sessions) bauen parallel an LAN-Abfahrt. Damit nichts doppelt gebaut wird, gilt: **erst claimen, dann bauen.** Die Roadmap und alle Claims stehen in `docs/status.json` auf `main`; daraus baut `node scripts/status-page.mjs` die Status-Seite.
+Mehrere Leute (und ihre Claude-Sessions) bauen parallel an LAN-Abfahrt. Damit nichts doppelt gebaut wird, gilt: **erst claimen, dann bauen.** Die Roadmap und alle Claims stehen nur in `docs/status.json` auf `main` – eine Status-Seite gibt es nicht.
 
 Der Text unten kann 1:1 als erste Nachricht an eine Claude-Session gehen, die in einem lokalen Klon arbeitet.
 
@@ -36,13 +36,10 @@ auf main. Mehrere Leute bauen parallel, deshalb gilt: erst claimen, dann bauen.
        "since": "<Datum>" }
      Die Karte bleibt in "queue" stehen; bei einer Teil-Stufe die Stufe im Text mit
      "← <Dein Name>" markieren. "updated" auf jetzt setzen.
-   - node scripts/status-page.mjs ausführen, NUR docs/status.json und docs/status.html
-     committen, pushen und sofort einen PR "Claim: <Titel>" nach main aufmachen und
-     mergen (reiner Docs-PR, kein Review nötig). Erst wenn der Claim auf main ist,
-     fängst du an zu bauen. Steht der Punkt bis dahin schon bei jemand anderem in
-     "inProgress", nimm einen anderen.
-   - Das Claude-Artefakt (Status-Seite) kannst du nicht veröffentlichen, das macht
-     Marlons Session beim nächsten Mal aus docs/status.json. Überspringe den Schritt.
+   - NUR docs/status.json committen, pushen und sofort einen PR "Claim: <Titel>"
+     nach main aufmachen und mergen (reiner Docs-PR, kein Review nötig). Erst wenn
+     der Claim auf main ist, fängst du an zu bauen. Steht der Punkt bis dahin schon
+     bei jemand anderem in "inProgress", nimm einen anderen.
 
 3. BAUEN
    - Auf demselben Branch weiterarbeiten, Regeln aus CLAUDE.md einhalten (Server
@@ -60,7 +57,7 @@ auf main. Mehrere Leute bauen parallel, deshalb gilt: erst claimen, dann bauen.
      einfügen { "title": "<was gebaut wurde, 1 Satz>", "pr": <PR-Nummer>,
      "date": "<Datum>" }, die Karte aus "queue" löschen (oder nur deine Stufe
      streichen). Unter "feedback" NICHTS eintragen, das ist Marlons Test-Liste.
-     node scripts/status-page.mjs, committen.
+     Committen.
    - PR nach main mit: was, warum, wie getestet (Befehle + Bot-Läufe), Screenshots
      von TV und Handy (Playwright, iPhone-Größe) bei UI-Änderungen. PR-Titel wie die
      bisherigen (siehe git log). Nicht selbst mergen, Marlon merged.

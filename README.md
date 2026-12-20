@@ -591,4 +591,4 @@ Alle Grafiken sind prozedurale Pixel-Art im Cozy-Farm-Look (`client/art/`) – k
 
 Ausführliche Spiele-Ideen (Arena, Bewegungssensor, geheime Rollen, Physik …) nach Aufwand sortiert: **[ROADMAP.md](ROADMAP.md)**
 
-Aktuelle Roadmap mit Prioritäten: `docs/status.json` (Status-Seite). **Mitbauen:** erst claimen, dann bauen – Anleitung in **[docs/mitbauen.md](docs/mitbauen.md)**.
+Aktuelle Roadmap mit Prioritäten: `docs/status.json` (Roadmap, Claims, Feedback). **Mitbauen:** erst claimen, dann bauen – Anleitung in **[docs/mitbauen.md](docs/mitbauen.md)**.

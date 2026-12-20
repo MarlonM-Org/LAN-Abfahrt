@@ -13,8 +13,8 @@ let mtime = -1;
 let checkedAt = 0;
 
 /**
- * Spiele, die Marlon schon getestet hat = Spiele mit Feedback-Eintrag in `docs/status.json` (Quelle der Wahrheit der
- * Status-Seite, egal ob positiv, offen, in Arbeit oder umgesetzt). Für die Arcade-Sortierung „Getestet zuerst“.
+ * Spiele, die Marlon schon getestet hat = Spiele mit Feedback-Eintrag in `docs/status.json` (Roadmap/Claims/Feedback,
+ * egal ob positiv, offen, in Arbeit oder umgesetzt). Für die Arcade-Sortierung „Getestet zuerst“.
  * Änderungen an der Datei kommen ohne Neustart an (höchstens alle 5 s geprüft); fehlt sie, ist die Liste leer.
  */
 export function reviewedKinds(now = Date.now()): MiniKind[] {

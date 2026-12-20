@@ -1,6 +1,5 @@
 {
-  "updated": "2026-12-20T14:15:02.000Z",
-  "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
+  "updated": "2026-12-20T14:18:00.000Z",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
@@ -35,7 +34,7 @@
       "title": "Noch unentschieden",
       "detail": "Vorschläge ohne Entscheidung von Marlon:",
       "steps": [
-        "Testrunde: 42 von 63 Spielen haben noch kein Feedback von Marlon – nach jedem Spieleabend Status-Seite pflegen",
+        "Testrunde: 42 von 63 Spielen haben noch kein Feedback von Marlon – nach jedem Spieleabend Feedback in docs/status.json eintragen",
         "Gestrichen (24.11.): Pixel-Avatare aus Fotos"
       ]
     },
@@ -783,7 +782,7 @@
       "date": "2026-11-05"
     },
     {
-      "title": "Status-Seite (dieses Artefakt)",
+      "title": "Status-Seite (Claude-Artefakt, am 20.12. abgeschaltet)",
       "pr": 23,
       "date": "2026-11-05"
     },
