@@ -22,7 +22,8 @@ import {
   entFlashAt,
   entHoldCount,
   entMorse,
-  entMorseLit,
+  entMorsePlayMs,
+  entMorseRx,
   entMorseTimeline,
 } from '../shared/entschaerfer';
 import {
@@ -70,7 +71,18 @@ console.log('Ausgaben des Handbuchs:');
   check(ENT_WORDS.every((w) => entMorse(w).split(' ').map((c) => codes.get(c)).join('') === w), 'Morse: jedes Wort lässt sich eindeutig zurücklesen');
   const tl = entMorseTimeline(entMorse('NEON'));
   check(tl.cycle > tl.on[tl.on.length - 1][1] + 5, 'Morse: lange Pause nach dem Wort (Wortanfang erkennbar)');
-  check(entMorseLit('.', 10) && !entMorseLit('.', ENT.MORSE_UNIT_MS * 1.5), 'Morse: Lämpchen blinkt nach Zeitplan');
+  const L = ENT.MORSE_LEAD_MS;
+  check(!entMorseRx('.', 10).lit && entMorseRx('.', 10).playing && entMorseRx('.', L + 10).lit && !entMorseRx('.', L + ENT.MORSE_UNIT_MS * 1.5).lit, 'Morse: nach EMPFANGEN erst Ruhe, dann blinkt das Lämpchen nach Zeitplan');
+  const code = entMorse('NEON');
+  const play = entMorsePlayMs(code);
+  const litAt = (ms: number) => entMorseRx(code, ms).lit;
+  const onUnits = tl.on.reduce((n, [a, b]) => n + (b - a), 0);
+  let litMs = 0;
+  for (let ms = 0; ms < play; ms += 10) if (litAt(ms)) litMs += 10;
+  check(Math.abs(litMs - onUnits * ENT.MORSE_UNIT_MS) <= tl.on.length * 10, 'Morse: das Wort läuft genau einmal (Leuchtdauer = ein Durchlauf)');
+  let after = false;
+  for (let ms = play; ms < play * 3; ms += 10) if (litAt(ms) || entMorseRx(code, ms).playing) after = true;
+  check(!after && entMorseRx(code, play).progress === 1 && !entMorseRx(code, -5).lit, 'Morse: danach bleibt das Lämpchen aus (kein Endlos-Blinken), vor dem Druck auch');
   check(entFlashAt(['rot', 'blau'], 10) === 'rot' && entFlashAt(['rot', 'blau'], ENT.FLASH_ON_MS + ENT.FLASH_OFF_MS + 10) === 'blau' && entFlashAt(['rot'], ENT.FLASH_ON_MS + 50) === null, 'Lampen-Echo: Blinkfolge nach Zeitplan');
 }
 
@@ -439,6 +451,57 @@ console.log('Not-Aus-Knopf im Detail:');
   check(tapOk, '„tippen“: zu lang gehalten = Strike, kurz = gelöst');
   check(wrongCount && holdOk, '„halten“: falsche Zahl = Strike, nur getippt = Strike');
   check(graceOk && countAhead, '„halten“: knapp nach dem Weiterzählen losgelassen zählt noch (WLAN-Verzögerung)');
+}
+
+console.log('Funkgerät: EMPFANGEN-Knopf:');
+{
+  process.env.ENT_MODULE = 'morse';
+  const t = newGame(['a', 'b', 'c']);
+  delete process.env.ENT_MODULE;
+  const m = t.mods().findIndex((x) => x.kind === 'morse');
+  const view = () => t.snap().mods[m] as Extract<EntState['mods'][number], { kind: 'morse' }>;
+  check(view().rx === 0 && view().rxAge === 0, 'Lämpchen aus, bis jemand EMPFANGEN drückt');
+  t.inp('rx', { m });
+  check(view().rx === 0, 'vor dem Start der Uhr kein Empfang');
+  t.toDefuse();
+  const other = t.snap().experts[0];
+  t.inp('rx', { m }, other);
+  check(view().rx === 0, 'Experten können nicht empfangen (nur der Entschärfer)');
+  t.inp('rx', { m });
+  const fx = t.snap().fx.at(-1);
+  check(view().rx === 1 && view().rxAge === 0 && fx?.t === 'rx' && fx.m === m, 'EMPFANGEN startet den Empfang (Zähler + TV-Effekt)');
+  now += 1000;
+  check(view().rxAge === 1000, 'rxAge = Zeit seit dem Druck (TV/Handy setzen damit ein)');
+  t.inp('rx', { m });
+  check(view().rx === 2 && view().rxAge === 0, 'nochmal drücken = von vorn');
+  now += ENT.MORSE_RX_DEBOUNCE_MS - 100;
+  t.inp('rx', { m });
+  check(view().rx === 2, 'Doppeltipp zählt nicht doppelt');
+  check(t.snap().strikes === 0, 'EMPFANGEN kostet keinen Strike');
+  t.solve(m);
+  t.inp('rx', { m });
+  check(t.mods()[m].done && view().rx === 2, 'gelöstes Funkgerät empfängt nicht mehr');
+  t.game.dispose();
+
+  // Bot-Experten: erst „Drück EMPFANGEN“, das Wort erst nach dem Signal
+  process.env.ENT_MODULE = 'morse';
+  const hb = newGame(['mensch', 'bot1', 'bot2'], {}, { bots: ['bot1', 'bot2'] });
+  delete process.env.ENT_MODULE;
+  hb.toDefuse();
+  const mm = hb.mods().findIndex((x) => x.kind === 'morse');
+  const word = (hb.mods()[mm] as Extract<EntMod, { kind: 'morse' }>).word;
+  hb.inp('sel', { m: mm });
+  hb.run(ENT.TIP_MS[1] + 1000);
+  const t1 = hb.snap().tip;
+  check(!!t1 && t1.text.includes('EMPFANGEN') && !t1.text.includes(word), `ohne Empfang ruft der Bot-Experte: „${t1?.text}“`);
+  hb.inp('rx', { m: mm });
+  const playMs = entMorsePlayMs(entMorse(word));
+  hb.run(playMs - 400);
+  check(hb.snap().tip?.seq === t1?.seq, 'während des Signals kein neuer Zuruf');
+  hb.run(4000);
+  const t2 = hb.snap().tip;
+  check(!!t2 && t2.seq !== t1?.seq && t2.text.includes('Kanal'), `nach dem Signal: „${t2?.text}“`);
+  hb.game.dispose();
 }
 
 console.log('Offline-Entschärfer, neuer Entschärfer, Rückkehr:');

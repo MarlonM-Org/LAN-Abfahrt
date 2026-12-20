@@ -16,7 +16,7 @@ import {
   entClock,
   entFlashAt,
   entHoldCount,
-  entMorseLit,
+  entMorseRx,
 } from '../../../shared/entschaerfer';
 import { type Builder, type Screen, app, el, escapeHtml, handyMode, nameOf, q, send, store, tvHint } from '../core';
 import { haptic } from '../haptic';
@@ -90,6 +90,19 @@ function headTicker(root: HTMLElement) {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+}
+
+/**
+ * Funkgerät: wann am Handy der letzte Empfang begann (`performance.now()`), je Bombe und Modul. Wird bei jedem neuen
+ * Stand nachgeführt (`rx` neu → `rxAge` zurückrechnen) und übersteht so das Wechseln der Reiter.
+ */
+const rxClock = new Map<string, { rx: number; t0: number }>();
+function syncRxClock(s: EntState) {
+  s.mods.forEach((m, i) => {
+    if (m.kind !== 'morse' || !m.rx) return;
+    const key = `${s.bomb}-${i}`;
+    if (rxClock.get(key)?.rx !== m.rx) rxClock.set(key, { rx: m.rx, t0: performance.now() - m.rxAge });
+  });
 }
 
 const batteries = (n: number) => (n ? '<i class="ent-batt"></i>'.repeat(n) : '<span class="ent-nobatt">keine</span>');
@@ -168,6 +181,7 @@ function buildDefuser() {
   const sync = () => {
     const s = ent();
     if (!s || s.bomb !== s0.bomb) return;
+    syncRxClock(s);
     if (s.sel !== serverSel) {
       serverSel = s.sel;
       shown = s.sel;
@@ -178,7 +192,7 @@ function buildDefuser() {
     });
     if (!panel || panel.i !== shown) {
       box.innerHTML = '';
-      panel = { i: shown, update: buildModule(box, shown, s.mods[shown]) };
+      panel = { i: shown, update: buildModule(box, shown, s.mods[shown], s.bomb) };
     }
     panel.update(s.mods[shown], s);
     const live = s.sub === 'defuse' && !s.paused;
@@ -211,7 +225,7 @@ function buildDefuser() {
 }
 
 /** Baut die Bedienung eines Moduls und liefert die Update-Funktion */
-function buildModule(box: HTMLElement, m: number, v0: EntModView): (v: EntModView, s: EntState) => void {
+function buildModule(box: HTMLElement, m: number, v0: EntModView, bomb: number): (v: EntModView, s: EntState) => void {
   box.append(el(`<div class="ent-mtitle">${ENT_MODS[v0.kind].icon} ${ENT_MODS[v0.kind].title}<i class="ent-led"></i></div>`));
   const led = q(box, '.ent-led');
   const wrap = (fn: (v: EntModView, s: EntState) => void) => (v: EntModView, s: EntState) => {
@@ -359,24 +373,36 @@ function buildModule(box: HTMLElement, m: number, v0: EntModView): (v: EntModVie
       box.append(
         el(`
         <div class="ent-funk">
-          <div class="ent-bulb"></div>
+          <div class="ent-rxrow"><div class="ent-bulb"></div><button class="ent-rx">▶ EMPFANGEN</button></div>
+          <div class="ent-rxbar"><i></i></div>
           <div class="ent-dial"><button class="ent-dm">◀</button><div class="ent-lcd"><small>KANAL</small><b>--</b></div><button class="ent-dp">▶</button></div>
         </div>
         <button class="btn-primary ent-tx">📡 FUNKEN</button>
-        <p class="ent-hint">Lämpchen morst ein Wort – Kanal einstellen, funken.</p>`),
+        <p class="ent-hint">EMPFANGEN: Lämpchen morst das Wort einmal. Kanal einstellen, funken.</p>`),
       );
       const bulb = q(box, '.ent-bulb');
+      const rx = q<HTMLButtonElement>(box, '.ent-rx');
+      const bar = q(box, '.ent-rxbar i');
       const lcd = q(box, '.ent-lcd b');
       const tx = q<HTMLButtonElement>(box, '.ent-tx');
       const minus = q<HTMLButtonElement>(box, '.ent-dm');
       const plus = q<HTMLButtonElement>(box, '.ent-dp');
+      rx.addEventListener('click', () => (haptic('tap'), send('rx', { m })));
       minus.addEventListener('click', () => (haptic('tick'), send('dial', { m, d: -1 })));
       plus.addEventListener('click', () => (haptic('tick'), send('dial', { m, d: 1 })));
       tx.addEventListener('click', () => (haptic('hit'), send('tx', { m })));
       let v = v0 as Extract<EntModView, { kind: 'morse' }>;
+      let label = '';
       const frame = () => {
         if (!bulb.isConnected) return;
-        bulb.classList.toggle('lit', !v.done && ent()?.sub === 'defuse' && entMorseLit(v.code, performance.now()));
+        const c = rxClock.get(`${bomb}-${m}`);
+        const live = !v.done && ent()?.sub === 'defuse';
+        const r = c && c.rx === v.rx && live ? entMorseRx(v.code, performance.now() - c.t0) : null;
+        bulb.classList.toggle('lit', !!r?.lit);
+        rx.classList.toggle('on', !!r?.playing);
+        bar.style.width = `${r?.playing ? Math.round(r.progress * 100) : 0}%`;
+        const l = r?.playing ? '↻ VON VORN' : v.rx ? '▶ NOCHMAL' : '▶ EMPFANGEN';
+        if (l !== label) rx.textContent = label = l;
         requestAnimationFrame(frame);
       };
       requestAnimationFrame(frame);
@@ -384,6 +410,7 @@ function buildModule(box: HTMLElement, m: number, v0: EntModView): (v: EntModVie
         if (nv.kind !== 'morse') return;
         v = nv;
         lcd.textContent = String(nv.dial).padStart(2, '0');
+        rx.disabled = nv.done;
         minus.disabled = nv.done || nv.dial <= ENT.DIAL_MIN;
         plus.disabled = nv.done || nv.dial >= ENT.DIAL_MAX;
         tx.disabled = nv.done;

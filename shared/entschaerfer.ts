@@ -48,6 +48,10 @@ export const ENT = {
   /** Morse: Grundeinheit (Punkt = 1, Strich = 3, Pause im Buchstaben 1, zwischen Buchstaben 3, nach dem Wort 9) */
   MORSE_UNIT_MS: 260,
   MORSE_WORD_GAP: 9,
+  /** Funkgerät: nach EMPFANGEN so lange Ruhe, bevor das Wort (einmal) gemorst wird – auch Puffer fürs WLAN */
+  MORSE_LEAD_MS: 900,
+  /** Zweiter Druck auf EMPFANGEN so kurz danach zählt nicht (Doppeltipp) */
+  MORSE_RX_DEBOUNCE_MS: 400,
   /** Lampen-Echo: Blinken der Folge */
   FLASH_ON_MS: 480,
   FLASH_OFF_MS: 260,
@@ -93,13 +97,14 @@ export type EntModView =
   | { kind: 'knopf'; done: boolean; color: EntBtnColor; label: EntBtnLabel; held: boolean; heldMs: number; ring: EntLamp | null }
   | { kind: 'symbole'; done: boolean; syms: number[]; pressed: boolean[] }
   | { kind: 'lampen'; done: boolean; stage: number; stages: number; flash: EntLamp[]; got: number; flashSeq: number }
-  | { kind: 'morse'; done: boolean; code: string; dial: number }
+  /** `rx` = wie oft EMPFANGEN gedrückt wurde (0 = noch nie, Lämpchen aus), `rxAge` = ms seit dem letzten Druck (beim Senden) */
+  | { kind: 'morse'; done: boolean; code: string; dial: number; rx: number; rxAge: number }
   | { kind: 'schacht'; done: boolean; pos: [number, number]; goal: [number, number]; marks: [number, number][] };
 
 /** Ereignisse für TV-Effekte (Ringpuffer, `seq` steigt) */
 export interface EntFx {
   seq: number;
-  t: 'strike' | 'solved' | 'cut' | 'press' | 'release' | 'lamp' | 'step' | 'dial' | 'tx';
+  t: 'strike' | 'solved' | 'cut' | 'press' | 'release' | 'lamp' | 'step' | 'dial' | 'tx' | 'rx';
   m: number;
   /** z. B. gedrückte Lampenfarbe */
   c?: string;
@@ -224,11 +229,22 @@ export function entMorseTimeline(code: string): { on: [number, number][]; cycle:
   return { on, cycle: t + ENT.MORSE_WORD_GAP };
 }
 
-/** Leuchtet das Funk-Lämpchen zur Zeit `ms` (beliebiger Startpunkt, läuft endlos)? */
-export function entMorseLit(code: string, ms: number): boolean {
+/** Dauer eines Empfangs: Vorlauf + das Wort einmal (ohne Wortpause) */
+export function entMorsePlayMs(code: string): number {
   const tl = entMorseTimeline(code);
-  const u = ((ms / ENT.MORSE_UNIT_MS) % tl.cycle + tl.cycle) % tl.cycle;
-  return tl.on.some(([a, b]) => u >= a && u < b);
+  return ENT.MORSE_LEAD_MS + (tl.on[tl.on.length - 1]?.[1] ?? 0) * ENT.MORSE_UNIT_MS;
+}
+
+/**
+ * Funkgerät nach Druck auf EMPFANGEN: `ms` seit dem Druck → leuchtet das Lämpchen, läuft der Empfang noch, wie weit (0…1).
+ * Erst `MORSE_LEAD_MS` Ruhe, dann das Wort genau einmal, danach aus bis zum nächsten Druck.
+ */
+export function entMorseRx(code: string, ms: number): { lit: boolean; playing: boolean; progress: number } {
+  const total = entMorsePlayMs(code);
+  if (ms < 0 || ms >= total) return { lit: false, playing: false, progress: ms >= total ? 1 : 0 };
+  const u = (ms - ENT.MORSE_LEAD_MS) / ENT.MORSE_UNIT_MS;
+  const lit = u >= 0 && entMorseTimeline(code).on.some(([a, b]) => u >= a && u < b);
+  return { lit, playing: true, progress: ms / total };
 }
 
 /** Lampen-Echo: welche Lampe leuchtet zur Zeit `ms` seit Beginn der Folge (null = alle aus) */

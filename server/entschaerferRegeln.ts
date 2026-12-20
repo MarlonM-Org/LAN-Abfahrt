@@ -197,7 +197,8 @@ export type EntMod =
   | { kind: 'knopf'; done: boolean; misses: number; color: EntBtnColor; label: EntBtnLabel; held: boolean; holdStart: number; ring: EntLamp | null }
   | { kind: 'symbole'; done: boolean; misses: number; syms: number[]; pressed: boolean[] }
   | { kind: 'lampen'; done: boolean; misses: number; seq: EntLamp[]; stage: number; got: number; flashSeq: number }
-  | { kind: 'morse'; done: boolean; misses: number; word: string; dial: number }
+  /** `rx`/`rxAt`: wie oft und wann zuletzt EMPFANGEN gedrückt wurde (das Lämpchen morst nur danach, einmal) */
+  | { kind: 'morse'; done: boolean; misses: number; word: string; dial: number; rx: number; rxAt: number }
   | { kind: 'schacht'; done: boolean; misses: number; maze: number; pos: [number, number]; goal: [number, number] };
 
 /** Ein frisches Modul – `level` 0 (erste Bombe) … 2 (letzte) macht es etwas schwerer */
@@ -219,7 +220,7 @@ export function makeMod(kind: EntModKind, level: number, ed: EntEdition, rng: Rn
       const w = pick(ed.words, rng);
       let dial = int(ENT.DIAL_MIN, ENT.DIAL_MAX, rng);
       while (dial === w.ch) dial = int(ENT.DIAL_MIN, ENT.DIAL_MAX, rng);
-      return { kind, done: false, misses: 0, word: w.word, dial };
+      return { kind, done: false, misses: 0, word: w.word, dial, rx: 0, rxAt: 0 };
     }
     case 'schacht': {
       const maze = int(0, ed.mazes.length - 1, rng);
@@ -378,7 +379,7 @@ export function entPages(ed: EntEdition): Record<EntModKind, EntPage> {
     morse: {
       mod: 'morse',
       title: 'Funkgerät',
-      lead: 'Das Lämpchen morst ein Wort (kurz ·, lang –), dann lange Pause. Wort finden, Kanal einstellen, FUNKEN.',
+      lead: 'Auf EMPFANGEN morst das Lämpchen ein Wort (kurz ·, lang –), einmal. Wort finden, Kanal einstellen, FUNKEN.',
       table: { head: ['Wort', 'Kanal'], rows: ed.words.map((w) => [w.word, String(w.ch)]) },
       morse: letters.map((l) => [l, ENT_MORSE[l].replace(/\./g, '·').replace(/-/g, '–')]),
     },
