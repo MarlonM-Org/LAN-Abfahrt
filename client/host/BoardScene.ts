@@ -1095,8 +1095,8 @@ export class BoardScene extends Phaser.Scene {
     card.add(ink(this, 0, -54, head, { color: RED_INK }));
     const title = ink(this, 0, -36, `${info.icon} ${info.title}`, { size: 16, wrap: 310 });
     card.add(title);
-    // Lange Titel brechen um → „à la …“ und Tagline darunter anordnen. Nach dem Roulette standen beide schon auf der
-    // Karte – dann nur der Titel (die Regelkarte folgt gleich)
+    // Lange Titel brechen um → „à la …“ darunter. Kein Untertitel (Text-Diät 2): die Regelkarte folgt gleich. Nach dem
+    // Roulette stand „à la …“ schon auf der Karte – dann nur der Titel
     let y = title.y + title.height + 3;
     const roulette = !!b.roulette && b.roulette.pick !== null;
     const insp = roulette ? '' : miniInspired(kind);
@@ -1104,11 +1104,9 @@ export class BoardScene extends Phaser.Scene {
       card.add(ink(this, 0, y, insp, { color: '#7a5a3a' }));
       y += 13;
     }
-    const tag = roulette ? null : ink(this, 0, Math.max(y + 4, 10), info.tagline, { wrap: 290 });
-    if (tag) card.add(tag);
     const kurz = isFinale ? undefined : kurzOf(b, kind);
-    // Kurzform unter der Tagline (grün), das Handicap rückt bei Bedarf etwas nach unten
-    const ky = tag ? Math.max(31, tag.y + tag.height + 3) : Math.max(y + 4, 10);
+    // Kurzform unter dem Titel (grün), das Handicap rückt bei Bedarf etwas nach unten
+    const ky = Math.max(y + 4, 10);
     if (kurz) card.add(ink(this, 0, ky, `⚡ ${kurz}`, { color: GREEN_INK, wrap: 310 }));
     // Handicap bei ungleichen Teams: „⚖️ 🟡 +2“ (das kleinere Team startet mit Vorsprung)
     const hc = teams ? teamHandicap(teams.A.length, teams.B.length) : null;
