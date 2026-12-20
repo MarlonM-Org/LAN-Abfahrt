@@ -405,7 +405,7 @@ export class BlitzScene extends Phaser.Scene {
       say(names.length === 1 ? `${names[0]} ist raus!` : names.length === 2 ? `${names[0]} und ${names[1]} sind raus!` : `${names.length} sind raus!`, { rate: 1.15 });
     }
     if (st.mercy) {
-      this.bigBanner('GNADE!', 'Alle daneben – niemand fliegt raus', 0xfff4d6, 0x9b6cff);
+      this.bigBanner('GNADE!', 'keiner raus', 0xfff4d6, 0x9b6cff);
       this.time.delayedCall(1100, () => this.tweens.add({ targets: this.banner, alpha: 0, duration: 250, onComplete: () => this.banner.setVisible(false) }));
       say('Gnade! Nochmal!', { rate: 1.15 });
     }

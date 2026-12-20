@@ -1,6 +1,6 @@
 import { KF, KF_HEAT_NAMES, type KfPotato, type KfState, kfLeftDir, kfTarget } from '../../../shared/kartoffel';
 import { drawPotato } from '../../art/kartoffel';
-import { type Screen, app, colorOfId, el, escapeHtml, handyMode, nameOf, q, send, store, tvHint } from '../core';
+import { type Screen, app, colorOfId, el, escapeHtml, handyMode, iconMessage, nameOf, q, send, store, tvHint, watchMsg } from '../core';
 import { standingsPanel } from '../handy';
 import { haptic } from '../haptic';
 import { swatchHtml } from '../farbsicht';
@@ -24,21 +24,16 @@ export function pickKartoffel(s: KfState): Screen {
   const me = s.players[id];
   // Handy-Modus (kein TV): Zuschauer und Verbrannte sehen den Sitzkreis am Handy – wer die Kartoffel hat, Leben, raus
   const h = handyMode() ? '-h' : '';
-  if (!me) return [`spectate${h}`, () => withCircle(info('Du schaust zu', tvHint('Die Kartoffel kreist – schau auf den Fernseher!')))];
+  if (!me) return [`spectate${h}`, () => withCircle(watchMsg()())];
   if (s.sub === 'over') return [`kf-over${h}`, buildOver];
   if (!me.alive) return [`kf-out${h}`, () => withCircle(buildOut())];
   return ['kf-game', buildGame];
 }
 
-function info(title: string, sub: string) {
-  app.append(el(`<div class="center"><h2>${escapeHtml(title)}</h2>${sub ? `<p>${escapeHtml(sub)}</p>` : ''}</div>`));
-  return null;
-}
-
 function buildOut() {
   const s = game();
   const me = s?.players[store.playerId!];
-  app.append(el(`<div class="center kf-outbox"><h2>🔥 VERBRANNT!</h2><p>Raus in Runde ${me?.out ?? '?'} · ${me?.passes ?? 0} Würfe</p><p class="kf-dim">Tipp unten, wer am Ende noch kühle Finger hat!</p></div>`));
+  iconMessage('🔥', 'VERBRANNT!', `R${me?.out ?? '?'} · 🥔 ${me?.passes ?? 0}`)();
   haptic('bad');
   return null;
 }
@@ -77,7 +72,7 @@ function buildOver() {
     const id = store.playerId!;
     const me = s.players[id];
     q(root, '.kf-over-t').textContent = s.winner === id ? '🥔 SIEG! 🥔' : me ? `Platz ${me.place ?? '?'}` : 'Vorbei!';
-    q(root, '.kf-over-s').textContent = s.winner ? (s.winner === id ? 'Nur du hast noch kühle Finger!' : `${nameOf(s.winner)} gewinnt!`) : tvHint('Schau auf den Fernseher!', 'Gleich kommt das Ergebnis.');
+    q(root, '.kf-over-s').textContent = s.winner ? (s.winner === id ? '' : `🏆 ${nameOf(s.winner)}`) : tvHint('📺');
   };
 }
 
@@ -101,7 +96,7 @@ function chip(id: string | null, arrow: 'l' | 'r', arc: boolean) {
   const c = colorOfId(id);
   const color = store.state?.players.find((p) => p.id === id)?.color ?? 0;
   const name = escapeHtml(nameOf(id).replace(/^Bot\s+/, ''));
-  const pre = arc ? (arrow === 'l' ? '↖ Bogen: ' : 'Bogen: ') : arrow === 'l' ? '◀ ' : '';
+  const pre = arc ? (arrow === 'l' ? '↖ ' : '') : arrow === 'l' ? '◀ ' : '';
   const post = arc ? (arrow === 'r' ? ' ↗' : '') : arrow === 'r' ? ' ▶' : '';
   return `<span class="kf-dot" style="background:${c.hex}"></span>${swatchHtml(color)}<b>${pre}${name}${post}</b>`;
 }
@@ -171,7 +166,7 @@ function buildGame() {
     if (p.catchIn > since + 40) return toast('Sie fliegt noch …');
     if (p.blow > 0) {
       haptic('tick');
-      return toast('Erst pusten! Tippen!');
+      return toast('👆 Pusten!');
     }
     const key = `${p.id}-${p.seq}`;
     if (sent?.key === key && performance.now() - sent.at < 900) return;
@@ -214,7 +209,7 @@ function buildGame() {
     if (d < KF.SWIPE_MIN) return false;
     // Senkrecht nach unten: kein Wurf
     if (Math.abs(dx) < Math.abs(dy) * 0.35) {
-      if (final) toast('Zur Seite wischen!');
+      if (final) toast('◀ ▶');
       return final;
     }
     const arc = dy < 0 && -dy > Math.abs(dx) * 0.6;
@@ -363,25 +358,25 @@ function buildGame() {
     let small = '';
     if (s.sub === 'countdown') {
       big = 'GLEICH HEISS!';
-      small = 'Wisch sie zur Seite weiter';
+      small = '◀ 🥔 ▶';
     } else if (s.sub === 'boom' && s.boom) {
       const mineBoom = s.boom.holder === id;
       big = mineBoom ? (s.practice ? 'BUMM! (Übung)' : me.alive ? 'BUMM! −1 ♥' : 'BUMM! RAUS!') : 'BUMM!';
-      small = mineBoom ? 'Autsch – verbrannt!' : `bei ${nameOf(s.boom.holder)}`;
+      small = mineBoom ? '' : `bei ${nameOf(s.boom.holder)}`;
     } else if (p && s.sub === 'play') {
       if (p.catchIn > 0) {
         big = 'SIE KOMMT!';
-        small = p.from ? `von ${nameOf(p.from)}` : 'aus dem Feuer';
+        small = p.from ? `von ${nameOf(p.from)}` : '';
       } else if (p.blow > 0) {
         big = `PUSTEN! ${p.blow}×`;
-        small = 'auf die Kartoffel tippen';
+        small = '👆';
       } else {
         big = 'WISCH!';
-        small = `${KF_HEAT_NAMES[p.heat]} – weg damit!`;
+        small = KF_HEAT_NAMES[p.heat];
       }
     } else if (p && s.sub === 'ready') {
       big = 'SIE KOMMT!';
-      small = 'frisch aus dem Feuer';
+      small = '';
     } else if (s.potatoes.length) {
       // Wo ist sie? Kürzester Weg im Kreis
       const steps = (dir: 1 | -1, holder: string) => {

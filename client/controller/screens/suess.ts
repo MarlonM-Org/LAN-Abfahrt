@@ -1,6 +1,6 @@
 import { SUESS, type SuessPhone, type SuessPrivate, roomNameAt, suessSpeedFactor } from '../../../shared/suess';
 import { candySprite } from '../../art/suess';
-import { type Screen, app, el, message, nameOf, q, send, store, tapButton, tvBild } from '../core';
+import { type Screen, app, el, iconMessage, nameOf, overMsg, q, send, store, tapButton, watchMsg } from '../core';
 import { stickZone } from '../stick';
 
 const cur = () => (store.state?.mini?.kind === 'suess' ? store.state.mini.state : null);
@@ -16,15 +16,14 @@ export function pickSuess(s: SuessPhone): Screen {
   const my = suessMine();
   const thief = my?.role === 'thief';
   const guard = my?.role === 'guard';
-  if (!thief && !guard) return ['spectate', message('Du schaust zu', tvBild('Süßigkeiten-Klau läuft – schau auf den Fernseher!'))];
-  if (s.sub === 'over') return ['su-over', message('Süßigkeiten-Klau vorbei!', tvBild('Schau auf den Fernseher!'))];
+  if (!thief && !guard) return ['spectate', watchMsg()];
+  if (s.sub === 'over') return ['su-over', overMsg()];
   if (s.sub === 'roundEnd' && s.outcome) {
     const o = s.outcome;
     const won = (o.winner === 'thieves') === thief;
-    const title = won ? (thief ? 'Geschafft – die Beute ist sicher!' : 'Bewacht! Die Minibar ist gerettet!') : thief ? 'Die Wächter waren zu schnell ...' : 'Die Naschkatzen waren schneller ...';
     const st = my?.stats;
-    const mine = thief ? `Du hast insgesamt ${st?.delivered ?? 0} Süßes abgeliefert.` : `Du hast insgesamt ${st?.catches ?? 0}x geschnappt.`;
-    return [`su-end-${s.round}`, message(title, `${o.total}/${o.target} im Versteck. ${mine}${s.round < s.rounds ? ' Gleich: neue Wächter!' : ''}`)];
+    const mine = thief ? `du ${st?.delivered ?? 0}` : `🚨 ${st?.catches ?? 0}`;
+    return [`su-end-${s.round}`, iconMessage(won ? '🏆' : '😵', won ? 'Gewonnen!' : 'Verloren', `🍬 ${o.total}/${o.target} · ${mine}`, false)];
   }
   return thief ? [`su-thief-${s.round}`, buildThief] : [`su-guard-${s.round}`, buildGuard];
 }
@@ -32,8 +31,8 @@ export function pickSuess(s: SuessPhone): Screen {
 function progress(root: HTMLElement, s: SuessPhone) {
   const frac = Math.min(1, s.total / Math.max(1, s.target));
   q(root, '.su-bar i').style.width = `${Math.round(frac * 100)}%`;
-  q(root, '.su-bar span').textContent = `${s.total} / ${s.target} im Versteck`;
-  q(root, '.su-time').textContent = s.sub === 'intro' ? `Start in ${Math.ceil(s.endsIn / 1000)}` : clock(s.endsIn);
+  q(root, '.su-bar span').textContent = `🍬 ${s.total}/${s.target}`;
+  q(root, '.su-time').textContent = s.sub === 'intro' ? `⏳ ${Math.ceil(s.endsIn / 1000)}` : clock(s.endsIn);
   q(root, '.su-round').textContent = `Runde ${s.round}/${s.rounds}`;
 }
 
@@ -52,8 +51,8 @@ function buildThief() {
   // Quer (gemeinsames Layout `.lx`): links Stick, Mitte Fortschritt/Beute/Hinweis, rechts ABLEGEN – passt auf jede Höhe
   const root = el(`
     <div class="lx suess-lx">
-      <div class="lx-head"><span class="lx-tag su-role thief">NASCHKATZE</span><span class="timer su-time"></span><span class="su-round grow"></span></div>
-      <div class="lx-left su-stick"><span class="st-label">LAUFEN · Daumen irgendwo aufsetzen</span></div>
+      <div class="lx-head"><span class="lx-tag su-role thief">🐱 NASCHKATZE</span><span class="timer su-time"></span><span class="su-round grow"></span></div>
+      <div class="lx-left su-stick"><span class="st-label">LAUFEN</span></div>
       <div class="lx-mid su-mid">
         <div class="su-bar"><i></i><span></span></div>
         <div class="su-carry">
@@ -63,7 +62,7 @@ function buildThief() {
         </div>
         <p class="hint su-hint"></p>
       </div>
-      <div class="lx-right"><button class="big-btn su-drop">ABLEGEN<br/><small>alles fallen lassen</small></button></div>
+      <div class="lx-right"><button class="big-btn su-drop">ABLEGEN</button></div>
     </div>
   `);
   q<HTMLImageElement>(root, '.su-icon').src = candyIcon();
@@ -88,18 +87,18 @@ function buildThief() {
     const f = suessSpeedFactor(me.carry);
     q(root, '.su-speed i').style.width = `${Math.round(f * 100)}%`;
     q(root, '.su-speed').classList.toggle('slow', f < 0.65);
-    q(root, '.su-load').textContent = me.carry >= SUESS.CARRY_MAX ? 'Taschen voll!' : me.carry > 0 ? `Tempo ${Math.round(f * 100)} %` : 'Taschen leer – volles Tempo';
+    q(root, '.su-load').textContent = me.carry >= SUESS.CARRY_MAX ? '🎒 VOLL!' : me.carry > 0 ? `🐢 ${Math.round(f * 100)} %` : '';
     // nächster Wächter
     let near = Infinity;
     for (const g of Object.values(s.guards)) near = Math.min(near, Math.hypot(g.x - me.x, g.y - me.y));
     const danger = s.sub === 'play' && me.state === 'run' && !me.safe && near < 45;
     let hint: string;
-    if (s.sub === 'intro') hint = `Wächter: ${Object.keys(s.guards).map((id) => nameOf(id)).join(' & ')}. Sammelt Süßes und bringt es ins Versteck (Kissenburg oder Zelt)!`;
-    else if (me.state === 'out') hint = `Geschnappt! Gleich bist du wieder im Versteck ... ${Math.ceil(me.respawnIn / 1000)}`;
-    else if (me.safe) hint = me.carry > 0 ? 'Im Versteck – abgeliefert!' : 'Im Versteck bist du sicher. Raus und naschen!';
-    else if (danger) hint = me.carry > 0 ? 'ACHTUNG, Wächter! Ablegen = schneller weg!' : 'ACHTUNG, Wächter in der Nähe!';
-    else if (me.carry >= 8) hint = 'Schwer beladen – ab ins Versteck!';
-    else hint = `Du bist im ${roomNameAt(me.x, me.y)}. Minibar (Wohnzimmer) und Kühlschrank (Küche) haben die dicksten Sachen!`;
+    if (s.sub === 'intro') hint = `👮 ${Object.keys(s.guards).map((id) => nameOf(id)).join(' & ')}`;
+    else if (me.state === 'out') hint = `🚨 ${Math.ceil(me.respawnIn / 1000)}`;
+    else if (me.safe) hint = me.carry > 0 ? `✅ +${me.carry}` : '🏠';
+    else if (danger) hint = '⚠ WÄCHTER!';
+    else if (me.carry >= 8) hint = '🎒 → 🏠';
+    else hint = '';
     q(root, '.su-hint').textContent = hint;
     q(root, '.su-hint').classList.toggle('su-alarm', danger);
     root.classList.toggle('su-out', me.state === 'out');
@@ -118,8 +117,8 @@ function buildThief() {
 function buildGuard() {
   const root = el(`
     <div class="lx suess-lx">
-      <div class="lx-head"><span class="lx-tag su-role guard">WÄCHTER</span><span class="timer su-time"></span><span class="su-round grow"></span></div>
-      <div class="lx-left su-stick"><span class="st-label">LAUFEN · Daumen irgendwo aufsetzen</span></div>
+      <div class="lx-head"><span class="lx-tag su-role guard">👮 WÄCHTER</span><span class="timer su-time"></span><span class="su-round grow"></span></div>
+      <div class="lx-left su-stick"><span class="st-label">LAUFEN</span></div>
       <div class="lx-mid su-mid">
         <div class="su-bar"><i></i><span></span></div>
         <div class="su-target"><b></b><small></small></div>
@@ -145,13 +144,10 @@ function buildGuard() {
     progress(root, s);
     // dickste Beute auf der Karte (rechnet der Server aus – die Naschkatzen-Positionen kennt nur der TV)
     const fat = s.fat;
-    q(root, '.su-target b').textContent = fat ? `${nameOf(fat.id).slice(0, 12)}: ${fat.carry}` : '–';
-    q(root, '.su-target small').textContent = fat ? `trägt am meisten (${roomNameAt(fat.x, fat.y)})` : 'Gerade trägt niemand Beute herum.';
+    q(root, '.su-target b').textContent = fat ? `🎯 ${nameOf(fat.id).slice(0, 12)} 🍬${fat.carry}` : '–';
+    q(root, '.su-target small').textContent = fat ? roomNameAt(fat.x, fat.y) : '';
     const left = s.target - s.total;
-    q(root, '.su-hint').textContent =
-      s.sub === 'intro'
-        ? 'Fang die Naschkatzen, bevor sie genug ins Versteck bringen! Ins Versteck selbst kommst du nicht.'
-        : `Noch ${left} bis die Naschkatzen gewinnen – halte durch! Wer geschnappt wird, verliert seine ganze Beute.`;
+    q(root, '.su-hint').textContent = s.sub === 'intro' ? '' : `🍬 noch ${left}`;
     sprint.disabled = s.sub !== 'play' || me.sprintLeft > 0;
     sprint.innerHTML = me.sprinting ? 'SPRINT!' : me.sprintLeft > 0 ? `SPRINT<br/><small>${Math.ceil(me.sprintLeft / 1000)}s</small>` : 'SPRINT';
     const catches = my?.stats.catches ?? 0;

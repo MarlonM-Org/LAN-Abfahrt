@@ -242,7 +242,7 @@ export class TttGame implements MiniGame {
     this.spotBodies();
     if (this.checkWin()) return;
     if (now >= this.deadline) {
-      this.endRound('innocent', 'Zeit um – die Unschuldigen haben durchgehalten!');
+      this.endRound('innocent', '⏱ Zeit um');
       return;
     }
     this.ctx.onChange();
@@ -253,11 +253,11 @@ export class TttGame implements MiniGame {
     const alive = [...this.players.values()].filter((p) => p.alive);
     const t = alive.filter((p) => p.role === 'traitor').length;
     if (t === 0) {
-      this.endRound('innocent', this.traitors.length > 1 ? 'Alle Verräter ausgeknockt!' : 'Der Verräter ist ausgeknockt!');
+      this.endRound('innocent', '😇 Verräter K.O.');
       return true;
     }
     if (alive.length === t) {
-      this.endRound('traitor', 'Alle Unschuldigen ausgeknockt – die Verräter gewinnen!');
+      this.endRound('traitor', '🔪 alle K.O.');
       return true;
     }
     return false;
@@ -440,7 +440,7 @@ export class TttGame implements MiniGame {
       this.roundPoints[killer.id] += sameTeam ? TTT.TEAM_KO : TTT.GOOD_KO;
       if (killer.role === 'traitor' && !sameTeam) {
         killer.credits += 1;
-        this.tell(killer, 'Erwischt! +1 Credit für den Shop.');
+        this.tell(killer, '+1 🪙');
       }
     }
     return true;
@@ -496,7 +496,7 @@ export class TttGame implements MiniGame {
         }
         p.weapon = it.kind;
         p.ammo = it.ammo;
-        this.tell(p, it.kind === 'pistol' ? `Korkenpistole! ${p.ammo} Schuss.` : 'Kerzenleuchter! Einmal werfen, 2 Schaden.');
+        this.tell(p, it.kind === 'pistol' ? `Korkenpistole! ${p.ammo} Schuss.` : '🕯 1 Wurf');
       }
       this.items = this.items.filter((i) => i !== it);
       return;
@@ -510,7 +510,7 @@ export class TttGame implements MiniGame {
     }
     if (p.role === 'detective' && !this.tracked.has(b.id)) {
       this.tracked.add(b.id);
-      this.tell(p, 'Spurensucher läuft ... gleich auf dem Fernseher!');
+      this.tell(p, '🔍 läuft …');
       this.say(`Der Detektiv sucht Spuren an ${this.ctx.nameOf(b.id)} ...`, 'clue');
       const round = this.round;
       this.timers.later(TTT.TRACKER_MS, () => {
@@ -532,7 +532,7 @@ export class TttGame implements MiniGame {
     const now = Date.now();
     if (item === 'trap') {
       const door = this.doorNear(p);
-      if (!door) return this.tell(p, 'Stell dich dafür in eine Tür!');
+      if (!door) return this.tell(p, '🚪 In eine Tür!');
       this.traps.push({ owner: p.id, x: door.cx, y: door.cy });
       this.tell(p, 'Bananenschale liegt. Psst!');
     } else if (item === 'cloak') {

@@ -1,7 +1,7 @@
 import type { VerstPrivate, VerstState } from '../../../shared/types';
 import { PROPS, ZONES } from '../../../shared/verstecken';
 import { hideProp } from '../../art/hideprops';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, send, store, tapButton, toast, tvBild, tvHint } from '../core';
+import { type Screen, app, el, escapeHtml, iconMessage, nameOf, overMsg, q, send, store, tapButton, toast } from '../core';
 import { stickZone } from '../stick';
 import { haptic } from '../haptic';
 
@@ -24,36 +24,35 @@ const clock = (ms: number) => {
 
 export function pickVerstecken(s: VerstState): Screen {
   const p = priv();
-  if (!p) return ['vs-wait', message('Moment ...')];
+  if (!p) return ['vs-wait', iconMessage('⏳', '', '', false)];
   const r = s.round;
   switch (s.sub) {
     case 'intro':
       return p.role === 'seeker'
-        ? [`vs-intro-${r}-s`, message('Du bist SUCHER!', tvHint('🙈 Gleich: Augen zu, nicht auf den TV schauen! Dann 🔍 Möbel finden, die keine sind.', '🙈 Gleich: nicht auf die anderen Handys schauen! Dann 🔍 Möbel finden, die keine sind.'))]
-        : [`vs-intro-${r}-h`, message('Du versteckst dich!', '🪴 Zum passenden Möbel · VERWANDELN · 🔒 EINRASTEN')];
+        ? [`vs-intro-${r}-s`, iconMessage('🔍', 'SUCHER', '🙈 gleich', false)]
+        : [`vs-intro-${r}-h`, iconMessage('🪴', 'VERSTECKER', '', false)];
     case 'hide':
       if (p.role === 'seeker') return [`vs-blind-${r}`, buildBlind];
       return [`vs-hider-${r}`, buildHider];
     case 'seek':
       if (p.role === 'seeker') return [`vs-seeker-${r}`, buildSeeker];
-      if (p.found) return [`vs-found-${r}`, message('Gefunden – zuschauen', p.foundBy ? tvBild(`${nameOf(p.foundBy)} hat dich entdeckt. Schau auf den Fernseher!`) : tvBild('Schau auf den Fernseher!'))];
+      if (p.found) return [`vs-found-${r}`, iconMessage('🔍', 'Gefunden', p.foundBy ? `von ${nameOf(p.foundBy)}` : '')];
       return [`vs-hider-${r}`, buildHider];
     case 'reveal': {
-      if (p.role === 'seeker') return [`vs-reveal-${r}`, message(s.winner === 'seekers' ? 'Alle gefunden!' : 'Zeit um!', `Du hast insgesamt ${p.finds} gefunden · ${p.score} Punkte`)];
-      return [`vs-reveal-${r}`, message(p.found ? 'Erwischt!' : 'Unentdeckt!', `${p.score} Punkte bisher`)];
+      if (p.role === 'seeker') return [`vs-reveal-${r}`, iconMessage(s.winner === 'seekers' ? '🏆' : '⏱', s.winner === 'seekers' ? 'Alle gefunden!' : 'Zeit um!', `🔍 ${p.finds} · ⭐ ${p.score}`, false)];
+      return [`vs-reveal-${r}`, iconMessage(p.found ? '🔍' : '🪴', p.found ? 'Erwischt!' : 'Unentdeckt!', `⭐ ${p.score}`, false)];
     }
     case 'over':
-      return ['vs-over', message('Spiel vorbei!', tvBild('Schau auf den Fernseher!'))];
+      return ['vs-over', overMsg()];
   }
 }
 
 function buildBlind() {
   const root = el(`
     <div class="vs-blind">
-      <h1>AUGEN ZU!</h1>
-      <p>${tvHint('Nicht auf den Fernseher schauen –<br/>die anderen verstecken sich.', 'Nicht auf die anderen Handys schauen –<br/>die verstecken sich gerade.')}</p>
+      <h1>🙈 AUGEN ZU!</h1>
       <div class="vs-count"></div>
-      <p>Handy vibriert, wenn’s losgeht.</p>
+      <p class="vs-buzz">📳</p>
     </div>
   `);
   app.append(root);
@@ -128,7 +127,7 @@ function buildHider() {
       drawn = key;
       drawProp(canvas, p.disguise);
     }
-    q(root, '.vs-name').textContent = p.disguise ? `Du bist: ${PROPS[p.disguise.t].name}${p.locked ? ' (eingerastet)' : ''}` : 'Noch kein Möbel';
+    q(root, '.vs-name').textContent = p.disguise ? `${PROPS[p.disguise.t].name}${p.locked ? ' 🔒' : ''}` : '';
     const hint = q(root, '.vs-hint');
     hint.textContent = p.hint;
     hint.className = `vs-hint ${p.hintLevel}`;
@@ -151,7 +150,6 @@ function buildSeeker() {
       <div class="lx-left vs-stick"><span class="st-label">LAUFEN</span></div>
       <div class="lx-mid vs-status seeker">
         <div class="vs-hint"></div>
-        <p class="vs-foot">Falsch geprüft = kurz schwindelig. Achte auf Pfiffe und wackelnde Möbel!</p>
       </div>
       <div class="lx-right vs-btns"><button class="big-btn vs-check">PRÜFEN</button></div>
     </div>

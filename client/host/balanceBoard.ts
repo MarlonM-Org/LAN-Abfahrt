@@ -207,7 +207,7 @@ async function requestBoard() {
   const h = hid();
   if (!h) {
     status = 'error';
-    statusMsg = 'Dieser Browser kann kein WebHID – bitte Chrome oder Edge am Laptop nehmen.';
+    statusMsg = '⚠ Nur Chrome/Edge';
     return render();
   }
   try {
@@ -294,7 +294,7 @@ function render() {
     const hz = live ? board.hz : 0;
     const bat = (board.battery >= 0 ? ` · 🔋 ${Math.round((board.battery / 0xc8) * 100)} %` : '') + ` · 📶 ${hz} Hz${hz < 25 ? ' ⚠️' : ''}`;
     html = `<button class="bb-x" data-a="mini" title="Ausblenden">✕</button>` + (s ? `⚖️ Balance Board: ${standing ? 'Spieler erkannt ✓' : 'bereit – niemand drauf'}${bat}` : `⚖️ Balance Board verbunden – warte auf Messwerte …${bat}`);
-    if (hz < 25) html += `<div class="bb-sub">⚠️ Wenige Messwerte – Funk wackelt: Board näher an den Laptop, frische Batterien</div>`;
+    if (hz < 25) html += `<div class="bb-sub">⚠️ Funk schwach: näher/🔋</div>`;
     html += `<div class="bb-sub">Leer lassen zum Tarieren · vorn/hinten vertauscht? → umdrehen</div><button data-a="tare">Tarieren</button><button data-a="flip">Vorn ↔ hinten${flipY ? ' (getauscht)' : ''}</button>`;
   } else if (status === 'connecting') {
     html = '⚖️ Verbinde Balance Board …';

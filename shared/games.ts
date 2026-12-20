@@ -963,10 +963,10 @@ export const TTT = {
 };
 
 export const TTT_SHOP: Record<TttShopItem, { title: string; cost: number; text: string }> = {
-  trap: { title: 'Bananenschale', cost: 1, text: 'Unsichtbare Falle in eine Tür legen: −1 Herz und ausgerutscht.' },
-  cloak: { title: 'Tarnumhang', cost: 1, text: 'Ein paar Sekunden unsichtbar auf dem Fernseher.' },
-  radio: { title: 'Fake-Funkspruch', cost: 1, text: 'Im Namen eines anderen etwas „gesehen“ haben ...' },
-  blackout: { title: 'Licht aus', cost: 0, text: 'Sicherung raus: ein Raum wird dunkel. Gratis, aber mit Abklingzeit.' },
+  trap: { title: 'Bananenschale', cost: 1, text: '🚪 Falle, −1 ♥' },
+  cloak: { title: 'Tarnumhang', cost: 1, text: '👻 kurz unsichtbar' },
+  radio: { title: 'Fake-Funkspruch', cost: 1, text: '📻 falscher Funkspruch' },
+  blackout: { title: 'Licht aus', cost: 0, text: '🌑 Raum dunkel' },
 };
 
 export const TTT_ITEMS: Record<TttItemKind, string> = {

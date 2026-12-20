@@ -282,8 +282,8 @@ export class RhythmScene extends Phaser.Scene {
     if (r.sub === 'ready') {
       this.hud.add(panel(this, 60, 22, 360, 146));
       this.hud.add(ink(this, WORLD.W / 2, 30, 'SOUNDCHECK', { size: 16, color: RED_INK }));
-      this.hud.add(ink(this, WORLD.W / 2, 50, 'Tippt am Handy im Takt zum Klick\n(oder zum Blitz hier).', { wrap: 330 }));
-      const v = r.versatzQuelle === 'keiner' ? 'Ton-Versatz: noch nicht gemessen' : `Ton-Versatz: ${r.versatz} ms (${r.versatzQuelle === 'gemessen' ? 'gerade gemessen' : 'gespeichert'})`;
+      this.hud.add(ink(this, WORLD.W / 2, 56, '📱👆 im Takt zum Klick', { wrap: 330 }));
+      const v = r.versatzQuelle === 'keiner' ? '🔊 ?' : `🔊 ${r.versatz} ms`;
       this.hud.add(ink(this, WORLD.W / 2, 104, v, { color: r.versatzQuelle === 'keiner' ? RED_INK : PINK_INK }));
       if (r.wettkampf) this.hud.add(txt(this, WORLD.W / 2, 4, `Song: ${r.songTitle}`, { color: '#ffd2e4' }));
       // Wer ist wie weit?
@@ -302,7 +302,7 @@ export class RhythmScene extends Phaser.Scene {
       const btn = ink(this, WORLD.W / 2, 150, '[K] Neu einmessen', { color: '#7a5a3a' }).setInteractive({ useHandCursor: true });
       btn.on('pointerdown', () => hostMini('kalibrieren'));
       this.hud.add(btn);
-      this.info.setText(audioOk ? (r.pflicht ? 'Neu einmessen: alle tippen 8x im Takt' : 'Fertig? Am Handy „Bereit!“') : 'Ton am TV aus – einmal klicken oder Taste drücken!');
+      this.info.setText(audioOk ? (r.pflicht ? `↻ ${RH.KAL_MIN}× tippen` : '📱 Bereit?') : '🔇 Klick/Taste = Ton');
       return;
     }
     if (r.sub === 'play' && !r.wettkampf) {
@@ -312,7 +312,7 @@ export class RhythmScene extends Phaser.Scene {
     if (r.sub === 'play' && r.wettkampf) this.hud.add(txt(this, WORLD.W / 2, 4, r.songTitle.toUpperCase(), { color: '#ffd2e4' }));
     if (r.sub === 'over') {
       const best = Math.max(...r.order.map((id) => this.quote(r, id)));
-      this.info.setText(r.wettkampf ? `Vorbei! Beste Trefferquote: ${best} %` : r.sympathy > 70 ? 'Da hat es gefunkt!' : 'Schön war’s trotzdem.');
+      this.info.setText(r.wettkampf ? `🎯 ${best} %` : r.sympathy > 70 ? 'Da hat es gefunkt!' : 'Schön war’s trotzdem.');
     } else this.info.setText('');
   }
 

@@ -16,7 +16,7 @@ import {
   inRect,
 } from '../../../shared/blitz';
 import { drawMicro, drawSpeedCard, drawTitleCard } from '../../art/blitz';
-import { type Screen, app, el, escapeHtml, nameOf, q, send, store, tvHint } from '../core';
+import { type Screen, app, el, escapeHtml, iconMessage, nameOf, q, send, store, tvHint, watchMsg } from '../core';
 import { type MotionSample, enableMotion, motionSupport, onMotion, swingAcc, swingRot } from '../motion';
 import { haptic } from '../haptic';
 import { unlockAudio } from '../audio';
@@ -76,23 +76,16 @@ export function pickBlitz(s: BlitzState): Screen {
   const id = store.playerId!;
   const me = s.players[id];
   // Handy-Modus (kein TV): wer noch lebt, zeigt die Zuschauer-Leiste darunter – dort auch tippen
-  if (!me) return ['spectate', () => info('Du schaust zu', tvHint('Blitz-Chaos läuft – schau auf den Fernseher!', 'Blitz-Chaos läuft – tipp unten, wer übrig bleibt!'))];
+  if (!me) return ['spectate', watchMsg()];
   if (s.sub === 'over') return ['bz-over', buildOver];
   if (!me.alive) return ['bz-out', buildOut];
   return ['bz-game', buildGame];
 }
 
-function info(title: string, sub: string) {
-  app.append(el(`<div class="center"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(sub)}</p></div>`));
-  return null;
-}
-
 function buildOut() {
   const s = game();
   const me = s?.players[store.playerId!];
-  app.append(
-    el(`<div class="center bz-outbox"><h2>💔 RAUS!</h2><p>Runde ${me?.out ?? '?'} · ${me?.pts ?? 0} Punkte</p><p class="bz-dim">Tipp unten, wer übrig bleibt!</p></div>`),
-  );
+  iconMessage('💔', 'RAUS', `R${me?.out ?? '?'} · ★ ${me?.pts ?? 0}`)();
   haptic('bad');
   return null;
 }
@@ -106,7 +99,7 @@ function buildOver() {
     const id = store.playerId!;
     const me = s.players[id];
     q(root, '.bz-over-t').textContent = s.winner === id ? '⚡ SIEG! ⚡' : me ? `Platz ${me.place ?? '?'}` : 'Vorbei!';
-    q(root, '.bz-over-s').textContent = s.winner ? (s.winner === id ? 'Du hast das Blitz-Chaos überstanden!' : `${nameOf(s.winner)} gewinnt!`) : tvHint('Schau auf den Fernseher!', '🤝 Gleichstand an der Spitze!');
+    q(root, '.bz-over-s').textContent = s.winner ? (s.winner === id ? '' : `🏆 ${nameOf(s.winner)}`) : tvHint('📺', '🤝 Gleichstand an der Spitze!');
   };
 }
 
@@ -509,17 +502,17 @@ function buildGame() {
 
     // Befehl / Zwischenansagen
     if (s.sub === 'countdown') {
-      noteEl.textContent = sensor === 'ask' ? 'Für SCHÜTTELN/KIPPEN den Sensor erlauben' : '';
+      noteEl.textContent = '';
       cmdEl.className = 'bz-cmd on';
       q(cmdEl, 'b').textContent = s.endsIn > 0 ? 'GLEICH …' : 'LOS!';
-      q(cmdEl, 'small').textContent = 'Befehl lesen, sofort loslegen!';
+      q(cmdEl, 'small').textContent = '';
     } else if (s.sub === 'speed') {
       cmdEl.className = 'bz-cmd on speed';
       q(cmdEl, 'b').textContent = 'SCHNELLER!';
-      q(cmdEl, 'small').textContent = `Tempo ${s.tempo + 1} – alles wird kürzer`;
+      q(cmdEl, 'small').textContent = '⚡'.repeat(Math.min(5, s.tempo + 1));
       stampEl.className = 'bz-stamp';
       stampKey = '';
-    } else noteEl.textContent = cur && BLITZ_SENSOR_IDS.includes(cur.id) ? (touchMode ? '👆 ohne Sensor: Finger benutzen' : '📳 Sensor an') : '';
+    } else noteEl.textContent = cur && BLITZ_SENSOR_IDS.includes(cur.id) ? (touchMode ? '👆' : '📳') : '';
 
     // Ergebnis der Runde vom Server
     if (s.sub === 'result' && m && lastResultSeq !== m.seq) {
@@ -528,7 +521,7 @@ function buildGame() {
       if (me.v === 'ok') showStamp('ok', '✓', s.practice ? 'Geschafft!' : m.boss ? `+${BLITZ.BOSS_PTS} BOSS!` : '+1');
       else if (me.v === 'fail') {
         const lost = s.lost.includes(id);
-        showStamp('fail', '✗', s.mercy ? 'Gnade – alle daneben!' : s.practice ? 'Übung – zählt nicht' : lost ? '−1 ♥' : '');
+        showStamp('fail', '✗', s.mercy ? 'Gnade!' : s.practice ? 'Übung' : lost ? '−1 ♥' : '');
         if (lost) haptic([80, 40, 160]);
       } else if (me.away) showStamp('away', '⏸', 'ausgesetzt');
     }

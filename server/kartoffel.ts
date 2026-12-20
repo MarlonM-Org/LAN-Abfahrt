@@ -346,10 +346,10 @@ export class KartoffelGame implements MiniGame {
           }),
         ),
         subtitle: this.winner
-          ? `${this.ctx.nameOf(this.winner)} hat als Einzige(r) noch kühle Finger!`
+          ? `🏆 ${this.ctx.nameOf(this.winner)} · 🥔 ${this.seats.get(this.winner)?.passes ?? 0}`
           : capped
-            ? 'Rundenlimit – Leben und Würfe entscheiden.'
-            : 'Alle verbrannt – Unentschieden!',
+            ? '⏱ Limit · ❤ + 🥔'
+            : '🤝 alle verbrannt',
       }),
     );
   }

@@ -1,7 +1,7 @@
 import { GRILL_INGS, GRILL_RECIPES, type GrillItem, type GrillState, grillHint, itemLabel, newBase } from '../../../shared/grill';
 import { TEAM_INFO } from '../../../shared/flunky';
 import { grillItemKey, grillItemPix } from '../../art/grill';
-import { type Screen, app, el, message, q, send, store, tapButton, tvBild } from '../core';
+import { type Screen, app, el, iconMessage, q, send, store, tapButton, watchMsg } from '../core';
 import { onInputReset, stickZone } from '../stick';
 import { haptic } from '../haptic';
 
@@ -18,17 +18,13 @@ function paintItem(cv: HTMLCanvasElement, item: GrillItem | null, scale: number)
 export function pickGrill(s: GrillState): Screen {
   const id = store.playerId!;
   const me = s.players[id];
-  if (!me) return ['spectate', message('Du schaust zu')];
+  if (!me) return ['spectate', watchMsg()];
   if (s.sub === 'over') {
     const k = s.kitchens[me.k];
-    const sub = s.teams
-      ? s.winner === k.team
-        ? tvBild('Euer Team hat gewonnen! Schau auf den Fernseher.')
-        : s.winner
-          ? tvBild('Knapp verloren – schau auf den Fernseher!')
-          : tvBild('Unentschieden – schau auf den Fernseher!')
-      : tvBild(`${s.stars} von 3 Sternen – schau auf den Fernseher!`);
-    return ['gr-over', message('Feierabend!', `${me.sv}× serviert · ${me.ch}× geschnippelt\n${sub}`)];
+    const stats = `🍽️ ${me.sv} · 🔪 ${me.ch}`;
+    if (!s.teams) return ['gr-over', iconMessage('🏁', '★'.repeat(s.stars) + '☆'.repeat(Math.max(0, 3 - s.stars)), stats)];
+    const won = s.winner === k.team;
+    return ['gr-over', iconMessage(won ? '🏆' : s.winner ? '🏁' : '🤝', won ? '' : s.winner ? 'Verloren' : '', stats)];
   }
   return [
     `gr-${s.sub}`,
@@ -36,12 +32,12 @@ export function pickGrill(s: GrillState): Screen {
       const kit = s.kitchens[me.k];
       const badge = kit.team
         ? `<span class="lx-tag team-${kit.team}">${TEAM_INFO[kit.team].name} · Küche ${kit.team === 'A' ? 'links' : 'rechts'}</span>`
-        : `<span class="lx-tag gr-coop">Gemeinsam kochen!</span>`;
+        : `<span class="lx-tag gr-coop">👥</span>`;
       // Quer wie am Gamepad: links Stick, Mitte Bestellungen + „Du trägst“, rechts NEHMEN über AKTION
       const root = el(`
         <div class="lx gr gr-lx">
           <div class="lx-head">${badge}<span class="timer"></span><span class="score grow"></span></div>
-          <div class="lx-left gr-stick"><span class="st-label">LAUFEN · Daumen irgendwo aufsetzen</span></div>
+          <div class="lx-left gr-stick"><span class="st-label">LAUFEN</span></div>
           <div class="lx-mid">
             <div class="gr-orders"></div>
             <div class="gr-carry">
@@ -51,8 +47,8 @@ export function pickGrill(s: GrillState): Screen {
             <p class="gr-hint"></p>
           </div>
           <div class="lx-right gr-btns">
-            <button class="big-btn gr-grab"><span class="gr-grab-l">NEHMEN</span><small class="gr-grab-s">aufheben</small></button>
-            <button class="big-btn gr-act">AKTION<small>halten: schneiden/löschen</small></button>
+            <button class="big-btn gr-grab"><span class="gr-grab-l">NEHMEN</span></button>
+            <button class="big-btn gr-act">AKTION<small>🔪🧯</small></button>
           </div>
         </div>
       `);
@@ -111,12 +107,10 @@ export function pickGrill(s: GrillState): Screen {
           paintItem(cv, p.h, 4);
           q(root, '.gr-what').textContent = itemLabel(p.h);
           q(root, '.gr-grab-l').textContent = p.h ? 'ABLEGEN' : 'NEHMEN';
-          q(root, '.gr-grab-s').textContent = p.h ? 'ablegen · kombinieren · servieren' : 'aufheben';
         }
         let hint = grillHint(p.h);
-        if (st.sub === 'countdown') hint = tvBild('Gleich geht’s los! Schau auf die Bestellzettel am Fernseher.');
-        else if (p.w) hint = p.h?.x ? 'Löschen ...' : 'Schnippel, schnippel ...';
-        else if (k.slots.some((sl) => sl.f) && !p.h) hint = 'FEUER! Feuerlöscher holen und AKTION halten!';
+        if (st.sub === 'countdown' || p.w) hint = '';
+        else if (k.slots.some((sl) => sl.f) && !p.h) hint = '🔥 FEUER! → 🧯';
         q(root, '.gr-hint').textContent = hint;
         root.querySelector('.gr')?.classList.toggle('fire', k.slots.some((sl) => sl.f));
 

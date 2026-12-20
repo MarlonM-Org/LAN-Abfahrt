@@ -6,6 +6,7 @@ import { candySprite, dizzyStar, guardCap, lootSack, paintSuessHouse } from '../
 import { bus, getState, playerById } from './store';
 import { figure, playAvatar } from './textures';
 import { GOLD, ensureTex, tagName, txt } from './ui';
+import { factChips } from './hinweis';
 import { Juice } from './juice';
 import { sfx } from './sfx';
 
@@ -215,15 +216,12 @@ export class SuessScene extends Phaser.Scene {
       const guards = Object.keys(st.guards);
       this.overlay.add(this.add.rectangle(W / 2, 138, 360, 132, 0x1d1838, 0.9).setStrokeStyle(2, 0xffd25e));
       this.overlay.add(txt(this, W / 2, 80, `Runde ${st.round}/${st.rounds}`, { color: '#fff4d6' }));
-      this.overlay.add(txt(this, W / 2, 96, guards.length > 1 ? 'Die Wächter:' : 'Der Wächter:', { color: '#9ec3ff' }));
-      const gn = txt(this, W / 2, 110, this.names(guards), { size: 16, color: '#9ec3ff' });
+      // Text-Diät 2: Wächter + Fakten als Chips statt Sätzen, darunter nur die Zahl des Countdowns
+      const gn = txt(this, W / 2, 104, `👮 ${this.names(guards)}`, { size: 16, color: '#9ec3ff' });
       if (gn.width > 340) gn.setScale(340 / gn.width);
       this.overlay.add(gn);
-
-      this.overlay.add(txt(this, W / 2, 136, 'Alle anderen sind Naschkatzen!', { color: GOLD }));
-      this.overlay.add(txt(this, W / 2, 150, `Bringt ${st.target} Süßes ins Versteck.`, { color: GOLD }));
-      this.overlay.add(txt(this, W / 2, 166, 'Volle Taschen machen langsam!', { color: '#fff4d6' }));
-      this.overlay.add(txt(this, W / 2, 184, `Los in ${Math.max(1, Math.ceil(st.endsIn / 1000))} ...`, { color: '#ffb867' }));
+      this.overlay.add(factChips(this, [['🍬', `${st.target} → 🏠`], ['🎒', '= 🐢']], W / 2, 140, { maxW: 340 }).objs);
+      this.overlay.add(txt(this, W / 2, 174, String(Math.max(1, Math.ceil(st.endsIn / 1000))), { size: 16, color: '#ffb867' }));
     } else if ((st.sub === 'roundEnd' || st.sub === 'over') && st.outcome) {
       const o = st.outcome;
       const thieves = o.winner === 'thieves';

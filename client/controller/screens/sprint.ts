@@ -1,10 +1,10 @@
 import type { SprintState } from '../../../shared/types';
-import { type Screen, app, el, q, send, store, tapButton } from '../core';
+import { type Screen, app, el, q, send, store, tapButton, watchMsg } from '../core';
 import { rttMs } from '../../timesync';
 
 export function pickSprint(s: SprintState): Screen {
   const id = store.playerId!;
-  if (!(id in s.points)) return ['spectate', () => (app.append(el(`<div class="center"><h2>Du schaust zu</h2></div>`)), null)];
+  if (!(id in s.points)) return ['spectate', watchMsg()];
   if (s.sub === 'wait') return [`sp-wait-${s.round}`, () => buildWait(s)];
   if (s.sub === 'go') return [`sp-go-${s.goSeq}`, () => buildGo(s)];
   return [`sp-reveal-${s.round}-${s.sub}`, () => buildReveal(s)];
@@ -15,9 +15,7 @@ const sprint = () => (store.state?.mini?.kind === 'sprint' ? store.state.mini.st
 function buildWait(s: SprintState) {
   const root = el(`
     <p>Runde ${s.round}/${s.rounds}</p>
-    <h2>Psst ... es ist 6 Uhr morgens.</h2>
-    <p>Tippe erst, wenn die Sonne aufgeht!</p>
-    <button class="big-btn night">... warten ...</button>
+    <button class="big-btn night">🌙 NOCH NICHT</button>
   `);
   const btn = q<HTMLButtonElement>(root, '.big-btn');
   tapButton(btn, () => {
@@ -38,7 +36,7 @@ function buildGo(s: SprintState) {
   const t0 = performance.now();
   const root = el(`
     <p>Runde ${s.round}/${s.rounds}</p>
-    <button class="big-btn sun">JETZT! TIPPEN!</button>
+    <button class="big-btn sun">☀️ JETZT!</button>
   `);
   const btn = q<HTMLButtonElement>(root, '.big-btn');
   let done = false;
@@ -73,8 +71,8 @@ function buildReveal(s: SprintState) {
     el(`
       <div class="center">
         <h1>${t === 'early' ? 'FEHLSTART!' : t === null ? 'Verschlafen!' : `${t} ms`}</h1>
-        <h2>${rank >= 0 ? `Platz ${rank + 1} von ${ranked.length}` : 'Keine Liege für dich ...'}</h2>
-        <p>Deine Punkte: ${s.points[id] ?? 0}</p>
+        <h2>${rank >= 0 ? `Platz ${rank + 1} von ${ranked.length}` : '–'}</h2>
+        <p>⭐ ${s.points[id] ?? 0}</p>
       </div>
     `),
   );

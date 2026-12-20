@@ -532,7 +532,7 @@ const stateOf = (g: InstanceType<typeof RhythmGame>) => (g.snapshot() as { state
   if (r) {
     eq('Platzierung nach Trefferquote', r.groups, [['Ana'], ['Ben'], ['Cem']]);
     eq('Details „% Treffer“', r.details.Ana, `${q('Ana')} % Treffer`);
-    ok(`Untertitel nennt Siegerin: „${r.subtitle}“`, r.subtitle.startsWith('Ana trifft'));
+    ok(`Untertitel nennt Siegerin: „${r.subtitle}“`, r.subtitle.startsWith('🏆 Ana'));
     ok('keine Herzen außerhalb der Story', r.hearts === undefined);
   }
   game.dispose();

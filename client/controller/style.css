@@ -837,6 +837,7 @@ canvas.vs-prop { width: 40px; height: 44px; image-rendering: pixelated; }
 .vs-hint.ok { background: #b9e39a; }
 .vs-hint.warn { background: #f7d77a; }
 .vs-hint.bad { background: #f0928a; }
+.vs-hint:empty { background: none; min-height: 1.6em; }
 .vs-hide .vs-btns { grid-template-columns: 1fr 1.25fr; grid-template-rows: 1fr 1fr; }
 .vs-hide .vs-btns .vs-lock { grid-column: 2; grid-row: 1 / 3; font-size: 12px; }
 .vs-btns .big-btn { font-size: 9px; padding: 4px 2px; }
@@ -851,6 +852,7 @@ canvas.vs-prop { width: 40px; height: 44px; image-rendering: pixelated; }
 .vs-blind h1 { color: #ffd25e; font-size: 24px; }
 .vs-blind p { color: #a8b3d6; }
 .vs-count { font-size: 48px; color: #fff4d6; text-align: center; }
+.vs-blind .vs-buzz { font-size: 28px; text-align: center; }
 
 /* ---------------------------------------------------------------- Fallen-Parcours (durchgehend quer: Wählen, Platzieren, Laufen) */
 #app:has(.pcq) { padding: 0; border: 0; box-shadow: none; min-height: 0; }
@@ -1101,7 +1103,7 @@ canvas.vs-prop { width: 40px; height: 44px; image-rendering: pixelated; }
 }
 .turm-next small { font-size: 7px; color: var(--ink); }
 .turm-next canvas { width: 80px; height: 60px; image-rendering: pixelated; }
-.lx-mid .turm-msg { min-height: 3.2em; color: var(--ink); font-size: 8px; }
+.lx-mid .turm-msg { min-height: 2.6em; color: var(--ink); font-size: 10px; }
 .turm-msg.alert { color: var(--red); animation: shake 0.25s infinite; }
 .big-btn.turm-btn { min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 4px; font-size: 10px; touch-action: none; }
 .big-btn.turm-btn.shift { background: #3f8fe0; box-shadow: inset 0 4px 0 #7fbcf0, inset 0 -6px 0 #2d64a8, 0 3px 0 var(--outline); }
@@ -1619,7 +1621,7 @@ body:has(#app .k3) .pl-fab { right: auto; left: calc(50% + 50px); top: calc(var(
 .gr-carry-txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .gr-carry-txt small { font-size: 6px; color: var(--ink-soft); }
 .gr-what { font-size: 8px; line-height: 1.4; font-weight: normal; }
-.lx-mid .gr-hint { min-height: 3.2em; margin: 0; font-size: 7px; line-height: 1.5; }
+.lx-mid .gr-hint { min-height: 1.6em; margin: 0; font-size: 12px; line-height: 1.5; }
 .gr.fire .gr-hint { color: #c0392b; }
 .gr-orders { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
 .gr-order { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; background: var(--paper-light); border: 2px solid var(--wood-dark); padding: 1px; }
@@ -1630,7 +1632,7 @@ body:has(#app .k3) .pl-fab { right: auto; left: calc(50% + 50px); top: calc(var(
 .gr-order b.mid { background: #f2c33a; }
 .gr-order b.low { background: #e0503f; }
 .gr-btns .big-btn { font-size: 13px; user-select: none; }
-.gr-btns .big-btn small { font-size: 6px; line-height: 1.4; }
+.gr-btns .big-btn small { font-size: 12px; line-height: 1.4; }
 .big-btn.gr-grab { background: #46b04a; box-shadow: inset 0 4px 0 #7fd47f, inset 0 -6px 0 #2f7d32, 0 3px 0 var(--outline); }
 .big-btn.gr-act { background: #f0973a; box-shadow: inset 0 4px 0 #ffb867, inset 0 -6px 0 #c06a1f, 0 3px 0 var(--outline); }
 .big-btn.gr-act.held { transform: translateY(3px); filter: brightness(1.15); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.3), 0 0 0 var(--outline); }

@@ -77,10 +77,10 @@ export class BalanceHud {
       if (this.cardTitle.text !== title) this.cardTitle.setText(title);
       const standing = !!b && b.w >= 15;
       const sub = !st.board
-        ? 'Kein Balance Board verbunden – am Laptop B drücken.\nErsatz: Pfeiltasten + J'
+        ? '⚠ Kein Board: B · Ersatz ←→ J'
         : standing
-          ? 'Erkannt! Kurz ruhig stehen bleiben …'
-          : `Stell dich aufs Balance Board!  (${Math.ceil(st.endsIn / 1000)} s)`;
+          ? '✓ Ruhig stehen …'
+          : `⚖️ Aufs Board! ${Math.ceil(st.endsIn / 1000)}`;
       if (this.cardSub.text !== sub) this.cardSub.setText(sub);
       if (this.cardRec.text !== recLine) this.cardRec.setText(recLine);
       this.bar.clear();

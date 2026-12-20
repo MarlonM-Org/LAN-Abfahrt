@@ -1,6 +1,6 @@
 import type { GeistPrivate, GeistState } from '../../../shared/types';
 import { GEIST, conePolygon, drawGeistMap } from '../../../shared/geist';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, send, store, tapButton, tvBild, tvHint } from '../core';
+import { type Screen, app, el, escapeHtml, iconMessage, nameOf, overMsg, q, send, store, tapButton } from '../core';
 import { stickZone } from '../stick';
 import { haptic } from '../haptic';
 import { ghostSprite } from '../../art/geist';
@@ -16,7 +16,7 @@ const vibrate = (pattern: number | number[]) => haptic(pattern);
 
 export function pickGeist(g: GeistState): Screen {
   const p = priv();
-  if (!p) return ['g-wait', message('Moment ...')];
+  if (!p) return ['g-wait', iconMessage('⏳', '', '', false)];
   const ghost = p.role === 'ghost';
   switch (g.sub) {
     case 'intro':
@@ -25,34 +25,23 @@ export function pickGeist(g: GeistState): Screen {
       return ghost ? [`g-ghost-${g.round}`, buildGhost] : [`g-hunter-${g.round}`, buildHunter];
     case 'roundEnd': {
       const won = (g.roundWinner === 'ghost') === ghost;
-      return [`g-end-${g.round}`, message(won ? 'GEWONNEN!' : 'VERLOREN!', g.roundReason ?? '')];
+      return [`g-end-${g.round}`, iconMessage(won ? '🏆' : '😵', won ? 'GEWONNEN!' : 'VERLOREN!', g.roundReason ?? '')];
     }
     case 'over':
-      return ['g-over', message('Geisterjagd vorbei!', tvBild('Schau auf den Fernseher!'))];
+      return ['g-over', overMsg()];
   }
 }
 
 function buildIntro(g: GeistState, ghost: boolean) {
   const root = ghost
     ? el(`
-      <h1>DU BIST DER GEIST!</h1>
+      <h1>👻 DU BIST DER GEIST!</h1>
       <div class="ghost-face"></div>
-      <div class="panel">
-        <p class="label-left">${tvHint('Auf dem Fernseher bist du unsichtbar – nur dein Handy zeigt dir, wo du bist.', 'Für die Jäger bist du unsichtbar – nur deine Karte zeigt dir, wo du bist.')}</p>
-        <p class="label-left">Schleich dich an die Jäger an und berühre sie: BUH! Aber nicht im Lichtkegel – Licht tut weh.</p>
-        <p class="label-left">Bei Blitzen sieht dich kurz jeder!</p>
-        ${mates(g).length ? `<p class="label-left">Mitgeist: <b>${escapeHtml(mates(g).map(nameOf).join(', '))}</b> – ihr spukt zu zweit (grauer Kreis auf der Karte).</p>` : ''}
-      </div>
+      ${mates(g).length ? `<h2>👻 + ${escapeHtml(mates(g).map(nameOf).join(', '))}</h2>` : ''}
       <p class="timer"></p>`)
     : el(`
-      <h1>GEISTERJÄGER</h1>
-      <h2>${escapeHtml(ghostIds(g).map(nameOf).join(' und '))} ${ghostIds(g).length > 1 ? 'sind die Geister!' : 'ist der Geist!'}</h2>
-      <div class="panel">
-        <p class="label-left">Joystick = laufen. Die Taschenlampe leuchtet in Laufrichtung.</p>
-        <p class="label-left">Licht an leert den Akku. Leer? Dann kurz stehen bleiben und laden.</p>
-        <p class="label-left">Brummt dein Handy / steigt die Gänsehaut, ist der Geist nah!</p>
-        <p class="label-left">Erschreckte Freunde rettest du, indem du 2 s neben ihnen stehst.</p>
-      </div>
+      <h1>🔦 JÄGER</h1>
+      <h2>👻 = ${escapeHtml(ghostIds(g).map(nameOf).join(' + '))}</h2>
       <p class="timer"></p>`);
   const face = root.querySelector('.ghost-face');
   if (face) {
@@ -63,7 +52,7 @@ function buildIntro(g: GeistState, ghost: boolean) {
   app.append(root);
   return () => {
     const st = geist();
-    if (st) q(root, '.timer').textContent = `Los geht’s in ${Math.ceil(st.endsIn / 1000)}s`;
+    if (st) q(root, '.timer').textContent = `⏳ ${Math.ceil(st.endsIn / 1000)}`;
   };
 }
 
@@ -74,13 +63,13 @@ function buildHunter() {
   const root = el(`
     <div class="lx gs-lx gs-hunt">
       <div class="lx-head"><span class="lx-tag gs-tag">JÄGER</span><span class="timer"></span><span class="ghost-hp grow"></span></div>
-      <div class="lx-left gs-stick"><span class="st-label">LAUFEN · Lampe leuchtet in Laufrichtung</span></div>
+      <div class="lx-left gs-stick"><span class="st-label">LAUFEN</span></div>
       <div class="lx-mid">
         <div class="fear-box">
           <div class="fear-head"><span>GÄNSEHAUT</span><span class="fear-word"></span></div>
           <div class="meter fear"><div></div></div>
         </div>
-        <div class="dead-banner hidden down-banner">BUH! Du liegst vor Schreck am Boden. Ein Mitspieler muss 2 s neben dir stehen!</div>
+        <div class="dead-banner hidden down-banner">😱 BUH! Hilfe rufen!</div>
       </div>
       <div class="lx-right"><button class="big-btn light-btn"><span class="light-label">LICHT AN</span><div class="meter battery"><div></div></div></button></div>
     </div>
@@ -104,7 +93,7 @@ function buildHunter() {
     q(root, '.ghost-hp').textContent = `${ghostIds(st).length > 1 ? 'Geister' : 'Geist'} ${Math.round((st.health / st.maxHealth) * 100)}%`;
     const fear = me?.down ? 0 : p.fear;
     (q(root, '.fear > div') as HTMLElement).style.width = `${Math.round(fear * 100)}%`;
-    q(root, '.fear-word').textContent = fear > 0.7 ? 'GANZ NAH!' : fear > 0.4 ? 'kalt ...' : fear > 0.1 ? 'hm?' : 'ruhig';
+    q(root, '.fear-word').textContent = fear > 0.7 ? 'GANZ NAH!' : '';
     fearBox.classList.toggle('shiver', fear > 0.4);
     fearBox.style.setProperty('--shiver', `${Math.max(0.08, 0.5 - fear * 0.4)}s`);
     // Brummen: je näher, desto öfter und länger
@@ -134,7 +123,6 @@ function buildGhost() {
       <div class="lx-mid"><canvas class="geist-map" width="464" height="242"></canvas></div>
       <div class="lx-right gs-side">
         <p class="ghost-status"></p>
-        <p class="map-legend">Du = weißer Kreis<br/>Gelb = Jäger<br/>Kegel = Licht</p>
       </div>
     </div>
   `);
@@ -159,7 +147,7 @@ function buildGhost() {
     q(root, '.hp').textContent = `Leben ${Math.round(frac * 100)}%`;
     (q(root, '.ghost-life > div') as HTMLElement).style.width = `${Math.round(frac * 100)}%`;
     const status = q(root, '.ghost-status');
-    status.textContent = p.out ? 'GEBANNT! Dein Mitgeist spukt weiter.' : p.lit ? 'IM LICHT! WEG HIER!' : st.ghost?.why === 'flash' ? 'Blitz! Alle sehen dich!' : p.cooldown > 0 ? 'Buh ... gleich wieder bereit' : 'Unsichtbar – schleich dich an!';
+    status.textContent = p.out ? '💀 GEBANNT' : p.lit ? '💡 WEG!' : st.ghost?.why === 'flash' ? '⚡ SICHTBAR!' : p.cooldown > 0 ? '⏳' : '';
     status.classList.toggle('danger-text', p.lit);
     if (p.lit && !wasLit) vibrate([60, 40, 60]);
     wasLit = p.lit;
