@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T19:03:06.000Z",
+  "updated": "2026-12-20T19:05:17.000Z",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
@@ -53,6 +53,7 @@
   "done": [
     {
       "title": "SUP-Rennen: jedes Team sieht sein eigenes Board in der Mitte – am TV Splitscreen mit einer Ansicht pro Board (2 untereinander, ab 3 im Raster, Rahmen in Boardfarbe, Namen + Platz in der Ecke), im Handy-Modus zeigt jedes Handy nur das eigene Board; vorher folgte die Kamera dem Führenden und Nachzügler fielen aus dem Bild",
+      "pr": 153,
       "date": "2026-12-20"
     },
     {
