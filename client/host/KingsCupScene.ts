@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { GameState } from '../../shared/types';
-import { KINGS, KINGS_RACE, KINGS_RULES, type KingsState } from '../../shared/kingscup';
+import { KINGS, KINGS_RULES, type KingsState } from '../../shared/kingscup';
 import { WORLD } from '../../shared/flunky';
 import { cardLabel } from '../../shared/games';
 import { C } from '../art/palette';
@@ -377,7 +377,7 @@ export class KingsCupScene extends Phaser.Scene {
     L.add(this.add.rectangle(SIDE_X + 8, y, SIDE_W - 16, 1, 0xd3ad6c).setOrigin(0, 0));
     L.add(ink(this, cx, y + 5, 'REGELN', { color: RED_INK }));
     y += 18;
-    if (!s.rules.length) L.add(ink(this, cx, y + 4, 'Noch keine –\nzieht einen Buben!', { color: '#7a5a3a' }));
+    if (!s.rules.length) L.add(ink(this, cx, y + 4, '– (🃏 Bube)', { color: '#7a5a3a' }));
     s.rules.forEach((r, i) => {
       const short = r.text.length > 32 ? `${r.text.slice(0, 30).trimEnd()}...` : r.text;
       const t = ink(this, SIDE_X + 10, y, `${i + 1}. ${short}`, { origin: [0, 0], wrap: SIDE_W - 18, align: 'left', color: i === s.rules.length - 1 ? GREEN_INK : INK });
@@ -390,7 +390,7 @@ export class KingsCupScene extends Phaser.Scene {
     L.add(this.add.image(SIDE_X + 16, qy + 12, ensureTex(this, 'kc_crown', crownPix)));
     L.add(ink(this, SIDE_X + 28, qy + 5, 'Fragenmeister:', { origin: [0, 0], color: '#7a5a3a' }));
     L.add(ink(this, SIDE_X + 28, qy + 16, s.qm ? (playerById(s.qm)?.name ?? '?').slice(0, 13) : '– keiner –', { origin: [0, 0], color: s.qm ? RED_INK : '#7a5a3a' }));
-    L.add(ink(this, cx, qy + 30, 'Wasser zählt auch!', { color: '#3f8fe0' }));
+    L.add(ink(this, cx, qy + 30, '💧 Wasser zählt!', { color: '#3f8fe0' }));
   }
 
   // ---------------------------------------------------------------- Mitte: Aktionen
@@ -454,8 +454,7 @@ export class KingsCupScene extends Phaser.Scene {
         break;
       case 'over': {
         const y = this.box(44, TY + 30);
-        F.add(txt(this, TX, y + 8, 'DER BECHER IST LEER!', { color: GOLD }));
-        F.add(txt(this, TX, y + 24, 'Gleich kommt die Strichliste ...'));
+        F.add(txt(this, TX, y + 16, 'DER BECHER IST LEER!', { color: GOLD }));
         break;
       }
     }
@@ -485,7 +484,6 @@ export class KingsCupScene extends Phaser.Scene {
   private drawRace(s: KingsState) {
     const F = this.fxLayer;
     const r = s.race!;
-    const label = KINGS_RACE[s.card!.rank].button;
     const y = this.box(74);
     const how = r.kind === 'boden' ? 'Hand auf den Boden!' : r.kind === 'himmel' ? 'Hände in den Himmel!' : `${this.name(s.drawer)} ist König – rudert!`;
     F.add(txt(this, TX, y + 6, how, { color: '#9fd8a8', wrap: 226 }));
@@ -494,7 +492,6 @@ export class KingsCupScene extends Phaser.Scene {
     const sub = txt(this, TX, y + 56, '', {});
     F.add(sub);
     if (r.phase === 'ready') {
-      sub.setText(`Gleich am Handy: ${label}`);
       let last = '';
       this.live = () => {
         const ms = this.timer.remaining;
@@ -512,7 +509,7 @@ export class KingsCupScene extends Phaser.Scene {
       this.live = (st) => {
         const rr = st.race;
         if (!rr) return;
-        sub.setText(`${label}! ${Object.keys(rr.times).length}/${rr.players.length} gedrückt`);
+        sub.setText(`${Object.keys(rr.times).length}/${rr.players.length}`);
       };
     }
   }
@@ -524,7 +521,7 @@ export class KingsCupScene extends Phaser.Scene {
     F.add(txt(this, TX, y + 6, c.mode === 'reim' ? 'REIMT AUF' : 'KATEGORIE', { color: '#9fd8a8' }));
     F.add(txt(this, TX, y + 20, c.word, { size: 16, color: GOLD, wrap: 228 }));
     F.add(txt(this, TX, y + 44, `Dran: ${this.name(c.turn)}`, { color: LIGHT }));
-    F.add(txt(this, TX, y + 72, `${c.step}/${c.maxSteps} · Schiri: ${this.name(s.drawer).slice(0, 10)}`, { color: '#9fd8a8' }));
+    F.add(txt(this, TX, y + 72, `${c.step}/${c.maxSteps} · ⚖ ${this.name(s.drawer).slice(0, 10)}`, { color: '#9fd8a8' }));
     const bw = 180;
     F.add(this.add.rectangle(TX - bw / 2, y + 58, bw, 6, 0x2d1b12).setOrigin(0, 0));
     const bar = this.add.rectangle(TX - bw / 2, y + 58, bw, 6, 0x7fd47f).setOrigin(0, 0);
@@ -543,7 +540,7 @@ export class KingsCupScene extends Phaser.Scene {
     const t = txt(this, TX, y + 6, 'WASSERFALL!', { size: 16, color: '#8fd3ff' });
     F.add(t);
     this.tweens.add({ targets: t, scale: 1.1, duration: 400, yoyo: true, repeat: -1 });
-    F.add(txt(this, TX, y + 28, 'Alle trinken! Aufhören erst,\nwenn der Vordermann aufhört.', { wrap: 228 }));
+    F.add(txt(this, TX, y + 28, 'Stopp nach Vordermann', { wrap: 228 }));
     const info = txt(this, TX, y + 50, '', { color: GOLD });
     F.add(info);
     // Wasserstrahl am Becher entlang
@@ -597,11 +594,11 @@ export class KingsCupScene extends Phaser.Scene {
   private popFooled(s: KingsState) {
     const f = s.fooled!;
     this.clear(this.popLayer);
-    const extra = f.extra.length ? ` + Kumpel ${f.extra.map((id) => this.name(id)).join(', ')}` : '';
+    const extra = f.extra.length ? ` + 💕 ${f.extra.map((id) => this.name(id)).join(', ')}` : '';
     const box = this.add.container(TX, 14);
     box.add(this.add.rectangle(0, 0, 300, 26, 0x5a2430, 0.95).setStrokeStyle(2, 0xffd25e));
-    box.add(txt(this, 0, -8, `${this.name(f.id)} ist auf den Fragenmeister`, {}));
-    box.add(txt(this, 0, 2, `reingefallen – trink!${extra}`.slice(0, 36), { color: GOLD }));
+    box.add(txt(this, 0, -8, `👑 ${this.name(f.id)} reingefallen!`, {}));
+    box.add(txt(this, 0, 2, `🍺${extra}`.slice(0, 36), { color: GOLD }));
     this.popLayer.add(box);
     box.y = -20;
     this.tweens.add({ targets: box, y: 16, duration: 300, ease: 'Back.out' });

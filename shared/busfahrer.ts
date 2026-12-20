@@ -256,6 +256,24 @@ export function busFrageText(frage: BusFrage, cards: BusCard[]): string {
   }
 }
 
+/**
+ * Kurze Frage für die große Schrift (TV und Handy) – die Vergleichskarte liegt daneben, die Knöpfe sagen „über 7“
+ * usw. (Text-Diät 2). Der ganze Satz `busFrageText` bleibt für den Sprecher.
+ */
+export function busFrageKurz(frage: BusFrage, options: BusTipp[], cards: BusCard[]): string {
+  if (frage === 'farbe') return 'Rot oder Schwarz?';
+  if (frage === 'hoehe') {
+    const ref = busRef(cards)?.rank ?? 8;
+    return ref >= 14 ? 'Tiefer oder gleich?' : ref <= 2 ? 'Höher oder gleich?' : 'Höher, tiefer, gleich?';
+  }
+  if (frage === 'zwischen') {
+    if (!options.includes('zwischen')) return 'Außerhalb oder gleich?';
+    if (!options.includes('ausserhalb')) return 'Dazwischen oder gleich?';
+    return 'Dazwischen oder außerhalb?';
+  }
+  return 'Symbol schon dabei?';
+}
+
 /** Kurze Erklärung eines Tipps fürs Handy (unter dem Knopf) */
 export function busTippHint(frage: BusFrage, tipp: BusTipp, cards: BusCard[]): string {
   const [lo, hi] = busGrenzen(cards);

@@ -1,6 +1,6 @@
 import type { PixelPrivate, PixelState } from '../../../shared/types';
-import { PIXEL, PIXEL_CELLS, PIXEL_COLORS, PIXEL_NAMES, cellsToPic, floodFill, paintPic, picToCells } from '../../../shared/pixel';
-import { type Screen, app, el, escapeHtml, handyMode, message, q, send, socket, store, tapButton, timerText, toast, tvHint } from '../core';
+import { PIXEL, PIXEL_COLORS, PIXEL_NAMES, cellsToPic, floodFill, paintPic, picToCells } from '../../../shared/pixel';
+import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, overMsg, q, send, socket, store, tapButton, timerText, toast, waitLine, watchMsg } from '../core';
 import { standingsHtml, whoHtml } from '../handy';
 
 type Tool = 'pen' | 'fill' | 'erase';
@@ -23,7 +23,7 @@ const hk = () => (handyMode() ? '-h' : '');
 
 export function pickPixel(s: PixelState, vip: boolean): Screen {
   const id = store.playerId!;
-  if (!s.players.includes(id)) return ['px-spectate', message('Du schaust zu', tvHint('Schau auf den Fernseher!', 'Beim nächsten Spiel bist du dabei!'))];
+  if (!s.players.includes(id)) return ['px-spectate', watchMsg()];
   switch (s.sub) {
     case 'intro':
       return [`px-intro-${s.round}-${vip}`, () => buildIntro(s, vip)];
@@ -40,7 +40,7 @@ export function pickPixel(s: PixelState, vip: boolean): Screen {
     case 'scores':
       return [`px-scores-${s.round}-${vip}${hk()}`, () => buildScores(s, vip)];
     default:
-      return ['px-over', message('Die Galerie schließt!', 'Gleich gibt’s die Auswertung ...')];
+      return ['px-over', overMsg()];
   }
 }
 
@@ -64,7 +64,6 @@ function buildIntro(s: PixelState, vip: boolean) {
       <h1>Runde ${s.round}/${s.rounds}</h1>
       <p>Das Thema:</p>
       <h2 class="px-theme">${escapeHtml(s.prompt)}</h2>
-      <p>${s.round === 1 ? 'Male es auf 16 × 16 Pixeln – Stift, Eimer, Radierer. Danach stimmen alle ab!' : 'Gleich geht’s los ...'}</p>
     </div>
   `);
   if (vip) q(root, '.center').append(nextButton('Los geht’s!'));
@@ -88,11 +87,11 @@ function buildPaint(s: PixelState) {
     <canvas class="px-canvas"></canvas>
     <div class="px-palette"></div>
     <div class="px-tools">
-      <button class="secondary" data-tool="pen">Stift</button>
-      <button class="secondary" data-tool="fill">Eimer</button>
-      <button class="secondary" data-tool="erase">Radierer</button>
-      <button class="secondary" data-act="undo">Zurück</button>
-      <button class="secondary" data-act="clear">Leeren</button>
+      <button class="secondary" data-tool="pen" aria-label="Stift" title="Stift">✏️</button>
+      <button class="secondary" data-tool="fill" aria-label="Eimer" title="Eimer">🪣</button>
+      <button class="secondary" data-tool="erase" aria-label="Radierer" title="Radierer">🧽</button>
+      <button class="secondary" data-act="undo" aria-label="Zurück" title="Zurück">↶</button>
+      <button class="secondary" data-act="clear" aria-label="Leeren" title="Leeren">🗑</button>
     </div>
     <button data-act="done">Fertig!</button>
     <p class="wait"></p>
@@ -155,7 +154,7 @@ function buildPaint(s: PixelState) {
   };
   const setDone = (d: boolean) => {
     done = d;
-    doneBtn.textContent = d ? 'Doch noch ändern' : 'Fertig!';
+    doneBtn.textContent = d ? 'Ändern' : 'Fertig!';
     doneBtn.classList.toggle('secondary', d);
     root.classList.toggle('px-locked', d);
   };
@@ -164,7 +163,7 @@ function buildPaint(s: PixelState) {
       send('undone');
       return setDone(false);
     }
-    if (local.cells.every((c) => c < 0)) return toast('Noch ist die Leinwand leer – male etwas!');
+    if (local.cells.every((c) => c < 0)) return toast('Leer!');
     clearTimeout(draftTimer);
     send('paint', { round, pic: cellsToPic(local.cells), done: true });
     navigator.vibrate?.(20);
@@ -298,9 +297,7 @@ function buildPaint(s: PixelState) {
       }
     }
     if (p && p.done !== done) setDone(p.done);
-    const n = st.players.length;
-    const missing = n - st.done.length;
-    wait.textContent = done ? (missing > 0 ? `Warte noch auf ${missing} ...` : 'Alle fertig!') : `${st.done.length}/${n} fertig · ${filledLocal()}/${PIXEL_CELLS} Pixel`;
+    wait.textContent = done ? waitLine(st.players.filter((p) => !st.done.includes(p)).map(nameOf)) : `✓ ${st.done.length}/${st.players.length}`;
   };
 }
 
@@ -317,7 +314,7 @@ function buildVote(s: PixelState, p: PixelPrivate, vip: boolean) {
   const root = el(`
     <div class="top-row"><span class="timer"></span><span>Runde ${s.round}/${s.rounds}</span></div>
     <h2>Vernissage!</h2>
-    <p class="wait">${p.canVote ? 'Tippe auf dein Lieblingsbild (nicht dein eigenes).' : tvHint('Schau auf den Fernseher!', 'Du schaust zu')}</p>
+    <p class="wait">${p.canVote ? '❤ Favorit?' : '👀'}</p>
     <div class="px-votes"></div>
     <p class="hm-count hidden"></p>
   `);
@@ -353,7 +350,8 @@ function buildVote(s: PixelState, p: PixelPrivate, vip: boolean) {
       b.classList.toggle('active', picked === i);
       b.classList.toggle('mine', i === p.mine);
     });
-    if (picked !== null) q(root, '.wait').textContent = 'Danke! Warte auf die anderen ...';
+    const st = pix();
+    if (picked !== null) q(root, '.wait').textContent = st ? waitLine(st.voters.filter((v) => !st.voted.includes(v)).map(nameOf)) : '✓';
   };
   app.append(root);
   refresh();
@@ -385,9 +383,8 @@ function buildReveal(s: PixelState, vip: boolean) {
     <div class="center">
       <h2>„${escapeHtml(s.prompt)}“</h2>
       <div class="px-mine"></div>
-      <h1>${!mine ? 'Kein Bild diesmal' : votes ? `+${votes} ${votes === 1 ? 'Stimme' : 'Stimmen'}!` : 'Keine Stimme diesmal'}</h1>
-      ${mine && votes && votes === max ? '<p class="yellow">Publikumsliebling der Runde!</p>' : ''}
-      <p>${tvHint('Schau auf den Fernseher!')}</p>
+      <h1>${!mine ? 'Kein Bild diesmal' : `${votes ? `+${votes}` : '0'} ❤`}</h1>
+      ${mine && votes && votes === max ? '<p class="yellow">👑 Liebling!</p>' : ''}
     </div>
   `);
   if (mine) q(root, '.px-mine').append(picCanvas(mine.pic, 8));
@@ -404,9 +401,8 @@ function buildScores(s: PixelState, vip: boolean) {
   const handy = handyMode();
   const root = el(`
     <div class="center${handy ? ' hm-compact' : ''}">
-      <h2>${last ? 'Endstand' : `Nach Runde ${s.round}/${s.rounds}`}</h2>
-      <h1>${s.points[id] ?? 0} ${(s.points[id] ?? 0) === 1 ? 'Stimme' : 'Stimmen'}</h1>
-      <p>Platz ${place} von ${s.players.length}</p>
+      <h2>${last ? 'Endstand' : `Runde ${s.round}/${s.rounds}`}</h2>
+      <h1>❤ ${s.points[id] ?? 0} · #${place}</h1>
       ${handy ? votesHtml(s) : ''}
     </div>
   `);

@@ -39,7 +39,7 @@ export const LEX_CAT: Record<LexCat, { icon: string; title: string }> = {
   fakt: { icon: '🤯', title: 'Kurioser Fakt' },
 };
 
-export const LEX_TOO_CLOSE = 'Zu nah an der Wahrheit – denk dir was anderes aus!';
+export const LEX_TOO_CLOSE = 'Zu nah an der Wahrheit!';
 
 /**
  * write = alle schreiben eine Lüge · vote = alle tippen auf die vermutete Wahrheit ·

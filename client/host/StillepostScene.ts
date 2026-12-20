@@ -139,8 +139,7 @@ export class StillepostScene extends Phaser.Scene {
     else if (st.sub === 'vote' || st.sub === 'tally') this.renderOverview(s, st);
     else {
       this.layer.add(panel(this, 120, 100, 240, 50));
-      this.layer.add(ink(this, WORLD.W / 2, 112, 'Das war Stille Post!', { color: RED_INK }));
-      this.layer.add(ink(this, WORLD.W / 2, 130, 'Gleich gibt’s die Likes ...'));
+      this.layer.add(ink(this, WORLD.W / 2, 120, 'Das war Stille Post!', { color: RED_INK }));
     }
   }
 
@@ -206,7 +205,7 @@ export class StillepostScene extends Phaser.Scene {
         this.tweens.add({ targets: dots, y: bubbleY - 3, duration: 500 + (i % 3) * 90, yoyo: true, repeat: -1 });
       }
     });
-    this.layer.add(ink(this, WORLD.W / 2, 258, `${st.done.length}/${n} fertig · Fertig am Handy tippen`).setBackgroundColor('#f7e4b5').setPadding(4, 2, 4, 2));
+    this.layer.add(ink(this, WORLD.W / 2, 258, `✓ ${st.done.length}/${n}`).setBackgroundColor('#f7e4b5').setPadding(4, 2, 4, 2));
   }
 
   // ---------------------------------------------------------------- Vorführung
@@ -219,7 +218,7 @@ export class StillepostScene extends Phaser.Scene {
   }
 
   private renderReveal(st: StillepostState, animate: boolean) {
-    this.chainTitle(st, `Schritt ${st.shown}/${st.steps} · VIP tippt am Handy auf Weiter`);
+    this.chainTitle(st, `Schritt ${st.shown}/${st.steps}`);
     const cur = st.entries[st.shown - 1];
     const prev = st.shown >= 2 ? st.entries[st.shown - 2] : null;
     if (!cur) return;
@@ -286,10 +285,9 @@ export class StillepostScene extends Phaser.Scene {
   private renderOverview(s: GameState, st: StillepostState) {
     const tally = st.sub === 'tally' ? st.chainLikes : null;
     const votable = st.order.filter((id) => s.players.find((p) => p.id === id)?.connected).length;
-    const lastChain = st.chain + 1 >= st.chains;
     this.chainTitle(
       st,
-      tally ? `Die Likes! VIP: ${lastChain ? 'weiter zur Auswertung' : 'weiter zur nächsten Kette'}` : `Stimmt am Handy ab: Was war am besten? (${st.voted.length}/${votable})`,
+      tally ? 'Die Likes!' : `❤ Favorit? ${st.voted.length}/${votable}`,
     );
     if (!tally) this.timerY = 39;
     const n = st.entries.length;

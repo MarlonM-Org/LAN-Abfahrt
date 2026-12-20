@@ -226,15 +226,17 @@ export class MaexGame implements MiniGame {
     const ids = this.ids;
     const name = (id: string) => this.name(id).replace(/^Bot\s+/, '');
     const topBluff = [...ids].sort((a, b) => (s.bluffs[b] ?? 0) - (s.bluffs[a] ?? 0))[0];
-    const bluffNote = topBluff && s.bluffs[topBluff] ? `${name(topBluff)} hat ${s.bluffs[topBluff]}× erfolgreich geblufft!` : 'Ehrliche Haut am Tisch …';
-    const bluffText = (id: string) => (s.bluffs[id] ? ` · ${s.bluffs[id]}× geblufft` : '');
+    // Ergebnis-Muster „🏆 Name · 🤥 Name 3×“, Details „❤2 · 🤥3“ (Text-Diät 2)
+    const bluffNote = topBluff && s.bluffs[topBluff] ? `🤥 ${name(topBluff)} ${s.bluffs[topBluff]}×` : '';
+    const bluffText = (id: string) => (s.bluffs[id] ? ` · 🤥${s.bluffs[id]}` : '');
+    const join = (...parts: string[]) => parts.filter(Boolean).join(' · ');
     this.ctx.onChange();
     if (s.drink) {
       this.timers.later(800, () =>
         this.ctx.finish({
           groups: groupByScore(ids, (id) => s.sips[id] ?? 0),
-          details: Object.fromEntries(ids.map((id) => [id, `${s.sips[id] === 1 ? '1 Schluck' : `${s.sips[id] ?? 0} Schlücke`}${bluffText(id)}`])),
-          subtitle: bluffNote,
+          details: Object.fromEntries(ids.map((id) => [id, `🍺${s.sips[id] ?? 0}${bluffText(id)}`])),
+          subtitle: join(this.mostSips(ids), bluffNote) || '✓ Keiner trinkt',
           sips: { ...s.sips },
         }),
       );
@@ -251,10 +253,18 @@ export class MaexGame implements MiniGame {
     this.timers.later(800, () =>
       this.ctx.finish({
         groups,
-        details: Object.fromEntries(ids.map((id) => [id, `${s.lives[id] > 0 ? `${s.lives[id]} Leben übrig` : 'raus'}${bluffText(id)}${this.bets.detail(id)}`])),
-        subtitle: alive.length === 1 && winner ? `${winner} sitzt als Letzte(r) am Tisch! ${bluffNote}` : bluffNote,
+        details: Object.fromEntries(ids.map((id) => [id, `${s.lives[id] > 0 ? `❤${s.lives[id]}` : '💀'}${bluffText(id)}${this.bets.detail(id)}`])),
+        subtitle: join(alive.length === 1 && winner ? `🏆 ${winner}` : '', bluffNote) || '🏁',
       }),
     );
+  }
+
+  /** „🍺 Anna · 6“ – wer am meisten getrunken hat (Trinkrunde) */
+  private mostSips(ids: string[]) {
+    const s = this.state;
+    const most = Math.max(0, ...ids.map((id) => s.sips[id] ?? 0));
+    const top = ids.filter((id) => most && (s.sips[id] ?? 0) === most).map((id) => this.name(id).replace(/^Bot\s+/, ''));
+    return top.length ? `🍺 ${top.join(', ')} · ${most}` : '';
   }
 
   // ---------------------------------------------------------------- Eingaben

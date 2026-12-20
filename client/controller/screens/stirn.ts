@@ -4,7 +4,7 @@ import {
   STIRN, STIRN_CATS, type StirnCat, type StirnMode, type StirnPrivate, type StirnState, stirnAutoRounds, stirnCatName, stirnPitch,
   stirnTally, stirnTiltInit, stirnTiltStep,
 } from '../../../shared/stirn';
-import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, q, send, socket, store, tapButton, toast, tvHint } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, nameOf, q, send, socket, store, tapButton, toast, tvHint, watchMsg } from '../core';
 import { enableMotion, motionSupport } from '../motion';
 import { haptic } from '../haptic';
 import { audio, pluck, unlockAudio } from '../audio';
@@ -61,7 +61,7 @@ export function pickStirn(s: StirnState, vip: boolean): Screen {
   const id = store.playerId!;
   const team = teamOf(s, id);
   // Handy-Modus (kein TV): Zuschauer sehen Stand, Rater, Zeit und die schon gewerteten Begriffe (nie den offenen)
-  if (!team) return handyMode() ? ['spectate-h', buildSpectate, 'any'] : ['spectate', message('Du schaust zu', tvHint('Stirnraten läuft – schau auf den Fernseher!'))];
+  if (!team) return handyMode() ? ['spectate-h', buildSpectate, 'any'] : ['spectate', watchMsg()];
   if (s.sub === 'over') return [`st-over${handyMode() ? '-h' : ''}`, buildOver];
   if (s.sub === 'setup') return vip ? ['st-setup-vip', buildSetupVip] : ['st-setup', buildSetupInfo];
   if (s.sub === 'done') return [`st-done-${s.turn}`, buildDone];
@@ -121,7 +121,7 @@ function buildSetupVip() {
         <div class="st-tm st-tA"><b>${TEAM_INFO.A.dot} ${TEAM_INFO.A.name}</b><span>${teamLine(s0, 'A')}</span></div>
         <div class="st-tm st-tB"><b>${TEAM_INFO.B.dot} ${TEAM_INFO.B.name}</b><span>${teamLine(s0, 'B')}</span></div>
       </div>
-      <p>Welche Begriffe? (Tippen = an/aus)</p>
+      <p>Begriffe:</p>
       <div class="st-cats">${STIRN_CATS.map((c) => `<button class="secondary st-cat" data-c="${c.id}">${c.icon} ${escapeHtml(c.name)}</button>`).join('')}</div>
       <div class="st-rounds"><span>Runden je Team</span><button class="secondary small st-minus">−</button><b class="st-rn"></b><button class="secondary small st-plus">+</button></div>
       <p class="st-hint"></p>
@@ -146,7 +146,7 @@ function buildSetupVip() {
       if (!v) return;
       const c = b.dataset.c as StirnCat;
       const set = STIRN_CATS.map((x) => x.id).filter((x) => on(v.cats, x) !== (x === c));
-      if (!set.length) return toast('Mindestens eine Kategorie bleibt an.');
+      if (!set.length) return toast('Mind. 1');
       const cats = set.length === STIRN_CATS.length ? [] : set;
       local = { cats, rounds: v.rounds };
       localAt = performance.now();
@@ -177,11 +177,10 @@ function buildSetupVip() {
     const v = view();
     if (!s || !v) return;
     root.querySelectorAll<HTMLButtonElement>('.st-cat').forEach((b) => b.classList.toggle('on', on(v.cats, b.dataset.c as StirnCat)));
-    q(root, '.st-rn').textContent = String(v.rounds);
-    const auto = stirnAutoRounds(s.teams.A.length, s.teams.B.length);
-    const big = Math.max(s.teams.A.length, s.teams.B.length);
+    // ★ = empfohlene Rundenzahl (statt „(empfohlen: 3)“)
+    q(root, '.st-rn').textContent = `${v.rounds}${v.rounds === stirnAutoRounds(s.teams.A.length, s.teams.B.length) ? '★' : ''}`;
     const min = (v.rounds * 2 * 75) / 60;
-    q(root, '.st-hint').textContent = `${v.rounds >= big ? 'Jeder rät mindestens einmal' : `${v.rounds} von ${big} raten je Team`} · ≈ ${Math.round(min)} min${v.rounds === auto ? '' : ` (empfohlen: ${auto})`}`;
+    q(root, '.st-hint').textContent = `≈ ${Math.round(min)} min`;
   };
   update();
   return update;
@@ -197,7 +196,7 @@ function buildSetupInfo() {
       <div class="st-myteam st-t${t}"><small>Du spielst in</small><b>${TEAM_INFO[t].dot} ${TEAM_INFO[t].name}</b><span>${mates.length ? `mit ${mates.join(', ')}` : ''}</span></div>
       <p>Gegner: ${TEAM_INFO[otherTeam(t)].dot} ${teamLine(s0, otherTeam(t))}</p>
       <p class="st-cats-info"></p>
-      <p class="st-hint">Der VIP wählt gleich die Begriffe – dann geht’s los.</p>
+      <p class="st-hint">⏳ VIP wählt</p>
     </div>
   `);
   app.append(root);
@@ -224,13 +223,13 @@ function buildReady() {
       <div class="st-r-left">
         <div class="st-r-head">${TEAM_INFO[t].dot} ${TEAM_INFO[t].name} · Runde ${s.turn}/${s.turns}</div>
         <h2>Du rätst!</h2>
-        <p>Handy <b>quer an die Stirn</b>, Display zu den anderen. Dein Team erklärt – du rätst laut.</p>
+        <p>📱 <b>Quer an die Stirn!</b></p>
         <div class="st-r-pic">🙆<i></i></div>
       </div>
       <div class="st-r-right">
         <div class="st-modes">
           <button class="secondary st-m" data-m="tilt" ${tiltPossible() ? '' : 'disabled'}>📱 Kippen<small>${tiltNote}</small></button>
-          <button class="secondary st-m" data-m="tap">👆 Tippen<small>rechte Hand ${sy('✓')} · linke ${sy('↷')}</small></button>
+          <button class="secondary st-m" data-m="tap">👆 Tippen<small>rechts ${sy('✓')} · links ${sy('↷')}</small></button>
         </div>
         <button class="btn-primary st-go">LOS!</button>
       </div>
@@ -257,7 +256,7 @@ function buildReady() {
     // iPhone: Erlaubnis für den Sensor muss aus diesem Tipp heraus kommen
     if (m === 'tilt' && !(await enableMotion())) {
       m = 'tap';
-      toast('Kein Sensor-Zugriff – du tippst an der Stirn.');
+      toast('⚠ Kein Sensor → 👆 Tippen');
     }
     face.turn = s.turn;
     face.mode = m;
@@ -378,7 +377,7 @@ function buildFace() {
       if (key !== shownKey) {
         wordEl.textContent = String(Math.max(1, sec));
         wordEl.style.fontSize = '96px';
-        subEl.textContent = 'An die Stirn – Display nach außen!';
+        subEl.textContent = '';
         timeEl.innerHTML = '';
         if (sec !== lastSec && sec >= 1 && sec <= 3) {
           if (audio()) pluck(523);
@@ -403,11 +402,11 @@ function buildFace() {
           if (word !== shownWord) haptic('tick');
           shownWord = word;
           fitWord(wordEl, word, box.clientWidth - 32, box.clientHeight * 0.55);
-          subEl.innerHTML = face.mode === 'tap' ? '' : `${sy('⬇')} richtig · ${sy('⬆')} weiter`;
+          subEl.innerHTML = '';
         } else if (key === 'arm') {
           wordEl.textContent = '📱';
           wordEl.style.fontSize = '56px';
-          subEl.textContent = gotSample ? 'Gerade an die Stirn halten …' : 'Sensor startet …';
+          subEl.textContent = gotSample ? '📱 gerade halten' : '⏳';
         } else if (key === 'none') {
           wordEl.textContent = '…';
           wordEl.style.fontSize = '48px';
@@ -447,7 +446,7 @@ function buildSide(explain: boolean) {
       <div class="st-top">${scoreHtml(s0)}<span class="st-time"></span></div>
       <p class="st-who">${explain ? `<b>${rater}</b> rät – erklärt!` : `${TEAM_INFO[t].dot} <b>${rater}</b> rät für ${TEAM_INFO[t].name}`}</p>
       <div class="st-card"><b class="st-word"></b><small class="st-catx"></small></div>
-      <p class="st-rule">${explain ? 'Nicht das Wort sagen – keine Teilwörter!' : 'Psst – nicht verraten!'}</p>
+      <p class="st-rule">${explain ? '🤐 Kein Teilwort!' : '🤫'}</p>
       ${explain ? `<div class="st-btns"><button class="st-ok">${sy('✓')} RICHTIG!</button><button class="secondary st-skip">${sy('↷')} WEITER</button></div>` : ''}
       <p class="st-tally"></p>
     </div>
@@ -479,7 +478,7 @@ function buildSide(explain: boolean) {
     if (!s) return;
     q(root, '.st-top').innerHTML = `${scoreHtml(s)}<span class="st-time">${s.sub === 'play' ? `${sy('⏱')} ${secs()}` : ''}</span>`;
     const { ok, skip } = stirnTally(s.log);
-    q(root, '.st-tally').innerHTML = s.sub === 'play' || s.log.length ? `${sy('✓')} ${ok} erraten · ${sy('↷')} ${skip} weiter` : '';
+    q(root, '.st-tally').innerHTML = s.sub === 'play' || s.log.length ? `${sy('✓')} ${ok} · ${sy('↷')} ${skip}` : '';
     let key: string;
     if (s.sub === 'ready') key = 'ready';
     else if (s.sub === 'countdown') key = `c${secs()}`;
@@ -490,11 +489,11 @@ function buildSide(explain: boolean) {
       if (s.sub === 'ready') {
         wordEl.textContent = '…';
         wordEl.style.fontSize = '';
-        catEl.textContent = `${nameOf(s.rater)} hält gleich das Handy an die Stirn`;
+        catEl.textContent = `⏳ ${nameOf(s.rater)}`;
       } else if (s.sub === 'countdown') {
         wordEl.textContent = String(Math.max(1, secs()));
         wordEl.style.fontSize = '40px';
-        catEl.textContent = 'Gleich geht’s los!';
+        catEl.textContent = '';
       } else if (p?.word) {
         fitWord(wordEl, p.word, Math.max(160, card.clientWidth - 24), 120, 40);
         catEl.textContent = stirnCatName(s.cat);
@@ -526,7 +525,6 @@ function buildDone() {
       <h2>${escapeHtml(nameOf(s.rater))}: ${ok} erraten!</h2>
       <p>${TEAM_INFO[t].name} +${ok}${skip ? ` · ${skip}× weiter` : ''}</p>
       <ul class="st-list">${rows || '<li class="time"><i>·</i>Kein Begriff</li>'}</ul>
-      <p class="st-hint">${s.turn >= s.turns ? 'Gleich kommt das Ergebnis …' : 'Gleich ist das andere Team dran.'}</p>
     </div>
   `);
   app.append(root);
@@ -541,7 +539,7 @@ function buildOver() {
     <div class="st st-done">
       <h2>${win ? `${TEAM_INFO[win].dot} ${TEAM_INFO[win].name} gewinnt!` : 'Unentschieden!'}</h2>
       <div class="st-final">${scoreHtml(s)}</div>
-      <p>${escapeHtml(tvHint('Schau auf den Fernseher …', s.best ? `🏆 ${nameOf(s.best.id)} · ${s.best.n} in einer Runde` : 'Gleich kommt das Ergebnis …'))}</p>
+      <p>${escapeHtml(tvHint('', s.best ? `🏆 ${nameOf(s.best.id)} · ${s.best.n}` : ''))}</p>
     </div>
   `);
   app.append(root);
@@ -553,7 +551,7 @@ function buildSpectate() {
   const root = el(`
     <div class="st st-side st-spec">
       <div class="st-top"></div>
-      <h2>Du schaust zu</h2>
+      <h2>👀</h2>
       <p class="st-who"></p>
       <p class="st-tally"></p>
       <ul class="st-list"></ul>
@@ -572,9 +570,9 @@ function buildSpectate() {
     box.classList.toggle('st-tA', s.turn > 0 && s.active === 'A');
     box.classList.toggle('st-tB', s.turn > 0 && s.active === 'B');
     const cat = s.sub === 'play' && s.cat ? ` · ${stirnCatName(s.cat)}` : '';
-    q(root, '.st-who').innerHTML = s.turn ? `${TEAM_INFO[s.active].dot} <b>${escapeHtml(nameOf(s.rater))}</b> rät${escapeHtml(cat)}` : 'Gleich geht’s los …';
+    q(root, '.st-who').innerHTML = s.turn ? `${TEAM_INFO[s.active].dot} <b>${escapeHtml(nameOf(s.rater))}</b> rät${escapeHtml(cat)}` : '⏳';
     const { ok, skip } = stirnTally(s.log);
-    q(root, '.st-tally').innerHTML = s.log.length ? `${sy('✓')} ${ok} erraten · ${sy('↷')} ${skip} weiter` : '';
+    q(root, '.st-tally').innerHTML = s.log.length ? `${sy('✓')} ${ok} · ${sy('↷')} ${skip}` : '';
     q(root, '.st-list').classList.toggle('hidden', !s.log.length);
     q(root, '.st-list').innerHTML = [...s.log]
       .reverse()

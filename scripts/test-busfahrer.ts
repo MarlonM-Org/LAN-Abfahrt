@@ -243,7 +243,7 @@ function setup(n: number, deck: string[], opts: { passes?: number; online?: Set<
   eq('Schlücke im Ergebnis', r.sips, { p0: 7, p1: 6, p2: 2 });
   eq('Gruppen: meiste Schlücke zuerst (Raum dreht für die Wertung um)', r.groups, [['p0'], ['p1'], ['p2']]);
   eq('Details', r.details, { p0: '7 Schlücke', p1: '6 Schlücke', p2: '2 Schlücke' });
-  eq('Untertitel nennt den Busfahrer', r.subtitle, 'P0 fährt den Bus (7 Schlücke).');
+  eq('Untertitel nennt den Busfahrer', r.subtitle, '🚌 P0 · 🍺 7');
   g.dispose();
 }
 
@@ -287,7 +287,7 @@ function setup(n: number, deck: string[], opts: { passes?: number; online?: Set<
   }
   t3.g.skip();
   eq('Alle richtig: keiner trinkt', t3.out.result?.sips, { p0: 0, p1: 0 });
-  eq('… Untertitel', t3.out.result?.subtitle, 'Keiner musste trinken – der Bus fährt nüchtern weiter!');
+  eq('… Untertitel', t3.out.result?.subtitle, '✓ Keiner trinkt');
   t3.g.dispose();
 
   // Zwei Durchgänge: frischer Stapel, Karten von vorn
@@ -456,7 +456,7 @@ function setup(n: number, deck: string[], opts: { passes?: number; online?: Set<
   eq('Schlücke im Ergebnis', r?.sips, { p0: 8, p1: 14, p2: 14 });
   eq('Gruppen: meiste Schlücke zuerst (Raum dreht um)', r?.groups, [['p1', 'p2'], ['p0']]);
   eq('Details', r?.details, { p0: '8 Schlücke', p1: '14 Schlücke', p2: '14 Schlücke' });
-  eq('Untertitel nennt den Busfahrer', r?.subtitle, 'P1 fährt den Bus (3 Karten übrig, +3 Schlücke).');
+  eq('Untertitel nennt den Busfahrer', r?.subtitle, '🚌 P1 · 🃏 3 · +🍺 3');
   g.dispose();
 }
 
@@ -473,7 +473,7 @@ function setup(n: number, deck: string[], opts: { passes?: number; online?: Set<
   t.g.skip();
   eq('Keiner hat Karten übrig: kein Busfahrer', [t.st().sub, t.st().driver], ['over', null]);
   t.g.skip();
-  eq('… Untertitel', t.out.result?.subtitle, 'Alle Karten los – keiner muss Bus fahren!');
+  eq('… Untertitel', t.out.result?.subtitle, '✓ Keiner fährt');
   t.g.dispose();
 
   // Gleichstand: beide behalten → beide fahren, je ein Schluck pro Karte
@@ -486,7 +486,7 @@ function setup(n: number, deck: string[], opts: { passes?: number; online?: Set<
   eq('Gleichstand: beide fahren den Bus', t2.st().driver, { ids: ['p0', 'p1'], cards: 2, sips: 2 });
   eq('… je +2 Schlücke', t2.st().sips, { p0: 5, p1: 5 });
   t2.g.skip();
-  eq('… Untertitel', t2.out.result?.subtitle, 'Busfahrer: P0, P1 (je 2 Karten übrig, +2 Schlücke).');
+  eq('… Untertitel', t2.out.result?.subtitle, '🚌 P0, P1 · je 🃏 2 · +🍺 2');
   t2.g.dispose();
 
   // Wer am Ende offline ist, setzt die Busfahrer-Strafe aus

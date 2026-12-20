@@ -223,8 +223,8 @@ export class SchaetzGame implements MiniGame {
     const b = this.best;
     const subtitle = b
       ? b.guess === b.answer
-        ? `🎯 Volltreffer: ${this.ctx.nameOf(b.id)} · genau ${fmtNum(b.answer)} ${b.unit}`.trim()
-        : `👃 Bester Riecher: ${this.ctx.nameOf(b.id)} · ${fmtNum(b.guess)} statt ${fmtNum(b.answer)}${b.unit ? ` ${b.unit}` : ''}`
+        ? `🎯 ${this.ctx.nameOf(b.id)} · genau ${fmtNum(b.answer)} ${b.unit}`.trim()
+        : `👃 ${this.ctx.nameOf(b.id)} · ${fmtNum(b.guess)} statt ${fmtNum(b.answer)}${b.unit ? ` ${b.unit}` : ''}`
       : '🪙 Punkte für Chips auf der besten Karte';
     this.timers.later(600, () =>
       this.ctx.finish({

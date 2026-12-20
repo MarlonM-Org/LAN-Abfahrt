@@ -391,7 +391,6 @@ export class MaexScene extends Phaser.Scene {
       case 'roll':
         if (!s.claim) {
           line(`${turn} beginnt`, GOLD);
-          line('Schütteln = würfeln', '#cfe8c8', 1);
         } else {
           line(s.claim.value === MAEXCHEN ? `Glaubt ${turn} das?` : `Glaubt ${turn}?`, s.claim.value === MAEXCHEN ? '#ffb0a0' : GOLD);
           line(hist, '#cfe8c8', 1);
@@ -449,7 +448,7 @@ export class MaexScene extends Phaser.Scene {
       say(`${who} sagt: ${maexSpoken(s.claim.value)}`);
       if (s.claim.value === MAEXCHEN) {
         sfx('fanfare');
-        this.juice.banner('MÄXCHEN?!', `${tagName(playerById(s.claim.by)?.name ?? '?')} behauptet es …`, 1300);
+        this.juice.banner('MÄXCHEN?!', '', 1300);
         this.juice.zoomPunch(0.06);
         this.joltLamp(0.03);
       } else sfx('pop', { pitch: 0.9 + Math.min(0.6, s.chain.length * 0.08) });

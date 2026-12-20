@@ -1,7 +1,7 @@
 import type { KingsState } from '../../../shared/kingscup';
 import { KINGS, KINGS_CATEGORIES, KINGS_PRESET_RULES, KINGS_RACE, KINGS_RHYMES, KINGS_RULES, SUIT_CHARS } from '../../../shared/kingscup';
 import { cardLabel } from '../../../shared/games';
-import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, playerButtons, q, send, socket, store, tapButton, toast, tvHint } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, overMsg, playerButtons, q, send, socket, store, tapButton, toast, tvHint, watchMsg } from '../core';
 import { standingsPanel } from '../handy';
 
 const kc = () => (store.state?.mini?.kind === 'kingscup' ? store.state.mini.state : null);
@@ -12,10 +12,12 @@ const cardHtml = (s: KingsState) => {
   return `<div class="kc-card ${red ? 'red' : ''}"><span>${cardLabel(s.card.rank)}</span><small>${SUIT_CHARS[s.card.suit]}</small></div>`;
 };
 
+/** Aufdecken: Karte + Titel – den Regeltext zeigt der TV groß, nur im Handy-Modus steht er hier (Text-Diät 2) */
 const ruleHtml = (s: KingsState) => {
   if (!s.card) return '';
   const r = KINGS_RULES[s.card.rank];
-  return `${cardHtml(s)}<h1>${escapeHtml(r.title)}</h1><p>${escapeHtml(r.text)}</p>`;
+  const text = tvHint('', r.text);
+  return `${cardHtml(s)}<h1>${escapeHtml(r.title)}</h1>${text ? `<p>${escapeHtml(text)}</p>` : ''}`;
 };
 
 /** Kumpel des Spielers (in beide Richtungen) */
@@ -54,7 +56,7 @@ function pickVip(s: KingsState, vip: boolean): Screen {
 
 function pickInner(s: KingsState, vip: boolean): Screen {
   const id = store.playerId!;
-  if (!s.order.includes(id)) return ['kc-spectate', message('Du schaust zu', tvHint('Schau auf den Fernseher!'))];
+  if (!s.order.includes(id)) return ['kc-spectate', watchMsg()];
   const me = id === s.drawer;
   const seq = s.drawSeq;
   switch (s.sub) {
@@ -64,30 +66,30 @@ function pickInner(s: KingsState, vip: boolean): Screen {
       return [`kc-rev-${seq}`, () => (app.append(el(`<div class="center kc-rule">${me ? '<p>Deine Karte:</p>' : `<p>${escapeHtml(nameOf(s.drawer))} zieht:</p>`}${ruleHtml(s)}</div>`)), null)];
     case 'pick':
       if (me) return [`kc-pick-${seq}`, () => buildPick(s)];
-      return [`kc-pw-${seq}`, message(s.pickFor === 'mate' ? `${nameOf(s.drawer)} sucht einen Kumpel ...` : `${nameOf(s.drawer)} sucht aus, wer trinkt ...`, 'Bitte nicht ich, bitte nicht ich ...')];
+      return [`kc-pw-${seq}`, message(s.pickFor === 'mate' ? `${nameOf(s.drawer)} sucht einen Kumpel ...` : `${nameOf(s.drawer)} sucht aus, wer trinkt ...`)];
     case 'race': {
       const r = s.race!;
       if (!r.players.includes(id)) {
-        return [`kc-rk-${seq}`, message(r.kind === 'rudern' ? 'Du bist der Wikingerkönig!' : 'Du schaust zu', r.kind === 'rudern' ? 'Mach ein Geweih mit den Händen – und schau, wer zuletzt rudert!' : '')];
+        return [`kc-rk-${seq}`, r.kind === 'rudern' ? message('👑 Du bist König!', '🦌 Geweih zeigen!') : watchMsg()];
       }
       return [`kc-race-${seq}`, () => buildRace(s)];
     }
     case 'word':
       if (me) return [`kc-word-${seq}`, () => buildText(s, 'word')];
-      return [`kc-ww-${seq}`, message(`${nameOf(s.drawer)} überlegt ...`, s.card?.rank === 9 ? 'Gleich kommt ein Reimwort – überleg schon mal!' : 'Gleich kommt eine Kategorie – überleg schon mal!')];
+      return [`kc-ww-${seq}`, message(`${nameOf(s.drawer)} überlegt ...`)];
     case 'chain': {
       const judge = me || !store.state?.players.find((p) => p.id === s.drawer)?.connected;
       return [`kc-chain-${seq}-${judge}`, () => buildChain(judge)];
     }
     case 'rule':
       if (me) return [`kc-rule-${seq}`, () => buildText(s, 'rule')];
-      return [`kc-rw-${seq}`, message(`${nameOf(s.drawer)} denkt sich eine Regel aus ...`, 'Das kann nichts Gutes bedeuten.')];
+      return [`kc-rw-${seq}`, message(`${nameOf(s.drawer)} denkt sich eine Regel aus ...`)];
     case 'waterfall':
       return [`kc-wf-${seq}`, () => buildWaterfall(s)];
     case 'result':
       return [`kc-res-${seq}`, () => buildResult(s)];
     default:
-      return ['kc-over', message('Der Becher ist leer!', 'Gleich gibt’s die Auswertung ...')];
+      return ['kc-over', overMsg('Becher leer!', '🍺')];
   }
 }
 
@@ -161,7 +163,7 @@ function kingsTable() {
 function buildDraw(s: KingsState) {
   const root = el(`
     <h1>Du bist dran!</h1>
-    <p>Karte ${s.drawn + 1} von ${s.total} – tippen oder nach oben wischen</p>
+    <p>Karte ${s.drawn + 1}/${s.total}</p>
     <div class="kc-deck" role="button" aria-label="Karte ziehen"><div class="kc-back"></div><b>KARTE ZIEHEN</b></div>
   `);
   const deck = q(root, '.kc-deck');
@@ -194,23 +196,23 @@ function buildWait(s: KingsState, vip: boolean) {
   const root = el(`
     <div class="center">
       <h2>${escapeHtml(nameOf(s.drawer))} zieht ...</h2>
-      <p>Karte ${s.drawn + 1} von ${s.total}</p>
-      ${s.qm === id ? '<h2 class="yellow">Du bist der Fragenmeister!</h2><p>Stell Fragen – wer antwortet, trinkt.</p>' : ''}
-      ${mates.length ? `<p>Dein Kumpel: <b>${mates.map((m) => escapeHtml(nameOf(m))).join(', ')}</b></p>` : ''}
+      <p>Karte ${s.drawn + 1}/${s.total}</p>
+      ${s.qm === id ? '<h2 class="yellow">👑 Du bist Fragenmeister</h2>' : ''}
+      ${mates.length ? `<p>💕 <b>${mates.map((m) => escapeHtml(nameOf(m))).join(', ')}</b></p>` : ''}
     </div>
   `);
   if (s.qm && s.qm !== id) {
-    const b = el(`<button class="drink-btn">Bin auf den Fragenmeister reingefallen</button>`).firstElementChild as HTMLButtonElement;
+    const b = el(`<button class="drink-btn">👑 Reingefallen 🍺</button>`).firstElementChild as HTMLButtonElement;
     b.addEventListener('click', () => {
       b.disabled = true;
       send('fooled');
-      toast('Prost! Strichliste ist aktualisiert.');
+      toast('🍺 +1');
     });
     root.append(b);
   }
   if (vip) {
-    const end = el(`<button class="secondary small">Kings Cup beenden</button>`).firstElementChild as HTMLButtonElement;
-    end.addEventListener('click', () => confirm('Kings Cup jetzt beenden und Strichliste zeigen?') && socket.emit('vip:mini', 'end'));
+    const end = el(`<button class="secondary small">Beenden</button>`).firstElementChild as HTMLButtonElement;
+    end.addEventListener('click', () => confirm('Kings Cup beenden?') && socket.emit('vip:mini', 'end'));
     root.append(end);
   }
   app.append(root);
@@ -244,8 +246,8 @@ function buildRace(s: KingsState) {
   const r = s.race!;
   const label = KINGS_RACE[s.card!.rank].button;
   const root = el(`
-    <p class="kc-race-hint">${r.kind === 'boden' ? 'Hand auf den Boden – und tippen!' : r.kind === 'himmel' ? 'Hände hoch – und tippen!' : 'Rudern – und tippen!'}</p>
-    <button class="big-btn kc-race wait">Gleich ...</button>
+    <p class="kc-race-hint">${r.kind === 'boden' ? '✋ Boden!' : r.kind === 'himmel' ? '🙌 Himmel!' : '🚣 Rudern!'}</p>
+    <button class="big-btn kc-race wait">⏳</button>
   `);
   const btn = q<HTMLButtonElement>(root, '.kc-race');
   let tapped = false;
@@ -264,7 +266,7 @@ function buildRace(s: KingsState) {
     const mine = st.times[store.playerId!];
     if (st.phase === 'ready') {
       btn.className = 'big-btn kc-race wait';
-      btn.textContent = 'Gleich ...';
+      btn.textContent = '⏳';
     } else if (st.phase === 'go' && !tapped && mine === undefined) {
       btn.className = 'big-btn kc-race go';
       btn.textContent = label;
@@ -285,10 +287,9 @@ function buildText(s: KingsState, kind: 'word' | 'rule') {
   const max = kind === 'rule' ? KINGS.RULE_LEN : KINGS.WORD_LEN;
   const root = el(`
     <h1>${escapeHtml(KINGS_RULES[rank].title)}</h1>
-    <p>${kind === 'rule' ? 'Deine neue Regel (gilt bis zum Ende):' : rank === 9 ? 'Dein Wort – alle müssen darauf reimen:' : 'Deine Kategorie – alle nennen reihum etwas:'}</p>
+    <p>${kind === 'rule' ? 'Neue Regel:' : rank === 9 ? 'Reimwort:' : 'Kategorie:'}</p>
     <input type="text" class="kc-input" maxlength="${max}" placeholder="${kind === 'rule' ? 'z. B. Nur mit links trinken' : rank === 9 ? 'z. B. Haus' : 'z. B. Tiere'}" />
-    <button class="drink-btn kc-ok">Los geht’s!</button>
-    <p>Oder nimm einen Vorschlag:</p>
+    <button class="drink-btn kc-ok">OK</button>
     <div class="kc-ideas"></div>
   `);
   const input = q<HTMLInputElement>(root, '.kc-input');
@@ -296,13 +297,13 @@ function buildText(s: KingsState, kind: 'word' | 'rule') {
   let sent = false;
   const submit = (text: string) => {
     if (sent) return;
-    if (!text.trim()) return toast('Schreib etwas – oder tipp einen Vorschlag an.');
+    if (!text.trim()) return toast('Leer? 💡 antippen');
     sent = true;
     input.blur();
     send(kind, { text: text.trim() });
   };
   for (const idea of [...ideas].sort(() => Math.random() - 0.5).slice(0, 4)) {
-    const b = el(`<button class="secondary small">${escapeHtml(idea)}</button>`).firstElementChild as HTMLButtonElement;
+    const b = el(`<button class="secondary small">💡 ${escapeHtml(idea)}</button>`).firstElementChild as HTMLButtonElement;
     b.addEventListener('click', () => submit(idea));
     ideasEl.append(b);
   }
@@ -324,9 +325,9 @@ function buildChain(judge: boolean) {
     <div class="kc-turn"><p>Dran:</p><h2 class="kc-who"></h2></div>
     ${
       judge
-        ? `<p>Du bist Schiri: Hat die Person etwas Passendes gesagt?</p>
-           <button class="big-btn half kc-next">WEITER ✓</button>
-           <button class="big-btn half fail kc-fail">VERLOREN ✗</button>`
+        ? `<p>⚖ Passt?</p>
+           <button class="big-btn half kc-next">✓ PASST</button>
+           <button class="big-btn half fail kc-fail">✗ TRINKT</button>`
         : '<p class="kc-me"></p>'
     }
   `);
@@ -350,8 +351,8 @@ function buildChain(judge: boolean) {
     const name = nameOf(c.turn);
     who.textContent = c.turn === store.playerId ? 'DU!' : name;
     root.querySelector('.kc-turn')?.classList.toggle('mine', c.turn === store.playerId);
-    if (judge) q(root, '.kc-fail').textContent = `${name.slice(0, 12)} HAT VERLOREN ✗`;
-    else q(root, '.kc-me').textContent = c.turn === store.playerId ? (c.mode === 'reim' ? 'Sag laut ein Reimwort!' : 'Sag laut etwas Passendes!') : 'Hör gut zu ...';
+    if (judge) q(root, '.kc-fail').textContent = `✗ ${name.slice(0, 12)} TRINKT`;
+    else q(root, '.kc-me').textContent = c.turn === store.playerId ? '🗣️ Jetzt du!' : '';
   };
 }
 
@@ -367,8 +368,8 @@ function buildWaterfall(s: KingsState) {
       <div class="center kc-rule">
         ${cardHtml(s)}
         <h1>WASSERFALL!</h1>
-        <h2>Alle trinken – jetzt!</h2>
-        <p>${i === 0 ? 'Du fängst an und darfst aufhören, wann du willst.' : before ? `Du darfst erst aufhören, wenn <b>${escapeHtml(nameOf(before))}</b> aufgehört hat.` : 'Trink mit!'}</p>
+        <h2>🍺 Trinken!</h2>
+        <p>${i === 0 ? 'Du startest' : before ? `Stopp nach: <b>${escapeHtml(nameOf(before))}</b>` : 'Trink mit!'}</p>
       </div>
     `),
   );
@@ -384,14 +385,14 @@ function buildResult(s: KingsState) {
   const mainHit = !!a?.drink && a.main.includes(id);
   const extra = a?.drink ? a.extra.find((e) => e.id === id) : undefined;
   const title = mainHit ? 'Trink!' : extra ? 'Trink mit!' : a?.title ?? '';
-  const sub = mainHit ? (a?.title ?? '') : extra ? `Dein Kumpel ${nameOf(extra.via)} trinkt – du auch.` : a?.drink ? 'Glück gehabt!' : '';
+  const sub = mainHit ? (a?.title ?? '') : extra ? `💕 wegen ${nameOf(extra.via)}` : a?.drink ? 'Glück gehabt!' : '';
   app.append(
     el(`
       <div class="center kc-rule">
         <h1 class="${mainHit || extra ? '' : 'kc-calm'}">${escapeHtml(title)}</h1>
         <h2>${escapeHtml(sub)}</h2>
         <p>${escapeHtml(a?.note ?? '')}</p>
-        <p class="kc-count">Du: ${s.drinks[id] ?? 0}× getrunken</p>
+        <p class="kc-count">🍺 ${s.drinks[id] ?? 0}</p>
       </div>
     `),
   );

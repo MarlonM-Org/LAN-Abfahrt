@@ -244,7 +244,7 @@ export class StirnGame implements MiniGame {
     this.ctx.onChange();
     const { A, B } = s.score;
     const win: Team | null = A > B ? 'A' : B > A ? 'B' : null;
-    const best = s.best ? ` Beste Runde: ${this.ctx.nameOf(s.best.id)} mit ${s.best.n}.` : '';
+    const best = s.best ? ` · ⭐ ${this.ctx.nameOf(s.best.id)} ${s.best.n}` : '';
     this.timers.later(1500, () =>
       this.ctx.finish({
         groups: win ? [s.teams[win], s.teams[otherTeam(win)]].filter((g) => g.length) : [[...this.ids]],
@@ -252,7 +252,7 @@ export class StirnGame implements MiniGame {
           this.ids.map((id) => {
             const t = this.teamOf(id) ?? 'A';
             const n = s.guessed[id] ?? 0;
-            return [id, `${TEAM_INFO[t].short}: ${s.score[t]}${s.rated[id] ? ` · selbst ${n} erraten` : ''}`];
+            return [id, `${TEAM_INFO[t].dot} ${s.score[t]}${s.rated[id] ? ` · ✓ ${n}` : ''}`];
           }),
         ),
         subtitle: (win ? `${TEAM_INFO[win].name} gewinnt ${Math.max(A, B)} : ${Math.min(A, B)}!` : `Unentschieden – ${A} : ${B}!`) + best,

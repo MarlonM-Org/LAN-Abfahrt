@@ -213,21 +213,21 @@ export const hintFits = (h: AuktionHint, value: number) => (h.lo === null || val
 
 export const HINT_ICON: Record<AuktionHintKind, string> = { exact: '🔍', range: '📏', min: '⬆️', max: '⬇️', fake: '❌', echt: '✅' };
 
-/** Hinweis als kurzer Text („zwischen 20 und 40 €“) – `fake` = Niete heißt bei dieser Sorte „Fälschung“ */
+/** Hinweis als Symbol + Zahl („20–40 €“, „≥ 30 €“, Text-Diät 2) – `fake` = Niete heißt bei dieser Sorte „Fälschung“ */
 export function hintText(h: AuktionHint, fake = true): string {
   switch (h.kind) {
     case 'exact':
-      return `Genau ${h.lo} € wert`;
+      return `= ${h.lo} €`;
     case 'range':
-      return `Zwischen ${h.lo} und ${h.hi} € wert`;
+      return `${h.lo}–${h.hi} €`;
     case 'min':
-      return `Mindestens ${h.lo} € wert`;
+      return `≥ ${h.lo} €`;
     case 'max':
-      return `Höchstens ${h.hi} € wert`;
+      return `≤ ${h.hi} €`;
     case 'fake':
-      return fake ? 'Fälschung – fast nichts wert!' : 'Plunder – fast nichts wert!';
+      return fake ? 'Fälschung!' : 'Plunder!';
     case 'echt':
-      return `Echt – mindestens ${h.lo} € wert`;
+      return `Echt · ≥ ${h.lo} €`;
   }
 }
 

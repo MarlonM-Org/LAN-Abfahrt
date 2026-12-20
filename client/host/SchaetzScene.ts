@@ -293,8 +293,7 @@ export class SchaetzScene extends Phaser.Scene {
     else if (st.sub === 'scores') this.renderScores(st);
     else if (st.sub === 'over') {
       this.showBoard(120, 100, 240, 50);
-      this.layer.add(ink(this, WORLD.W / 2, 112, 'Das war Schätzkönig!', { color: SHOW_INK }));
-      this.layer.add(ink(this, WORLD.W / 2, 130, 'Gleich gibt’s die Auswertung ...'));
+      this.layer.add(ink(this, WORLD.W / 2, 120, 'Das war Schätzkönig!', { color: SHOW_INK }));
     } else this.renderLine(s, st, fresh);
   }
 
@@ -334,7 +333,7 @@ export class SchaetzScene extends Phaser.Scene {
     const exact = st.winner !== null && st.winner >= 0 && st.cards?.[st.winner]?.value === st.answer;
     if (exact) {
       this.time.delayedCall(500, () => {
-        this.juice.banner('VOLLTREFFER!', 'genau richtig geschätzt', 1500);
+        this.juice.banner('VOLLTREFFER!', '', 1500);
         sfx('fanfare', { vol: 0.8 });
         this.juice.flash(0xfff1b0, 160);
       });
@@ -385,8 +384,8 @@ export class SchaetzScene extends Phaser.Scene {
     this.timerY = bottom + 4;
     const tip = this.add.container(WORLD.W / 2, 100);
     tip.add(this.add.rectangle(0, 0, 300, 30, NIGHT, 0.9).setStrokeStyle(2, 0xffd25e));
-    tip.add(txt(this, 0, -8, 'Zahl am Handy eintippen!', { size: 8, color: GOLD }));
-    tip.add(txt(this, 0, 4, st.unit ? `Antwort in ${st.unit}` : 'Antwort als Jahreszahl', { size: 8 }));
+    // Nur die Einheit – dass man am Handy tippt, zeigt die Regelkarte (Text-Diät 2)
+    tip.add(txt(this, 0, -2, st.unit ? `in ${st.unit}` : 'Jahreszahl', { size: 8, color: GOLD }));
     this.layer.add(tip);
     const players = st.players.map((id) => s.players.find((p) => p.id === id)).filter((p): p is PlayerPublic => !!p);
     const n = players.length;
@@ -417,7 +416,7 @@ export class SchaetzScene extends Phaser.Scene {
     });
     if (st.subject) {
       const subj = playerById(st.subject);
-      this.layer.add(txt(this, WORLD.W / 2, 130, `${tagName(subj?.name ?? '?')} darf mitschätzen – und bluffen!`, { color: LIGHT }));
+      this.layer.add(txt(this, WORLD.W / 2, 130, `🤥 ${tagName(subj?.name ?? '?')} schätzt mit`, { color: LIGHT }));
     }
   }
 
@@ -575,13 +574,13 @@ export class SchaetzScene extends Phaser.Scene {
 
   private footer(s: GameState, st: SchaetzState) {
     const bar = (text: string, color = LIGHT) => this.bar(text, color);
-    if (st.sub === 'line') bar('Die Schätzungen – von klein nach groß');
-    else if (st.sub === 'bet') bar(`${SCHAETZ.CHIPS} Chips setzen: nächste Karte ohne drüber! (${st.betDone.length}/${st.players.length})`);
+    if (st.sub === 'line') return;
+    if (st.sub === 'bet') bar(`${'🪙'.repeat(SCHAETZ.CHIPS)} nicht drüber! · ${st.betDone.length}/${st.players.length}`);
     else if (st.sub === 'truth') {
       const vip = s.players.find((p) => p.isVip);
       const subj = st.subject ? playerById(st.subject) : null;
       const own = !!vip && vip.id === st.subject;
-      bar(own ? `${tagName(vip.name)}: tipp ehrlich die echte Zahl ein!` : `${tagName(vip?.name ?? 'VIP')}: frag ${tagName(subj?.name ?? '?')} und tipp die Zahl ein!`, GOLD);
+      bar(own ? `⏳ ${tagName(vip.name)}: echte Zahl` : `⏳ VIP: Zahl von ${tagName(subj?.name ?? '?')}`, GOLD);
     } else if (st.sub === 'drum') {
       const t = txt(this, WORLD.W / 2, 250, 'Und die richtige Antwort ist ...', { size: 8, color: GOLD });
       // dunkle Bauchbinde, damit die Schrift vor dem Publikum ruhig steht (Platz für das Pulsieren)
@@ -597,7 +596,7 @@ export class SchaetzScene extends Phaser.Scene {
       .filter(([, v]) => v > 0)
       .sort((a, b) => b[1] - a[1]);
     if (!winners.length) {
-      this.bar('Keine Chips auf der richtigen Karte!');
+      this.bar('🪙 ✗ Keiner');
       return;
     }
     const shown = winners.slice(0, 10);

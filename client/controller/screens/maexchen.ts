@@ -1,6 +1,6 @@
 import type { MaexPrivate, MaexState } from '../../../shared/types';
 import { MAEX, MAEXCHEN, MAEX_ORDER, isPasch, maexBeats, maexLabel } from '../../../shared/maexchen';
-import { type Screen, app, el, escapeHtml, handyMode, nameOf, q, send, store, timerText, tvHint } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, nameOf, outMsg, overMsg, q, send, store, timerText, watchMsg } from '../core';
 import { standingsPanel } from '../handy';
 import { enableMotion, motionSupport, onMotion, swingAcc } from '../motion';
 import { haptic } from '../haptic';
@@ -26,10 +26,10 @@ export function pickMaexchen(s: MaexState): Screen {
 function pickInner(s: MaexState): Screen {
   const id = store.playerId!;
   // Handy-Modus (kein TV): Zuschauer und Ausgeschiedene sehen den Tisch am Handy – wer dran ist, letzte Ansage, Stand
-  if (!s.order.includes(id)) return handyMode() ? ['spectate-h', () => buildTableWatch('Du schaust zu')] : ['spectate', () => buildInfo('Du schaust zu', tvHint('Mäxchen läuft – schau auf den Fernseher!'))];
-  if (s.sub === 'over') return [`mx-over${handyMode() ? '-h' : ''}`, () => buildInfo('Spiel vorbei!', tvHint('Schau auf den Fernseher.', 'Gleich kommt das Ergebnis.'))];
+  if (!s.order.includes(id)) return handyMode() ? ['spectate-h', () => buildTableWatch('👀')] : ['spectate', watchMsg()];
+  if (s.sub === 'over') return [`mx-over${handyMode() ? '-h' : ''}`, overMsg()];
   if (!s.drink && (s.lives[id] ?? 0) <= 0 && s.sub !== 'lift' && s.sub !== 'reveal') {
-    return handyMode() ? ['mx-out-h', () => buildTableWatch('Du bist raus!')] : ['mx-out', () => buildInfo('Du bist raus!', 'Keine Leben mehr – tipp unten, wer am Ende übrig bleibt.')];
+    return handyMode() ? ['mx-out-h', () => buildTableWatch('💀 Raus')] : ['mx-out', outMsg()];
   }
   if (s.sub === 'lift' || s.sub === 'reveal') return [`mx-rev-${s.phaseNo}`, () => buildReveal(s)];
   if (s.turn === id && s.sub === 'roll') return [`mx-roll-${s.phaseNo}`, () => buildRoll(s)];
@@ -119,8 +119,8 @@ function statusText(s: MaexState): string {
     if (s.sub === 'lift') return `${nameOf(r.doubter)} deckt auf!`;
     return `${r.lied ? 'Gelogen!' : 'Stimmt!'} ${nameOf(r.loser)} ${s.drink ? 'trinkt' : 'verliert'} ${r.cost}`;
   }
-  if (s.sub === 'announce') return `${who} schaut unter den Becher …`;
-  return s.claim ? `${who}: glauben oder aufdecken?` : `${who} beginnt …`;
+  if (s.sub === 'announce') return `${who} schaut …`;
+  return s.claim ? `${who}: glauben?` : `${who} würfelt …`;
 }
 
 /** Zuschauer/Ausgeschiedene im Handy-Modus: Status, letzte Ansage mit Verlauf, Stand – läuft das ganze Spiel mit */
@@ -164,18 +164,19 @@ let motionTried = false;
 
 function buildRoll(s: MaexState) {
   const maex = s.claim?.value === MAEXCHEN;
-  const lose = s.drink ? '1 Schluck' : '−1 Leben';
+  // Versteckte Regel beim Mäxchen direkt an den Knöpfen: glauben = −1, aufdecken und es stimmt = doppelt
+  const lose = s.drink ? '🍺1' : '−1 ❤';
+  const double = s.drink ? '🍺2' : '−2 ❤';
   const shakeOk = motionSupport() === 'ok';
   const root = el(`
     <div class="mx">
       ${headHtml(s)}
-      ${s.claim ? claimHtml(s) : '<h2>Du beginnst!</h2><p>Jeder Wert ist erlaubt.</p>'}
+      ${s.claim ? claimHtml(s) : '<h2>Du beginnst!</h2>'}
       ${maex
-        ? `<p>Glaubst du das Mäxchen, verlierst du ${lose} – ohne aufzudecken. Deckst du auf und es stimmt: doppelt!</p>
-           <button class="mx-accept">GLAUBEN (${lose})</button>`
+        ? `<button class="mx-accept">GLAUBEN ${lose}</button>`
         : `<div class="mx-cupwrap mx-tap"><div class="mx-cup"></div></div>
-           <p class="mx-hint">${shakeOk ? 'Handy schütteln' : 'Becher antippen'}${s.claim ? ' = glauben &amp; würfeln' : ' = würfeln'}</p>`}
-      ${s.claim ? '<button class="big-btn mx-doubt">AUFDECKEN!</button>' : ''}
+           <p class="mx-hint">${shakeOk ? '📳 / 👆' : '👆'}</p>`}
+      ${s.claim ? `<button class="big-btn mx-doubt">AUFDECKEN!${maex ? `<small>wahr: ${double}</small>` : ''}</button>` : ''}
     </div>
   `);
   app.append(root);
@@ -245,8 +246,8 @@ function buildAnnounce(s: MaexState) {
         <div class="mx-dice"><div class="mx-die"></div><div class="mx-die"></div></div>
         <div class="mx-cup"></div>
       </div>
-      <p class="mx-hint">Becher gedrückt halten = heimlich drunter schauen</p>
-      <p>${claim == null ? 'Sag einen Wert an:' : `Muss <b>${maexLabel(claim)}</b> schlagen:`}</p>
+      <p class="mx-hint mx-peek-hint">👆👀</p>
+      <p>${claim == null ? 'Ansagen:' : `&gt; <b>${maexLabel(claim)}</b>`}</p>
       <div class="mx-grid">${values.map((v) => `<button class="secondary mx-v${isPasch(v) ? ' pasch' : ''}${v === MAEXCHEN ? ' max' : ''}" data-v="${v}">${maexLabel(v)}</button>`).join('')}</div>
       <button class="mx-send" disabled>Wert wählen …</button>
     </div>
@@ -318,15 +319,15 @@ function nextAfter(s: MaexState, id: string): string | null {
 function buildWatch(s: MaexState) {
   const me = store.playerId!;
   const who = escapeHtml(nameOf(s.turn));
-  const status = s.sub === 'announce' ? 'schaut unter den Becher …' : s.claim ? (s.claim.value === MAEXCHEN ? 'muss das Mäxchen glauben – oder aufdecken!' : 'glaubt – oder deckt auf?') : 'beginnt und würfelt …';
+  const status = s.sub === 'announce' ? 'schaut …' : s.claim ? ': glauben?' : 'würfelt …';
   const next = s.sub === 'announce' && nextAfter(s, s.turn) === me;
   const root = el(`
     <div class="mx">
       ${headHtml(s)}
-      <h2>${who} ${status}</h2>
+      <h2>${who}${status.startsWith(':') ? '' : ' '}${status}</h2>
       ${s.claim ? claimHtml(s) : ''}
       ${s.chain.length > 1 ? `<p class="mx-hint">Bisher: ${s.chain.map((c) => maexLabel(c.value)).join(' › ')}</p>` : ''}
-      ${next ? '<p class="mx-next">Du bist als Nächstes dran – schau ihm gut ins Gesicht!</p>' : ''}
+      ${next ? '<p class="mx-next">👉 Gleich du!</p>' : ''}
     </div>
   `);
   app.append(root);
@@ -339,19 +340,19 @@ function buildReveal(s: MaexState) {
   const me = store.playerId!;
   const r = s.reveal;
   if (!r) return buildInfo('Moment …', '');
-  const cost = s.drink ? (r.cost === 1 ? '1 Schluck' : `${r.cost} Schlücke`) : r.cost === 1 ? '1 Leben' : `${r.cost} Leben`;
-  const loserTxt = (id: string | null) => (id === me ? (s.drink ? `Du trinkst ${cost}!` : `Du verlierst ${cost}!`) : `${escapeHtml(nameOf(id))} ${s.drink ? `trinkt ${cost}` : `verliert ${cost}`}.`);
+  const cost = s.drink ? `🍺 ${r.cost}` : `−${r.cost} ❤`;
+  const loserTxt = (id: string | null) => `${id === me ? 'Du' : escapeHtml(nameOf(id))} ${cost}`;
   let title: string;
   let sub: string;
   if (s.sub === 'lift') {
     title = `${escapeHtml(nameOf(r.doubter))} deckt auf!`;
-    sub = `${escapeHtml(nameOf(r.by))} sagte <b>${maexLabel(r.claimed)}</b> … Trommelwirbel!`;
+    sub = `💬 <b>${maexLabel(r.claimed)}</b> 🥁`;
   } else if (r.accepted) {
     title = r.loser === me ? 'Mäxchen geglaubt' : `${escapeHtml(nameOf(r.doubter))} glaubt das Mäxchen`;
     sub = loserTxt(r.loser);
   } else {
     title = r.lied ? (r.by === me ? 'Erwischt!' : 'Gelogen!') : r.doubter === me ? 'Falsch gezweifelt!' : 'Stimmt!';
-    sub = `Wurf <b>${maexLabel(r.actual ?? 0)}</b> · Ansage <b>${maexLabel(r.claimed)}</b><br>${loserTxt(r.loser)}${r.out && r.loser === me ? '<br>Du bist raus.' : r.out ? ' Raus!' : ''}`;
+    sub = `🎲 <b>${maexLabel(r.actual ?? 0)}</b> · 💬 <b>${maexLabel(r.claimed)}</b><br>${loserTxt(r.loser)}${r.out ? ' 💀' : ''}`;
   }
   const root = el(`
     <div class="mx">
@@ -385,6 +386,11 @@ function ensureStyle() {
 @keyframes mx-pulse { from { transform: scale(1); } to { transform: scale(1.08); } }
 .mx-hint { font-size: 9px; }
 .mx-next { color: var(--red); }
+/* „👆👀“ am Becher: einzige Spur, dass man durch Halten drunterschaut (versteckte Regel als Symbol-Zeile) */
+.mx-peek-hint { text-align: center; font-size: 18px; animation: mx-bob 1.2s ease-in-out infinite; }
+.mx.peek .mx-peek-hint { visibility: hidden; }
+@keyframes mx-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.mx-doubt small { display: block; font-size: 9px; margin-top: 4px; }
 .mx-cupwrap { position: relative; height: 170px; display: flex; justify-content: center; align-items: flex-end; padding-bottom: 12px; touch-action: none; filter: drop-shadow(0 4px 0 var(--outline)); cursor: pointer; }
 /* Würfelfilz vom Stammtisch: grüner Filz im Lampenlicht mit Lederrand */
 .mx-cupwrap, .mx-dice.open { background: radial-gradient(ellipse at 50% 40%, #2c7a48 0%, #1f6238 55%, #164a2a 100%);

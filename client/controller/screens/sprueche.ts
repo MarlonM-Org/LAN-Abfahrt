@@ -1,6 +1,6 @@
 import type { SpruechePrivate, SpruecheState } from '../../../shared/types';
 import { SPRUECHE } from '../../../shared/sprueche';
-import { type Screen, app, el, escapeHtml, handyMode, message, q, send, socket, store, timerText, toast, tvHint } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, overMsg, q, send, socket, store, timerText, toast, waitLine, watchMsg } from '../core';
 import { dotHtml, standingsHtml, whoHtml } from '../handy';
 
 /** Lokaler Entwurf – überlebt einen Neuaufbau des Screens (z. B. kurzer WLAN-Aussetzer) */
@@ -22,7 +22,7 @@ const hk = () => (handyMode() ? '-h' : '');
 
 export function pickSprueche(s: SpruecheState, vip: boolean): Screen {
   const id = store.playerId!;
-  if (!s.players.includes(id)) return ['sq-spectate', message('Du schaust zu', tvHint('Schau auf den Fernseher!', 'Beim nächsten Spiel bist du dabei!'))];
+  if (!s.players.includes(id)) return ['sq-spectate', watchMsg()];
   const p = priv();
   switch (s.sub) {
     case 'intro':
@@ -40,7 +40,7 @@ export function pickSprueche(s: SpruecheState, vip: boolean): Screen {
     case 'scores':
       return [`sq-scores-${s.round}-${vip}${hk()}`, () => buildScores(s, vip)];
     default:
-      return ['sq-over', message('Das war das Sprüche-Duell!', 'Gleich gibt’s die Auswertung ...')];
+      return ['sq-over', overMsg()];
   }
 }
 
@@ -70,11 +70,7 @@ function buildIntro(s: SpruecheState) {
       <div class="center">
         <h1>${s.final ? 'FINALE!' : `Runde ${s.round}`}</h1>
         <h2 class="yellow">Punkte ×${s.multiplier}</h2>
-        <p>${
-          s.final
-            ? 'Alle beantworten dieselbe Frage. Danach hat jeder 3 Stimmen!'
-            : 'Du bekommst zwei Fragen. Schreib die lustigste Antwort – jede Frage hat genau einen Gegner.'
-        }</p>
+        ${s.final ? `<p>Alle: eine Frage · ${SPRUECHE.FINAL_PICKS} ❤</p>` : ''}
       </div>
     `),
   );
@@ -92,10 +88,10 @@ function buildAnswer(s: SpruecheState, task: { id: number; prompt: string }) {
   const num = (priv()?.answered ?? 0) + 1;
   const root = el(`
     ${header(s, `${roundLabel(s)} · Frage ${num}/${s.need}`)}
-    <div class="sq-prompt"><small>Vervollständige:</small><h2>${promptHtml(task.prompt)}</h2></div>
+    <div class="sq-prompt"><h2>${promptHtml(task.prompt)}</h2></div>
     <textarea class="sp-input sq-input" rows="2" maxlength="${SPRUECHE.MAX_TEXT}" placeholder="Deine Antwort ..."></textarea>
     <p class="sq-count"></p>
-    <button class="secondary small" data-act="safety">Sicherheits-Spruch</button>
+    <button class="secondary small" data-act="safety">🎲 Vorschlag</button>
     <button data-act="done">Fertig!</button>
     <p class="wait"></p>
   `);
@@ -126,7 +122,7 @@ function buildAnswer(s: SpruecheState, task: { id: number; prompt: string }) {
   btn.addEventListener('click', () => {
     if (sent) return;
     const text = input.value.trim();
-    if (text.length < 1) return toast('Schreib etwas – oder nimm einen Sicherheits-Spruch.');
+    if (text.length < 1) return toast('Leer? 🎲');
     sent = true;
     clearTimeout(draftTimer);
     input.blur();
@@ -153,7 +149,7 @@ function buildAnswer(s: SpruecheState, task: { id: number; prompt: string }) {
       sendDraft();
     }
     const done = st.players.filter((id) => (st.answered[id] ?? 0) >= st.need).length;
-    q(root, '.wait').textContent = `${done}/${st.players.length} fertig`;
+    q(root, '.wait').textContent = `✍ ${done}/${st.players.length}`;
   };
 }
 
@@ -161,15 +157,14 @@ function buildAnswered() {
   const s = quip()!;
   const root = el(`
     ${header(s, roundLabel(s))}
-    <div class="center"><h2>Alles beantwortet!</h2><p class="wait"></p><p>${tvHint('Gleich wird abgestimmt – schau dann auf den Fernseher.', 'Gleich wird abgestimmt!')}</p></div>
+    <div class="center"><h2>✓</h2><p class="wait"></p></div>
   `);
   app.append(root);
   return () => {
     const st = quip();
     if (!st) return;
     q(root, '.timer').textContent = timerText();
-    const missing = st.players.filter((id) => (st.answered[id] ?? 0) < st.need).length;
-    q(root, '.wait').textContent = missing ? `Warte noch auf ${missing} ...` : 'Alle fertig!';
+    q(root, '.wait').textContent = waitLine(st.players.filter((id) => (st.answered[id] ?? 0) < st.need).map(nameOf), false);
   };
 }
 
@@ -207,14 +202,7 @@ function buildVote(s: SpruecheState, p: SpruechePrivate) {
       b.classList.toggle('active', picked === i);
       b.classList.toggle('mine', p.mine === i);
     });
-    wait.textContent =
-      p.mine !== null
-        ? 'Das ist dein Duell – Daumen drücken!'
-        : !p.canVote
-          ? 'Du schaust bei diesem Duell zu.'
-          : picked !== null
-            ? 'Danke! Warte auf die anderen ...'
-            : 'Welche Antwort ist lustiger?';
+    wait.textContent = p.mine !== null ? '🤞 Dein Duell' : !p.canVote ? '👀' : picked !== null ? '✓' : 'Lustiger?';
   };
   refresh();
   app.append(root);
@@ -256,7 +244,7 @@ function buildFinalVote(s: SpruecheState, p: SpruechePrivate) {
     b.addEventListener('click', () => {
       if (finished || !p.canVote || p.mine === i) return;
       const on = !picks.has(i);
-      if (on && picks.size >= SPRUECHE.FINAL_PICKS) return toast(`Höchstens ${SPRUECHE.FINAL_PICKS} Stimmen – tipp eine an, um sie zurückzunehmen.`);
+      if (on && picks.size >= SPRUECHE.FINAL_PICKS) return toast(`Max. ${SPRUECHE.FINAL_PICKS} ❤`);
       if (on) picks.add(i);
       else picks.delete(i);
       navigator.vibrate?.(15);
@@ -268,7 +256,7 @@ function buildFinalVote(s: SpruecheState, p: SpruechePrivate) {
   });
   done.addEventListener('click', () => {
     if (finished) return;
-    if (!picks.size) return toast('Tippe mindestens eine Antwort an.');
+    if (!picks.size) return toast('Mind. 1 ❤');
     finished = true;
     send('fdone');
     refresh();
@@ -283,10 +271,10 @@ function buildFinalVote(s: SpruecheState, p: SpruechePrivate) {
     done.disabled = finished || !p.canVote;
     done.classList.toggle('hidden', !p.canVote);
     wait.textContent = !p.canVote
-      ? tvHint('Schau auf den Fernseher!', 'Du schaust zu')
+      ? '👀'
       : finished || picks.size >= Math.min(SPRUECHE.FINAL_PICKS, answers.length - (p.mine !== null ? 1 : 0))
-        ? 'Danke! Warte auf die anderen ...'
-        : `Deine Favoriten: ${picks.size}/${SPRUECHE.FINAL_PICKS} Stimmen`;
+        ? '✓'
+        : `❤ ${picks.size}/${SPRUECHE.FINAL_PICKS}`;
   };
   refresh();
   app.append(root);
@@ -309,7 +297,7 @@ function buildReveal(s: SpruecheState, vip: boolean) {
   let mine = '';
   if (s.final) {
     const a = s.finalAnswers?.find((x) => x.by === id);
-    if (a) mine = `<h1>+${a.gained ?? 0}</h1><p>${a.votes ?? 0} Stimme${a.votes === 1 ? '' : 'n'} für deinen Spruch</p>`;
+    if (a) mine = `<h1>+${a.gained ?? 0}</h1><p>🗳 ${a.votes ?? 0}</p>`;
   } else if (s.duel?.authors) {
     const k = s.duel.authors.indexOf(id);
     if (k >= 0) {
@@ -317,14 +305,14 @@ function buildReveal(s: SpruecheState, vip: boolean) {
       mine = `
         <h1>+${s.duel.gained?.[k] ?? 0}</h1>
         ${s.duel.sweep === k ? '<h2 class="pink">ABRÄUMER!</h2>' : won ? '<h2 class="yellow">Duell gewonnen!</h2>' : ''}
-        <p>${s.duel.votes?.[k] ?? 0} Stimme${s.duel.votes?.[k] === 1 ? '' : 'n'} für dich</p>`;
+        <p>🗳 ${s.duel.votes?.[k] ?? 0}</p>`;
     }
   }
   const root = el(`
     <div class="center">
       <p>${escapeHtml(roundLabel(s))}</p>
-      ${mine || `<h2>${tvHint('Schau auf den Fernseher!')}</h2>`}
-      <p>Deine Punkte: ${s.points[id] ?? 0}</p>
+      ${mine || '<h2>📺</h2>'}
+      <p>⭐ ${s.points[id] ?? 0}</p>
     </div>
   `);
   if (vip) q(root, '.center').append(nextButton('Weiter'));
@@ -339,10 +327,10 @@ function buildScores(s: SpruecheState, vip: boolean) {
   const handy = handyMode();
   const root = el(`
     <div class="center${handy ? ' hm-compact' : ''}">
-      <p>Zwischenstand nach ${escapeHtml(roundLabel(s))}</p>
+      <p>${escapeHtml(roundLabel(s))}</p>
       <h1>Platz ${place}</h1>
-      <h2>${s.points[id] ?? 0} Punkte</h2>
-      <p>${s.roundGain[id] ? `+${s.roundGain[id]} in dieser Runde` : 'Diese Runde gab’s keine Punkte.'}</p>
+      <h2>⭐ ${s.points[id] ?? 0}</h2>
+      <p>+${s.roundGain[id] ?? 0}</p>
       ${handy ? pointsHtml(s, true) : ''}
     </div>
   `);
