@@ -1,11 +1,20 @@
 {
-  "updated": "2026-12-19T15:54:59.000Z",
+  "updated": "2026-12-20T12:49:33.000Z",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [],
+  "inProgress": [
+    {
+      "type": "in Arbeit · Claude",
+      "kind": null,
+      "title": "Handy-Modus Stufe 2: alle Spiele ohne TV – das Handy zeigt das TV-Bild selbst",
+      "detail": "Im Handy-Modus laufen auch die TV-Spiele (Kart, Wackelturm, Waschbär-Bande, Smash, Arena …): das Handy lädt die TV-Szene nach und zeigt sie hinter Stick und Knöpfen; Kart nutzt die eigene Verfolger-Ansicht. Ausnahmen: Balance-Board-Spiele (brauchen den Laptop).",
+      "branch": "claude/great-ritchie-3ogjrt",
+      "since": "2026-12-20"
+    }
+  ],
   "queue": [
     {
       "area": "Spielbrett",
