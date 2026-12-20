@@ -122,7 +122,7 @@ export class StagePickStrip {
         }
       }
     }
-    this.hint.setText(isAtLaptop() ? `wählt: VIP\nLaptop 1–${view.cards.length}` : 'wählt: VIP\nam Handy');
+    this.hint.setText(isAtLaptop() ? `👑 VIP · 1–${view.cards.length}` : '👑 VIP');
     fitText(this.hint, 82, 0.6);
   }
 
@@ -231,7 +231,7 @@ export class BoardPickCard {
         return d;
       });
     }
-    this.hint.setText(isAtLaptop() ? `◀ 1–${view.cards.length} ▶` : 'VIP-Handy');
+    this.hint.setText(isAtLaptop() ? `◀ 1–${view.cards.length} ▶` : '👑 VIP');
     if (view.current === this.current) return;
     const first = !this.current;
     this.current = view.current;

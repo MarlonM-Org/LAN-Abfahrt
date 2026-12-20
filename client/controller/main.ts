@@ -1,6 +1,6 @@
 import '@fontsource/press-start-2p/400.css';
 import type { GameMeta, JoinResponse, MiniSnapshot, PhoneGameState, PhoneLive, PhoneMiniSnapshot, PrivateState } from '../../shared/types';
-import { type Screen, LS, app, el, handyMode, kartViewPref, me, message, send, socket, store, toast } from './core';
+import { type Screen, LS, app, el, handyMode, iconMessage, kartViewPref, me, message, send, socket, store, toast, watchMsg } from './core';
 import { startTimeSync } from '../timesync';
 import { knownKind, watchServerVersion } from '../version';
 import { buildEdit, buildLobby } from './screens/lobby';
@@ -140,7 +140,7 @@ function rejoin() {
 }
 
 startTimeSync(socket);
-watchServerVersion(socket, () => toast('Handy-Code ist älter als der Server – am Laptop „npm run build“ ausführen.'));
+watchServerVersion(socket, () => toast('↻ Neu laden (Code veraltet)'));
 
 socket.on('kicked', onKicked);
 socket.on('connect', () => {
@@ -272,7 +272,7 @@ function renderNow() {
   } catch (e) {
     // Ohne Fallback bliebe bei einem Fehler einfach der alte Screen (z. B. das Lobby-Menü) stehen
     console.error(e);
-    screen = ['error', message('Hoppla!', 'Anzeigefehler – lade die Seite neu.')];
+    screen = ['error', message('Hoppla!', '↻ Seite neu laden')];
   }
   const [key, build] = screen;
   if (key !== screenKey) {
@@ -289,7 +289,7 @@ function renderNow() {
     } catch (e) {
       console.error(e);
       updater = null;
-      message('Hoppla!', 'Anzeigefehler – lade die Seite neu.')();
+      message('Hoppla!', '↻ Seite neu laden')();
     }
   }
   setInGame(store.state?.phase === 'mini' || (store.state?.phase === 'intro' && !!store.state.intro?.warm));
@@ -304,9 +304,15 @@ function renderNow() {
   }
 }
 
+/** Kurzes Warten zwischen zwei Phasen (Stand kommt gleich): nur ⏳ */
+function waitMsg(): Screen {
+  return ['wait', iconMessage('⏳', '', '', false)];
+}
+
 /** Spiel, das dieser (veraltete) Handy-Code nicht kennt */
 function outdatedScreen(): Screen {
-  return ['outdated', message('Handy-Code veraltet', 'Seite neu laden. Hilft das nicht: am Laptop „npm run build“ ausführen und den Server neu starten.')];
+  // Gäste brauchen nur ↻ – die Zeile darunter ist für den Gastgeber (Build veraltet)
+  return ['outdated', iconMessage('⚠', '↻ Seite neu laden', 'Laptop: npm run build', false)];
 }
 
 function pickScreen(): Screen {
@@ -314,10 +320,10 @@ function pickScreen(): Screen {
   if (store.editing || !store.name) return ['edit', () => buildEdit(afterEdit)];
   // Online (Tunnel/Cloud) bzw. Handy-Modus: kein Heim-WLAN im Spiel – dann nur „gleich weiter“
   const remote = handyMode() || !!store.state?.onlineUrl?.startsWith(location.origin);
-  if (!socket.connected) return ['offline', message('Verbinde ...', remote ? 'Kurz kein Netz? Es geht gleich weiter.' : 'Bist du im selben WLAN wie der PC?')];
+  if (!socket.connected) return ['offline', iconMessage('📶', 'Verbinde …', remote ? '' : 'Selbes WLAN wie der PC?', false)];
   const s = store.state;
-  if (!store.joined && retryInLobby) return ['waitlobby', message('Gerade läuft ein Spiel', 'Du steigst automatisch ein, sobald die Runde vorbei ist.')];
-  if (!store.joined || !s) return ['joining', message('Trete bei ...')];
+  if (!store.joined && retryInLobby) return ['waitlobby', iconMessage('⏳', '', 'Spiel läuft – gleich bist du dabei', false)];
+  if (!store.joined || !s) return ['joining', iconMessage('⏳', 'Beitreten …', '', false)];
   const vip = !!me()?.isVip;
 
   switch (s.phase) {
@@ -329,14 +335,14 @@ function pickScreen(): Screen {
       if (lobbyTab(vip) === 'walk') return ['lobby-walk', () => buildLobbyWalk(render)];
       return [`lobby-${vip}-${s.mode}-${s.mode === 'arcade' && s.arcadeVote ? 'vote' : ''}${s.handy ? '-handy' : ''}`, () => buildLobby(vip, () => ((store.editing = true), render()), render)];
     case 'board':
-      return s.board ? withPrefix('b', pickBoard(s.board)) : ['wait', message('Warte ...')];
+      return s.board ? withPrefix('b', pickBoard(s.board)) : waitMsg();
     case 'results':
-      return s.results ? pickResults(s.results, vip || inCouple()) : ['wait', message('Warte ...')];
+      return s.results ? pickResults(s.results, vip || inCouple()) : waitMsg();
     case 'story':
-      return s.date ? pickStory(s.date, vip || inCouple()) : ['wait', message('Warte ...')];
+      return s.date ? pickStory(s.date, vip || inCouple()) : waitMsg();
     case 'intro': {
       const it = s.intro;
-      if (!it) return ['wait', message('Warte ...')];
+      if (!it) return waitMsg();
       // Aufwärmrunde: echter Controller des Übungsspiels + BEREIT-Leiste (wer nicht mitübt, bekommt die Regelkarte)
       const m = s.mini;
       if (it.warm && m && m.kind === it.kind && knownKind(m.kind) && store.playerId && s.inGame?.includes(store.playerId)) {
@@ -346,13 +352,13 @@ function pickScreen(): Screen {
     }
     case 'mini': {
       const m = s.mini;
-      if (!m) return ['wait', message('Warte ...')];
+      if (!m) return waitMsg();
       if (!knownKind(m.kind)) return outdatedScreen();
-      if (!(store.playerId && s.players.some((p) => p.id === store.playerId))) return ['wait', message('Warte ...')];
+      if (!(store.playerId && s.players.some((p) => p.id === store.playerId))) return waitMsg();
       // Erst nach Spielstart zurückgekommen → diese Runde zuschauen (Handy-Modus: Spiele mit eigener Zuschauer-Ansicht
       // am Handy zeigen sie auch Nachzüglern – es gibt ja keinen TV)
       const liveWatch = s.handy && HANDY_LIVE_WATCH.has(m.kind);
-      if (s.inGame && !s.inGame.includes(store.playerId) && !liveWatch) return ['watch', message('Du schaust zu', 'Diese Runde läuft ohne dich – beim nächsten Spiel bist du dabei!')];
+      if (s.inGame && !s.inGame.includes(store.playerId) && !liveWatch) return ['watch', watchMsg('Nächstes Spiel: du')];
       return pickMini(m, vip);
     }
   }
@@ -539,7 +545,7 @@ function syncVipAbort() {
   if (existing) return;
   const b = el(`<button class="abort">Abbrechen</button>`).firstElementChild as HTMLButtonElement;
   b.addEventListener('click', () => {
-    if (confirm('Spiel wirklich abbrechen und zurück in die Lobby?')) socket.emit('vip:lobby');
+    if (confirm('Spiel abbrechen?')) socket.emit('vip:lobby');
   });
   app.append(b);
 }

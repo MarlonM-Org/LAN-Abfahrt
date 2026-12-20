@@ -50,7 +50,7 @@ function bodyHtml(v: ProfileView): string {
   ].join('');
   const cards =
     gameCard('Lieblingsspiel', v.favorite, (g) => `${g.plays}× gespielt`, 'noch keins') +
-    gameCard('Paradespiel', v.parade, (g) => `${g.rate}% · ${g.wins} von ${g.plays}`, 'ab 3 Spielen mit Sieg');
+    gameCard('Paradespiel', v.parade, (g) => `${g.rate}% · ${g.wins} von ${g.plays}`, 'ab 3 Spielen');
   const maxPlays = Math.max(1, ...v.top.map((g) => g.plays));
   const top = v.top
     .map(
@@ -74,7 +74,7 @@ function bodyHtml(v: ProfileView): string {
     ${top ? `<p class="label-left">Meistgespielt</p><p class="pf-legend"><i class="pl"></i>gespielt <i class="wn"></i>gewonnen</p><div class="pf-top">${top}</div>` : ''}
     ${multi.length ? `<div class="pf-multi">${multi.map((m) => `<p>${m}</p>`).join('')}</div>` : ''}
     <p class="label-left">Titel-Sammlung</p>
-    ${badges ? `<div class="pf-badges">${badges}</div>` : '<p class="pf-none">Noch kein „Titel des Abends“ – die gibt es für Serien, K.O.s, Tore …</p>'}
+    ${badges ? `<div class="pf-badges">${badges}</div>` : '<p class="pf-none">🎖️ noch keiner</p>'}
     ${records ? `<p class="label-left">Bestleistungen (Balance Board)</p><div class="pf-recs">${records}</div>` : ''}
   `;
 }
@@ -129,12 +129,12 @@ export function openProfile(id?: string) {
   socket.timeout(4000).emit('profile:get', { id }, (err: unknown, r?: ProfileResponse) => {
     if (seq !== reqSeq || s.classList.contains('hidden')) return;
     const body = q(s, '.pf-body');
-    if (err || !r) return void (body.innerHTML = '<p>Server antwortet nicht – nochmal versuchen.</p>');
+    if (err || !r) return void (body.innerHTML = '<p>⚠ Keine Antwort – nochmal</p>');
     if (!r.ok) return void (body.innerHTML = `<p>${escapeHtml(r.error)}</p>`);
     const v = r.profile;
-    if (r.bot) return void (body.innerHTML = '<p class="pf-none">Bots haben kein Profil – sie zählen für keine Statistik.</p>');
+    if (r.bot) return void (body.innerHTML = '<p class="pf-none">🤖 Bot – kein Profil</p>');
     if (!v) {
-      body.innerHTML = `<p class="pf-none">${own ? 'Noch keine Statistik. Spiel ein Spiel aus der Lobby (Arcade, Turnier, Party) – dann füllt sich dein Profil über alle Abende.' : `${escapeHtml(r.name)} hat noch keine Statistik.`}</p>`;
+      body.innerHTML = `<p class="pf-none">${own ? '📊 Noch leer – erst spielen!' : `📊 ${escapeHtml(r.name)}: noch leer`}</p>`;
       return;
     }
     if (v.look && !p) av.append(avatarCanvas(3, v.look));
@@ -143,7 +143,7 @@ export function openProfile(id?: string) {
     const reset = q<HTMLButtonElement>(s, '.pf-reset');
     reset.classList.toggle('hidden', !r.canReset);
     reset.onclick = () => {
-      if (!confirm(`Profil von ${v.name} wirklich löschen? Spiele, Siege und Titel aller Abende sind dann weg (Bestleistungen und ewige Tabelle bleiben).`)) return;
+      if (!confirm(`Profil von ${v.name} löschen? (Rekorde bleiben)`)) return;
       socket.timeout(4000).emit('host:profileReset', v.name, (e: unknown, res?: { ok: boolean; error?: string }) => {
         if (e || !res?.ok) return toast(res?.error ?? 'Hat nicht geklappt.');
         toast(`Profil von ${v.name} zurückgesetzt.`);

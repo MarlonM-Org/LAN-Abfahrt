@@ -386,15 +386,7 @@ export class LobbyScene extends Phaser.Scene {
     this.subtitle?.setText(MODE_TITLE[s.mode] ?? MODE_TITLE.arcade).setColor(MODE_COLOR[s.mode] ?? HALL.neonCyan);
     const n = s.players.filter((p) => p.connected && !p.removed).length;
     const offMin = (p: GameState['players'][number]) => Math.floor((p.offlineMs ?? 0) / 60_000);
-    this.hintText.setText(
-      s.showBoard
-        ? 'Leaderboard des Abends (L / VIP-Handy)'
-        : n < 2
-          ? 'Scannt den QR-Code – mind. 2 Spieler!'
-          : s.mode === 'turnier'
-            ? 'Der VIP wählt am Handy eine Playlist!'
-            : 'Der VIP wählt am Handy ein Spiel!',
-    );
+    this.hintText.setText(s.showBoard ? '📊 Heute' : n < 2 ? '📱 QR scannen · ab 2' : '👑 VIP wählt');
 
     // Startseite = die Spieler, die gerade da sind. Das Leaderboard des Abends (nur Anwesende) gibt es auf Wunsch
     // (L / VIP-Handy); in Arcade/Turnier stehen die Punkte von heute klein unter den Namen.

@@ -36,8 +36,9 @@ const CSS = `
 .fs-panel .fs-tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 8px; }
 .fs-panel .fs-tabs .mode-tab { font-size: 8px; padding-left: 2px; padding-right: 2px; line-height: 1.4; }
 .fs-panel .fs-tabs .mode-tab.active::before { content: '✓ '; }
-.fs-panel .fs-note { font-size: 8px; line-height: 1.6; color: var(--ink-soft); margin: 2px 0 8px; text-align: left; }
+.fs-panel .fs-note { font-size: 8px; line-height: 1.6; color: var(--ink-soft); margin: 2px 0 4px; text-align: left; }
 .fs-panel .fs-preview { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 4px; margin-top: 4px; }
+.fs-panel .fs-preview[hidden] { display: none; }
 .fs-panel .fs-chip { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 6px; line-height: 1.2; color: var(--ink); text-align: center; word-break: break-word; }
 .fs-panel .fs-sw { width: 30px; height: 30px; display: grid; place-items: center; border: 2px solid var(--outline); border-radius: 6px; }
 .pl-sym { display: inline-grid; place-items: center; width: 18px; height: 18px; border: 2px solid var(--outline); border-radius: 4px; margin-right: 6px; vertical-align: middle; }
@@ -90,24 +91,37 @@ export function swatchHtml(colorIndex: number): string {
   return `<span class="pl-sym" style="background:${c.hex}">${symbolSvg(c.index, { size: 12, fill: c.ink, stroke: c.ink === '#2d1b12' ? '#fff4d6' : '#2d1b12' })}</span>`;
 }
 
+/** 🎨-Kasten in der Lobby auf/zu – bleibt bis zum Neuladen */
+let fsOpen = false;
+
 /**
- * Lobby-Panel „Farbsicht“: eigenes Handy (Wie TV / Modi) und – für den VIP – der Modus des Fernsehers für alle.
- * Gibt Element + Updater zurück (Knöpfe bleiben bestehen, nur die Markierung wandert).
+ * Lobby-Panel „Farbmodus“, zugeklappt hinter „▶ 🎨 Farbmodus“ (Marlon: sichtbar genug, dass Farbenblinde ihn finden;
+ * ein aktiver Modus steht schon im Knopf): eigenes Handy (Wie TV / Modi) und – für den VIP – der Modus des Fernsehers
+ * für alle. Die Farb-Chips erst, wenn ein Modus aktiv ist. Gibt Element + Updater zurück (Knöpfe bleiben bestehen, nur
+ * die Markierung wandert).
  */
 export function farbsichtPanel(vip: boolean) {
   ensureStyle();
   const root = el(`
-    <div class="panel fs-panel">
-      <p class="label-left">Farbmodus</p>
-      <div class="fs-tv${vip ? '' : ' hidden'}">
-        <p class="fs-note">Fernseher (gilt für alle): andere Spielerfarben + Symbole</p>
-        <div class="fs-tabs fs-tvtabs"></div>
+    <div class="panel fold-panel fs-panel">
+      <button class="secondary small fold-toggle"></button>
+      <div class="fold-body">
+        <div class="fs-tv${vip ? '' : ' hidden'}">
+          <p class="fs-note">📺 TV</p>
+          <div class="fs-tabs fs-tvtabs"></div>
+        </div>
+        <p class="fs-note">📱 Handy</p>
+        <div class="fs-tabs fs-mytabs"></div>
+        <div class="fs-preview"></div>
       </div>
-      <p class="fs-note">Nur dein Handy:</p>
-      <div class="fs-tabs fs-mytabs"></div>
-      <div class="fs-preview"></div>
     </div>
   `).firstElementChild as HTMLElement;
+  const toggle = q<HTMLButtonElement>(root, '.fold-toggle');
+  const body = q(root, '.fold-body');
+  toggle.addEventListener('click', () => {
+    fsOpen = !fsOpen;
+    update();
+  });
   const label = (m: ColorMode) => (m === 'normal' ? 'Normal' : COLOR_MODE_INFO[m].short);
   const tvBtns = new Map<ColorMode, HTMLButtonElement>();
   if (vip) {
@@ -133,13 +147,18 @@ export function farbsichtPanel(vip: boolean) {
   const preview = q(root, '.fs-preview');
   let shown = '';
   const update = () => {
+    const active = activeColorMode();
+    toggle.textContent = `${fsOpen ? '▼' : '▶'} 🎨 Farbmodus${active === 'normal' ? '' : ` · ${label(active)}`}`;
+    body.hidden = !fsOpen;
     // Gewählter Knopf: aktiv (Styleguide wie die Modus-Tabs) + ✓ davor – Farbe nie allein
     const mark = (b: HTMLButtonElement, on: boolean) => (b.classList.toggle('active', on), b.classList.toggle('secondary', !on));
     for (const [m, b] of tvBtns) mark(b, m === tvMode);
     for (const [m, b] of myBtns) mark(b, m === pref);
-    const key = `${activeColorMode()}`;
+    const key = `${active}`;
     if (key === shown) return;
     shown = key;
+    // Chips erst nach der Wahl eines Modus – im Normalmodus zeigen sie nichts Neues
+    preview.hidden = active === 'normal';
     preview.innerHTML = PLAYER_SYMBOLS.map((_, i) => {
       const c = playerColor(i);
       return `<div class="fs-chip"><span class="fs-sw" style="background:${c.hex}">${symbolSvg(i, { size: 18, fill: c.ink, stroke: c.ink === '#2d1b12' ? '#fff4d6' : '#2d1b12' })}</span>${c.name}</div>`;

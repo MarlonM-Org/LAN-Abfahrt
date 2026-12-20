@@ -90,7 +90,7 @@ export function buildLobbyWalk(onTab: () => void) {
       <div class="lw-map"><div class="lw-level"></div></div>
       <div class="lw-status"><b class="lw-title"></b><small class="lw-sub"></small></div>
       <div class="lw-pad">
-        <div class="lw-stick"><span class="st-label">◀ ▶ laufen · ▲▼ Leiter</span></div>
+        <div class="lw-stick"></div>
         <div class="lw-btns">
           <button class="lw-punch">👊 SCHLAG</button>
           <button class="lw-jump">SPRUNG</button>

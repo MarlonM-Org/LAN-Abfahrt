@@ -22,12 +22,12 @@ const offlineMs = (p: PlayerPublic) => (p.offlineMs ?? 0) + (performance.now() -
 const statusText = (p: PlayerPublic) => (p.connected ? (p.bot ? 'Bot' : p.onboarding ? '🎓 übt noch' : 'online') : offlineLabel(offlineMs(p)));
 
 function kick(p: PlayerPublic) {
-  if (!confirm(`${p.name} wirklich aus der Runde entfernen?`)) return;
+  if (!confirm(`${p.name} entfernen?`)) return;
   socket.emit('vip:kick', p.id, (r: KickResponse) => toast(r.ok ? `${p.name} wurde entfernt.` : (r.error ?? 'Hat nicht geklappt.')));
 }
 
 function kickOthers() {
-  if (!confirm('Wirklich alle anderen Spieler entfernen? Du bleibst als VIP in der Lobby.')) return;
+  if (!confirm('Alle anderen entfernen?')) return;
   socket.emit('vip:kickOthers', (r: KickResponse) => toast(r.ok ? `${r.removed ?? 0} Spieler entfernt.` : (r.error ?? 'Hat nicht geklappt.')));
 }
 
@@ -94,13 +94,12 @@ export function lobbyPlayerList() {
   return { root, update };
 }
 
-/** „Du wurdest aus der Runde entfernt“ + „Neu beitreten“ */
+/** „👋 Entfernt“ + „Neu beitreten“ (kein Bann – einsteigen geht jederzeit) */
 export function buildKicked(onRejoin: () => void) {
   const root = el(`
-    <div class="center">
-      <h1>Tschüss!</h1>
-      <h2>Du wurdest aus der Runde entfernt</h2>
-      <p>Der VIP oder der Laptop hat dich rausgenommen. Du kannst jederzeit wieder einsteigen.</p>
+    <div class="center ico-msg">
+      <div class="ico-big">👋</div>
+      <h2>Entfernt</h2>
       <button class="btn-primary" data-act="rejoin">Neu beitreten</button>
     </div>
   `);
@@ -123,7 +122,6 @@ export function initVipPlayersButton() {
     <div class="pl-sheet hidden">
       <div class="panel">
         <h2>Spieler</h2>
-        <p>Offline-Spieler kannst du hier entfernen – das Spiel läuft ohne sie weiter.</p>
         <div class="pl-list"></div>
         <button class="secondary small" data-act="close">Schließen</button>
       </div>

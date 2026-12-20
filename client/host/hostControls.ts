@@ -69,8 +69,8 @@ export function installHostControls(socket: Socket) {
     <div class="hc-title"><span>Laptop-Steuerung</span><button class="hc-close" tabindex="-1" title="Schließen (Leertaste/Esc)">X</button></div>
     <div class="hc-row">
       <button data-local="players" tabindex="-1" title="Spieler online/offline, entfernen, zum VIP machen, Profile">Spieler (P)</button>
-      <button data-cmd="abort" tabindex="-1">Spiel abbrechen</button>
-      <button data-cmd="continue" tabindex="-1">Weiter</button>
+      <button data-cmd="abort" tabindex="-1">Spiel abbrechen (Esc 2×)</button>
+      <button data-cmd="continue" tabindex="-1" title="Weiter / jetzt starten / Wiederholung überspringen">Weiter (Enter)</button>
       <button data-cmd="skip" tabindex="-1">Zug überspringen (S)</button>
       <button data-cmd="removeBots" tabindex="-1">Bots entfernen</button>
       <button data-cmd="pick" tabindex="-1">Spiel wählen (A)</button>
@@ -84,7 +84,7 @@ export function installHostControls(socket: Socket) {
       <button data-local="bestof" tabindex="-1" title="Die 5 besten Wiederholungen des Abends (Taste H)">Best of (H)</button>
       <button data-local="hd" tabindex="-1" title="Render-Auflösung: ×2 = 960 × 540 (glattere Bewegung, Welt bleibt 480 × 270) – lädt die TV-Seite neu">Auflösung ×${hdFactor()}</button>
     </div>
-    <div class="hc-keys">Leertaste = Steuerung auf/zu · P = Spieler · M = Musik · Esc 2× = abbrechen · Enter = weiter / jetzt starten / nochmal / Wiederholung überspringen · S = überspringen · A = Spiel wählen · L = Leaderboard · H = Best of · F = Farbmodus</div>
+    <div class="hc-keys">␣ auf/zu · M Musik</div>
     <div class="hc-msg"></div>
   `;
   // Knopf zum Öffnen (oben links: in der Lobby immer, im Spiel kurz nach einer Mausbewegung; nie, solange die Steuerung

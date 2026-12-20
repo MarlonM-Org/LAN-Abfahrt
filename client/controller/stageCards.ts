@@ -50,7 +50,7 @@ export function stageCards(items: StageCardItem[], onPick: (id: string) => void,
       root.hidden = !show;
       canPick = pick;
       root.classList.toggle('ro', !pick);
-      small.textContent = pick ? 'Tippen = wählen' : 'wählt der VIP';
+      small.textContent = pick ? '👆' : '👑 VIP';
       mark(current);
     },
   };
