@@ -1,19 +1,10 @@
 {
-  "updated": "2026-12-20T17:23:11.000Z",
+  "updated": "2026-12-20T17:30:22.000Z",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [
-    {
-      "type": "in Arbeit · Claude (Handy-Modus)",
-      "kind": "Qualität",
-      "title": "Handy-Modus: Knöpfe über dem Spielbild im laufenden Spiel fast unsichtbar",
-      "detail": "Marlon (20.12.): Die Steuerknöpfe (links/rechts, Schlag, Schild …) liegen quer gut sichtbar über dem TV-Bild am Handy und verdecken beim Drücken viel – sobald die Runde läuft, nur noch ganz leicht andeuten.",
-      "branch": "claude/great-ritchie-3ogjrt",
-      "since": "2026-12-20"
-    }
-  ],
+  "inProgress": [],
   "queue": [
     {
       "area": "Spielbrett",
@@ -60,6 +51,11 @@
     }
   ],
   "done": [
+    {
+      "title": "Handy-Modus quer: Steuerknöpfe über dem Spielbild sind ab 2,5 s nach dem Rundenstart nur noch ein Hauch (Knöpfe, Stick-Rahmen/-Ring; gedrückt kaum kräftiger), Aufwärmrunde und Wahl-Knöpfe mit Text bleiben deutlich",
+      "pr": 148,
+      "date": "2026-12-20"
+    },
     {
       "title": "Startseite am Handy aufgeräumt: ⚙️ Einstellungen (Figur, Handy-Übung, Farbmodus, eigene Fragen, VIP-Bots), Handy-Modus-Hinweis klein und wegtippbar, ewige Tabelle raus, Figur per Tipp, „Heute“ erst ab dem ersten Spiel",
       "pr": 147,
@@ -1182,6 +1178,10 @@
     },
     {
       "title": "Startseite am Handy zu voll: Handy-Modus-Hinweis bei allen, ewige Tabelle, eigener Startsatz, Farbmodus → ⚙️ Einstellungen oben rechts, Rest raus (20.12., #147)",
+      "status": "umgesetzt"
+    },
+    {
+      "title": "Handy-Modus: Steuerknöpfe verdecken quer das Spielbild, vor allem beim Drücken → im laufenden Spiel nur noch angedeutet (20.12., #148)",
       "status": "umgesetzt"
     }
   ]
