@@ -4,12 +4,12 @@ import { KB, KB_WORDS, type KbState } from '../../../shared/kopfball';
 import { stickZone } from '../stick';
 import { slideButtons } from '../slide';
 import { haptic } from '../haptic';
-import { type Screen, app, avatarCanvas, el, me, message, nameOf, q, secondsLeft, send, store, tvBild } from '../core';
+import { type Screen, app, avatarCanvas, el, iconMessage, me, nameOf, q, secondsLeft, send, store, watchMsg } from '../core';
 
 /**
  * Kopfball-Duell / Kopf-Korb am Handy (quer, gemeinsames Querlayout `.lx`):
  *   links  – schwebender Stick (`stickZone`): laufen; Stick nach oben = springen (wie SPRUNG)
- *   Mitte  – Spielstand, Uhr, Anstoß/Einwurf, Hinweise
+ *   Mitte  – Spielstand, Uhr, Anstoß/Einwurf und Ereignisse – keine Dauer-Tipps (Text-Diät 2)
  *   rechts – SPRUNG und SCHUSS nebeneinander (Rüberrutschen geht, beide gleichzeitig auch)
  * Alles geht als ein Zustand raus (`pad`: Stick x/y + gehaltene Knöpfe) – bei jeder Änderung und, solange etwas
  * gehalten wird, regelmäßig wieder (der Raum lässt nach 700 ms ohne Nachschub los). `input-reset`, Blur und
@@ -27,11 +27,12 @@ const cur = (): KbState | null => {
 export function pickKopfball(s: KbState): Screen {
   const id = store.playerId!;
   const mine = s.players[id];
-  const title = s.mode === 'korb' ? 'Kopf-Korb' : 'Kopfball-Duell';
-  if (!mine) return ['spectate', message('Du schaust zu', tvBild(`${title} läuft – schau auf den Fernseher!`))];
+  if (!mine) return ['spectate', watchMsg()];
   if (s.sub === 'over') {
-    const res = s.winner ? (s.winner === mine.t ? 'Gewonnen!' : 'Verloren …') : 'Unentschieden!';
-    return [`kb-over-${s.mode}`, message(`Abpfiff – ${res}`, tvBild(`${s.score.A}:${s.score.B} · Schau auf den Fernseher!`))];
+    const score = `${s.score.A}:${s.score.B}`;
+    const key = `kb-over-${s.mode}`;
+    if (!s.winner) return [key, iconMessage('🤝', 'Unentschieden', score)];
+    return [key, s.winner === mine.t ? iconMessage('🏆', 'Gewonnen!', score) : iconMessage('🏁', 'Verloren', score)];
   }
   // Ein Screen fürs ganze Spiel, damit gehaltene Finger beim Anstoß/Tor erhalten bleiben
   return [`kb-play-${s.mode}`, () => buildPad(mine.t, s.mode)];
@@ -39,7 +40,8 @@ export function pickKopfball(s: KbState): Screen {
 
 function buildPad(team: Team, mode: KbState['mode']) {
   const korb = mode === 'korb';
-  const dirText = team === 'A' ? 'spielt nach rechts →' : '← spielt nach links';
+  const goalWord = korb ? 'Korb' : 'Tor';
+  const dirText = team === 'A' ? `${goalWord} →` : `← ${goalWord}`;
   const root = el(`
     <div class="lx kb-lx kb-${team}">
       <div class="lx-head">
@@ -48,7 +50,7 @@ function buildPad(team: Team, mode: KbState['mode']) {
         <span class="kb-dir grow">${dirText}</span>
         <span class="timer kb-clock"></span>
       </div>
-      <div class="lx-left kb-stick"><span class="st-label">LAUFEN · Stick hoch = springen</span></div>
+      <div class="lx-left kb-stick"></div>
       <div class="lx-mid kb-mid">
         <div class="kb-score"><span class="sa">0</span><i>:</i><span class="sb">0</span></div>
         <div class="kb-center"></div>
@@ -179,17 +181,13 @@ function buildPad(team: Team, mode: KbState['mode']) {
     const kicking = st.kick === team;
     const scorer = g?.scorer ? nameOf(g.scorer) : '';
     let msg = '';
-    if (p.out) msg = 'Du warst zu lange weg – gleich bist du wieder im Feld.';
-    else if (st.sub === 'countdown' || st.sub === 'kickoff' || st.hold) {
-      msg = `${w.kick}: ${kicking ? 'IHR habt den Ball!' : `${TEAM_INFO[st.kick].name}`}${st.first ? ' (per Los)' : ''}`;
-      if (!kicking && st.hold) msg += korb ? ' – schnell hin und verteidigen!' : ' – bleibt in eurer Hälfte, bis er berührt wird.';
-    } else if (st.sub === 'goal' && g) msg = g.own ? `Eigentor${scorer ? ` von ${scorer}` : ''}!` : scorer ? `${scorer} trifft${korb ? ` (+${g.pts})` : ''}!` : '';
-    else if (korb) msg = 'WURF, wenn der Ball bei dir ist – aus der eigenen Hälfte zählt er 3!';
-    else if (p.ko) msg = '';
-    else if (p.inv) msg = '🛡 Kurz unverwundbar';
-    else if (p.kc === KB.KO_HITS - 1) msg = '💦 Noch 1 Tritt = K.O.!';
-    else if (p.air) msg = 'In der Luft: SCHUSS = Direktabnahme!';
-    else msg = Math.floor(Date.now() / 6000) % 2 ? '🦶 SCHUSS tritt auch Gegner – 3× = 💫 K.O.' : 'Hohe Bälle köpfen, flache Bälle schießen!';
+    // Text-Diät 2: nur wer Anstoß hat und Ereignisse – die Hälfte sperrt der Server selbst, Tipps zeigt die Aufwärmrunde
+    if (p.out) msg = '⏳ gleich wieder drin';
+    else if (st.sub === 'countdown' || st.sub === 'kickoff' || st.hold) msg = `${korb ? '🏀' : '⚽'} ${w.kick}: ${kicking ? 'IHR!' : TEAM_INFO[st.kick].name}`;
+    else if (st.sub === 'goal' && g) msg = g.own ? `Eigentor${scorer ? ` von ${scorer}` : ''}!` : scorer ? `${scorer} trifft${korb ? ` (+${g.pts})` : ''}!` : '';
+    else if (korb || p.ko) msg = '';
+    else if (p.inv) msg = '🛡';
+    else if (p.kc === KB.KO_HITS - 1) msg = '⚠ 1 bis 💫';
     if (msgEl.textContent !== msg) msgEl.textContent = msg;
   };
 }

@@ -244,7 +244,7 @@ export class UbootScene extends Phaser.Scene {
       // Text-Diät: Symbol + Stichwort statt zwei Zeilen
       this.sub.setText('🌊 Hier oben nur Wellen · 📡 Sonar am Handy');
     } else if (st.sub === 'play') {
-      this.flash('ABTAUCHEN!', '💨 = Wellen · 📡 PING verrät dich');
+      this.flash('ABTAUCHEN!', '');
     } else if (st.sub === 'over') {
       const w = st.winner ? playerById(st.winner)?.name ?? '?' : null;
       const alive = Object.values(st.players).filter((p) => p.alive).length;

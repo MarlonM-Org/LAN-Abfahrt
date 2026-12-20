@@ -415,7 +415,7 @@ export class KopfballScene extends Phaser.Scene {
       say(`${KB_WORDS[st.mode].kick} für ${TEAM_INFO[st.kick].name}`, { rate: 1.25 });
     } else if (st.sub === 'kickoff') {
       this.banner.setText(st.overtime ? (korb ? 'GOLDEN BASKET' : 'GOLDEN GOAL') : KB_WORDS[st.mode].kick.toUpperCase()).setColor(st.overtime ? '#ff9a6a' : GOLD);
-      this.sub.setText(`${TEAM_INFO[st.kick].name}${st.overtime ? ' · ⚡ nächster Treffer' : ''}${st.practice ? '\nAufwärmen – nichts zählt' : ''}`);
+      this.sub.setText(`${TEAM_INFO[st.kick].name}${st.overtime ? ' · ⚡ nächster Treffer' : ''}`);
       sfx('whistle', { vol: 0.5 });
       if (st.overtime) {
         say(korb ? 'Golden Basket! Der nächste Korb gewinnt.' : 'Golden Goal! Das nächste Tor gewinnt.');

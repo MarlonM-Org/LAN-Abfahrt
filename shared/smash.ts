@@ -255,12 +255,12 @@ export function chargedHit(h: HitData, level: number): HitData {
  */
 export type SpecialId = 'bumerang' | 'rucksack' | 'blitz' | 'amboss' | 'blaeser';
 
-export const SPECIALS: Record<SpecialId, { name: string; text: string; cooldown: number }> = {
-  bumerang: { name: 'Bumerang', text: 'Fliegt geradeaus und kommt zu dir zurück – trifft hin und zurück.', cooldown: 1100 },
-  rucksack: { name: 'Raketenrucksack', text: 'Schießt dich nach oben, danach gleitest du langsam runter – perfekt zum Zurückkommen!', cooldown: 1600 },
-  blitz: { name: 'Blitzlicht', text: 'Greller Kamerablitz nach vorn – wer getroffen wird, ist kurz geblendet.', cooldown: 2200 },
-  amboss: { name: 'Amboss-Sturz', text: 'Hüpfer hoch, dann kracht ein Amboss runter – Druckwelle bei der Landung!', cooldown: 2800 },
-  blaeser: { name: 'Laubbläser', text: 'Langer Luftstrahl – schubst Gegner weg, ideal am Rand.', cooldown: 1700 },
+export const SPECIALS: Record<SpecialId, { name: string; cooldown: number }> = {
+  bumerang: { name: 'Bumerang', cooldown: 1100 },
+  rucksack: { name: 'Raketenrucksack', cooldown: 1600 },
+  blitz: { name: 'Blitzlicht', cooldown: 2200 },
+  amboss: { name: 'Amboss-Sturz', cooldown: 2800 },
+  blaeser: { name: 'Laubbläser', cooldown: 1700 },
 };
 
 export const SPECIAL_IDS = Object.keys(SPECIALS) as SpecialId[];
@@ -381,11 +381,11 @@ export const FUERST_ATTACKS: Record<AttackId, AttackDef> = {
 /** Spezialmoves des Finsterfürsten – SPEZIAL ohne Richtung, zur Seite, nach oben, nach unten */
 export type FuerstMove = 'faust' | 'griff' | 'sprung' | 'tritt';
 
-export const FUERST_MOVES: Record<FuerstMove, { name: string; short: string; dir: string; text: string; cooldown: number }> = {
-  faust: { name: 'Finsterfaust', short: 'Faust', dir: '●', text: 'Holt aus und haut gewaltig zu, steckt dabei Treffer weg. Gleich Stick zurück = umdrehen.', cooldown: 2400 },
-  griff: { name: 'Schattengriff', short: 'Griff', dir: '◀▶', text: 'Stürmt vor und packt, auch durchs Schild: am Boden hinschmettern, in der Luft mitreißen.', cooldown: 1800 },
-  sprung: { name: 'Schattensprung', short: 'Sprung', dir: '▲', text: 'Schießt hoch, packt, wen er erwischt, und sprengt ihn weg. Einmal pro Sprung.', cooldown: 0 },
-  tritt: { name: 'Sturztritt', short: 'Tritt', dir: '▼', text: 'Flammentritt nach vorn, in der Luft schräg runter – trifft er, prallt er ab.', cooldown: 1500 },
+export const FUERST_MOVES: Record<FuerstMove, { name: string; short: string; dir: string; cooldown: number }> = {
+  faust: { name: 'Finsterfaust', short: 'Faust', dir: '●', cooldown: 2400 },
+  griff: { name: 'Schattengriff', short: 'Griff', dir: '◀▶', cooldown: 1800 },
+  sprung: { name: 'Schattensprung', short: 'Sprung', dir: '▲', cooldown: 0 },
+  tritt: { name: 'Sturztritt', short: 'Tritt', dir: '▼', cooldown: 1500 },
 };
 
 export const FUERST_MOVE_IDS = Object.keys(FUERST_MOVES) as FuerstMove[];

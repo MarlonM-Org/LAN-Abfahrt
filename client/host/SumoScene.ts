@@ -371,7 +371,7 @@ export class SumoScene extends Phaser.Scene {
 
     if (st.sudden && !this.suddenShown) {
       this.suddenShown = true;
-      this.flash('DER STEG BRICHT!', 'Jetzt zählt jede Planke …');
+      this.flash('DER STEG BRICHT!', '');
       sfx('crack', { vol: 1.2, pitch: 0.6 });
       sfx('strike', { vol: 0.6, pitch: 0.6, delay: 0.1 });
       this.cameras.main.shake(300, 0.004);

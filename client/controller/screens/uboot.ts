@@ -1,6 +1,6 @@
 import type { UbootPrivate, UbootPrivFx, UbootState } from '../../../shared/uboot';
 import { UBOOT, ubootAim, ubootMap } from '../../../shared/uboot';
-import { type Screen, app, avatarCanvas, el, escapeHtml, handyMode, me, message, myColor, nameOf, q, send, store, tapButton, timerText, tvHint } from '../core';
+import { type Screen, app, avatarCanvas, el, handyMode, iconMessage, me, myColor, nameOf, overMsg, q, send, store, tapButton, timerText, watchMsg } from '../core';
 import { standingsPanel } from '../handy';
 import { stickZone } from '../stick';
 import { haptic } from '../haptic';
@@ -14,10 +14,10 @@ export function pickUboot(s: UbootState): Screen {
   const mine = s.players[id];
   // Handy-Modus (kein TV): Zuschauer, Versenkte und das Ende bekommen den Stand der Boote (sonst Kopfzeile am TV)
   const h = handyMode() ? '-h' : '';
-  if (!mine) return [`spectate${h}`, () => withFleet(message('Du schaust zu', tvHint('U-Boot-Jagd läuft – schau auf den Fernseher!'))())];
+  if (!mine) return [`spectate${h}`, () => withFleet(watchMsg()())];
   if (s.sub === 'over') {
-    if (h) return ['ub-over-h', () => withFleet(message('Auftauchen!', overText(s))())];
-    return ['ub-over', message('Auftauchen!', s.winner === id ? 'Du hast als Letzte(r) getaucht – Sieg!' : 'Die Jagd ist vorbei – schau auf den Fernseher!')];
+    if (h) return ['ub-over-h', () => withFleet(iconMessage('⚓', 'Auftauchen!', overText(s))())];
+    return ['ub-over', s.winner === id ? iconMessage('🏆', 'Sieg!') : overMsg()];
   }
   if (!mine.alive) return [`ub-out${h}`, () => withFleet(buildSunk())];
   return ['ub-ctl', buildSonar];
@@ -27,7 +27,7 @@ export function pickUboot(s: UbootState): Screen {
 function overText(s: UbootState): string {
   const id = store.playerId!;
   const alive = Object.values(s.players).filter((p) => p.alive).length;
-  if (s.winner === id) return 'Du hast als Letzte(r) getaucht – Sieg!';
+  if (s.winner === id) return '🏆 Sieg!';
   if (s.winner) return `🏆 ${nameOf(s.winner)} · ${alive > 1 ? '⏱ Zeit um · mehr ❤ und 🎯' : '⚓ letztes Boot'}`;
   return alive ? '⏱ Zeit um · Gleichstand' : '💀 Alle versenkt';
 }
@@ -58,11 +58,11 @@ function withFleet(upd: (() => void) | null): (() => void) | null {
   };
 }
 
-/** Versenkt: kurze Meldung, darunter kommt automatisch die Zuschauer-Leiste (Wetten, Emotes) */
+/** Versenkt: kurze Meldung (wer getroffen hat), darunter kommt automatisch die Zuschauer-Leiste (Wetten, Emotes) */
 function buildSunk() {
   const by = priv()?.sunkBy;
-  const who = by && by !== store.playerId ? `Torpedo von ${escapeHtml(nameOf(by))}.` : 'Dein Boot ist untergegangen.';
-  app.append(el(`<div class="center ub-sunk"><h2>💥 VERSENKT!</h2><p>${who} ${tvHint('Dein Wrack treibt jetzt oben auf dem Fernseher.', 'Dein Wrack treibt jetzt oben.')}</p></div>`));
+  iconMessage('💥', 'VERSENKT!', by && by !== store.playerId ? `von ${nameOf(by)}` : '')();
+  q(app, '.ico-msg').classList.add('ub-sunk');
   haptic([90, 50, 90, 50, 200]);
   return null;
 }
@@ -73,7 +73,7 @@ const FX_TEXT: Record<UbootPrivFx, [string, string]> = {
   versenkt: ['VERSENKT! 💥', 'gold'],
   daneben: ['Daneben …', 'dim'],
   suchschiff: ['SUCHSCHIFF ORTET!', 'info'],
-  geortet: ['GEORTET! Jemand pingt', 'warn'],
+  geortet: ['📡 GEORTET!', 'warn'],
 };
 
 function buildSonar() {
@@ -81,8 +81,8 @@ function buildSonar() {
   const color = myColor()?.hex ?? '#f2c33a';
   const root = el(`
     <div class="lx ub-lx">
-      <div class="lx-head"><span class="arena-av"></span><span class="ub-hull"></span><span>LÄRM</span><span class="meter ub-noise"><div></div></span><span class="timer ub-time"></span><span class="grow ub-left"></span></div>
-      <div class="lx-left ub-stick"><span class="st-label">KURS · Daumen aufsetzen<br/>weit = schnell = laut</span></div>
+      <div class="lx-head"><span class="arena-av"></span><span class="ub-hull"></span><span>🔊</span><span class="meter ub-noise"><div></div></span><span class="timer ub-time"></span><span class="grow ub-left"></span></div>
+      <div class="lx-left ub-stick"></div>
       <div class="lx-mid"><div class="ub-scope"><canvas class="ub-canvas"></canvas><div class="ub-flash"></div><div class="ub-msg"></div></div></div>
       <div class="lx-right">
         <button class="big-btn ub-btn ub-torp">TORPEDO<small class="ub-torp-s"></small><i class="ub-cd"></i></button>
@@ -389,19 +389,20 @@ function buildSonar() {
       fxSeen = f.seq;
       show(f.k);
     }
-    q(root, '.ub-hull').innerHTML = `RUMPF ${'<b class="on">■</b>'.repeat(p.hp)}${'<b>□</b>'.repeat(Math.max(0, UBOOT.HP - p.hp))}`;
+    q(root, '.ub-hull').innerHTML = `❤ ${'<b class="on">■</b>'.repeat(p.hp)}${'<b>□</b>'.repeat(Math.max(0, UBOOT.HP - p.hp))}`;
     const nm = q(root, '.ub-noise');
     (nm.firstElementChild as HTMLElement).style.width = `${Math.round(p.noise * 100)}%`;
     nm.classList.toggle('loud', p.noise > 0.45);
     q(root, '.ub-time').textContent = st.sub === 'play' ? timerText((sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`) : '';
     const alive = Object.values(st.players).filter((x) => x.alive).length;
-    q(root, '.ub-left').textContent = st.final ? '📡 Suchschiff!' : `${alive} Boote tauchen`;
-    msg.textContent = st.sub === 'countdown' ? `Gleich geht’s los … ${timerText((s) => String(s))}` : p.away ? 'Verbindung weg – Boot eingefroren' : '';
+    q(root, '.ub-left').textContent = st.final ? '📡 Suchschiff!' : `⚓ ${alive}`;
+    msg.textContent = st.sub === 'countdown' ? timerText((s) => String(s)) : p.away ? 'Verbindung weg – Boot eingefroren' : '';
     const play = st.sub === 'play' && p.alive && !p.away;
     torp.disabled = !play || p.torp > 0;
     ping.disabled = !play || p.ping > 0;
-    q(root, '.ub-torp-s').textContent = p.torp > 0 ? `lädt ${Math.ceil(p.torp / 1000)}s` : 'geradeaus';
-    q(root, '.ub-ping-s').textContent = p.ping > 0 ? `in ${Math.ceil(p.ping / 1000)}s` : 'macht laut';
+    // Unterzeile nur noch für die Abklingzeit (Text-Diät 2)
+    q(root, '.ub-torp-s').textContent = p.torp > 0 ? `${Math.ceil(p.torp / 1000)}s` : '';
+    q(root, '.ub-ping-s').textContent = p.ping > 0 ? `${Math.ceil(p.ping / 1000)}s` : '';
     (q(root, '.ub-torp .ub-cd') as HTMLElement).style.transform = `scaleY(${play ? Math.min(1, p.torp / UBOOT.TORP_RELOAD_MS) : 1})`;
     (q(root, '.ub-ping .ub-cd') as HTMLElement).style.transform = `scaleY(${play ? Math.min(1, p.ping / UBOOT.PING_CD_MS) : 1})`;
   };

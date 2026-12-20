@@ -275,7 +275,8 @@ export function spawnPos(map: ParcoursMap, i: number): { x: number; y: number } 
 
 export interface PartDef {
   name: string;
-  desc: string;
+  /** Symbol-Zeile auf der Teil-Karte – nur, wo das Bild die Wirkung nicht zeigt (Text-Diät 2) */
+  desc?: string;
   w: number;
   h: number;
   /** Anzahl Drehstufen (1 = nicht drehbar) */
@@ -284,15 +285,15 @@ export interface PartDef {
 }
 
 export const PART_DEFS: Record<PartType, PartDef> = {
-  platform: { name: 'Plattform', desc: 'Fester Block zum Draufstellen', w: 32, h: 8, rots: 2, kind: 'solid' },
-  plank: { name: 'Planke', desc: 'Von unten durchspringbar', w: 48, h: 4, rots: 1, kind: 'oneway' },
-  spring: { name: 'Trampolin', desc: 'Schleudert hoch hinaus', w: 16, h: 8, rots: 1, kind: 'solid' },
-  urchin: { name: 'Seeigel', desc: 'Stachelig – Berührung = raus', w: 12, h: 10, rots: 1, kind: 'hazard' },
-  cannon: { name: 'Kanone', desc: 'Schießt regelmäßig Kanonenkugeln', w: 16, h: 12, rots: 4, kind: 'solid' },
-  fan: { name: 'Ventilator', desc: 'Pustet alle weg', w: 14, h: 14, rots: 4, kind: 'solid' },
-  ice: { name: 'Eisfläche', desc: 'Rutschig wie ein Eis am Stiel', w: 40, h: 8, rots: 1, kind: 'solid' },
-  bomb: { name: 'Bombe', desc: 'Sprengt ein Teil weg', w: 16, h: 16, rots: 1, kind: 'bomb' },
-  mover: { name: 'Schwebeplattform', desc: 'Fährt hin und her', w: 32, h: 6, rots: 2, kind: 'solid' },
+  platform: { name: 'Plattform', w: 32, h: 8, rots: 2, kind: 'solid' },
+  plank: { name: 'Planke', desc: '⬆ durch', w: 48, h: 4, rots: 1, kind: 'oneway' },
+  spring: { name: 'Trampolin', w: 16, h: 8, rots: 1, kind: 'solid' },
+  urchin: { name: 'Seeigel', desc: '☠', w: 12, h: 10, rots: 1, kind: 'hazard' },
+  cannon: { name: 'Kanone', w: 16, h: 12, rots: 4, kind: 'solid' },
+  fan: { name: 'Ventilator', w: 14, h: 14, rots: 4, kind: 'solid' },
+  ice: { name: 'Eisfläche', w: 40, h: 8, rots: 1, kind: 'solid' },
+  bomb: { name: 'Bombe', desc: '💥 Teil weg', w: 16, h: 16, rots: 1, kind: 'bomb' },
+  mover: { name: 'Schwebeplattform', w: 32, h: 6, rots: 2, kind: 'solid' },
 };
 
 export const PART_TYPES = Object.keys(PART_DEFS) as PartType[];
