@@ -1,71 +1,74 @@
 import type { IntroState, MiniKind, MiniTeams, Team } from '../../../shared/types';
 import { TEAM_INFO } from '../../../shared/flunky';
-import { MINI_HOWTO, MINI_INFO, ORIENT_TEXT, miniInspired, teamHandicapText } from '../../../shared/games';
-import { type Screen, app, colorOfId, el, escapeHtml, me, message, nameOf, q, socket, store } from '../core';
+import { MINI_HOWTO, MINI_INFO, miniInspired, teamHandicap } from '../../../shared/games';
+import { type Screen, app, colorOfId, el, escapeHtml, handyMode, me, nameOf, q, socket, store, waitLine, watchMsg } from '../core';
 import { haptic } from '../haptic';
 import { controlsHtml, howToCanvas, injectHowToCss, pictoHtml } from '../howto';
 
 /**
  * Regelkarte vor einem Minispiel ohne Aufwärmrunde (Raum-Phase `intro`; Spiele aus `WARMUP_KINDS` zeigen statt der
- * Karte den echten Controller, siehe `../warmup.ts`): Titel, „à la …“, Ziel als Piktogramme + ein Satz, die
- * Handy-Silhouette mit Daumen-Animation (wie am TV, `../howto.ts`) und darunter (quer: daneben) die Steuer-Zeilen aus
- * `MINI_HOWTO`, deren aktive Zeile mitleuchtet, ggf. Teams vom Brett, Haltung – dazu der große **BEREIT!**-Knopf (`intro:ready`).
- * Kein Countdown: Oben „x/y ✓“, unten auf wen noch gewartet wird; der VIP hat „▶ JETZT STARTEN“ (`vip:continue`).
+ * Karte den echten Controller, siehe `../warmup.ts`): Titel, „à la …“, Ziel-Piktogramme und die Handy-Silhouette mit
+ * Daumen-Animation (wie am TV, `../howto.ts`), ggf. Teams vom Brett – dazu der große **BEREIT!**-Knopf (`intro:ready`).
+ * Text-Diät 2: Ziel-Satz und Steuer-Zeilen stehen nur am TV – im Handy-Modus (kein TV) auch hier. Lief das Spiel heute
+ * schon (`intro.short`), kommt die Schnellkarte: Icon, Titel, Piktogramme, BEREIT – ohne Silhouette.
+ * Kein Countdown: Oben „x/y ✓“, nach dem eigenen BEREIT unten „⏳ Namen“; der VIP hat „▶ JETZT STARTEN“ (`vip:continue`).
  * Der Screen hat die Haltung des Spiels (drittes Tupel-Element), damit Ansage-Karte und Overlay schon hier greifen.
  */
 export function pickIntro(it: IntroState, vip: boolean): Screen {
   const orient = MINI_INFO[it.kind]?.orientation ?? 'any';
-  if (!store.playerId || !it.ids.includes(store.playerId)) {
-    return ['intro-watch', message('Gleich geht’s los', 'Diese Runde schaust du zu – beim nächsten Spiel bist du dabei!')];
-  }
-  return [`intro-${it.kind}${it.teams ? `-${it.teams.label}` : ''}`, () => buildIntro(it.kind, vip, it.teams ?? null), orient];
+  if (!store.playerId || !it.ids.includes(store.playerId)) return ['intro-watch', watchMsg()];
+  // Schnellkarte und Handy-Modus (Satz + Zeilen am Handy) bauen anders → eigener Key, damit beim An-/Abmelden des TVs neu gebaut wird
+  const key = `intro-${it.kind}${it.teams ? `-${it.teams.label}` : ''}${it.short ? '-kurz' : ''}${handyMode() ? '-handy' : ''}`;
+  return [key, () => buildIntro(it.kind, vip, it.teams ?? null, it.short), orient];
 }
 
-/** Team-Spiel vom Brett: „2 gegen 2 · Du: Team Blau mit Ben – gegen Anna, Clara“ (Namen in Spielerfarbe) */
-function teamsHtml(teams: MiniTeams, kind: MiniKind): string {
+/** Team-Spiel vom Brett: „⚔️ [Team Blau] + Ben vs. Anna, Clara · 🟡 +2“ (Namen in Spielerfarbe) */
+function teamsHtml(teams: MiniTeams): string {
   const id = store.playerId;
   const mine: Team | null = id && teams.A.includes(id) ? 'A' : id && teams.B.includes(id) ? 'B' : null;
   const name = (pid: string) => `<b style="color:${colorOfId(pid).hex}">${escapeHtml(nameOf(pid))}</b>`;
   const list = (ids: string[]) => (ids.length ? ids.map(name).join(', ') : '–');
   const tag = (t: Team) => `<span class="it-team team-${t}">${escapeHtml(TEAM_INFO[t].name)}</span>`;
-  const hc = teamHandicapText(teams, kind);
+  const hc = teamHandicap(teams.A.length, teams.B.length);
+  const bonus = (['A', 'B'] as Team[]).filter((t) => hc[t]).map((t) => ` · ${TEAM_INFO[t].dot} +${hc[t]}`).join('');
+  const mates = mine ? teams[mine].filter((p) => p !== id) : [];
   const body = mine
-    ? `Du: ${tag(mine)}${teams[mine].filter((p) => p !== id).length ? ` mit ${list(teams[mine].filter((p) => p !== id))}` : ' (allein!)'} – gegen ${list(teams[mine === 'A' ? 'B' : 'A'])}`
-    : `${tag('A')} ${list(teams.A)} – gegen ${tag('B')} ${list(teams.B)}`;
-  return `<p class="it-teams">⚔️ <b>${escapeHtml(teams.label)}</b> nach Feldfarbe · ${body}${hc ? `<br>Handicap: ${escapeHtml(hc)}` : ''}</p>`;
+    ? `${tag(mine)}${mates.length ? ` + ${list(mates)}` : ''} vs. ${list(teams[mine === 'A' ? 'B' : 'A'])}`
+    : `${tag('A')} ${list(teams.A)} vs. ${tag('B')} ${list(teams.B)}`;
+  return `<p class="it-teams">⚔️ ${body}${bonus}</p>`;
 }
 
-function buildIntro(kind: MiniKind, vipAtBuild: boolean, teams: MiniTeams | null) {
+function buildIntro(kind: MiniKind, vipAtBuild: boolean, teams: MiniTeams | null, short: boolean) {
   injectCss();
   injectHowToCss();
   const info = MINI_INFO[kind];
   const how = MINI_HOWTO[kind];
   const insp = miniInspired(kind);
+  // Ohne TV liest man die Karte am Handy: dann Ziel-Satz und Steuer-Zeilen wie am TV
+  const words = handyMode() && !short;
   const root = el(`
-    <div class="it">
+    <div class="it${short ? ' it-kurz' : ''}">
       <div class="it-head">
         <span class="it-icon">${info.icon}</span>
         <div class="it-title"><b>${escapeHtml(info.title)}</b>${insp ? `<small>${escapeHtml(insp)}</small>` : ''}</div>
         <span class="it-count"></span>
       </div>
       <div class="it-info">
-        <div class="it-goalrow">${pictoHtml(kind)}<p class="it-goal">${escapeHtml(how?.goal ?? info.tagline)}</p></div>
-        ${teams ? teamsHtml(teams, kind) : ''}
-        <div class="it-show"><div class="it-cv"></div>${controlsHtml(kind, 'ht-ctrls it-ctrls')}</div>
-        <p class="it-orient${info.orientation === 'landscape' ? ' land' : ''}">${ORIENT_TEXT[info.orientation]}</p>
+        <div class="it-goalrow">${pictoHtml(kind)}${words ? `<p class="it-goal">${escapeHtml(how?.goal ?? info.tagline)}</p>` : ''}</div>
+        ${teams ? teamsHtml(teams) : ''}
+        ${short ? '' : `<div class="it-show"><div class="it-cv"></div>${words ? controlsHtml(kind, 'ht-ctrls it-ctrls') : ''}</div>`}
       </div>
       <div class="it-foot">
         <button class="big-btn btn-primary it-ready">BEREIT!</button>
         <p class="it-status"></p>
         <div class="it-vip${vipAtBuild ? '' : ' hidden'}">
           <button class="secondary it-go">▶ JETZT STARTEN</button>
-          <small>Du bist VIP: startet sofort, ohne zu warten</small>
         </div>
       </div>
     </div>
   `);
 
-  q(root, '.it-cv').append(howToCanvas(kind, 1.9, q(root, '.it-ctrls')));
+  if (!short) q(root, '.it-cv').append(howToCanvas(kind, 1.9, root.querySelector<HTMLElement>('.it-ctrls')));
 
   const ready = q<HTMLButtonElement>(root, '.it-ready');
   ready.addEventListener('pointerdown', (e) => {
@@ -102,23 +105,13 @@ function buildIntro(kind: MiniKind, vipAtBuild: boolean, teams: MiniTeams | null
       ready.disabled = true;
       ready.textContent = '✓ BEREIT';
     }
-    status.textContent = !mine
-      ? `${nReady}/${n} bereit`
-      : others.length
-        ? `Du bist bereit ✓ Warte auf ${waitingNames(others)} …`
-        : 'Alle bereit – los geht’s!';
+    // Erst nach dem eigenen BEREIT: auf wen gewartet wird („⏳ Anna, Ben“) bzw. „✓ Los!“ – vorher steht oben „x/y ✓“
+    status.textContent = !mine ? '' : others.length ? waitLine(others.map((pid) => nameOf(pid)), false) : '✓ Los!';
     const vip = !!me()?.isVip;
     vipBox.classList.toggle('hidden', !vip);
     // VIP ist bereit, andere fehlen noch → Start-Knopf pulsiert
     go.classList.toggle('hot', vip && mine && others.length > 0);
   };
-}
-
-/** „Anna, Ben und Clara“ bzw. „Anna, Ben, Clara +2“ */
-export function waitingNames(ids: string[]): string {
-  const names = ids.map((pid) => nameOf(pid));
-  if (names.length > 3) return `${names.slice(0, 3).join(', ')} +${names.length - 3}`;
-  return names.length > 1 ? `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]}` : names[0] ?? '';
 }
 
 // ------------------------------------------------------------------ Stil (eigenes <style>, damit style.css unberührt bleibt)
@@ -142,21 +135,26 @@ const CSS = `
 .it-count { flex: none; font-size: 11px; color: var(--ink-soft); white-space: nowrap; }
 .it-count.all { color: #2f7d32; }
 .it-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.it-goalrow { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.it-goalrow { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; }
+.it-goalrow .ht-picto b { font-size: 28px; }
+.it-goalrow:has(.it-goal) { justify-content: flex-start; }
+.it-goalrow:has(.it-goal) .ht-picto b { font-size: 22px; }
+/* Schnellkarte (Spiel lief heute schon): nur Piktogramme, dafür groß */
+.it-kurz .it-info { padding: 14px 0; }
+.it-kurz .it-goalrow .ht-picto { gap: 8px; }
+.it-kurz .it-goalrow .ht-picto b { font-size: 40px; }
+.it-kurz .it-goalrow .ht-picto i { font-size: 14px; }
 .it-goal { flex: 1; min-width: 0; font-size: 9px; line-height: 1.7; color: var(--ink); text-align: left; }
 .it-show { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .it-cv { min-width: 0; }
 .it-teams { font-size: 8px; line-height: 1.7; color: var(--ink); text-align: left; }
 .it-team { padding: 1px 4px; border: 2px solid var(--wood-darker); color: var(--ink); white-space: nowrap; }
-.it-orient { font-size: 8px; line-height: 1.5; color: var(--ink-soft); text-align: left; }
-.it-orient.land { color: #2f7d32; }
 .it-foot { display: flex; flex-direction: column; gap: 8px; }
 .big-btn.it-ready { min-height: 64px; flex: none; font-size: 18px; background: var(--green); box-shadow: inset 0 4px 0 #7fd47f, inset 0 -6px 0 #2f7d32, 0 3px 0 var(--outline); }
 .big-btn.it-ready:disabled { opacity: 1; filter: none; background: #2f7d32; color: #d8f5d0; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.3); transform: translateY(2px); }
-.it-status { font-size: 7px; line-height: 1.6; color: var(--ink-soft); text-align: center; }
+.it-status { min-height: 1.6em; font-size: 8px; line-height: 1.6; color: var(--ink-soft); text-align: center; }
 .it-vip { display: flex; flex-direction: column; gap: 4px; }
 .it-vip.hidden { display: none; }
-.it-vip small { font-size: 6px; line-height: 1.5; color: var(--ink-soft); text-align: center; }
 /* VIP-Start = Nebenaktion (Styleguide .secondary), BEREIT ist die Hauptaktion (.btn-primary, bleibt grün wie die Häkchen am TV) */
 .it-go { font-size: 12px; padding: 12px; }
 .it-go.hot { animation: it-pulse 1.1s ease-in-out infinite; }
@@ -177,19 +175,19 @@ const CSS = `
 :where(html.land-short) .it-title b { font-size: 10px; }
 :where(html.land-short) .it-info { grid-area: info; overflow-y: auto; gap: 6px; padding-right: 4px; }
 :where(html.land-short) .it-goal { font-size: 8px; line-height: 1.6; }
-:where(html.land-short) .it-goalrow .ht-picto b { font-size: 16px; }
+:where(html.land-short) .it-goalrow .ht-picto b { font-size: 22px; }
+:where(html.land-short) .it-goalrow:has(.it-goal) .ht-picto b { font-size: 16px; }
+:where(html.land-short) .it-kurz .it-goalrow .ht-picto b { font-size: 34px; }
 :where(html.land-short) .it-show { flex-direction: row; align-items: center; gap: 10px; }
 :where(html.land-short) .it-cv { flex: 1 1 55%; }
 :where(html.land-short) .it-ctrls { flex: 1 1 45%; min-width: 0; }
 :where(html.land-short) .it-ctrls li { padding: 3px 5px; gap: 6px; }
 :where(html.land-short) .it-ctrls li span { font-size: 13px; width: 16px; }
 :where(html.land-short) .it-ctrls li p { font-size: 6px; line-height: 1.5; }
-:where(html.land-short) .it-orient { font-size: 7px; }
 :where(html.land-short) .it-foot { grid-area: foot; justify-content: center; gap: 6px; min-height: 0; }
 :where(html.land-short) #app:has(> .abort) .it-foot { padding-top: 26px; }
 :where(html.land-short) .big-btn.it-ready { min-height: 0; flex: 1; max-height: 140px; font-size: 15px; }
 :where(html.land-short) .it-status { font-size: 6px; line-height: 1.5; }
 :where(html.land-short) .it-go { padding: 8px 6px; font-size: 9px; }
-:where(html.land-short) .it-vip small { display: none; }
 :where(html.land-short) .it-count { font-size: 9px; }
 `;

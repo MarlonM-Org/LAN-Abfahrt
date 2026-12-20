@@ -17,11 +17,12 @@ import { setScene } from './music';
 
 /**
  * Regelkarte vor einem Minispiel ohne Aufwärmrunde (Raum-Phase `intro`; Spiele aus `WARMUP_KINDS` zeigen statt dessen
- * ihre echte Szene + WarmupScene): Icon, Titel, „à la …“, Ziel als Piktogramme + ein Satz, darunter die
- * Handy-Silhouette des Spiels mit Daumen-Animation (shared/howto.ts) neben den Steuer-Zeilen aus `MINI_HOWTO`,
- * Haltung des Handys, darunter alle Mitspieler mit Häkchen „bereit“ (wer noch fehlt: „...“).
+ * ihre echte Szene + WarmupScene): Icon, Titel, „à la …“, Ziel als Piktogramme + ein Satz (eine Zeile), darunter die
+ * Handy-Silhouette des Spiels mit Daumen-Animation (shared/howto.ts) neben den 1–2 Steuer-Zeilen aus `MINI_HOWTO`,
+ * bei Quer-Spielen „📱↔ QUER“, darunter alle Mitspieler mit Häkchen „bereit“ (wer noch fehlt: „...“).
+ * Lief das Spiel heute schon (`intro.short`): Schnellkarte – Icon, Titel, „à la …“ und groß die Piktogramme, kein Text.
  * Kein Countdown: Das Spiel startet erst, wenn alle bereit sind – oder der VIP („▶ Jetzt starten“) bzw. der Laptop
- * (Enter) es erzwingt. Oben rechts „BEREIT x/y“, unter der Karte „Warte auf …“ mit Namen.
+ * (Enter) es erzwingt. Oben rechts „BEREIT x/y“, unter der Karte „⏳ Namen“, rechts „⏩ VIP“.
  */
 export class IntroScene extends Phaser.Scene {
   private juice!: Juice;
@@ -84,7 +85,7 @@ export class IntroScene extends Phaser.Scene {
   /**
    * Regelkarte: Titel (+ „à la …“), Ziel als Piktogramme + ein Satz, darunter die Handy-Silhouette mit Daumen-Animation
    * (`HowToImage`, shared/howto.ts) und daneben die Steuer-Zeilen – die Zeile des laufenden Schritts leuchtet.
-   * Unten links die Haltung, rechts wie man sofort startet.
+   * Unten links „📱↔ QUER“ (nur bei Quer-Spielen), rechts wie man sofort startet. `short` = Schnellkarte.
    */
   private buildCard(kind: MiniKind, short: boolean, teams: MiniTeams | null) {
     this.howto?.destroy();
@@ -105,52 +106,57 @@ export class IntroScene extends Phaser.Scene {
 
     const c = this.card;
     c.add(panel(this, 12, 6, 456, 176));
-    c.add(ink(this, 28, 14, teams ? `~ Regelkarte · ${teams.label.toUpperCase()} ~` : '~ Regelkarte ~', { color: RED_INK, origin: [0, 0] }));
-    const title = ink(this, WORLD.W / 2, 25, `${info.icon} ${info.title}`, { size: 16 });
-    fitText(title, 300, 0.6);
-    c.add(title);
-    let y = 43;
+    if (teams) c.add(ink(this, 28, 14, `⚔️ ${teams.label.toUpperCase()}`, { color: RED_INK, origin: [0, 0] }));
     const insp = miniInspired(kind);
-    if (insp) {
-      c.add(ink(this, WORLD.W / 2, y, insp, { color: '#7a5a3a' }).setScale(0.75));
-      y += 9;
+    if (short) this.buildQuick(kind, insp);
+    else {
+      const title = ink(this, WORLD.W / 2, 25, `${info.icon} ${info.title}`, { size: 16 });
+      fitText(title, 300, 0.6);
+      c.add(title);
+      let y = 43;
+      if (insp) {
+        c.add(ink(this, WORLD.W / 2, y, insp, { color: '#7a5a3a' }).setScale(0.75));
+        y += 9;
+      }
+
+      // Ziel: Piktogramme + ein Satz in EINER Zeile (≤ 50 Zeichen, notfalls etwas kleiner)
+      const rowY = y + 12;
+      const picto = pictoRow(this, kind, 0, rowY);
+      const goal = ink(this, 0, rowY, how?.goal ?? info.tagline, { align: 'left', origin: [0, 0.5] });
+      fitText(goal, 436 - picto.width - 12, 0.75);
+      const total = picto.width + 12 + goal.displayWidth;
+      const gx = Math.round(WORLD.W / 2 - total / 2);
+      for (const o of picto.objs) (o as unknown as Phaser.GameObjects.Components.Transform).x += gx;
+      goal.setX(gx + picto.width + 12);
+      c.add([...picto.objs, goal]);
+
+      // Silhouette + Steuer-Zeilen
+      const zoneY = rowY + 16;
+      const zoneH = 160 - zoneY;
+      const plan = howToPlan(kind);
+      const maxW = plan.device === 'board' ? 150 : plan.land ? 190 : 110;
+      const ctrls = controlRows(this, kind, 0, zoneY, 250, zoneH);
+      const howto = new HowToImage(this, kind, 0, zoneY, maxW, zoneH, (st) => ctrls.setStep(st));
+      this.howto = howto;
+      const groupW = howto.width + (ctrls.width ? 14 + ctrls.width : 0);
+      const px = Math.round(WORLD.W / 2 - groupW / 2);
+      howto.image.setPosition(px, zoneY + Math.round((zoneH - howto.height) / 2));
+      for (const o of ctrls.objs) (o as unknown as Phaser.GameObjects.Components.Transform).x += px + howto.width + 14;
+      c.add([howto.image, ...ctrls.objs]);
+      ctrls.objs.forEach((o, i) => {
+        const g = o as unknown as Phaser.GameObjects.Components.Alpha;
+        const a = g.alpha;
+        g.setAlpha(0);
+        this.tweens.add({ targets: o, alpha: a, duration: 250, delay: 150 + Math.floor(i / 3) * 120 });
+      });
     }
 
-    // Ziel: Piktogramme + ein Satz (höchstens zwei Zeilen) in einer Reihe
-    const rowY = y + 12;
-    const goal = ink(this, 0, rowY, how?.goal ?? info.tagline, { wrap: 330, align: 'left', origin: [0, 0.5] });
-    const picto = pictoRow(this, kind, 0, rowY);
-    const total = picto.width + 12 + goal.width;
-    const gx = Math.round(WORLD.W / 2 - total / 2);
-    for (const o of picto.objs) (o as unknown as Phaser.GameObjects.Components.Transform).x += gx;
-    goal.setX(gx + picto.width + 12);
-    c.add([...picto.objs, goal]);
-
-    // Silhouette + Steuer-Zeilen
-    const zoneY = rowY + Math.max(11, goal.height / 2) + 5;
-    const zoneH = 160 - zoneY;
-    const plan = howToPlan(kind);
-    const maxW = plan.device === 'board' ? 150 : plan.land ? 190 : 110;
-    const ctrls = controlRows(this, kind, 0, zoneY, 250, zoneH);
-    const howto = new HowToImage(this, kind, 0, zoneY, maxW, zoneH, (st) => ctrls.setStep(st));
-    this.howto = howto;
-    const groupW = howto.width + (ctrls.width ? 14 + ctrls.width : 0);
-    const px = Math.round(WORLD.W / 2 - groupW / 2);
-    howto.image.setPosition(px, zoneY + Math.round((zoneH - howto.height) / 2));
-    for (const o of ctrls.objs) (o as unknown as Phaser.GameObjects.Components.Transform).x += px + howto.width + 14;
-    c.add([howto.image, ...ctrls.objs]);
-    ctrls.objs.forEach((o, i) => {
-      const g = o as unknown as Phaser.GameObjects.Components.Alpha;
-      const a = g.alpha;
-      g.setAlpha(0);
-      this.tweens.add({ targets: o, alpha: a, duration: 250, delay: 150 + Math.floor(i / 3) * 120 });
-    });
-
-    // Unten: Haltung links (quer = grün), Start-Hinweis rechts (this.hint, außerhalb des Containers)
-    const orient = info.orientation;
-    const ot = ink(this, 28, 166, ORIENT_TEXT[orient], { color: orient === 'landscape' ? GREEN_INK : INK, origin: [0, 0] });
-    fitText(ot, 190, 0.7);
-    c.add(ot);
+    // Unten links: Haltung nur, wenn sie zählt (quer) – hochkant/egal hält jeder von selbst richtig
+    if (info.orientation === 'landscape') {
+      const ot = ink(this, 28, 166, ORIENT_TEXT.landscape, { color: GREEN_INK, origin: [0, 0] });
+      fitText(ot, 190, 0.7);
+      c.add(ot);
+    }
 
     c.setScale(0.6).setAlpha(0);
     c.setPosition(WORLD.W * 0.2, 270 * 0.2);
@@ -160,6 +166,22 @@ export class IntroScene extends Phaser.Scene {
     this.hint.setAlpha(0);
     this.tweens.add({ targets: [this.count, this.hint], alpha: 1, delay: 320, duration: 200 });
     sfx('whoosh', { vol: 0.6 });
+  }
+
+  /** Schnellkarte (Spiel lief heute schon): Icon + Titel groß, „à la …“, darunter groß die Ziel-Piktogramme – kein Text */
+  private buildQuick(kind: MiniKind, insp: string) {
+    const info = MINI_INFO[kind];
+    const c = this.card;
+    const title = ink(this, WORLD.W / 2, 52, `${info.icon} ${info.title}`, { size: 16 });
+    fitText(title, 380, 0.6);
+    c.add(title);
+    if (insp) c.add(ink(this, WORLD.W / 2, 72, insp, { color: '#7a5a3a' }).setScale(0.75));
+    // Piktogramme doppelt so groß in einem eigenen Container (Pfeile skalieren mit)
+    const row = pictoRow(this, kind, 0, 0);
+    const big = this.add.container(0, 0, row.objs);
+    const k = 2;
+    big.setScale(k).setPosition(Math.round(WORLD.W / 2 - (row.width * k) / 2), 118);
+    c.add(big);
   }
 
   /**
@@ -235,19 +257,18 @@ export class IntroScene extends Phaser.Scene {
     }
     if (fresh) sfx('select', { pitch: 1 + Math.min(0.4, it.ready.length * 0.04) });
 
-    // Kein Countdown: „BEREIT x/y“ oben rechts, darunter auf wen gewartet wird (Offline-Handys sind gar nicht erst in `ids`)
+    // Kein Countdown: „BEREIT x/y“ oben rechts, darunter „⏳ Namen“ (Offline-Handys sind gar nicht erst in `ids`) –
+    // die Figuren zeigen „...“ bzw. ✓ schon, der BEREIT-Knopf am Handy pulsiert
     const waiting = it.ids.filter((id) => !it.ready.includes(id));
     this.count.setText(`BEREIT ${it.ready.length}/${it.ids.length}`).setColor(waiting.length ? INK : GREEN_INK);
-    if (!waiting.length) this.status.setText('Alle bereit – los geht’s!').setColor('#9be37b');
+    if (!waiting.length) this.status.setScale(1).setText('✓ Los!').setColor('#9be37b');
     else {
       const names = waiting.map((id) => playerById(id)?.name ?? '?');
       const list = names.length > 4 ? `${names.slice(0, 4).join(', ')} +${names.length - 4}` : names.join(', ');
-      this.status.setScale(1).setText(`Am Handy BEREIT drücken · Warte auf ${list}`).setColor('#ffd25e');
-      // Zu lang → Namen gehen vor die Anleitung
-      if (this.status.width > 466) this.status.setText(`Warte auf ${list}`);
+      this.status.setScale(1).setText(`⏳ ${list}`).setColor('#ffd25e');
     }
     fitText(this.status, 466, 0.75);
-    this.hint.setText(isAtLaptop() ? 'Sofort los: VIP-Handy / Enter' : 'Sofort los: VIP-Handy');
+    this.hint.setText(isAtLaptop() ? '⏩ VIP · Enter' : '⏩ VIP');
     fitText(this.hint, 200, 0.7);
   }
 }

@@ -42,7 +42,7 @@ const ks = (...t: string[]) => t.map(k);
   eq('Stapel: keine doppelten', new Set(deck.map((c) => `${c.suit}-${c.rank}`)).size, 52);
   eq('Werte 2 … 14 (Ass hoch)', [Math.min(...deck.map((c) => c.rank)), Math.max(...deck.map((c) => c.rank))], [2, 14]);
   eq('Titel „Busfahrer“', MINI_INFO.hilo.title, 'Busfahrer');
-  ok('Regelkarte erwähnt die Schlücke', MINI_HOWTO.hilo.controls.some((c) => c.text.includes('1, 2, 3, 4')));
+  ok('Regelkarte: höchstens 2 Steuer-Zeilen, Ziel nennt den Bus', MINI_HOWTO.hilo.controls.length <= 2 && MINI_HOWTO.hilo.goal.includes('Bus'));
   ok('Regelkarte erwähnt die Pyramide', MINI_HOWTO.hilo.controls.some((c) => c.text.includes('Pyramide')));
 }
 

@@ -166,7 +166,7 @@ console.log('Regelkarte & Info:');
 {
   const info = MINI_INFO.entschaerfer;
   check(info.minPlayers === 2 && info.orientation === 'portrait' && info.inspiredBy === 'Keep Talking and Nobody Explodes' && info.title !== info.inspiredBy, 'MINI_INFO: ab 2, hochkant, „à la …“ statt Originalname');
-  check(MINI_HOWTO.entschaerfer.controls.length === 3 && (MINI_HOWTO.entschaerfer.picto?.length ?? 0) === 3, 'MINI_HOWTO mit 3 Zeilen + Piktogrammen');
+  check(MINI_HOWTO.entschaerfer.controls.length === 2 && (MINI_HOWTO.entschaerfer.picto?.length ?? 0) === 3, 'MINI_HOWTO mit 2 Zeilen + Piktogrammen');
   check(entBombMs(['draehte', 'knopf', 'symbole'], 3) === 130_000 && entBombMs(['draehte', 'knopf', 'symbole'], 1) === 155_000, 'Bombenuhr: 40 s + je Modul, allein +20 %');
 }
 

@@ -7,7 +7,7 @@ import './fit';
 /**
  * Handy-Ausrichtung – ein zentraler Baustein für alle Spiele (Haltung steht in `MINI_INFO[kind].orientation`,
  * Screens dürfen per drittem Tupel-Element übersteuern):
- *   - Ansage-Karte `#orient-card` vor jedem Spiel (Icon, Titel, Haltung) – nicht blockierend,
+ *   - Ansage-Karte `#orient-card` vor jedem Spiel (Icon, Titel, Haltung „📱↔ QUER“/„📱 hochkant“, bei „egal“ ohne) – nicht blockierend,
  *     2 s bzw. bei Quer-Spielen bis das Handy quer liegt (+0,6 s)
  *   - blockierendes Overlay `#orient` bei falscher Lage (Dreh-Animation, nach 3 s Hinweis auf die iPhone-Sperre),
  *     beim Einblenden `input-reset` → Sticks senden (0, 0), Halte-Knöpfe lassen los
@@ -181,8 +181,9 @@ function update() {
     if (showCard && card.dataset.kind !== cardKey) {
       const info = MINI_INFO[cardKind!];
       card.dataset.kind = cardKey;
-      card.innerHTML = `<span class="oc-icon">${info.icon}</span><div><b>${escapeHtml(info.title)}</b><small class="oc-${want}">${ORIENT_TEXT[want]}</small>${
-        pseudoOn ? '<button class="oc-unpseudo">Anzeige gedreht · nicht mehr drehen ✕</button>' : ''
+      // „Egal“ sagt nichts → keine Haltungs-Zeile (ORIENT_TEXT.any ist leer)
+      card.innerHTML = `<span class="oc-icon">${info.icon}</span><div><b>${escapeHtml(info.title)}</b>${ORIENT_TEXT[want] ? `<small class="oc-${want}">${ORIENT_TEXT[want]}</small>` : ''}${
+        pseudoOn ? '<button class="oc-unpseudo">🔄 Drehen aus ✕</button>' : ''
       }</div>`;
       card.querySelector('.oc-unpseudo')?.addEventListener('click', () => setPseudoWanted(false));
     }
@@ -204,9 +205,9 @@ function renderOverlay() {
       <div class="or-phone or-${want}"><i></i></div>
       ${info ? `<p class="or-game">${info.icon} ${escapeHtml(info.title)}</p>` : ''}
       <h2>${ORIENT_TEXT[want]}</h2>
-      <p class="or-lock">Dreht sich nicht? Ausrichtungssperre im Kontrollzentrum ausschalten 🔒</p>
+      <p class="or-lock">🔒 Drehsperre aus?</p>
       ${canSkip ? '<button class="secondary small or-skip">Trotzdem so</button>' : ''}
-      ${canPseudo ? '<button class="secondary small or-pseudo">Trotzdem spielen 🔄<small>Anzeige wird gedreht – Sperre kann anbleiben</small></button>' : ''}
+      ${canPseudo ? '<button class="secondary small or-pseudo">🔄 Trotzdem spielen</button>' : ''}
     </div>`;
   overlay.querySelector('.or-skip')?.addEventListener('click', () => {
     allowedFor = kind;

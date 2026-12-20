@@ -135,7 +135,7 @@ console.log('Eintrag, Sitzplätze, Richtungen:');
 {
   check(MINI_INFO.kartoffel.icon === '🥔' && MINI_INFO.kartoffel.orientation === 'portrait' && MINI_INFO.kartoffel.minPlayers === 3, 'MINI_INFO: 🥔, hochkant, ab 3');
   const ht = MINI_HOWTO.kartoffel;
-  check(ht.goal.length <= 70 && ht.controls.length >= 2 && ht.controls.length <= 3 && ht.controls.every((c) => c.text.length <= 32) && (ht.picto?.length ?? 0) >= 2, 'MINI_HOWTO: Ziel ≤ 70, 2–3 Zeilen ≤ 32, Piktogramme');
+  check(ht.goal.length <= 50 && ht.controls.length >= 1 && ht.controls.length <= 2 && ht.controls.every((c) => c.text.length <= 32) && (ht.picto?.length ?? 0) >= 2, 'MINI_HOWTO: Ziel ≤ 50, 1–2 Zeilen ≤ 32, Piktogramme');
   check(WARMUP_KINDS.includes('kartoffel') && MINI_LENGTH.kartoffel === 'mittel', 'Aufwärmrunde + Länge mittel');
   check(kfLives(3) === 3 && kfLives(5) === 3 && kfLives(6) === 2 && kfLives(12) === 2, 'Leben: 3 bis 5 Spieler, 2 ab 6');
   check(kfPotatoCount(6) === 1 && kfPotatoCount(7) === 2 && kfPotatoCount(12) === 2, 'eine Kartoffel bis 6 Lebende, ab 7 zwei');

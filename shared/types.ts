@@ -2449,7 +2449,10 @@ export interface IntroState {
   ready: string[];
   /** Laufende Nummer der Regelkarte (neue Karte = neue Nummer) */
   seq: number;
-  /** Spiel lief heute schon (kürzere Ansage) – gewartet wird trotzdem auf alle */
+  /**
+   * Alle Mitspieler hatten das Spiel heute schon (Abend bis 6 Uhr): Schnellkarte (Icon, Titel, Piktogramme, BEREIT –
+   * keine Silhouette, kein Text), Aufwärmrunde ohne Start-Tafel, kürzere Ansage. Gewartet wird trotzdem auf alle.
+   */
   short: boolean;
   /** Team-Minispiel vom Spielbrett (2 gegen 2, 1 gegen 3) */
   teams?: MiniTeams | null;
