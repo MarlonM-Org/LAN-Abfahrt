@@ -1,19 +1,10 @@
 {
-  "updated": "2026-12-20T16:51:20.000Z",
+  "updated": "2026-12-20T16:59:06.000Z",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [
-    {
-      "type": "in Arbeit · Claude (Startseite)",
-      "kind": "Qualität",
-      "title": "Startseite am Handy aufräumen: ⚙️ Einstellungen statt Kästen-Stapel",
-      "detail": "Marlon (20.12.): Handy-Modus-Hinweis nur einmal und klein („📱 Handy-Modus · kein TV“, wegklickbar), ewige Tabelle raus, eigener Startsatz/Eigene Fragen von der Startseite weg, Farbmodus nur noch über ein ⚙️ oben rechts (Einstellungen). Eigene Ideen: Figur per Tipp auf die eigene Figur, Handy-Übung und Bots in die Einstellungen, „Heute“ erst nach dem ersten Spiel.",
-      "branch": "claude/fervent-goodall-g3ihyl",
-      "since": "2026-12-20"
-    }
-  ],
+  "inProgress": [],
   "queue": [
     {
       "area": "Spielbrett",
@@ -60,6 +51,11 @@
     }
   ],
   "done": [
+    {
+      "title": "Startseite am Handy aufgeräumt: ⚙️ Einstellungen (Figur, Handy-Übung, Farbmodus, eigene Fragen, VIP-Bots), Handy-Modus-Hinweis klein und wegtippbar, ewige Tabelle raus, Figur per Tipp, „Heute“ erst ab dem ersten Spiel",
+      "pr": 147,
+      "date": "2026-12-20"
+    },
     {
       "title": "Text-Diät 2: Texte aufräumen – alle 12 Pakete aus dem Text-Audit (ausprobieren statt erklären, Symbol-Screens, verdeckte Karte zum Gedrückthalten, Wurf „✊ HALTEN“, Schnellkarte ab dem 2. Mal, Untertitel ≤ 30, Lobby-Klappkästen, schärferes check:texte)",
       "pr": 146,
@@ -1173,6 +1169,10 @@
     },
     {
       "title": "Texte am Handy/TV viel zu lang („liest keiner“) – Zielen/Werfen ausprobieren statt erklären, alles stichpunktartig → Text-Audit mit 7 Gutachtern: 1.147 Vorschläge in 12 Paketen, Marlon: alle 12 bauen (20.12.) → gebaut (#146) (docs/review/texte/, https://claude.ai/artifact/C8Kv2g2zUYYM9S2Dppbca4)",
+      "status": "umgesetzt"
+    },
+    {
+      "title": "Startseite am Handy zu voll: Handy-Modus-Hinweis bei allen, ewige Tabelle, eigener Startsatz, Farbmodus → ⚙️ Einstellungen oben rechts, Rest raus (20.12., #147)",
       "status": "umgesetzt"
     }
   ]
