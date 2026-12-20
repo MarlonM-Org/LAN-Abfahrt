@@ -8,7 +8,8 @@ const FILE = process.env.ARCADE_FILE ?? path.resolve(dir, '../data/arcade.json')
 
 /**
  * Arcade-Leaderboard: Punkte pro Spielername über alle Abende hinweg.
- * Gespeichert in data/arcade.json. Bots werden nicht gezählt.
+ * Gespeichert in data/arcade.json. Bots werden nicht gezählt. Wird nur noch gezählt, nicht mehr gezeigt (Marlon, 20.12.:
+ * „die brauchen wir nicht“ – raus aus der Handy-Lobby und aus `GameMeta`).
  */
 export class Leaderboard {
   private entries = new Map<string, LeaderEntry>();

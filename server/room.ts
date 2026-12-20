@@ -616,13 +616,6 @@ export class Room {
       this.setColorMode(asColorMode(v));
     });
 
-    // Ewige Tabelle (alle Abende) löschen
-    socket.on('vip:resetLeaderboard', () => {
-      if (!isVip() || this.phase !== 'lobby') return;
-      this.leaderboard.reset();
-      this.changed();
-    });
-
     // Leaderboard des Abends zurücksetzen (Lobby oder Ergebnis – nicht mitten im Spiel)
     socket.on('vip:resetSession', () => {
       if (!isVip() || (this.phase !== 'lobby' && this.phase !== 'results')) return;
@@ -2274,7 +2267,6 @@ export class Room {
       botCount: this.bots.length,
       botSkill: this.botSkill,
       colorMode: this.colorMode,
-      leaderboard: this.leaderboard.list,
       customQuestionCount: this.questions.all.length,
       customPostCount: this.posts.all.length,
       customQuipCount: this.quips.all.length,
