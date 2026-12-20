@@ -1,19 +1,10 @@
 {
-  "updated": "2026-12-20T15:36:21.000Z",
+  "updated": "2026-12-20T16:39:00.000Z",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
   },
-  "inProgress": [
-    {
-      "type": "in Arbeit · Claude (Text-Diät 2)",
-      "kind": "Qualität",
-      "title": "Text-Diät 2: Texte aufräumen – alle 12 Pakete aus dem Text-Audit",
-      "detail": "Marlon (20.12.): „sehr viel Text, den man nicht lesen möchte – Zielen kann man ausprobieren, alles kurz und stichpunktartig“. Gebaut wird alles aus docs/review/texte/: A Zielen & Werfen ohne Anleitung (✊ HALTEN), B Wurf-Auswertung nur Kraftbalken (Messwerte mit ?debug), C ein Zuschauer-/Warte-/Ende-Baustein, D Action-Spiele ohne Dauer-Tipps, E Rollen & geheime Karten (Halten für alle), F Quiz/Kreativ/Trinken, G Spielbrett, H Regelkarte schlanker, I Schnellkarte (beim 1. Mal des Abends volle Karte), J Lobby & Ergebnis (Farbmodus hinter 🎨), K Untertitel ≤ 30 Zeichen, L Regel in CLAUDE.md + check:texte für Handy-Screens. Versteckte Regeln behalten je eine Symbol-Zeile, Date-Night-Story bleibt am TV.",
-      "branch": "claude/fervent-goodall-g3ihyl",
-      "since": "2026-12-20"
-    }
-  ],
+  "inProgress": [],
   "queue": [
     {
       "area": "Spielbrett",
@@ -60,6 +51,11 @@
     }
   ],
   "done": [
+    {
+      "title": "Text-Diät 2: Texte aufräumen – alle 12 Pakete aus dem Text-Audit (ausprobieren statt erklären, Symbol-Screens, verdeckte Karte zum Gedrückthalten, Wurf „✊ HALTEN“, Schnellkarte ab dem 2. Mal, Untertitel ≤ 30, Lobby-Klappkästen, schärferes check:texte)",
+      "pr": 146,
+      "date": "2026-12-20"
+    },
     {
       "title": "Status-Artefakt abgeschaltet – Roadmap, Claims und Feedback nur noch in docs/status.json",
       "pr": 144,
@@ -1167,8 +1163,8 @@
       "status": "umgesetzt"
     },
     {
-      "title": "Texte am Handy/TV viel zu lang („liest keiner“) – Zielen/Werfen ausprobieren statt erklären, alles stichpunktartig → Text-Audit mit 7 Gutachtern: 1.147 Vorschläge in 12 Paketen, Marlon: alle 12 bauen (20.12.) (docs/review/texte/, https://claude.ai/artifact/C8Kv2g2zUYYM9S2Dppbca4)",
-      "status": "in Arbeit"
+      "title": "Texte am Handy/TV viel zu lang („liest keiner“) – Zielen/Werfen ausprobieren statt erklären, alles stichpunktartig → Text-Audit mit 7 Gutachtern: 1.147 Vorschläge in 12 Paketen, Marlon: alle 12 bauen (20.12.) → gebaut (#146) (docs/review/texte/, https://claude.ai/artifact/C8Kv2g2zUYYM9S2Dppbca4)",
+      "status": "umgesetzt"
     }
   ]
 }
