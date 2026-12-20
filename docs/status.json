@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T13:24:35.000Z",
+  "updated": "2026-12-20T14:31:35.000Z",
   "artifact": "https://claude.ai/artifact/8XRwB1H3bsUUTV5g9dAtmi (slug 3cefa65c-7b4d-4434-a343-b15cb2c458b5)",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
@@ -1143,6 +1143,10 @@
     {
       "title": "Lobby: Spieleliste unten am TV ist im Weg (VIP wählt am Handy) – ganzer Bildschirm als Jump’n’Run mit fester Kamera, Spirale mit Leiter, schlagen (03.12.)",
       "status": "umgesetzt"
+    },
+    {
+      "title": "Texte am Handy/TV viel zu lang („liest keiner“) – Zielen/Werfen ausprobieren statt erklären, alles stichpunktartig → Text-Audit mit 7 Gutachtern: 1.147 Vorschläge in 12 Paketen, Marlon entscheidet, was gebaut wird (docs/review/texte/, https://claude.ai/artifact/C8Kv2g2zUYYM9S2Dppbca4)",
+      "status": "offen"
     }
   ]
 }
