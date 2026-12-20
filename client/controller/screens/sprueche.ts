@@ -1,6 +1,7 @@
 import type { SpruechePrivate, SpruecheState } from '../../../shared/types';
 import { SPRUECHE } from '../../../shared/sprueche';
-import { type Screen, app, el, escapeHtml, message, q, send, socket, store, timerText, toast } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, message, q, send, socket, store, timerText, toast, tvHint } from '../core';
+import { dotHtml, standingsHtml, whoHtml } from '../handy';
 
 /** Lokaler Entwurf – überlebt einen Neuaufbau des Screens (z. B. kurzer WLAN-Aussetzer) */
 const local = { key: '', text: '' };
@@ -16,9 +17,12 @@ const priv = (): SpruechePrivate | null => {
 /** Frage mit hervorgehobener Lücke */
 export const promptHtml = (t: string) => escapeHtml(t).replace(/_{2,}/g, '<span class="sq-blank">_____</span>');
 
+/** Screen-Schlüssel: Wechsel in den/aus dem Handy-Modus baut neu auf */
+const hk = () => (handyMode() ? '-h' : '');
+
 export function pickSprueche(s: SpruecheState, vip: boolean): Screen {
   const id = store.playerId!;
-  if (!s.players.includes(id)) return ['sq-spectate', message('Du schaust zu', 'Schau auf den Fernseher!')];
+  if (!s.players.includes(id)) return ['sq-spectate', message('Du schaust zu', tvHint('Schau auf den Fernseher!', 'Beim nächsten Spiel bist du dabei!'))];
   const p = priv();
   switch (s.sub) {
     case 'intro':
@@ -32,9 +36,9 @@ export function pickSprueche(s: SpruecheState, vip: boolean): Screen {
       if (!p) return ['sq-wait', message('Moment ...')];
       return s.final ? [`sq-fvote-${s.round}-${p.canVote}`, () => buildFinalVote(s, p)] : [`sq-vote-${s.round}-${s.match}-${p.canVote}-${p.mine}`, () => buildVote(s, p)];
     case 'reveal':
-      return [`sq-rev-${s.round}-${s.match}-${vip}`, () => buildReveal(s, vip)];
+      return [`sq-rev-${s.round}-${s.match}-${vip}${hk()}`, () => buildReveal(s, vip)];
     case 'scores':
-      return [`sq-scores-${s.round}-${vip}`, () => buildScores(s, vip)];
+      return [`sq-scores-${s.round}-${vip}${hk()}`, () => buildScores(s, vip)];
     default:
       return ['sq-over', message('Das war das Sprüche-Duell!', 'Gleich gibt’s die Auswertung ...')];
   }
@@ -157,7 +161,7 @@ function buildAnswered() {
   const s = quip()!;
   const root = el(`
     ${header(s, roundLabel(s))}
-    <div class="center"><h2>Alles beantwortet!</h2><p class="wait"></p><p>Gleich wird abgestimmt – schau dann auf den Fernseher.</p></div>
+    <div class="center"><h2>Alles beantwortet!</h2><p class="wait"></p><p>${tvHint('Gleich wird abgestimmt – schau dann auf den Fernseher.', 'Gleich wird abgestimmt!')}</p></div>
   `);
   app.append(root);
   return () => {
@@ -178,6 +182,7 @@ function buildVote(s: SpruecheState, p: SpruechePrivate) {
     <div class="sq-prompt"><h2>${promptHtml(s.prompt)}</h2></div>
     <p class="wait"></p>
     <div class="sq-answers"></div>
+    <p class="hm-count hidden"></p>
   `);
   const list = q(root, '.sq-answers');
   let picked: number | null = p.myVotes[0] ?? null;
@@ -215,7 +220,17 @@ function buildVote(s: SpruecheState, p: SpruechePrivate) {
   app.append(root);
   return () => {
     q(root, '.timer').textContent = timerText();
+    voteCount(root);
   };
+}
+
+/** Handy-Modus: „🗳 2/5“ – wie viele schon abgestimmt haben (zeigt sonst der TV) */
+function voteCount(root: ParentNode) {
+  const st = quip();
+  const c = root.querySelector('.hm-count');
+  if (!st || !c) return;
+  c.classList.toggle('hidden', !handyMode() || !st.voters.length);
+  c.textContent = `🗳 ${st.voted.length}/${st.voters.length}`;
 }
 
 // ------------------------------------------------------------------ Abstimmen (Finale)
@@ -228,6 +243,7 @@ function buildFinalVote(s: SpruecheState, p: SpruechePrivate) {
     <p class="wait"></p>
     <div class="sq-answers final"></div>
     <button data-act="done">Fertig!</button>
+    <p class="hm-count hidden"></p>
   `);
   const list = q(root, '.sq-answers');
   const done = q<HTMLButtonElement>(root, '[data-act=done]');
@@ -267,7 +283,7 @@ function buildFinalVote(s: SpruecheState, p: SpruechePrivate) {
     done.disabled = finished || !p.canVote;
     done.classList.toggle('hidden', !p.canVote);
     wait.textContent = !p.canVote
-      ? 'Schau auf den Fernseher!'
+      ? tvHint('Schau auf den Fernseher!', 'Du schaust zu')
       : finished || picks.size >= Math.min(SPRUECHE.FINAL_PICKS, answers.length - (p.mine !== null ? 1 : 0))
         ? 'Danke! Warte auf die anderen ...'
         : `Deine Favoriten: ${picks.size}/${SPRUECHE.FINAL_PICKS} Stimmen`;
@@ -276,6 +292,7 @@ function buildFinalVote(s: SpruecheState, p: SpruechePrivate) {
   app.append(root);
   return () => {
     q(root, '.timer').textContent = timerText();
+    voteCount(root);
     // Nur "fertig" vom Server übernehmen – die eigene Auswahl ist lokal aktueller
     if (priv()?.voteDone && !finished) {
       finished = true;
@@ -287,6 +304,7 @@ function buildFinalVote(s: SpruecheState, p: SpruechePrivate) {
 // ------------------------------------------------------------------ Auflösung / Wertung
 
 function buildReveal(s: SpruecheState, vip: boolean) {
+  if (handyMode()) return buildRevealHandy(s, vip);
   const id = store.playerId!;
   let mine = '';
   if (s.final) {
@@ -305,7 +323,7 @@ function buildReveal(s: SpruecheState, vip: boolean) {
   const root = el(`
     <div class="center">
       <p>${escapeHtml(roundLabel(s))}</p>
-      ${mine || '<h2>Schau auf den Fernseher!</h2>'}
+      ${mine || `<h2>${tvHint('Schau auf den Fernseher!')}</h2>`}
       <p>Deine Punkte: ${s.points[id] ?? 0}</p>
     </div>
   `);
@@ -318,15 +336,91 @@ function buildScores(s: SpruecheState, vip: boolean) {
   const id = store.playerId!;
   const ranked = [...s.players].sort((a, b) => (s.points[b] ?? 0) - (s.points[a] ?? 0));
   const place = ranked.findIndex((x) => (s.points[x] ?? 0) === (s.points[id] ?? 0)) + 1;
+  const handy = handyMode();
   const root = el(`
-    <div class="center">
+    <div class="center${handy ? ' hm-compact' : ''}">
       <p>Zwischenstand nach ${escapeHtml(roundLabel(s))}</p>
       <h1>Platz ${place}</h1>
       <h2>${s.points[id] ?? 0} Punkte</h2>
       <p>${s.roundGain[id] ? `+${s.roundGain[id]} in dieser Runde` : 'Diese Runde gab’s keine Punkte.'}</p>
+      ${handy ? pointsHtml(s, true) : ''}
     </div>
   `);
   if (vip) q(root, '.center').append(nextButton(s.final ? 'Zur Auswertung' : 'Nächste Runde'));
+  app.append(root);
+  return null;
+}
+
+// ------------------------------------------------------------------ Handy-Modus: Auflösung am Handy (sonst nur am TV)
+
+/** Punkte aller Spieler (beste oben) – mit `gain` dazu, was diese Runde brachte */
+function pointsHtml(s: SpruecheState, gain = false) {
+  const rows = [...s.players]
+    .sort((a, b) => (s.points[b] ?? 0) - (s.points[a] ?? 0))
+    .map((pid) => ({ id: pid, text: `${gain && s.roundGain[pid] ? `+${s.roundGain[pid]} · ` : ''}⭐ ${s.points[pid] ?? 0}` }));
+  return standingsHtml(rows, '⭐ Punkte');
+}
+
+/** Duell aufgedeckt: beide Sprüche mit Autor, Stimmen (und wer), Punkten, Sieger bzw. ABRÄUMER */
+function duelHtml(s: SpruecheState) {
+  const d = s.duel;
+  if (!d?.authors) return '';
+  const v = d.votes ?? [0, 0];
+  const win = v[0] > v[1] ? 0 : v[1] > v[0] ? 1 : -1;
+  const card = (k: 0 | 1) => {
+    const tag = d.sweep === k ? '<span class="hm-tag sweep">ABRÄUMER!</span>' : k === win ? '<span class="hm-tag">👑 Sieg</span>' : '';
+    const voters = (d.voters?.[k] ?? []).map(dotHtml).join('');
+    return `<div class="hm-card${k === win ? ' win' : ''}">
+      ${tag}
+      <p class="hm-text">${escapeHtml(d.answers[k])}</p>
+      <div class="hm-foot">${whoHtml(d.authors![k])}<span class="hm-score">🗳 ${v[k]} · +${d.gained?.[k] ?? 0}</span></div>
+      ${voters ? `<div class="hm-voters">${voters}</div>` : ''}
+    </div>`;
+  };
+  return `<div class="hm-duel">${card(0)}<span class="hm-vs">VS</span>${card(1)}</div>${v[0] + v[1] ? '' : '<p class="hm-note">Keine Stimmen!</p>'}`;
+}
+
+/** Finale aufgedeckt: alle Sprüche mit Autor, Stimmen und Punkten – meiste Stimmen oben */
+function finalHtml(s: SpruecheState) {
+  const list = [...(s.finalAnswers ?? [])].sort((a, b) => (b.votes ?? 0) - (a.votes ?? 0));
+  if (!list.length) return '<p class="hm-note">Keiner hat geantwortet?!</p>';
+  const max = Math.max(0, ...list.map((a) => a.votes ?? 0));
+  return `<div class="hm-duel">${list
+    .map((a) => {
+      const top = !!max && a.votes === max;
+      return `<div class="hm-card${top ? ' win' : ''}">
+        ${top ? '<span class="hm-tag">👑</span>' : ''}
+        <p class="hm-text">${escapeHtml(a.text)}</p>
+        <div class="hm-foot">${a.by ? whoHtml(a.by) : '<span></span>'}<span class="hm-score">🗳 ${a.votes ?? 0} · +${a.gained ?? 0}</span></div>
+      </div>`;
+    })
+    .join('')}</div>`;
+}
+
+/** Eigene Punkte aus diesem Duell bzw. dem Finale (nur wer selbst geschrieben hat) */
+function myGainHtml(s: SpruecheState) {
+  const id = store.playerId!;
+  if (s.final) {
+    const a = s.finalAnswers?.find((x) => x.by === id);
+    return a ? `<h2 class="yellow">+${a.gained ?? 0} für dich</h2>` : '';
+  }
+  const k = s.duel?.authors?.indexOf(id) ?? -1;
+  if (k < 0 || !s.duel) return '';
+  const v = s.duel.votes ?? [0, 0];
+  const what = s.duel.sweep === k ? 'ABRÄUMER!' : v[k] > v[1 - k] ? 'Duell gewonnen!' : 'für dich';
+  return `<h2 class="${s.duel.sweep === k ? 'pink' : 'yellow'}">+${s.duel.gained?.[k] ?? 0} · ${what}</h2>`;
+}
+
+function buildRevealHandy(s: SpruecheState, vip: boolean) {
+  const root = el(`
+    <div class="top-row"><span>${escapeHtml(roundLabel(s))}${s.final ? '' : ` · Duell ${s.match + 1}/${s.matches}`}</span><span>⭐ ${s.points[store.playerId!] ?? 0}</span></div>
+    <div class="sq-prompt"><h2>${promptHtml(s.prompt)}</h2></div>
+    ${s.final ? finalHtml(s) : duelHtml(s)}
+    ${myGainHtml(s)}
+    ${pointsHtml(s)}
+    ${vip ? '<div class="hm-compact hm-next"></div>' : ''}
+  `);
+  if (vip) q(root, '.hm-next').append(nextButton('Weiter'));
   app.append(root);
   return null;
 }

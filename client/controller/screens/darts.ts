@@ -15,7 +15,7 @@ import {
   dartsTarget,
 } from '../../../shared/darts';
 import type { Point } from '../../../shared/types';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, send, store, toast } from '../core';
+import { type Screen, app, el, escapeHtml, message, nameOf, q, send, store, toast, tvHint } from '../core';
 import { type AimCalib, smoothAim } from '../aim';
 import { enableMotion, motionSupport, onMotion } from '../motion';
 import { haptic } from '../haptic';
@@ -438,7 +438,7 @@ function buildRound(s0: DartsState) {
               : state === 'fly'
                 ? ['Wurf!', '']
                 : state === 'sensor'
-                  ? ['TIPPEN = WERFEN', `${dart} · Handy wie eine Fernbedienung auf den TV richten`]
+                  ? ['TIPPEN = WERFEN', `${dart} · ${tvHint('Handy wie eine Fernbedienung auf den TV richten', 'Handy wie eine Fernbedienung geradeaus halten')}`]
                   : state === 'hold'
                     ? ['LOSLASSEN = WERFEN', 'ziehen = zielen · ruhig halten = ruhiger']
                     : ['FINGER DRAUF', `${dart} · halten + ziehen = zielen, loslassen = werfen`];

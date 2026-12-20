@@ -4,7 +4,7 @@ import {
   STIRN, STIRN_CATS, type StirnCat, type StirnMode, type StirnPrivate, type StirnState, stirnAutoRounds, stirnCatName, stirnPitch,
   stirnTally, stirnTiltInit, stirnTiltStep,
 } from '../../../shared/stirn';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, send, socket, store, tapButton, toast } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, q, send, socket, store, tapButton, toast, tvHint } from '../core';
 import { enableMotion, motionSupport } from '../motion';
 import { haptic } from '../haptic';
 import { audio, pluck, unlockAudio } from '../audio';
@@ -60,8 +60,9 @@ export function pickStirn(s: StirnState, vip: boolean): Screen {
   ensureStyle();
   const id = store.playerId!;
   const team = teamOf(s, id);
-  if (!team) return ['spectate', message('Du schaust zu', 'Stirnraten läuft – schau auf den Fernseher!')];
-  if (s.sub === 'over') return ['st-over', buildOver];
+  // Handy-Modus (kein TV): Zuschauer sehen Stand, Rater, Zeit und die schon gewerteten Begriffe (nie den offenen)
+  if (!team) return handyMode() ? ['spectate-h', buildSpectate, 'any'] : ['spectate', message('Du schaust zu', tvHint('Stirnraten läuft – schau auf den Fernseher!'))];
+  if (s.sub === 'over') return [`st-over${handyMode() ? '-h' : ''}`, buildOver];
   if (s.sub === 'setup') return vip ? ['st-setup-vip', buildSetupVip] : ['st-setup', buildSetupInfo];
   if (s.sub === 'done') return [`st-done-${s.turn}`, buildDone];
   if (s.rater === id) {
@@ -540,11 +541,46 @@ function buildOver() {
     <div class="st st-done">
       <h2>${win ? `${TEAM_INFO[win].dot} ${TEAM_INFO[win].name} gewinnt!` : 'Unentschieden!'}</h2>
       <div class="st-final">${scoreHtml(s)}</div>
-      <p>Schau auf den Fernseher …</p>
+      <p>${escapeHtml(tvHint('Schau auf den Fernseher …', s.best ? `🏆 ${nameOf(s.best.id)} · ${s.best.n} in einer Runde` : 'Gleich kommt das Ergebnis …'))}</p>
     </div>
   `);
   app.append(root);
   return null;
+}
+
+/** Handy-Modus: Zuschauer ohne Team – wie die TV-Ansicht, aber ohne den offenen Begriff (der kommt erst gewertet) */
+function buildSpectate() {
+  const root = el(`
+    <div class="st st-side st-spec">
+      <div class="st-top"></div>
+      <h2>Du schaust zu</h2>
+      <p class="st-who"></p>
+      <p class="st-tally"></p>
+      <ul class="st-list"></ul>
+    </div>
+  `);
+  app.append(root);
+  let key = '';
+  return () => {
+    const s = cur();
+    if (!s) return;
+    q(root, '.st-top').innerHTML = `${scoreHtml(s)}<span class="st-time">${s.sub === 'play' ? `${sy('⏱')} ${secs()}` : s.turn ? `Runde ${s.turn}/${s.turns}` : ''}</span>`;
+    const k = JSON.stringify([s.sub, s.turn, s.rater, s.active, s.log.length, s.cat, nameOf(s.rater)]);
+    if (k === key) return;
+    key = k;
+    const box = q(root, '.st-spec');
+    box.classList.toggle('st-tA', s.turn > 0 && s.active === 'A');
+    box.classList.toggle('st-tB', s.turn > 0 && s.active === 'B');
+    const cat = s.sub === 'play' && s.cat ? ` · ${stirnCatName(s.cat)}` : '';
+    q(root, '.st-who').innerHTML = s.turn ? `${TEAM_INFO[s.active].dot} <b>${escapeHtml(nameOf(s.rater))}</b> rät${escapeHtml(cat)}` : 'Gleich geht’s los …';
+    const { ok, skip } = stirnTally(s.log);
+    q(root, '.st-tally').innerHTML = s.log.length ? `${sy('✓')} ${ok} erraten · ${sy('↷')} ${skip} weiter` : '';
+    q(root, '.st-list').classList.toggle('hidden', !s.log.length);
+    q(root, '.st-list').innerHTML = [...s.log]
+      .reverse()
+      .map((e) => `<li class="${e.ok === true ? 'ok' : e.ok === false ? 'skip' : 'time'}"><i>${e.ok === true ? '✓' : e.ok === false ? '↷' : '⏱'}</i>${escapeHtml(e.word)}</li>`)
+      .join('');
+  };
 }
 
 // ---------------------------------------------------------------- Stil

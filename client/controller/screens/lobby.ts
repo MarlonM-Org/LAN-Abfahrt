@@ -1,11 +1,12 @@
 import type { Look, MiniKind } from '../../../shared/types';
 import { BEARDS, HAIRS, HAIR_STYLES, LOOK_EXTRAS, SHIRTS, SKINS, randomLook } from '../../../shared/avatar';
 import {
-  ARCADE_GROUPS, ARCADE_SORTS, ARCADE_SORT_KEY, type ArcadeSort, DATE_KINDS, DRINK_KINDS, KURZPARTY, MINI_INFO, PARTY_KINDS, PARTY_POOLS, PARTY_ROUND_OPTIONS,
-  type PartyPool, ROULETTE_OFFERS, TURNIER_CUSTOM, TURNIER_KINDS, TURNIER_PLAYLISTS, arcadeSections, arcadeSortOf, fitsPlayers, miniInspired, partyPoolKinds,
+  ARCADE_GROUPS, ARCADE_SORTS, ARCADE_SORT_KEY, type ArcadeSort, DATE_KINDS, DRINK_KINDS, HANDY_KINDS, HANDY_TISCH, KURZPARTY, MINI_INFO, PARTY_KINDS, PARTY_POOLS,
+  PARTY_ROUND_OPTIONS, type PartyPool, ROULETTE_OFFERS, TURNIER_CUSTOM, TURNIER_KINDS, TURNIER_PLAYLISTS, arcadeSections, arcadeSortOf, fitsPlayers, isHandyKind,
+  miniInspired, partyPoolKinds,
 } from '../../../shared/games';
 import { DATE_COMING_SOON, DATE_VERSIONS } from '../../../shared/dates';
-import { LS, app, avatarCanvas, el, escapeHtml, myColor, paintAvatar, q, socket, store, toast } from '../core';
+import { LS, app, avatarCanvas, el, escapeHtml, handyMode, myColor, paintAvatar, q, socket, store, toast } from '../core';
 import { lobbyPlayerList } from '../players';
 import { BOT_SKILLS, BOT_SKILL_LABEL } from '../../../shared/players';
 import { loadFavorites, toggleFavorite } from '../../favorites';
@@ -339,14 +340,18 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
   /** Party: gewähltes Brett (vom Server) in der Brett-Wahl markieren */
   let partyUpdate: (() => void) | null = null;
   if (mode === 'date') q(root, '.q-panel').classList.add('hidden');
+  // Handy-Modus (kein TV verbunden): nur Spiele, die ganz aufs Handy passen – Spielbrett und Story brauchen den TV
+  const handy = handyMode();
+  if (handy) menu.append(el(`<div class="panel handy-banner"><b>📱 Handy-Modus</b><small>Kein TV verbunden – hier stehen nur Spiele, die ganz auf dein Handy passen. Bei vielen redet ihr miteinander: zusammen oder per Anruf.</small></div>`));
 
   if (vip) {
     menu.append(el(`<p>Du bist der VIP – du wählst, was gespielt wird.</p>`));
     // Arcade und Party sind die Hauptmodi (groß), Turnier/Trinken/Story darunter
     const main = el(`<div class="mode-tabs main"></div>`);
-    for (const [m, icon, label, sub] of [['arcade', '🕹️', 'Arcade', 'Spiel für Spiel'], ['party', '🎲', 'Party', 'Brett + Minispiele']] as const) {
+    for (const [m, icon, label, sub] of [['arcade', '🕹️', 'Arcade', 'Spiel für Spiel'], ['party', '🎲', 'Party', handy ? '📺 braucht TV' : 'Brett + Minispiele']] as const) {
       const b = el(`<button class="mode-tab big ${m === mode ? 'active' : 'secondary'}"><span class="mt-icon">${icon}</span>${label}<small>${sub}</small></button>`).firstElementChild as HTMLButtonElement;
       b.addEventListener('click', () => socket.emit('vip:mode', m));
+      b.disabled = handy && m === 'party';
       q(main, '.mode-tabs').append(b);
     }
     menu.append(main);
@@ -354,6 +359,7 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
     for (const [m, label] of [['turnier', 'Turnier'], ['drink', 'Trinken'], ['date', 'Story ♥']] as const) {
       const b = el(`<button class="mode-tab small ${m === mode ? 'active' : 'secondary'}">${label}</button>`).firstElementChild as HTMLButtonElement;
       b.addEventListener('click', () => socket.emit('vip:mode', m));
+      b.disabled = handy && m === 'date';
       q(more, '.mode-tabs').append(b);
     }
     menu.append(more);
@@ -388,7 +394,7 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
     } else {
       menu.append(el(`<div class="center"><h2>Arcade</h2><p>Warte, bis der VIP ein Spiel startet ...</p></div>`));
     }
-    if (vip || voteOpen) arcadeUpdate = arcadeTiles(menu, vip, voteOpen, gated);
+    if (vip || voteOpen) arcadeUpdate = arcadeTiles(menu, vip, voteOpen, gated, handy);
     const lb = leaderboardPanel();
     lbUpdate = lb.update;
     menu.append(lb.root);
@@ -400,7 +406,7 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
     }
   } else if (vip && mode === 'turnier') {
     menu.append(el(`<h2>Turnier</h2><p>3–6 Spiele am Stück, Punkte wie in der Arcade – am Ende Siegerehrung.</p>`));
-    for (const pl of TURNIER_PLAYLISTS) {
+    for (const pl of TURNIER_PLAYLISTS.filter((p) => !handy || p.kinds.every(isHandyKind))) {
       const games = pl.kinds.map((k) => `${MINI_INFO[k].icon} ${escapeHtml(MINI_INFO[k].title)}`).join(' → ');
       const b = el(`<button class="drink-btn tour-btn">${pl.icon} ${escapeHtml(pl.name)}<br/><small>${games}</small></button>`).firstElementChild as HTMLButtonElement;
       b.addEventListener('click', () => socket.emit('vip:start', { mode: 'turnier', playlist: pl.id }));
@@ -411,7 +417,7 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
       const max = maxes.length ? Math.min(...maxes) : undefined;
       gated.push({ btn: b, min, max, hint: max ? `max. ${max} Spieler` : undefined });
     }
-    arcadeUpdate = turnierCustom(menu, gated);
+    arcadeUpdate = turnierCustom(menu, gated, handy);
   } else if (vip && mode === 'date') {
     menu.append(el(`<h2>Story</h2><p>Eine Geschichte für genau 2 – sammelt zusammen Herzen.</p>`));
     for (const v of DATE_VERSIONS) {
@@ -470,7 +476,9 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
     tvBtn.addEventListener('click', () => socket.emit('vip:showBoard', !store.state?.showBoard));
     resetSes = el(`<button class="btn-danger small">Zurücksetzen</button>`).firstElementChild as HTMLButtonElement;
     resetSes.addEventListener('click', () => confirm('Leaderboard des Abends löschen? Alle Punkte von heute gehen verloren.') && socket.emit('vip:resetSession'));
-    row.append(tvBtn, resetSes);
+    // Ohne TV gibt es nichts zu zeigen
+    if (handy) row.append(resetSes);
+    else row.append(tvBtn, resetSes);
     ses.root.append(row);
   }
 
@@ -610,7 +618,7 @@ function writeSort(v: ArcadeSort) {
  * Arcade-Übersicht als Kacheln (Icon, Titel, „à la …“, Stimmen).
  * VIP: Tippen startet das Spiel. Andere (nur bei „Alle dürfen wählen“): Tippen = Stimme (nochmal = zurückziehen).
  */
-function arcadeTiles(menu: HTMLElement, vip: boolean, voteOpen: boolean, gated: { btn: HTMLButtonElement; min: number; max?: number; hint?: string }[]) {
+function arcadeTiles(menu: HTMLElement, vip: boolean, voteOpen: boolean, gated: { btn: HTMLButtonElement; min: number; max?: number; hint?: string }[], handy = false) {
   let top: HTMLButtonElement | null = null;
   let fav: HTMLButtonElement | null = null;
   if (vip && voteOpen) {
@@ -660,7 +668,7 @@ function arcadeTiles(menu: HTMLElement, vip: boolean, voteOpen: boolean, gated: 
     }
     tiles.length = 0;
     areaEl.innerHTML = '';
-    const sections = arcadeSections(sort, reviewed, favs);
+    const sections = arcadeSections(sort, reviewed, favs, handy ? HANDY_KINDS : undefined);
     for (const g of sections) {
       if (sections.length > 1) areaEl.append(el(`<h2>${escapeHtml(g.title)}</h2>`));
       const grid = el(`<div class="arcade-grid"></div>`);
@@ -668,7 +676,7 @@ function arcadeTiles(menu: HTMLElement, vip: boolean, voteOpen: boolean, gated: 
         const info = MINI_INFO[kind];
         const insp = miniInspired(kind);
         const b = el(
-          `<button class="secondary arcade-tile"><span class="ic">${info.icon}</span><span class="t">${escapeHtml(info.title)}${info.orientation === 'landscape' ? ' <b class="or-mark" title="Handy quer halten">↔</b>' : ''}</span>${insp ? `<small class="insp">${escapeHtml(insp)}</small>` : ''}<span class="votes"></span></button>`,
+          `<button class="secondary arcade-tile"><span class="ic">${info.icon}</span><span class="t">${escapeHtml(info.title)}${info.orientation === 'landscape' ? ' <b class="or-mark" title="Handy quer halten">↔</b>' : ''}${handy && HANDY_TISCH.includes(kind) ? ' <b class="or-mark" title="Nur, wenn ihr am selben Tisch sitzt">🪑</b>' : ''}</span>${insp ? `<small class="insp">${escapeHtml(insp)}</small>` : ''}<span class="votes"></span></button>`,
         ).firstElementChild as HTMLButtonElement;
         b.addEventListener('click', () => (vip ? socket.emit('vip:start', { mode: kind }) : socket.emit('arcade:vote', kind)));
         // Gleich richtig ausgrauen (der Lobby-Updater übernimmt ab dem nächsten Durchlauf, inkl. „max. x Spieler“)
@@ -743,7 +751,7 @@ function arcadeTiles(menu: HTMLElement, vip: boolean, voteOpen: boolean, gated: 
  * Turnier „Eigene“: VIP tippt 3–6 Spiele in Reihenfolge an (nochmal tippen = raus), dann „Turnier starten“.
  * Liefert den Updater (Spielerzahl → Kacheln ausgrauen, Startknopf beschriften).
  */
-function turnierCustom(menu: HTMLElement, gated: { btn: HTMLButtonElement; min: number; max?: number; hint?: string }[]) {
+function turnierCustom(menu: HTMLElement, gated: { btn: HTMLButtonElement; min: number; max?: number; hint?: string }[], handy = false) {
   menu.append(el(`<h2>Eigene Playlist</h2><p>Tippe ${TURNIER_CUSTOM.MIN}–${TURNIER_CUSTOM.MAX} Spiele in der Reihenfolge an, in der sie laufen sollen.</p>`));
   const startBtn = el(`<button class="drink-btn"></button>`).firstElementChild as HTMLButtonElement;
   const pick = el(`<p class="tour-pick"></p>`).firstElementChild as HTMLElement;
@@ -763,7 +771,7 @@ function turnierCustom(menu: HTMLElement, gated: { btn: HTMLButtonElement; min: 
     }
   };
   for (const g of ARCADE_GROUPS) {
-    const kinds = g.kinds.filter((k) => TURNIER_KINDS.includes(k));
+    const kinds = g.kinds.filter((k) => TURNIER_KINDS.includes(k) && (!handy || isHandyKind(k)));
     if (!kinds.length) continue;
     menu.append(el(`<h2>${escapeHtml(g.title)}</h2>`));
     const grid = el(`<div class="arcade-grid"></div>`);

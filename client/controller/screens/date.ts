@@ -1,6 +1,7 @@
 import type { DescentState, DateRunState, StarsState, WrapState } from '../../../shared/types';
 import { INGREDIENT_NAMES, WRAP_RECIPE } from '../../../shared/dategames';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, send, socket, store, tapButton } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, q, send, socket, store, tapButton } from '../core';
+import { standingsPanel } from '../handy';
 import { ingredient } from '../../art/food';
 import { Pix } from '../../art/pix';
 
@@ -86,7 +87,8 @@ function icon(id: string) {
 export function pickWrap(w: WrapState): Screen {
   const p = w.players[store.playerId!];
   if (!p) return ['spectate', message('Du schaust zu')];
-  if (w.sub === 'over') return ['wr-over', message('Guten Appetit!', 'Schau auf den Fernseher!')];
+  const handy = handyMode();
+  if (w.sub === 'over') return [`wr-over-${handy}`, handy ? buildWrapEnd : message('Guten Appetit!', 'Schau auf den Fernseher!')];
   if (p.done) return ['wr-done', message('Wrap ist fertig!', `${other()} wird begeistert sein.`)];
   return ['wr-build', buildWheel];
 }
@@ -203,10 +205,34 @@ function buildWheel() {
   };
 }
 
+/** Handy-Modus (kein TV): alle Wraps am Handy – fertig mit Zeit und Patzern, sonst wie weit (Reihenfolge wie die Wertung) */
+function buildWrapEnd() {
+  const root = el(`<div class="center wr-end"><h2>Guten Appetit!</h2></div>`);
+  const stand = standingsPanel();
+  q(root, '.wr-end').append(stand.root);
+  app.append(root);
+  return () => {
+    const w = store.state?.mini?.kind === 'wrap' ? store.state.mini.state : null;
+    if (!w) return;
+    const score = (id: string) => {
+      const p = w.players[id];
+      return p.done ? 1e6 - ((p.doneMs ?? 0) + p.mistakes * 2000) : p.step * 1000 - p.mistakes;
+    };
+    const ids = Object.keys(w.players).sort((a, b) => score(b) - score(a));
+    stand.update(
+      ids.map((id) => {
+        const p = w.players[id];
+        return { id, text: p.done ? `⏱ ${((p.doneMs ?? 0) / 1000).toFixed(1)} s · ❌${p.mistakes}` : `🌯 ${p.step}/${WRAP_RECIPE.length}` };
+      }),
+    );
+  };
+}
+
 // ------------------------------------------------------------------ Sternbilder
 
 export function pickStars(s: StarsState): Screen {
-  if (s.sub === 'over') return ['st-over', message('Was für eine Nacht.', 'Schau auf den Fernseher!')];
+  const handy = handyMode();
+  if (s.sub === 'over') return [`st-over-${handy}`, message('Was für eine Nacht.', handy ? `✨ ${s.completed}/${s.rounds} Sternbilder gefunden` : 'Schau auf den Fernseher!')];
   return [`st-${s.round}`, buildSky];
 }
 

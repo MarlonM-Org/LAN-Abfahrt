@@ -11,10 +11,11 @@ import {
   drGrade,
   drNearest,
   drPeriod,
+  drSeconds,
 } from '../../../shared/drache';
 import { TEAM_INFO } from '../../../shared/flunky';
 import type { Team } from '../../../shared/types';
-import { type Screen, app, el, q, send, store, toast } from '../core';
+import { type Screen, app, el, handyMode, q, send, store, toast, tvHint } from '../core';
 import { enableMotion, motionSupport, onMotion } from '../motion';
 import { haptic } from '../haptic';
 import { unlockAudio } from '../audio';
@@ -45,7 +46,8 @@ function motionPossible() {
 export function pickDrache(s: DracheState): Screen {
   ensureStyle();
   const me = s.players[store.playerId!];
-  if (!me) return ['spectate', () => buildInfo('Du schaust zu', 'Das Drachenboot-Rennen läuft – schau auf den Fernseher!')];
+  // Handy-Modus (kein TV): Zuschauer sehen das Rennen als zwei Bahnen mit Abstand
+  if (!me) return ['spectate', handyMode() ? buildRace : () => buildInfo('Du schaust zu', 'Das Drachenboot-Rennen läuft – schau auf den Fernseher!')];
   if (s.sub === 'over') return ['dr-over', () => buildOver(me.t)];
   if (!mode) {
     if (!motionPossible()) mode = 'touch';
@@ -57,6 +59,53 @@ export function pickDrache(s: DracheState): Screen {
 function buildInfo(title: string, sub: string) {
   app.append(el(`<div class="dr"><div class="center"><h2>${title}</h2><p>${sub}</p></div></div>`));
   return null;
+}
+
+// ------------------------------------------------------------------ Handy-Modus: Rennen + Zielfoto
+
+/** Ausgang wie die Zeile unter dem Zielfoto am TV (DracheScene `showEnd`) */
+function finishText(st: DracheState): string {
+  const w = st.winner;
+  if (w === 'draw') return '🤝 Beide Boote gleichauf';
+  if (!w) return '';
+  const l: Team = w === 'A' ? 'B' : 'A';
+  const timeUp = st.boats.A.fin === null && st.boats.B.fin === null;
+  const ph = st.photo;
+  const gap = ph ? Math.abs(ph.A - ph.B) : Math.abs(st.boats.A.x - st.boats.B.x);
+  const m = gap < 10 ? gap.toFixed(1).replace('.', ',') : String(Math.round(gap));
+  if (timeUp) return `⏱ ${TEAM_INFO[w].name} ${m} m vor ${TEAM_INFO[l].short}`;
+  return ph && ph.ms >= 0 ? `📸 ${TEAM_INFO[w].name} vorn · ${drSeconds(ph.ms)}` : `🏁 ${TEAM_INFO[w].name} · ${m} m vor ${TEAM_INFO[l].short}`;
+}
+
+/** Zuschauen ohne TV: beide Boote als Bahnen (Strecke bis zum Ziel), Abstand, am Ende der Sieger */
+function buildRace() {
+  const lane = (t: Team) =>
+    `<div class="dr-hlane"><span>${TEAM_INFO[t].dot} ${TEAM_INFO[t].short}</span><div class="dr-bar"><i class="dr-h${t}" style="background:${TEAM_INFO[t].color}"></i></div><b class="dr-hm${t}"></b></div>`;
+  const root = el(`
+    <div class="dr">
+      <div class="center">
+        <h2 class="dr-htitle">Du schaust zu</h2>
+        <div class="dr-hrace">${lane('A')}${lane('B')}</div>
+        <p class="dr-hgap"></p>
+      </div>
+    </div>
+  `);
+  app.append(root);
+  return () => {
+    const st = cur();
+    if (!st) return;
+    for (const t of ['A', 'B'] as Team[]) {
+      const b = st.boats[t];
+      const shown = st.sub === 'over' && st.photo ? st.photo[t] : b.x;
+      q(root, `.dr-h${t}`).style.width = st.len ? `${Math.min(100, (100 * shown) / st.len)}%` : '0%';
+      q(root, `.dr-hm${t}`).textContent = b.fin !== null ? '🏁' : `${Math.round(shown)} m`;
+    }
+    const gap = st.boats.A.x - st.boats.B.x;
+    const lead: Team = gap >= 0 ? 'A' : 'B';
+    q(root, '.dr-htitle').textContent = st.sub === 'over' ? (st.winner === 'draw' ? 'Totes Rennen!' : st.winner ? `${TEAM_INFO[st.winner].dot} ${TEAM_INFO[st.winner].name} gewinnt!` : 'Zieleinlauf …') : 'Du schaust zu';
+    q(root, '.dr-hgap').textContent =
+      st.sub === 'over' ? finishText(st) : st.sub === 'countdown' ? 'Gleich geht’s los …' : Math.abs(gap) < 1 ? 'GLEICHAUF' : `${TEAM_INFO[lead].name} +${Math.round(Math.abs(gap))} m`;
+  };
 }
 
 // ------------------------------------------------------------------ Sensor oder Tippen?
@@ -378,7 +427,7 @@ function buildOver(team: Team) {
         <h2>${title}</h2>
         <p class="dr-big">${w === 'draw' ? '🤝 Unentschieden' : won ? '🎉 Gewonnen!' : '🌊 Diesmal nicht …'}</p>
         <p>Du warst <b>${pct} %</b> im Takt.</p>
-        <p class="dr-hint">Schau auf den Fernseher – dort gibt’s das Zielfoto!</p>
+        <p class="dr-hint">${tvHint('Schau auf den Fernseher – dort gibt’s das Zielfoto!', st ? finishText(st) : '')}</p>
       </div>
     </div>`),
   );

@@ -1,6 +1,7 @@
 import type { AngelnState, AngelPlayer, AngelLost } from '../../../shared/angeln';
 import { ANGELN, FISH, fmtKg, zoneName } from '../../../shared/angeln';
-import { type Screen, app, el, message, q, send, store, toast } from '../core';
+import { type Screen, app, el, handyMode, message, nameOf, q, send, store, toast, tvHint } from '../core';
+import { type StandRow, standingsPanel } from '../handy';
 import { type MotionSample, enableMotion, motionSupport, onMotion } from '../motion';
 import { type SwipePoint, swingToThrow, swipeToThrow } from '../bowlingThrow';
 import { steerFromRoll, tiltRoll } from '../tilt';
@@ -41,14 +42,18 @@ function clock(s: AngelnState) {
 
 export function pickAngeln(s: AngelnState): Screen {
   const me = s.players[store.playerId!];
-  if (!me) return ['spectate', message('Du schaust zu', 'Angeln läuft – schau auf den Fernseher!')];
-  if (s.sub === 'over') return ['an-over', message('Petri Heil!', `Du hast ${me.score} Punkte geangelt. Schau auf den Fernseher!`)];
+  // Handy-Modus (kein TV): Rangliste live statt „Schau auf den Fernseher“
+  if (!me) return ['spectate', handyMode() ? () => buildRanking('Du schaust zu', '') : message('Du schaust zu', 'Angeln läuft – schau auf den Fernseher!')];
+  if (s.sub === 'over') return ['an-over', message('Petri Heil!', `Du hast ${me.score} Punkte geangelt.${tvHint(' Schau auf den Fernseher!')}`)];
   if (!mode) {
     if (!motionPossible()) mode = 'touch';
     else return ['an-ask', buildAsk];
   }
   if (s.sub === 'intro') return ['an-intro', buildIntro];
-  if (s.sub === 'last' && (me.st === 'idle' || me.st === 'cast' || me.st === 'wait')) return ['an-last', message('Zeit um!', 'Die letzten Drills laufen noch – schau auf den Fernseher!')];
+  if (s.sub === 'last' && (me.st === 'idle' || me.st === 'cast' || me.st === 'wait')) {
+    if (handyMode()) return ['an-last', () => buildRanking('Zeit um!', 'Die letzten Drills laufen noch …')];
+    return ['an-last', message('Zeit um!', 'Die letzten Drills laufen noch – schau auf den Fernseher!')];
+  }
   switch (me.st) {
     case 'idle':
       return [`an-cast-${me.castSeq}-${mode}`, () => buildCast(me.castSeq)];
@@ -63,6 +68,47 @@ export function pickAngeln(s: AngelnState): Screen {
       return [`an-res-${me.castSeq}-${me.st}`, () => buildResult(me)];
   }
   return ['an-wait', message('Moment …')];
+}
+
+// ------------------------------------------------------------------ Handy-Modus: Rangliste
+
+/** Punkte aller (beste zuerst) – 🎣 = gerade im Drill */
+function rankRows(s: AngelnState): StandRow[] {
+  return Object.entries(s.players)
+    .sort(([, a], [, b]) => b.score - a.score)
+    .map(([id, p]) => ({ id, text: `${p.st === 'reel' ? '🎣 ' : ''}⭐ ${p.score} · 🐟 ${p.count}` }));
+}
+
+/** Größter Fang der Runde als kurze Zeile */
+function recordText(s: AngelnState): string {
+  const r = s.record;
+  return r ? `🏆 ${FISH[r.kind].name} ${fmtKg(r.kg)} · ${nameOf(r.pid)}` : '';
+}
+
+/** Rangliste (live) als Panel – für Warte-Screens im Handy-Modus */
+function rankingPanel() {
+  const panel = standingsPanel('Rangliste');
+  const root = el(`<div class="an-hrank"><p class="an-hrec"></p></div>`).firstElementChild as HTMLElement;
+  const rec = q(root, '.an-hrec');
+  root.prepend(panel.root);
+  return {
+    root,
+    update(s: AngelnState) {
+      panel.update(rankRows(s));
+      rec.textContent = recordText(s);
+    },
+  };
+}
+
+function buildRanking(title: string, sub: string) {
+  const root = el(`<div class="center an-hhead"><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div>`);
+  app.append(root);
+  const rank = rankingPanel();
+  app.append(rank.root);
+  return () => {
+    const s = angeln();
+    if (s) rank.update(s);
+  };
 }
 
 // ------------------------------------------------------------------ Sensor-Abfrage
@@ -301,6 +347,9 @@ function buildWait(seq: number) {
     <button class="secondary small an-in">Einholen &amp; neu auswerfen</button>
   `);
   app.append(root);
+  // Handy-Modus (kein TV): beim Warten auf den Biss die Rangliste
+  const rank = handyMode() ? rankingPanel() : null;
+  if (rank) app.append(rank.root);
   const btn = q(root, '.an-strike');
   const head = q(root, '.an-head');
   let struck = false;
@@ -337,6 +386,8 @@ function buildWait(seq: number) {
 
   const update = () => {
     header(root);
+    const s = angeln();
+    if (rank && s) rank.update(s);
     const p = mine();
     if (!p) return;
     if (!root.isConnected) unsub?.();

@@ -1,6 +1,6 @@
 import '@fontsource/press-start-2p/400.css';
 import type { GameMeta, JoinResponse, PhoneGameState, PhoneLive, PhoneMiniSnapshot, PrivateState } from '../../shared/types';
-import { type Screen, LS, app, el, kartViewPref, me, message, send, socket, store, toast } from './core';
+import { type Screen, LS, app, el, handyMode, kartViewPref, me, message, send, socket, store, toast } from './core';
 import { startTimeSync } from '../timesync';
 import { knownKind, watchServerVersion } from '../version';
 import { buildEdit, buildLobby } from './screens/lobby';
@@ -302,7 +302,9 @@ function outdatedScreen(): Screen {
 function pickScreen(): Screen {
   if (store.kicked) return ['kicked', () => buildKicked(rejoin)];
   if (store.editing || !store.name) return ['edit', () => buildEdit(afterEdit)];
-  if (!socket.connected) return ['offline', message('Verbinde ...', 'Bist du im selben WLAN wie der PC?')];
+  // Online (Tunnel/Cloud) bzw. Handy-Modus: kein Heim-WLAN im Spiel – dann nur „gleich weiter“
+  const remote = handyMode() || !!store.state?.onlineUrl?.startsWith(location.origin);
+  if (!socket.connected) return ['offline', message('Verbinde ...', remote ? 'Kurz kein Netz? Es geht gleich weiter.' : 'Bist du im selben WLAN wie der PC?')];
   const s = store.state;
   if (!store.joined && retryInLobby) return ['waitlobby', message('Gerade läuft ein Spiel', 'Du steigst automatisch ein, sobald die Runde vorbei ist.')];
   if (!store.joined || !s) return ['joining', message('Trete bei ...')];
@@ -315,7 +317,7 @@ function pickScreen(): Screen {
       if (ob) return ob;
       // Arcade: Reiter „🕹️ Laufen“ – eigene Figur am Block-Turm auf dem TV (Stick, SPRUNG, SCHLAG)
       if (lobbyTab(vip) === 'walk') return ['lobby-walk', () => buildLobbyWalk(render)];
-      return [`lobby-${vip}-${s.mode}-${s.mode === 'arcade' && s.arcadeVote ? 'vote' : ''}`, () => buildLobby(vip, () => ((store.editing = true), render()), render)];
+      return [`lobby-${vip}-${s.mode}-${s.mode === 'arcade' && s.arcadeVote ? 'vote' : ''}${s.handy ? '-handy' : ''}`, () => buildLobby(vip, () => ((store.editing = true), render()), render)];
     case 'board':
       return s.board ? withPrefix('b', pickBoard(s.board)) : ['wait', message('Warte ...')];
     case 'results':
@@ -337,13 +339,20 @@ function pickScreen(): Screen {
       if (!m) return ['wait', message('Warte ...')];
       if (!knownKind(m.kind)) return outdatedScreen();
       if (!(store.playerId && s.players.some((p) => p.id === store.playerId))) return ['wait', message('Warte ...')];
-      // Erst nach Spielstart zurückgekommen → diese Runde zuschauen
-      if (s.inGame && !s.inGame.includes(store.playerId)) return ['watch', message('Du schaust zu', 'Diese Runde läuft ohne dich – beim nächsten Spiel bist du dabei!')];
+      // Erst nach Spielstart zurückgekommen → diese Runde zuschauen (Handy-Modus: Spiele mit eigener Zuschauer-Ansicht
+      // am Handy zeigen sie auch Nachzüglern – es gibt ja keinen TV)
+      const liveWatch = s.handy && HANDY_LIVE_WATCH.has(m.kind);
+      if (s.inGame && !s.inGame.includes(store.playerId) && !liveWatch) return ['watch', message('Du schaust zu', 'Diese Runde läuft ohne dich – beim nächsten Spiel bist du dabei!')];
       return pickMini(m, vip);
     }
   }
   return outdatedScreen();
 }
+
+/** Handy-Modus: Spiele, deren Screen Zuschauer (nicht im Spiel) selbst mit Bild/Stand versorgt */
+const HANDY_LIVE_WATCH = new Set<string>([
+  'maler', 'stillepost', 'sekt', 'angeln', 'drache', 'blitz', 'stirn', 'kartoffel', 'maexchen', 'spion', 'entschaerfer', 'uboot', 'wolfrunde',
+]);
 
 /** Screen des laufenden Minispiels (auch für das Übungsspiel der Aufwärmrunde) */
 function pickMini(m: PhoneMiniSnapshot, vip: boolean): Screen {

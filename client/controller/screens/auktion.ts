@@ -1,7 +1,8 @@
 import { AUKTION, type AuktionArt, type AuktionHint, type AuktionItem, type AuktionPrivate, type AuktionState, HINT_ICON, VERDICT_TEXT, euro, fakeWord, hintText, piecesOf, serieById, setBonus } from '../../../shared/auktion';
 import { itemPix } from '../../art/auktion';
-import { type Screen, app, el, escapeHtml, message, nameOf, q, send, socket, store } from '../core';
+import { type Screen, app, el, escapeHtml, handyMode, message, nameOf, q, send, socket, store, tvHint } from '../core';
 import { haptic } from '../haptic';
+import { standingsHtml, whoHtml } from '../handy';
 
 /** Lokale Eingabe – überlebt einen Neuaufbau des Screens (z. B. „Gebot ändern“ oder kurzer WLAN-Aussetzer) */
 const local = { key: '', digits: '', notesOpen: false };
@@ -39,10 +40,13 @@ function serieLine(s: AuktionState, it: AuktionItem) {
   return `<p class="ak-set">${serie.icon} Serie: Teil ${it.piece}/${AUKTION.SET_SIZE} · du hast ${mine} · 2 = +${setBonus(2)} €, 3 = +${setBonus(3)} €</p>`;
 }
 
+/** Screen-Schlüssel: Wechsel in den/aus dem Handy-Modus baut neu auf */
+const hk = () => (handyMode() ? '-h' : '');
+
 export function pickAuktion(s: AuktionState, vip: boolean): Screen {
   injectCss();
   const id = store.playerId!;
-  if (!s.players.includes(id)) return ['ak-spectate', message('Du schaust zu', 'Schau auf den Fernseher!')];
+  if (!s.players.includes(id)) return ['ak-spectate', message('Du schaust zu', tvHint('Schau auf den Fernseher!', 'Beim nächsten Spiel bist du dabei!'))];
   const r = s.round;
   switch (s.sub) {
     case 'bid': {
@@ -51,10 +55,10 @@ export function pickAuktion(s: AuktionState, vip: boolean): Screen {
       return p.bid === null ? [`ak-bid-${r}`, () => buildBid(s)] : [`ak-bidded-${r}`, () => buildBidded(s)];
     }
     case 'sold':
-      return [`ak-sold-${r}-${vip}`, () => buildSold(s, vip)];
+      return [`ak-sold-${r}-${vip}${hk()}`, () => buildSold(s, vip)];
     case 'appraise':
     case 'final':
-      return [`ak-show-${s.sub}-${vip}`, () => buildShow(s, vip)];
+      return [`ak-show-${s.sub}-${vip}${hk()}`, () => buildShow(s, vip)];
     default:
       return ['ak-over', message('Die Auktion ist vorbei!', 'Gleich gibt’s die Auswertung ...')];
   }
@@ -247,8 +251,9 @@ function buildSold(s: AuktionState, vip: boolean) {
   if (won) haptic('win');
   const title = !res?.winner ? 'Ladenhüter – keiner wollte es.' : won ? 'Zuschlag! Du hast es!' : `Verkauft an ${short(nameOf(res.winner))}`;
   const h = myHints().find((x) => x.item === it.idx);
+  const handy = handyMode();
   const root = el(`
-    <div class="center">
+    <div class="center${handy ? ' hm-compact' : ''}">
       ${artImg(it.art, 'big')}
       <h2>${escapeHtml(it.name)}</h2>
       <h1 class="${won ? 'ak-won' : ''}">${escapeHtml(title)}</h1>
@@ -256,6 +261,7 @@ function buildSold(s: AuktionState, vip: boolean) {
       <p>Dein Gebot: ${mine > 0 ? euro(mine) : 'gepasst'}</p>
       ${it.verdict ? `<p class="ak-verdict v-${it.verdict}">Gutachterin: ${escapeHtml(VERDICT_TEXT[it.verdict])}</p>` : ''}
       ${h ? hintLine(it, h) : ''}
+      ${handy && res ? bidsHtml(s, res) : ''}
       <p>Deine Kasse: <b>${euro(s.money[id] ?? 0)}</b></p>
     </div>
   `);
@@ -268,22 +274,36 @@ function buildSold(s: AuktionState, vip: boolean) {
 
 function buildShow(s0: AuktionState, vip: boolean) {
   const final = s0.sub === 'final';
+  // Handy-Modus: aufgedecktes Stück (bzw. Serien-Bonus) und der Stand aller – sonst nur am TV
+  const handy = handyMode();
   const root = el(`
-    <div class="center ak-show">
+    <div class="center ak-show${handy ? ' hm-compact' : ''}">
       <h2>${final ? '🏁 Endstand' : '🔍 Gutachter-Show'}</h2>
-      <p>${final ? 'Kasse + Wert deiner Fundstücke + Serien-Bonus' : 'Schau auf den Fernseher – die Werte kommen!'}</p>
+      <p>${final ? 'Kasse + Wert deiner Fundstücke + Serien-Bonus' : tvHint('Schau auf den Fernseher – die Werte kommen!', '🔍 Die Werte kommen!')}</p>
+      ${handy ? '<div class="hm-show"></div>' : ''}
       <ul class="ak-sum"></ul>
       <h1 class="ak-total"></h1>
+      ${handy ? '<div class="hm-stand"></div>' : ''}
     </div>
   `);
   if (vip) q(root, '.center').append(nextButton(final ? 'Zur Auswertung' : 'Weiter'));
   const list = q(root, '.ak-sum');
   const total = q(root, '.ak-total');
   let last = '';
+  let lastHandy = '';
   app.append(root);
   return () => {
     const s = ak();
     if (!s) return;
+    if (handy) {
+      const show = showHtml(s);
+      const stand = standHtml(s);
+      if (show + stand !== lastHandy) {
+        lastHandy = show + stand;
+        q(root, '.hm-show').innerHTML = show;
+        q(root, '.hm-stand').innerHTML = stand;
+      }
+    }
     const id = store.playerId!;
     const shown = Math.min(s.shown, s.rounds);
     const mine = s.items.filter((it) => it.owner === id);
@@ -310,6 +330,52 @@ function buildShow(s0: AuktionState, vip: boolean) {
     const place = totals ? 1 + s.players.filter((x) => (totals[x]?.total ?? 0) > (t?.total ?? 0)).length : 0;
     total.textContent = t ? `Platz ${place} · ${euro(t.total)}` : `bisher ${euro(sum)}`;
   };
+}
+
+// ------------------------------------------------------------------ Handy-Modus: Gebote, Gutachten und Stand aller (sonst nur am TV)
+
+/** Zuschlag: alle Gebote aufgedeckt (höchstes oben, Käufer markiert) */
+function bidsHtml(s: AuktionState, res: NonNullable<AuktionState['result']>) {
+  const bid = (pid: string) => res.bids[pid] ?? 0;
+  const rows = [...s.players].sort((a, b) => bid(b) - bid(a)).map((pid) => ({ id: pid, text: bid(pid) ? euro(bid(pid)) : '–', active: pid === res.winner }));
+  return standingsHtml(rows, '🪧 Gebote');
+}
+
+/** Laufender Wert wie am TV: Kasse + aufgedeckte Ware (+ Serien-Bonus) bzw. im Endstand die Summe */
+function standHtml(s: AuktionState) {
+  const shown = s.items.slice(0, Math.min(s.shown, s.rounds));
+  const value = (pid: string) =>
+    s.totals?.[pid]?.total ?? (s.money[pid] ?? 0) + shown.filter((it) => it.owner === pid).reduce((a, it) => a + (it.value ?? 0), 0) + (s.bonus?.[pid] ?? 0);
+  const rows = [...s.players].sort((a, b) => value(b) - value(a)).map((pid) => ({ id: pid, text: `💰 ${euro(value(pid))}` }));
+  return standingsHtml(rows, s.totals ? '🏁 Kasse + Ware + Serie' : '💰 Bisher');
+}
+
+/** Gutachter-Show: das gerade aufgedeckte Stück (Besitzer, Wert, Gewinn/Verlust, Urteil) bzw. der Serien-Bonus */
+function showHtml(s: AuktionState) {
+  if (s.sub !== 'appraise' || s.shown < 1) return '';
+  if (s.shown > s.rounds) {
+    const serie = serieById(s.set);
+    const pieces = s.items
+      .filter((it) => it.set)
+      .map((it) => `<li>${artImg(it.art)}<span>${it.owner ? whoHtml(it.owner) : '–'}</span></li>`)
+      .join('');
+    const winners = s.players.filter((pid) => (s.bonus?.[pid] ?? 0) > 0);
+    return `<div class="hm-appraise">
+      <p class="hm-step-k">${serie?.icon ?? ''} Serien-Bonus</p>
+      <ul class="hm-pieces">${pieces}</ul>
+      <p>${winners.length ? winners.map((pid) => `${whoHtml(pid)} <b class="plus">+${euro(s.bonus![pid])}</b>`).join(' ') : 'Keiner hat zwei Teile – kein Bonus!'}</p>
+    </div>`;
+  }
+  const it = s.items[s.shown - 1];
+  if (!it) return '';
+  const v = it.value ?? 0;
+  const diff = it.owner && it.price !== null ? v - it.price : null;
+  return `<div class="hm-appraise">
+    <p class="hm-step-k">Stück ${s.shown}/${s.rounds}</p>
+    <div class="hm-arow">${artImg(it.art)}<span><b>${escapeHtml(it.name)}</b><small>${it.owner ? whoHtml(it.owner) : 'Ladenhüter'}</small></span><b class="hm-aval">${euro(v)}</b></div>
+    ${diff !== null ? `<p><b class="${diff >= 0 ? 'plus' : 'minus'}">${diff >= 0 ? '+' : '−'}${euro(Math.abs(diff))}</b> · bezahlt ${euro(it.price ?? 0)}</p>` : ''}
+    ${it.verdict ? `<p class="ak-verdict v-${it.verdict}">${escapeHtml(VERDICT_TEXT[it.verdict])}</p>` : ''}
+  </div>`;
 }
 
 // ------------------------------------------------------------------ Stil (eigenes <style>, damit style.css unberührt bleibt)

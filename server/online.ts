@@ -18,8 +18,12 @@ const INSTALL_HINT =
   'cloudflared installieren: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/ ' +
   '(Windows: winget install --id Cloudflare.cloudflared · macOS: brew install cloudflared) – oder Pfad per CLOUDFLARED=… setzen.';
 
-/** Feste Online-Adresse aus ONLINE_URL (ohne Pfad, mit „/“ am Ende) bzw. null, wenn nicht gesetzt oder ungültig */
-export function onlineUrlFromEnv(raw = process.env.ONLINE_URL): string | null {
+/**
+ * Feste Online-Adresse aus ONLINE_URL (ohne Pfad, mit „/“ am Ende) bzw. null, wenn nicht gesetzt oder ungültig.
+ * In der Cloud bei Render (`render.yaml`) setzt Render selbst RENDER_EXTERNAL_URL (https://….onrender.com) – die gilt,
+ * wenn ONLINE_URL fehlt.
+ */
+export function onlineUrlFromEnv(raw = process.env.ONLINE_URL || process.env.RENDER_EXTERNAL_URL): string | null {
   if (!raw?.trim()) return null;
   try {
     const u = new URL(raw.trim());
