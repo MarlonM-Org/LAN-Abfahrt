@@ -8,11 +8,10 @@ import type {
 import {
   BAHN_PRICE, BLITZ_FELD, BLITZ_COINS, BLITZ_SPIELE, BLITZ_SPIEL_KINDS, BLITZ_SPENT_COINS, BOARD_TEAM_CHANCE, BOARD_TIMING, DOUBLE_ROUNDS,
   DUEL_PENALTY, DUEL_POT, FIELD_COINS, FINALE_COCKTAILS, FINALE_KINDS, ITEM_INFO, ITEM_KINDS, ITEM_MIN_PRICE, KIOSK_OFFER, KLAU_COINS,
-  KURZFORM, MINI_INFO, OVERTAKE, PARTY_PLAN, PARTY_POOLS, SHOWDOWN_COINS, asPartyPool, boardMinutes, cocktailPrice,
+  KURZFORM, MINI_INFO, OVERTAKE, PARTY_PLAN, SHOWDOWN_COINS, asPartyPool, boardMinutes, cocktailPrice,
   fitsPlayers, miniLabel, teamLabel,
 } from '../shared/games';
-import { type BoardDef, type BoardId, bahnPartner, boardDef, fieldSteps, isBoardId, prevField } from '../shared/boards';
-import { TEAM_INFO } from '../shared/flunky';
+import { type BoardDef, type BoardId, PARTY_GOAL, bahnPartner, boardDef, fieldSteps, isBoardId, prevField } from '../shared/boards';
 import { Timers, shuffle } from './minigame';
 import { type PartySettings, boardCandidates, miniBudget, rouletteOffers, tallyVotes, teamCandidates } from './partyplan';
 import { blitzPlaces } from './brettblitz';
@@ -85,6 +84,8 @@ export interface PartySave {
 
 const num = (v: unknown, def = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : def);
 const freshStats = (): BoardStats => ({ miniCoins: 0, red: 0, steps: 0, bought: 0 });
+/** Bonus-Cocktails: Symbol vor dem Titel und in der Kopfzeile („⭐ Anna +1 🍹“) */
+const AWARD_ICON: Record<BoardAward['key'], string> = { star: '⭐', pech: '🟥', wander: '👣' };
 const isItem = (v: unknown): v is ItemKind => typeof v === 'string' && (ITEM_KINDS as string[]).includes(v);
 const kinds = (v: unknown): MiniKind[] => (Array.isArray(v) ? v.filter((k): k is MiniKind => typeof k === 'string' && k in MINI_INFO) : []);
 
@@ -338,7 +339,7 @@ export class Board {
       stats: each((id) => ({ ...freshStats(), ...from?.stats[id] })),
       bonus: null,
       joined: [],
-      message: from ? `Weiter geht's – Runde ${from.round} von ${from.maxRounds}!` : this.welcome(),
+      message: from ? '▶ Weiter!' : this.welcome(),
       messageSeq: 1,
       nextMini: null,
     };
@@ -596,7 +597,7 @@ export class Board {
     const z = s.blitz;
     if (z && z.ids.includes(id) && z.sub !== 'done') {
       // Showdown ohne Gegner fällt aus; beim Blitz für alle spielen die anderen weiter
-      if (z.mode === 'showdown') return this.cancelBlitz(`${this.ctx.nameOf(id)} ist weg – der Showdown fällt aus.`);
+      if (z.mode === 'showdown') return this.cancelBlitz('📵 Showdown fällt aus');
       this.checkBlitzReady();
       this.checkBlitzDone();
     }
@@ -637,7 +638,7 @@ export class Board {
     s.turnIdx = 0;
     s.nextMini = null;
     if (this.finished) {
-      this.say(champs.length ? `Finale gewonnen: ${champs.map((id) => this.ctx.nameOf(id)).join(', ')} – je ${finale} Cocktails!` : 'Die Party ist vorbei!');
+      this.say(champs.length ? `🏆 ${champs.map((id) => this.ctx.nameOf(id)).join(', ')} +${finale} 🍹` : 'Die Party ist vorbei!');
       return this.startBonus();
     }
     this.startStandings();
@@ -688,11 +689,9 @@ export class Board {
     s.double = s.maxRounds >= 3 && s.round > s.maxRounds - DOUBLE_ROUNDS;
     s.timeOfDay = this.dayTime();
     this.placesBefore = placesOf(this.active, s.cocktails, s.coins);
-    if (s.double) this.say(`${s.message} ${s.round === s.maxRounds ? 'Letzte Runde' : 'Endspurt'}: Blaue und rote Felder zählen doppelt!`);
-    if (s.joined.length) {
-      const names = s.joined.map((id) => this.ctx.nameOf(id)).join(', ');
-      this.say(`${s.message} ${names} ${s.joined.length > 1 ? 'steigen' : 'steigt'} mit ${s.coins[s.joined[0]]} Münzen ein!`);
-    }
+    // Kopfzeile neu (nichts an die vorige Meldung anhängen): doppelte Felder, Nachzügler – Banner und Sprecher sagen den Rest
+    const news = [s.double ? '🎲 Würfeln! · 🪙×2' : '', s.joined.length ? `👋 ${s.joined.map((id) => this.ctx.nameOf(id)).join(', ')}` : ''].filter(Boolean);
+    if (news.length) this.say(news.join(' · '));
     this.persist();
     // Kein Zeitlimit: es geht weiter, sobald alle Verbundenen gewürfelt haben (oder der VIP „Für alle würfeln“ drückt)
     this.ctx.onChange();
@@ -775,13 +774,13 @@ export class Board {
     const victims = this.active.filter((o) => o !== id && s.cocktails[o] > 0).sort((a, b) => s.cocktails[b] - s.cocktails[a] || s.coins[b] - s.coins[a]);
     if (!victims.length) {
       this.addCoins(id, KLAU_COINS);
-      return this.say(`${name} schickt den Papagei los – aber niemand hat einen Cocktail. Trostpreis: +${KLAU_COINS} Münzen!`);
+      return this.say(`🦜 ${name} +${KLAU_COINS} 🪙`);
     }
     const v = victims[0];
     s.cocktails[v] -= 1;
     const got = this.gainCocktail(id, 1);
     this.fx('sad', [v]);
-    this.say(`${name}s Papagei klaut ${this.ctx.nameOf(v)} einen Cocktail!${got > 1 ? ' Doppelcocktail: +2!' : ''}`);
+    this.say(`🦜 ${name} klaut ${this.ctx.nameOf(v)} 🍹${got > 1 ? ' · 🍸 +2' : ''}`);
   }
 
   /** Windstoß: alle anderen 1–3 Felder zurück (wer ein Schild hat, bleibt stehen – das Schild ist dann weg) */
@@ -804,17 +803,17 @@ export class Board {
     }
     this.fx('wind', blown, id, n);
     if (held.length) this.fx('shield', held);
-    const shield = held.length ? ` ${held.map((o) => this.ctx.nameOf(o)).join(', ')} ${held.length > 1 ? 'halten' : 'hält'} sich am Schild fest.` : '';
-    this.say(`💨 Windstoß von ${this.ctx.nameOf(id)}: alle anderen ${n} ${n === 1 ? 'Feld' : 'Felder'} zurück!${shield}`);
+    const shield = held.length ? ` · 🛡️ ${held.map((o) => this.ctx.nameOf(o)).join(', ')}` : '';
+    this.say(`💨 ${this.ctx.nameOf(id)}: alle −${n} ${n === 1 ? 'Feld' : 'Felder'}${shield}`);
   }
 
   /** Tauschring: Platz tauschen (wurde das Ziel inzwischen entfernt, passiert nichts) */
   private swap(id: string, target: string | undefined) {
     const s = this.state;
-    if (!target || !this.active.includes(target)) return this.say(`${this.ctx.nameOf(id)}s Tauschring findet niemanden.`);
+    if (!target || !this.active.includes(target)) return this.say(`💍 ${this.ctx.nameOf(id)}: keiner da`);
     [s.pos[id], s.pos[target]] = [s.pos[target], s.pos[id]];
     this.fx('swap', [target], id);
-    this.say(`💍 ${this.ctx.nameOf(id)} tauscht den Platz mit ${this.ctx.nameOf(target)}!`);
+    this.say(`💍 ${this.ctx.nameOf(id)} ⇄ ${this.ctx.nameOf(target)}`);
   }
 
   /** Cocktail bekommen (Bar, Showdown, Papagei) – mit Doppelcocktail im Rucksack zählt er doppelt. Liefert die Anzahl. */
@@ -893,23 +892,23 @@ export class Board {
     const a: BoardAsk = { seq: ++this.askSeq, playerId: m.id, kind };
     if (kind === 'bar') {
       a.price = this.price(m.id);
-      this.say(`${name} steht an der Bar – Cocktail für ${a.price} Münzen?`);
+      this.say(`🍹 ${name}: ${a.price} 🪙?`);
     } else if (kind === 'shop') {
       // Wechselndes Sortiment: bis zu KIOSK_OFFER bezahlbare Items, nach Preis sortiert
       const can = ITEM_KINDS.filter((k) => ITEM_INFO[k].price <= s.coins[m.id]);
       const pick = new Set(shuffle(can).slice(0, KIOSK_OFFER));
       a.offer = can.filter((k) => pick.has(k));
-      this.say(`${name} stöbert am Kiosk …`);
+      this.say(`🛒 ${name}`);
     } else if (kind === 'bahn') {
       a.price = BAHN_PRICE;
       a.to = bahnPartner(this.def, s.pos[m.id]);
-      this.say(`${name} an der ${this.def.teleport.name}: für ${BAHN_PRICE} Münzen zur anderen Station?`);
+      this.say(`${this.def.teleport.icon} ${name}: ${BAHN_PRICE} 🪙?`);
     } else if (kind === 'showdown') {
       a.options = this.active.filter((o) => o !== m.id);
-      this.say(`Showdown! ${name} wählt einen Gegner – es geht um einen Cocktail.`);
+      this.say(`🤠 ${name} wählt …`);
     } else {
       a.barOnLong = this.def.fork.long.includes(s.barField);
-      this.say(`${name} an der Gabelung: ${this.def.fork.question}`);
+      this.say(`⇄ ${name}`);
     }
     s.ask = a;
     this.ctx.onChange();
@@ -954,7 +953,7 @@ export class Board {
     if (a.kind === 'showdown') {
       const opp = typeof choice === 'string' && this.active.includes(choice) && choice !== m.id ? choice : this.leaderOf(this.active.filter((o) => o !== m.id));
       if (!opp) {
-        this.say(`${name} findet niemanden für den Showdown.`);
+        this.say(`🤠 ${name}: keiner da`);
         this.ctx.onChange();
         return this.timers.later(PAUSE_MS, () => this.nextMove());
       }
@@ -968,21 +967,22 @@ export class Board {
         const got = this.gainCocktail(m.id, 1);
         s.stats[m.id].bought += 1;
         this.fx('cheer', [m.id]);
-        this.say(got > 1 ? `${name} kauft einen Cocktail – Doppelcocktail: +2!` : `${name} kauft einen Cocktail für ${price} Münzen!`);
+        this.say(`🍹 ${name} +${got}`);
         this.moveBar();
-      } else this.say(`${name} spart lieber – kein Cocktail.`);
+      } else this.say(`${name}: ✗🍹`);
     } else if (a.kind === 'shop') {
       if (isItem(choice) && !s.items[m.id] && s.coins[m.id] >= ITEM_INFO[choice].price) {
         this.addCoins(m.id, -ITEM_INFO[choice].price);
         s.items[m.id] = choice;
-        this.say(`${name} kauft: ${ITEM_INFO[choice].icon} ${ITEM_INFO[choice].title}!`);
+        this.say(`🛒 ${name}: ${ITEM_INFO[choice].icon}`);
       } else {
-        this.say(`${name} kauft nichts.`);
+        this.say(`🛒 ${name}: ✗`);
         pause = PAUSE_MS;
       }
     } else {
       m.choice = choice === 'short' ? 'short' : 'long';
-      this.say(`${name} ${m.choice === 'short' ? this.def.fork.shortSay : this.def.fork.longSay}`);
+      const way = m.choice === 'short' ? this.def.fork.shortLabel : this.def.fork.longLabel;
+      this.say(`${way.icon} ${name}: ${way.title}`);
       pause = 350;
     }
     this.ctx.onChange();
@@ -995,14 +995,14 @@ export class Board {
     const m = this.move!;
     const name = this.ctx.nameOf(m.id);
     if (!ride || s.coins[m.id] < BAHN_PRICE) {
-      this.say(`${name} bleibt lieber zu Fuß.`);
+      this.say(`${name}: ✗${this.def.teleport.icon}`);
       this.ctx.onChange();
       return this.timers.later(PAUSE_MS, () => this.nextMove());
     }
     this.addCoins(m.id, -BAHN_PRICE);
     this.fx('bahn', [m.id], m.id);
     s.lastRoll = { seq: (s.lastRoll?.seq ?? 0) + 1, playerId: m.id, value: 0, path: [to], kind: 'bahn' };
-    this.say(`${this.def.teleport.icon} ${name} fährt mit der ${this.def.teleport.name}!`);
+    this.say(`${this.def.teleport.icon} ${name}!`);
     this.ctx.onChange();
     this.timers.later(BAHN_MS, () => {
       s.pos[m.id] = to;
@@ -1032,32 +1032,33 @@ export class Board {
     const msgs: string[] = [];
     let slow = false;
     s.stats[id].steps += m.taxi ? 0 : m.path.length;
-    if (m.brokeAtBar) msgs.push(`${name} kommt an der Bar vorbei, hat aber keine ${this.price(id)} Münzen.`);
+    // Kopfzeile als Stichpunkte „✗🍹 zu teuer · ⏩ +2 · Anna +3“ – die schwebenden Zahlen am TV zeigen die Münzen auch
+    if (m.brokeAtBar) msgs.push('✗🍹 zu teuer');
     const passed = m.taxi ? [] : this.overtake(id, m.path);
-    if (passed.length) msgs.push(`Überholt: ${passed.map((o) => this.ctx.nameOf(o)).join(', ')} (+${passed.length * OVERTAKE.COINS})`);
+    if (passed.length) msgs.push(`⏩ +${passed.length * OVERTAKE.COINS}`);
 
     if (m.path.length) s.pos[id] = m.path[m.path.length - 1];
     const field = this.def.fields[s.pos[id]];
     const mult = s.double ? 2 : 1;
     const shield = s.items[id] === 'schild';
     const flush = () => {
-      this.say(msgs.join(' '));
+      this.say(msgs.join(' · '));
       this.ctx.onChange();
     };
     if (field.type === 'blue' || field.type === 'start' || field.type === 'shop') {
       this.addCoins(id, FIELD_COINS.blue * mult);
-      msgs.push(`${name}: +${FIELD_COINS.blue * mult} Münzen`);
+      msgs.push(`${name} +${FIELD_COINS.blue * mult}`);
     } else if (field.type === 'red') {
       if (shield) {
         s.items[id] = null;
         this.fx('shield', [id]);
-        msgs.push(`${name} ist geschützt – das rote Feld prallt ab!`);
+        msgs.push(`🛡️ ${name}`);
         slow = true;
       } else {
         this.addCoins(id, FIELD_COINS.red * mult);
         s.stats[id].red += 1;
         this.fx('sad', [id]);
-        msgs.push(`${name}: ${FIELD_COINS.red * mult} Münzen`);
+        msgs.push(`🟥 ${name} −${-FIELD_COINS.red * mult}`);
       }
     } else if (field.type === 'event') {
       slow = true;
@@ -1066,7 +1067,7 @@ export class Board {
       if (ev.bad && shield) {
         s.items[id] = null;
         this.fx('shield', [id]);
-        msgs.push(`Pech-Ereignis – aber ${name} ist geschützt. Nichts passiert!`);
+        msgs.push(`🛡️ ${name}: abgewehrt`);
       } else {
         const before = s.coins[id];
         ev.apply(this, id);
@@ -1077,37 +1078,37 @@ export class Board {
     } else if (field.type === 'duel') {
       const opp = this.pickOpponent(id);
       if (opp) {
-        msgs.push(`${name} fordert ${this.ctx.nameOf(opp)} zum Duell: Teilen oder Klauen?`);
+        msgs.push(`⚔️ ${name} – ${this.ctx.nameOf(opp)}`);
         flush();
         return this.timers.later(EVENT_PAUSE_MS, () => this.startDuel(id, opp));
       }
-      msgs.push(`${name} findet niemanden fürs Duell.`);
+      msgs.push(`⚔️ ${name}: keiner da`);
     } else if (field.type === 'blitz') {
       // Höchstens ein Blitz-Spiel pro Runde (sonst wird die Brett-Phase zu lang)
       if (!this.blitzThisRound && this.active.length >= 2) {
         this.blitzThisRound = true;
-        msgs.push(`⚡ ${name} löst ein Blitz-Spiel aus!`);
+        msgs.push(`⚡ ${name}!`);
         flush();
         return this.timers.later(EVENT_PAUSE_MS, () => this.startBlitz('blitz', id, [...this.active]));
       }
       this.addCoins(id, BLITZ_SPENT_COINS);
-      msgs.push(`${name}: Der Blitz hat diese Runde schon eingeschlagen – +${BLITZ_SPENT_COINS} Münzen`);
+      msgs.push(`⚡ ${name} +${BLITZ_SPENT_COINS}`);
     } else if (field.type === 'showdown') {
       if (this.active.length >= 2) {
-        msgs.push(`${name} landet auf dem Showdown-Feld!`);
+        msgs.push(`🤠 ${name}!`);
         flush();
         return this.timers.later(PAUSE_MS, () => this.ask('showdown'));
       }
-      msgs.push(`${name} findet niemanden für den Showdown.`);
+      msgs.push(`🤠 ${name}: keiner da`);
     } else if (field.type === 'bahn') {
       if (s.coins[id] >= BAHN_PRICE) {
-        msgs.push(`${name} steht an der ${this.def.teleport.name}.`);
+        msgs.push(`${this.def.teleport.icon} ${name}`);
         flush();
         return this.timers.later(PAUSE_MS, () => this.ask('bahn'));
       }
-      msgs.push(`${name} hat keine ${BAHN_PRICE} Münzen für die ${this.def.teleport.name}.`);
+      msgs.push(`${this.def.teleport.icon} ${name}: zu wenig 🪙`);
     }
-    this.say(msgs.join(' '));
+    this.say(msgs.join(' · '));
     this.ctx.onChange();
     this.timers.later(slow ? EVENT_PAUSE_MS : PAUSE_MS, () => this.nextMove());
   }
@@ -1127,7 +1128,7 @@ export class Board {
     const s = this.state;
     this.duelPicks = {};
     s.duel = { seq: ++this.duelSeq, a, b, pot: DUEL_POT, sub: 'choose', chosen: [] };
-    this.say(`Duell um ${DUEL_POT} Münzen: ${this.ctx.nameOf(a)} gegen ${this.ctx.nameOf(b)} – beide wählen geheim!`);
+    this.say(`⚔️ ${this.ctx.nameOf(a)} – ${this.ctx.nameOf(b)} · ${DUEL_POT} 🪙`);
     this.ctx.onChange();
     // Kein Zeitlimit: aufgedeckt wird, wenn beide gewählt haben – auch ohne Handy wird gewartet; der VIP kann auflösen (fehlende Wahl = Teilen)
   }
@@ -1142,7 +1143,7 @@ export class Board {
     d.sub = 'reveal';
     d.picks = picks;
     d.chosen = [d.a, d.b];
-    this.say('Die Karten werden aufgedeckt …');
+    this.say('🃏 …');
     this.ctx.onChange();
     this.timers.later(DUEL_REVEAL_MS, () => this.finishDuel());
   }
@@ -1157,18 +1158,18 @@ export class Board {
       this.addCoins(d.a, d.pot / 2);
       this.addCoins(d.b, d.pot / 2);
       this.fx('cheer', [d.a, d.b]);
-      d.result = `Beide teilen: je ${d.pot / 2} Münzen!`;
+      d.result = `🤝🤝 je +${d.pot / 2}`;
     } else if (pa === 'steal' && pb === 'steal') {
       this.addCoins(d.a, -DUEL_PENALTY);
       this.addCoins(d.b, -DUEL_PENALTY);
       this.fx('sad', [d.a, d.b]);
-      d.result = `Beide klauen – der Pott ist weg, und beide zahlen ${DUEL_PENALTY} Münzen Strafe!`;
+      d.result = `😈😈 je −${DUEL_PENALTY}`;
     } else {
       const thief = pa === 'steal' ? d.a : d.b;
       this.addCoins(thief, d.pot);
       this.fx('cheer', [thief]);
       this.fx('sad', [thief === d.a ? d.b : d.a]);
-      d.result = `${thief === d.a ? na : nb} klaut – und kassiert alle ${d.pot} Münzen!`;
+      d.result = `😈 ${thief === d.a ? na : nb} +${d.pot}`;
     }
     d.sub = 'done';
     this.say(d.result);
@@ -1193,8 +1194,8 @@ export class Board {
     const info = BLITZ_SPIELE[kind];
     this.say(
       mode === 'showdown'
-        ? `Showdown: ${this.ctx.nameOf(ids[0])} gegen ${this.ctx.nameOf(ids[1])} – ${info.icon} ${info.title}! Es geht um einen Cocktail.`
-        : `⚡ Blitz-Spiel für alle: ${info.icon} ${info.title}!`,
+        ? `🤠 ${this.ctx.nameOf(ids[0])} – ${this.ctx.nameOf(ids[1])}`
+        : `⚡ ${info.icon} ${info.title}`,
     );
     this.ctx.onChange();
     this.checkBlitzReady();
@@ -1283,26 +1284,26 @@ export class Board {
       });
       const top = places[0] ?? [];
       if (top.length) this.fx('cheer', top);
-      z.result = top.length ? `${top.map((id) => this.ctx.nameOf(id)).join(' & ')} ${top.length > 1 ? 'gewinnen' : 'gewinnt'} den Blitz (+${BLITZ_COINS[0]})!` : 'Niemand hat getroffen – keine Münzen.';
+      z.result = top.length ? `🏆 ${top.map((id) => this.ctx.nameOf(id)).join(' & ')} +${BLITZ_COINS[0]}` : '⚡ –';
       z.winner = top.length === 1 ? top[0] : null;
     } else {
       const [a, b] = z.ids;
       const winner = places[0]?.length === 1 ? places[0][0] : null;
       z.winner = winner;
-      if (!winner) z.result = 'Unentschieden – keiner gewinnt etwas.';
+      if (!winner) z.result = '🤝 Unentschieden';
       else {
         const loser = winner === a ? b : a;
         const wn = this.ctx.nameOf(winner), ln = this.ctx.nameOf(loser);
         if (s.cocktails[loser] > 0) {
           s.cocktails[loser] -= 1;
           const got = this.gainCocktail(winner, 1);
-          z.result = `${wn} gewinnt und nimmt ${ln} einen Cocktail ab!${got > 1 ? ' Doppelcocktail: +2!' : ''}`;
+          z.result = `🏆 ${wn}: 🍹 von ${ln}${got > 1 ? ' · 🍸 +2' : ''}`;
         } else {
           const pay = Math.min(SHOWDOWN_COINS, s.coins[loser]);
           this.addCoins(loser, -pay);
           this.addCoins(winner, pay);
           z.coins = { [winner]: pay };
-          z.result = pay ? `${wn} gewinnt – ${ln} hat keinen Cocktail und zahlt ${pay} Münzen!` : `${wn} gewinnt – aber bei ${ln} ist nichts zu holen.`;
+          z.result = pay ? `🏆 ${wn}: +${pay} 🪙 von ${ln}` : `🏆 ${wn} (${ln} pleite)`;
         }
         this.fx('cheer', [winner]);
         this.fx('sad', [loser]);
@@ -1389,7 +1390,7 @@ export class Board {
     s.nextMini = null;
     s.roulette = { seq: ++this.rouletteSeq, offers, votes: {}, pick: null };
     this.voteClosing = false;
-    this.say(teams ? `${teams.label} nach Feldfarbe – welches Team-Spiel? Stimmt am Handy ab!` : 'Spiele-Roulette: Welches Minispiel? Stimmt am Handy ab!');
+    this.say(teams ? `🎡 ${teams.label}` : '🎡 Abstimmen!');
     this.ctx.onChange();
     this.checkVotes();
   }
@@ -1417,7 +1418,7 @@ export class Board {
     r.pick = pick;
     if (tied.length > 1) r.tied = tied;
     const none = !Object.keys(votes).length;
-    this.say(none ? 'Keine Stimmen – das Los entscheidet …' : tied.length > 1 ? 'Gleichstand – das Los entscheidet …' : 'Das Rad dreht sich …');
+    this.say(none || tied.length > 1 ? '🎲 Los …' : 'Das Rad dreht sich …');
     this.ctx.onChange();
     const kind = r.offers[pick];
     this.timers.later(ROULETTE_SPIN_MS, () => this.announce(kind, s.teams ?? null, { roulette: true }));
@@ -1435,16 +1436,9 @@ export class Board {
     s.nextMini = kind;
     s.teams = teams;
     if (o.finale) s.timeOfDay = 1;
-    const label = `${miniLabel(kind)}${kurz ? ` (Kurzform: ${KURZFORM[kind]!.desc})` : ''}`;
-    this.say(
-      o.finale
-        ? `FINALE: ${miniLabel(kind)}! Die Sieger bekommen ${FINALE_COCKTAILS} Cocktails.`
-        : teams && !o.roulette
-          ? `${teams.label} nach Feldfarbe – rote Felder als ${TEAM_INFO.A.name}, blaue als ${TEAM_INFO.B.name}: ${label}!`
-          : teams
-            ? `${label}! Rote Felder als ${TEAM_INFO.A.name}, blaue als ${TEAM_INFO.B.name}.`
-            : `Minispiel: ${label}!`,
-    );
+    // Die Ansage-Karte am TV zeigt alles Weitere (Kurzform, Teams) – die Kopfzeile nur Spiel + Symbol
+    const label = `${miniLabel(kind)}${kurz ? ' ⚡' : ''}`;
+    this.say(o.finale ? `🏆 FINALE · +${FINALE_COCKTAILS} 🍹` : teams ? `${label} · ${teams.label}` : label);
     this.ctx.onChange();
     this.timers.later(o.roulette ? ROULETTE_INTRO_MS : INTRO_MS, () => this.ctx.startMini(kind, teams, kurz));
   }
@@ -1495,7 +1489,7 @@ export class Board {
     s.blitz = null;
     s.rolls = {};
     const lead = s.standings.rows.filter((r) => r.place === 1).map((r) => this.ctx.nameOf(r.id));
-    this.say(`Zwischenstand nach Runde ${s.round - 1}: ${lead.join(' & ')} ${lead.length > 1 ? 'führen' : 'führt'}!`);
+    this.say(`📊 👑 ${lead.join(' & ')}`);
     this.ctx.onChange();
     this.timers.later(STANDINGS_MS, () => this.nextRound());
   }
@@ -1503,7 +1497,7 @@ export class Board {
   private nextRound() {
     const s = this.state;
     if (s.sub !== 'standings') return;
-    this.say(`Runde ${s.round} von ${s.maxRounds}!`);
+    this.say(`🎲 Runde ${s.round}/${s.maxRounds}`);
     this.beginRound();
   }
 
@@ -1526,9 +1520,9 @@ export class Board {
       return { key, title, desc, unit, value: max, winners: [winner], tied: tied.length > 1 ? tied : undefined };
     };
     return [
-      make('star', 'Minispiel-Star', 'Meiste Münzen aus Minispielen', 'Münzen', (st) => st.miniCoins),
-      make('pech', 'Pechvogel', 'Am öftesten auf Rot gelandet', 'rote Felder', (st) => st.red),
-      make('wander', 'Wanderer', 'Die meisten Felder gelaufen', 'Felder', (st) => st.steps),
+      make('star', `${AWARD_ICON.star} Minispiel-Star`, 'Meiste Münzen aus Minispielen', '🪙', (st) => st.miniCoins),
+      make('pech', `${AWARD_ICON.pech} Pechvogel`, 'Am öftesten auf Rot gelandet', 'rote Felder', (st) => st.red),
+      make('wander', `${AWARD_ICON.wander} Wanderer`, 'Die meisten Felder gelaufen', 'Felder', (st) => st.steps),
     ].filter((a): a is BoardAward => !!a);
   }
 
@@ -1556,13 +1550,13 @@ export class Board {
       b.revealed = true;
       const a = b.awards[b.shown - 1];
       for (const id of a.winners) s.cocktails[id] += 1;
-      this.say(`${a.title}: ${a.winners.map((id) => this.ctx.nameOf(id)).join(', ')} – +1 Cocktail!`);
+      this.say(`${AWARD_ICON[a.key]} ${a.winners.map((id) => this.ctx.nameOf(id)).join(', ')} +1 🍹`);
       this.ctx.onChange();
       this.timers.later(BONUS_SHOW_MS, () => this.bonusStep());
     } else if (b.shown < b.awards.length) {
       b.shown += 1;
       b.revealed = false;
-      this.say(`Bonus-Cocktail: ${b.awards[b.shown - 1].title} …`);
+      this.say(`🥁 ${b.awards[b.shown - 1].title} …`);
       this.ctx.onChange();
       this.timers.later(BONUS_DRUM_MS, () => this.bonusStep());
     } else this.startRanking();
@@ -1610,12 +1604,12 @@ export class Board {
 
   // ---------------------------------------------------------------- Helfer
 
-  /** Begrüßung: Kurzparty mit Zeitbudget bzw. große Party, dazu der Pool */
+  /**
+   * Begrüßung: Brett + Ziel der Party (Wertung wie `placesOf`: Cocktails, bei Gleichstand Münzen). Runden, Zeit und
+   * Münzen stehen schon in Kopfzeile, Uhr-Karte und Tafel.
+   */
   private welcome(): string {
-    const set = this.settings;
-    const pool = set.pool !== 'alle' ? ` Minispiele: ${PARTY_POOLS.find((p) => p.id === set.pool)?.label ?? set.pool}.` : '';
-    const plan = set.budgetMin ? ` Kurzparty: ${set.rounds} Runden in ca. ${set.budgetMin} Minuten.` : ` ${set.rounds} Runden.`;
-    return `${this.def.welcome}${plan}${pool} Alle starten mit 10 Münzen.`;
+    return `${this.def.welcome} · ${PARTY_GOAL}`;
   }
 
   /** Verbrauchte Zeit der Party (ms) – steht nach dem Finale */
