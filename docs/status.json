@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T20:10:00.000Z",
+  "updated": "2026-12-29T22:55:14.000Z",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
@@ -53,7 +53,7 @@
   "done": [
     {
       "title": "Handy-UI aufpoliert: Emojis und Symbole (✓ ✕ ▶ ★) überall optisch mittig neben der Pixelschrift (automatisch, emoji.ts), weiche Übergänge (Screens blenden ein, Blätter fahren hoch, Toasts ploppen auf), Lobby kompakt – eigene Figur im Kopf, Spieler als Figuren-Leiste (Tipp = Profil mit VIP übergeben/Entfernen), Spielwahl gleich darunter, Spielkacheln halb so hoch, im Handy-Modus keine ausgegrauten Modi; Ansage-Karte nicht mehr über der Regelkarte, „Abbrechen“ im Rahmen",
-      "pr": 0,
+      "pr": 155,
       "date": "2026-12-20"
     },
     {
@@ -1035,7 +1035,7 @@
   },
   "general": [
     {
-      "title": "UI wirkt billig, Emojis schlecht zentriert – smoothe Experience gewünscht (20.12., #PR)",
+      "title": "UI wirkt billig, Emojis schlecht zentriert – smoothe Experience gewünscht (20.12., #155)",
       "status": "umgesetzt"
     },
     {
