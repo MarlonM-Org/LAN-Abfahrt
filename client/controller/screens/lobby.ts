@@ -6,11 +6,10 @@ import {
   miniInspired, partyPoolKinds,
 } from '../../../shared/games';
 import { DATE_COMING_SOON, DATE_VERSIONS } from '../../../shared/dates';
-import { LS, app, avatarCanvas, el, escapeHtml, handyMode, myColor, paintAvatar, q, socket, store, toast } from '../core';
-import { lobbyPlayerList } from '../players';
+import { LS, app, avatarCanvas, el, escapeHtml, handyMode, paintAvatar, q, socket, store, toast } from '../core';
+import { lobbyPlayerStrip } from '../players';
 import { loadFavorites, toggleFavorite } from '../../favorites';
 import { sessionPanel } from './leaderboard';
-import { symbolHtml } from '../farbsicht';
 import { openSettings } from '../settings';
 import { lobbyTabs, walkAvailable } from './lobbyWalk';
 import { BOARD_PICKS, boardDef } from '../../../shared/boards';
@@ -323,21 +322,20 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
   // Startseite schlank (Marlon, 20.12.): Selten Gebrauchtes – Farbmodus, Figur, Handy-Übung, eigene Fragen, Bots –
   // steckt hinter dem ⚙️ oben rechts (`settings.ts`), die Figur ändert man auch per Tipp auf die eigene Figur
   const root = el(`
-    <div class="lobby-head"><h1>LAN-ABFAHRT</h1><button class="secondary small st-gear" aria-label="Einstellungen">⚙️</button></div>
-    <div class="row-center me-row"><button class="me-av" aria-label="Figur ändern"><i class="me-edit">✏️</i></button><span class="hello"></span></div>
+    <div class="lobby-head"><button class="me-av" aria-label="Figur ändern"><i class="me-edit">✏️</i></button><h1>LAN-ABFAHRT</h1><button class="secondary small st-gear" aria-label="Einstellungen">⚙️</button></div>
     <div class="menu"></div>
     <div class="session-slot"></div>
   `);
   q(root, '.st-gear').addEventListener('click', () => openSettings({ vip, onEdit }));
   // Eigene Farbe des Abends als Chip neben der eigenen Figur (statt „Hi Name! Du bist …“); Tipp auf die Figur = ändern
   const meAv = q(root, '.me-av');
-  meAv.prepend(avatarCanvas(6, store.look));
+  meAv.prepend(avatarCanvas(2, store.look));
   meAv.addEventListener('click', onEdit);
   // Arcade: Reiter „📋 Liste · 🕹️ Laufen“ (nur solange am TV gelaufen werden kann – sonst ausgeblendet)
   const tabs = lobbyTabs('list', onTab);
   q(root, '.lobby-head').after(tabs);
-  const plist = lobbyPlayerList();
-  q(root, '.row-center').after(plist.root);
+  const plist = lobbyPlayerStrip();
+  tabs.after(plist.root);
   const invite = onlineInvite();
   plist.root.after(invite.root);
   const menu = q(root, '.menu');
@@ -360,23 +358,27 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
 
   if (vip) {
     menu.append(el(`<p>👑 Du wählst</p>`));
-    // Arcade und Party sind die Hauptmodi (groß), Turnier/Trinken/Story darunter
-    const main = el(`<div class="mode-tabs main"></div>`);
-    for (const [m, icon, label, sub] of [['arcade', '🕹️', 'Arcade', 'Spiel für Spiel'], ['party', '🎲', 'Party', handy ? '📺 braucht TV' : 'Brett + Minispiele']] as const) {
-      const b = el(`<button class="mode-tab big ${m === mode ? 'active' : 'secondary'}"><span class="mt-icon">${icon}</span>${label}<small>${sub}</small></button>`).firstElementChild as HTMLButtonElement;
+    const modeTab = (m: string, label: string, cls: string) => {
+      const b = el(`<button class="mode-tab ${cls} ${m === mode ? 'active' : 'secondary'}">${label}</button>`).firstElementChild as HTMLButtonElement;
       b.addEventListener('click', () => socket.emit('vip:mode', m));
-      b.disabled = handy && m === 'party';
-      q(main, '.mode-tabs').append(b);
+      return b;
+    };
+    if (handy) {
+      // Ohne TV gibt es Party (Spielbrett) und Story nicht – statt ausgegrauter Knöpfe nur, was geht
+      const row = el(`<div class="mode-tabs three more"></div>`);
+      for (const [m, label] of [['arcade', '🕹️ Arcade'], ['turnier', '🏆 Turnier'], ['drink', '🍻 Trinken']] as const) q(row, '.mode-tabs').append(modeTab(m, label, 'small'));
+      menu.append(row);
+    } else {
+      // Arcade und Party sind die Hauptmodi (groß), Turnier/Trinken/Story darunter
+      const main = el(`<div class="mode-tabs main"></div>`);
+      for (const [m, icon, label, sub] of [['arcade', '🕹️', 'Arcade', 'Spiel für Spiel'], ['party', '🎲', 'Party', 'Brett + Minispiele']] as const) {
+        q(main, '.mode-tabs').append(modeTab(m, `<span class="mt-icon">${icon}</span>${label}<small>${sub}</small>`, 'big'));
+      }
+      menu.append(main);
+      const more = el(`<div class="mode-tabs three more"></div>`);
+      for (const [m, label] of [['turnier', '🏆 Turnier'], ['drink', '🍻 Trinken'], ['date', '💕 Story']] as const) q(more, '.mode-tabs').append(modeTab(m, label, 'small'));
+      menu.append(more);
     }
-    menu.append(main);
-    const more = el(`<div class="mode-tabs three more"></div>`);
-    for (const [m, label] of [['turnier', 'Turnier'], ['drink', 'Trinken'], ['date', 'Story ♥']] as const) {
-      const b = el(`<button class="mode-tab small ${m === mode ? 'active' : 'secondary'}">${label}</button>`).firstElementChild as HTMLButtonElement;
-      b.addEventListener('click', () => socket.emit('vip:mode', m));
-      b.disabled = handy && m === 'date';
-      q(more, '.mode-tabs').append(b);
-    }
-    menu.append(more);
   }
 
   const singles = (kinds: MiniKind[], title = 'Einzelspiel') => {
@@ -395,11 +397,11 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
   if (mode === 'arcade') {
     const voteOpen = !!store.state?.arcadeVote;
     if (vip) {
-      menu.append(el(`<h2>Arcade</h2>`));
-      const tog = el(`<button class="vote-toggle ${voteOpen ? 'on' : 'secondary'}">Alle dürfen wählen: ${voteOpen ? 'AN' : 'AUS'}</button>`).firstElementChild as HTMLButtonElement;
+      // Kein „Arcade“-Titel mehr: der aktive Reiter darüber sagt es schon
+      const tog = el(`<button class="small vote-toggle ${voteOpen ? 'on' : 'secondary'}">👥 Alle dürfen wählen: ${voteOpen ? 'AN' : 'AUS'}</button>`).firstElementChild as HTMLButtonElement;
       tog.addEventListener('click', () => socket.emit('vip:arcadeVote', !voteOpen));
       menu.append(tog);
-      const rnd = el(`<button class="drink-btn">Zufälliges Spiel</button>`).firstElementChild as HTMLButtonElement;
+      const rnd = el(`<button class="drink-btn">🎲 Zufälliges Spiel</button>`).firstElementChild as HTMLButtonElement;
       rnd.addEventListener('click', () => socket.emit('vip:start', { mode: 'random' }));
       menu.append(rnd);
       gated.push({ btn: rnd, min: 1 });
@@ -505,7 +507,6 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
     seenAt = now;
     const n = st?.players.filter((p) => p.connected && !p.removed).length ?? 0;
     tabs.classList.toggle('hidden', !walkAvailable());
-    q(root, '.hello').innerHTML = ((c) => (c ? `<span class="me-color" style="background:${c.hex};color:${c.ink}">${symbolHtml(c.index, { onColor: true })}${c.name.toUpperCase()}</span>` : ''))(myColor());
     plist.update();
     invite.update(st?.onlineUrl ?? null);
     arcadeUpdate?.(n);
@@ -520,7 +521,7 @@ export function buildLobby(vip: boolean, onEdit: () => void, onTab: () => void =
       // Kurzer Hinweis, warum ein Spiel ausgegraut ist (z. B. „max. 8 Spieler“)
       if (g.hint) {
         const small = g.btn.querySelector('small.max-hint');
-        if (tooMany && !small) g.btn.insertAdjacentHTML('beforeend', `<small class="max-hint"><br/>${g.hint}</small>`);
+        if (tooMany && !small) (g.btn.querySelector('.tx') ?? g.btn).insertAdjacentHTML('beforeend', `<small class="max-hint"><br/>${g.hint}</small>`);
         else if (!tooMany && small) small.remove();
       }
     }
@@ -605,7 +606,7 @@ function arcadeTiles(menu: HTMLElement, vip: boolean, voteOpen: boolean, gated: 
         const info = MINI_INFO[kind];
         const insp = miniInspired(kind);
         const b = el(
-          `<button class="secondary arcade-tile"><span class="ic">${info.icon}</span><span class="t">${escapeHtml(info.title)}${info.orientation === 'landscape' ? ' <b class="or-mark" title="Handy quer halten">↔</b>' : ''}${handy && HANDY_TISCH.includes(kind) ? ' <b class="or-mark" title="Nur, wenn ihr am selben Tisch sitzt">🪑</b>' : ''}</span>${insp ? `<small class="insp">${escapeHtml(insp)}</small>` : ''}<span class="votes"></span></button>`,
+          `<button class="secondary arcade-tile"><span class="ic">${info.icon}</span><span class="tx"><span class="t">${escapeHtml(info.title)}${info.orientation === 'landscape' ? '&nbsp;<b class="or-mark" title="Handy quer halten">↔</b>' : ''}${handy && HANDY_TISCH.includes(kind) ? '&nbsp;<b class="or-mark" title="Nur, wenn ihr am selben Tisch sitzt">🪑</b>' : ''}</span>${insp ? `<small class="insp">${escapeHtml(insp)}</small>` : ''}<span class="votes"></span></span></button>`,
         ).firstElementChild as HTMLButtonElement;
         b.addEventListener('click', () => (vip ? socket.emit('vip:start', { mode: kind }) : socket.emit('arcade:vote', kind)));
         // Gleich richtig ausgrauen (der Lobby-Updater übernimmt ab dem nächsten Durchlauf, inkl. „max. x Spieler“)
@@ -708,7 +709,7 @@ function turnierCustom(menu: HTMLElement, gated: { btn: HTMLButtonElement; min: 
       const info = MINI_INFO[kind];
       const insp = miniInspired(kind);
       const b = el(
-        `<button class="secondary arcade-tile"><span class="ic">${info.icon}</span><span class="t">${escapeHtml(info.title)}${info.orientation === 'landscape' ? ' <b class="or-mark" title="Handy quer halten">↔</b>' : ''}</span>${insp ? `<small class="insp">${escapeHtml(insp)}</small>` : ''}<span class="votes"><b class="tour-num"></b></span></button>`,
+        `<button class="secondary arcade-tile"><span class="ic">${info.icon}</span><span class="tx"><span class="t">${escapeHtml(info.title)}${info.orientation === 'landscape' ? '&nbsp;<b class="or-mark" title="Handy quer halten">↔</b>' : ''}</span>${insp ? `<small class="insp">${escapeHtml(insp)}</small>` : ''}<span class="votes"><b class="tour-num"></b></span></span></button>`,
       ).firstElementChild as HTMLButtonElement;
       b.addEventListener('click', () => {
         const i = chosen.indexOf(kind);

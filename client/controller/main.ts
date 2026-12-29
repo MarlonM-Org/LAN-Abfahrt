@@ -77,6 +77,7 @@ import { onRotate, syncOrientation } from './orientation';
 import { attachSpectator } from './spectator';
 import { initZoomGuard, setInGame } from './zoom';
 import { initButtonHaptics } from './haptic';
+import { initEmojiAlign } from './emoji';
 import { pickFunk } from './screens/funk';
 import { pickKugel, pickSkisprung, pickTeppich } from './screens/balance';
 import { pickBand } from './screens/band';
@@ -88,6 +89,8 @@ import { syncPhoneColorMode } from './farbsicht';
 
 initZoomGuard();
 initButtonHaptics();
+// Emojis/Symbole neben der Pixelschrift optisch mittig (emoji.ts)
+initEmojiAlign();
 
 let screenKey = '';
 let updater: (() => void) | null = null;
@@ -327,6 +330,7 @@ function renderNow() {
       updater = build();
       // Zuschauer-/Warte-Screens: Live-Stand, Wetten und Emote-Leiste (spectator.ts)
       updater = attachSpectator(app, key, updater);
+      fadeInScreen();
     } catch (e) {
       console.error(e);
       updater = null;
@@ -356,6 +360,17 @@ function waitMsg(): Screen {
 function outdatedScreen(): Screen {
   // Gäste brauchen nur ↻ – die Zeile darunter ist für den Gastgeber (Build veraltet)
   return ['outdated', iconMessage('⚠', '↻ Seite neu laden', 'Laptop: npm run build', false)];
+}
+
+/** Neuer Screen blendet weich ein. Nur Deckkraft: transform auf den Screen würde position: fixed darin (Quer-Layouts,
+ *  „Abbrechen“) für die Dauer verschieben. el()-Hüllen sind display: contents → deren Kinder animieren. */
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+function fadeInScreen() {
+  if (calm.matches) return;
+  for (const c of app.children) {
+    const boxes = (c as HTMLElement).style.display === 'contents' ? [...c.children] : [c];
+    for (const b of boxes) b.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+  }
 }
 
 function pickScreen(): Screen {

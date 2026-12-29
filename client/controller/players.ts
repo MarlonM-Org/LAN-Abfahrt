@@ -6,9 +6,9 @@
 import type { KickResponse, PlayerPublic } from '../../shared/types';
 import { offlineLabel } from '../../shared/players';
 import { activeColorMode } from '../../shared/farbsicht';
-import { avatarCanvas, el, escapeHtml, me, q, socket, store, toast } from './core';
+import { avatarCanvas, el, escapeHtml, me, myColor, q, socket, store, toast } from './core';
 import { openProfile } from './profile';
-import { swatchHtml } from './farbsicht';
+import { swatchHtml, symbolHtml } from './farbsicht';
 
 /** Wann die letzte Spielerliste (`meta`) ankam – damit „offline seit X min“ ohne neue Liste weiterzählt */
 let stateAt = performance.now();
@@ -64,22 +64,25 @@ function fillList(list: HTMLElement, players: PlayerPublic[], kickable: (p: Play
 const listKey = (players: PlayerPublic[], vip: boolean) =>
   `${vip}|${activeColorMode()}|${players.map((p) => `${p.id}${p.name}${p.connected}${p.isVip}${p.onboarding ? '🎓' : ''}${p.connected ? '' : statusText(p)}`).join('|')}`;
 
+/** Kurzer Status unter der Figur in der Lobby-Leiste */
+function chipState(p: PlayerPublic, mine: boolean) {
+  if (!p.connected) {
+    const m = Math.floor(offlineMs(p) / 60000);
+    return `💤 ${m < 1 ? 'eben' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h`}`;
+  }
+  if (p.bot) return '🤖';
+  if (p.onboarding) return '🎓';
+  return mine ? 'du' : '';
+}
+
 /**
- * Spielerliste für die Lobby. Gibt Element + Updater zurück; die Liste wird nur neu gebaut,
- * wenn sich wirklich etwas ändert (sonst gehen Taps verloren).
+ * Spieler in der Lobby als kompakte Figuren-Leiste statt langer Liste (die Spielwahl rückt nach oben). Tipp auf eine
+ * Figur öffnet das Profil-Blatt (profile.ts) – dort hat der VIP „👑 VIP übergeben“ und „✕ Entfernen“; „Alle anderen
+ * entfernen“ steht in den ⚙️ Einstellungen. Neu gebaut nur bei echter Änderung (sonst gehen Taps verloren).
  */
-export function lobbyPlayerList() {
-  const root = el(`
-    <div class="panel pl-panel">
-      <div class="pl-head"><p class="label-left">Spieler</p><button class="secondary small pl-me">📇 Mein Profil</button></div>
-      <div class="pl-list"></div>
-      <button class="btn-danger small pl-all hidden">Alle anderen entfernen</button>
-    </div>
-  `);
-  const list = q(root, '.pl-list');
-  const all = q<HTMLButtonElement>(root, '.pl-all');
-  all.addEventListener('click', kickOthers);
-  q(root, '.pl-me').addEventListener('click', () => openProfile());
+export function lobbyPlayerStrip() {
+  const root = el(`<div class="pls"><div class="pls-grid" aria-label="Spieler"></div></div>`);
+  const grid = q(root, '.pls-grid');
   let key = '';
   const update = () => {
     const vip = !!me()?.isVip;
@@ -87,11 +90,32 @@ export function lobbyPlayerList() {
     const k = listKey(players, vip);
     if (k === key) return;
     key = k;
-    fillList(list, players, (p) => vip && p.id !== store.playerId, true);
-    all.classList.toggle('hidden', !vip || players.length < 2);
+    grid.innerHTML = '';
+    for (const p of players) {
+      const mine = p.id === store.playerId;
+      const b = el(
+        `<button class="pls-chip${p.connected ? '' : ' off'}${mine ? ' me' : ''}${p.bot ? ' bot' : ''}"><span class="pls-av"></span><span class="pls-name"></span><small class="pls-st"></small>${p.isVip ? '<i class="pls-crown" aria-label="VIP">👑</i>' : ''}</button>`,
+      ).firstElementChild as HTMLButtonElement;
+      b.setAttribute('aria-label', `${p.name}${p.isVip ? ' (VIP)' : ''}${mine ? ' (du)' : ''}`);
+      q(b, '.pls-av').append(avatarCanvas(2, p.look));
+      q(b, '.pls-name').innerHTML = `${swatchHtml(p.color)}${escapeHtml(p.name)}`;
+      // Eigene Figur: Farbe des Abends als Marke („ROT“) statt „du“ – früher ein eigener Chip neben der großen Figur
+      const c = mine && p.connected ? myColor() : null;
+      if (c) q(b, '.pls-st').innerHTML = `<span class="me-color" style="background:${c.hex};color:${c.ink}">${symbolHtml(c.index, { onColor: true })}${c.name.toUpperCase()}</span>`;
+      else q(b, '.pls-st').textContent = chipState(p, mine);
+      b.addEventListener('click', () => openProfile(mine ? undefined : p.id));
+      grid.append(b);
+    }
   };
   update();
   return { root, update };
+}
+
+/** VIP in den ⚙️ Einstellungen: alle anderen auf einmal entfernen */
+export function kickOthersButton() {
+  const b = el(`<button class="btn-danger small">Alle anderen entfernen</button>`).firstElementChild as HTMLButtonElement;
+  b.addEventListener('click', kickOthers);
+  return b;
 }
 
 /** „👋 Entfernt“ + „Neu beitreten“ (kein Bann – einsteigen geht jederzeit) */
