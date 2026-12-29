@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T19:05:17.000Z",
+  "updated": "2026-12-20T19:16:41.000Z",
   "analysis": {
     "title": "Spiel-Review (Tiefenanalyse, 5.11.)",
     "url": "https://claude.ai/artifact/76ucbosiWoyLfWBYx2VBK1"
@@ -51,6 +51,11 @@
     }
   ],
   "done": [
+    {
+      "title": "Kart: Lenk-Stick steht sichtbar links unten (◀ ▶ antippen lenkt sofort, sonst schwebende Mitte wie bisher), robuster gegen hängende Finger; Aufwärmrunde mit „Trotzdem spielen“ (gedrehte Ansicht) wieder im Bild – vorher lag dort das ganze Spiel unter dem Bildschirm (alle Aufwärm-Spiele)",
+      "pr": 154,
+      "date": "2026-12-20"
+    },
     {
       "title": "SUP-Rennen: jedes Team sieht sein eigenes Board in der Mitte – am TV Splitscreen mit einer Ansicht pro Board (2 untereinander, ab 3 im Raster, Rahmen in Boardfarbe, Namen + Platz in der Ecke), im Handy-Modus zeigt jedes Handy nur das eigene Board; vorher folgte die Kamera dem Führenden und Nachzügler fielen aus dem Bild",
       "pr": 153,
@@ -905,7 +910,7 @@
   "feedback": {
     "kart": {
       "status": "umgesetzt",
-      "notes": "20.12. (viele Spieler): „richtiges Flackern, konnten nicht lenken, manche sahen Strecke und Karts nicht“ → andere Karts mit Verzögerung nach Verbindung + ausgeblendeten Sprüngen, Screen bleibt bei Wacklern stehen, Software-Leinwand (#149) · vorher: „Gerade noch ziemlich ass“ – Driften ging nicht, weil man GAS/Stick loslassen musste → GAS rastet ein, BREMSE löst, DRIFT und ITEM als eigene große Knöpfe (24.11.); SNES-Look bleibt. Offen für Marlon: soll langes Halten von GAS auch einrasten (heute ja) oder nur kurzes Antippen? · vorher: Handy-Ansicht pro Spieler, Joystick, Drift, KIPPEN (#14), TV-Regie (#84), Rückansicht (#87)"
+      "notes": "20.12. (2): „nur Gas und co rechts da, Lenken links macht nichts“ → Stick sichtbar mit ◀ ▶, Pfeil antippen lenkt sofort, Aufwärmrunde bei gedrehter Ansicht repariert (#154) · 20.12. (viele Spieler): „richtiges Flackern, konnten nicht lenken, manche sahen Strecke und Karts nicht“ → andere Karts mit Verzögerung nach Verbindung + ausgeblendeten Sprüngen, Screen bleibt bei Wacklern stehen, Software-Leinwand (#149) · vorher: „Gerade noch ziemlich ass“ – Driften ging nicht, weil man GAS/Stick loslassen musste → GAS rastet ein, BREMSE löst, DRIFT und ITEM als eigene große Knöpfe (24.11.); SNES-Look bleibt. Offen für Marlon: soll langes Halten von GAS auch einrasten (heute ja) oder nur kurzes Antippen? · vorher: Handy-Ansicht pro Spieler, Joystick, Drift, KIPPEN (#14), TV-Regie (#84), Rückansicht (#87)"
     },
     "enten": {
       "status": "positiv",
